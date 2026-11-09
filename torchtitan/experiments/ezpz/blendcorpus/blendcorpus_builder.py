@@ -358,6 +358,18 @@ class BlendCorpusDataLoader(BaseDataLoader):
                     override,
                 )
                 consumed = int(override)
+            elif override > consumed:
+                # The forced position is AHEAD of the stored counter (e.g. a
+                # counter written while restarts still replayed data): honour
+                # it once. After the next save the stored counter is past the
+                # override, so relaunches resume from the counter instead.
+                logger.warning(
+                    "Resuming at resume_consumed_samples=%d, ahead of the "
+                    "checkpoint counter consumed_samples=%d.",
+                    override,
+                    consumed,
+                )
+                consumed = int(override)
             elif consumed != override:
                 logger.warning(
                     "Ignoring resume_consumed_samples=%d: checkpoint "
