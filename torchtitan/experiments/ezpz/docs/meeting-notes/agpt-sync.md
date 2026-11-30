@@ -31,12 +31,12 @@ This entry covers today. September through November are in the
 
 | Seat | Chain | Nodes | Resume from | Last logged | Tokens |
 |---|---|---:|---|---|---:|
-| 0 | 20B-512 (`-fixedpos`, on 256N) | 256 | `step-11400` | 11465, 2.43534 | 1,147.6B (24.6%) |
-| 1 | 20B-256 | 256 | `step-22800` | 22807, 2.40598 | 1,147.6B (24.6%) |
-| 2 | 2B const-LR fork | 512 | `step-43300` | 43353, 2.69010 | -- |
-| 3 | 4B v2 (OLMo-3 tok, 4K) | 512 | `step-35600` | 35631, 2.50647 | 895.9B (19.2%) |
-| 4 | 10B v2 (OLMo-3 tok, 4K) | 512 | `step-14800` | 14815, 2.55061 | 372.5B (8.0%) |
-| 5 | 20B fork from `step-3000` | 256 | `step-3400` | 3451, 2.64563 | -- |
+| 0 | [20B-512](../production/agpt/20b/n512/README.md) (`-fixedpos`, on 256N) | 256 | `step-11400` | 11465, 2.43534 | 1,147.6B (24.6%) |
+| 1 | [20B-256](../production/agpt/20b/n256/README.md) | 256 | `step-22800` | 22807, 2.40598 | 1,147.6B (24.6%) |
+| 2 | [2B const-LR fork](../production/agpt/2b/n512/README.md#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039) | 512 | `step-43300` | 43353, 2.69010 | -- |
+| 3 | [4B v2](../production/agpt/4b/README.md) (OLMo-3 tok, 4K) | 512 | `step-35600` | 35631, 2.50647 | 895.9B (19.2%) |
+| 4 | [10B v2](../production/agpt/10b/README.md) (OLMo-3 tok, 4K) | 512 | `step-14800` | 14815, 2.55061 | 372.5B (8.0%) |
+| 5 | [20B fork from `step-3000`](../production/agpt/20b/README.md) | 256 | `step-3400` | 3451, 2.64563 | -- |
 
 v2 tokens are `steps x 6144 x 4096`, against the same 4.67T target as the
 20B chains (the umbrella script marks that budget unverified). Pages: [`9107532`](../production/2026-11-22-umbrella-9107532.md)
@@ -153,7 +153,12 @@ Two findings, not one:
   calls none of its kernels is not identified. `jit:gemm` dispatch (section 4)
   is one candidate, untested.
 
-The production umbrella venvs do not have `attn_gym`.
+**Done 19:00 UTC:** removed from the Aurora sync venv (`xpu-torch216-sync-5a7a622f16`),
+backed up as `attn_gym-0.0.21.dev83-backup-20261130.tgz`; `find_spec` now
+returns `None`. Sirius is in progress. The production venvs
+(`torchtitan-20b-frameworks-2026.1.0`, `torchtitan-v2-frameworks-2026.1.0-zstd`)
+carry the old `0.0.17`, which loads none of the new native libraries; I left
+them alone.
 
 ### 6. Docs ([#124](https://github.com/saforem2/torchtitan/pull/124))
 
@@ -173,7 +178,8 @@ last updated 11-17. The state below is read from Sunspot today.
 (`agpt_2b_mds_mix_owm_edu_6040`, 60/40 FineWeb-Edu, PPN 8, GBS 64, seq 8192,
 base MDS `global_step138650`.) The last leg, `12484947`, ran 11-19 22:16 to
 11-20 10:17 and ended at its 12h walltime (`Exit_status=-29`); `step-166400`
-has `.metadata`. Nothing has resubmitted it in 10 days. About 24.3k steps are
+has `.metadata`. Nothing resubmitted it for 10 days; `12485852` resumes it
+from there (submitted 19:00 UTC). About 24.3k steps are
 left: one to two 12h legs at the ~2k steps/h logged on 11-14.
 
 | Purpose | Checkpoint | Result |
@@ -201,16 +207,16 @@ checked what checkpoint they score.
 
 **Open questions for the meeting:**
 
-- **Resubmit the 2B CPT chain?** One or two 12h legs finish the 100B budget.
+- **2B CPT chain:** resubmitted as `12485852` (4N, 12h) from `step-166400`.
 - **One node kills six chains.** Split the umbrella into per-chain jobs, or
   keep the scheduling advantage of one big ask?
 - **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
   16 bootstraps per arm is suggestive, not proof.
-- **Hold `9144468` until `9144388` starts?** Same account; the 512N test can
-  delay the umbrella by up to 2h.
+- **`9144468` is on hold** until `9144388` starts, so the 512N test cannot
+  take nodes ahead of the umbrella.
 - **Repin seats 0/1/2/5 onto code with the non-finite guard?** It needs a
   resume test first; changing pins under a live chain has broken resume before.
-- **Drop `attn_gym` from the Aurora/Sirius agpt venvs** (agpt does not use it), then merge #125?
+- **Merge #125** now that `attn_gym` is out of the sync venvs?
 - **`ur_die` to ALCF/Intel** alongside Nathan's `jit:gemm` report?
 
 ---
