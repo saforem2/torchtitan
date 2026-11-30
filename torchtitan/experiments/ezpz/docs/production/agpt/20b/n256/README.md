@@ -10,7 +10,21 @@
 
 > Last updated: 2026-11-19
 >
-> **Current status (2026-11-19): persisted head `step-22800`.** Per-chain
+> **Current status (2026-11-30): training in umbrella
+> [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 1 from `step-22700`;
+> live 22,717, loss 2.406.** Clean head `step-22700`.
+>
+> **Correction (2026-11-30):** `step-22800` is NaN. Per-chain `9092662`
+> (Nov 18-19) went NaN at step 22740 (grad norm; loss `2.41462`) and 22741 (loss),
+> then saved `step-22800` from those weights. The 2026-11-19 entries below that
+> call `step-22800` the head are wrong. Umbrella
+> [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) loaded it and was
+> NaN from its first step; it was stopped after 2649 s. `step-22800` was moved to
+> `outputs/checkpoints-quarantine-20261130/`. Every `9092662` attempt reproduced
+> `2.40919` at 22701, so the data order is deterministic and the NaN at 22740 may
+> recur in `9143762`.
+>
+> **Earlier status (2026-11-19):** Per-chain
 > `9092662` (Nov 18-19, 12h walltime) resumed `step-22700`; attempt 1 stopped
 > on the idle watchdog after step 22723, attempt 2 reached 22863 and saved
 > `step-22800`. Umbrella `9094039` (Nov 16-17) ended at `step-22700`.
@@ -149,13 +163,15 @@
 | `9053470` t1 | 2026-11-09/11 | 4h26m (umbrella) | 20,901 -> 21,143 (fixedpos) | 2.446 -> 2.440 | 328 | 16.4% | Persisted step-21,100 ([write-up](../../../2026-11-11-umbrella-2088n.md)). |
 | `9076346` | 2026-11-14/15 | 12h | 21,101 -> 21,750 | -> 2.430 | 359 | ~18% | 921 s saves; persisted through step-21,700 ([journal](../../../../journal.md)). |
 | `9094039` seat 1 | 2026-11-16- | 24h (umbrella) | 21,701 -> 22,100+ | -> 2.422 | -- | 4-18% | **Running.** 18% MFU when the 4B/10B reloads are idle, ~4% while they load. Persisted 21,800 / 21,900 / 22,000 as of 2026-11-17 03:40 UTC ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
-| `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -- | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 saved `step-22800`. |
+| `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -> **nan** | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 went NaN at 22,740/22,741 and saved NaN `step-22800` (corrected 2026-11-30). |
+| `9107532` seat 1 | 2026-11-22/23 | 24h (umbrella) | 22,801 -> 22,820 | **nan** | -- | -- | Loaded NaN `step-22800` (808 s); NaN every step; stopped by `NAN_STOP_STEPS` after 2649 s ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
+| `9143762` seat 1 | 2026-11-30- | 24h (umbrella) | 22,701 -> 22,717+ | -> 2.406 | -- | -- | **Running** from `step-22700` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
-**Latest checkpoint:** step-22,800 in the fixedpos fork (disk-audited on Aurora 2026-11-19; saved by `9092662`).
+**Latest checkpoint:** step-22,700 in the fixedpos fork (disk-audited on Aurora 2026-11-30). `step-22800` is NaN and quarantined.
 
-**Cumulative persisted steps:** 22,800 (disk-confirmed)
+**Cumulative persisted steps:** 22,700 (disk-confirmed, 2026-11-30)
 
-**Tokens consumed:** 22,800 x 6,144 x 8,192 = **1,147.6B tokens** (24.6% of 4.67T target)
+**Tokens consumed:** 22,700 x 6,144 x 8,192 = **1,142.5B tokens** (24.5% of 4.67T target)
 
 **Loss:** 2.4219, the last value W&B holds for the umbrella `9094039` run (`l8rbmuhl`, at
 step 22,099, 2026-11-17 ~03:45 UTC). A single-step value.

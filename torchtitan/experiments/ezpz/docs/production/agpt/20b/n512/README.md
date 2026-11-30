@@ -4,7 +4,14 @@
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-11-19): trains, cannot save; head `step-10800`.**
+> **Current status (2026-11-30): training at 256N in umbrella
+> [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 0; head `step-11400`;
+> live 11,410, loss 2.436.** At 256N (3072 ranks, GBS 12288) the chain saves:
+> [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) trained
+> 10,801 -> 11,470 and saved `step-10900` .. `step-11400`, 907-941 s each. The 512N
+> (6144-rank) save segfault below (#115) is not fixed.
+>
+> **Earlier status (2026-11-19): trains, cannot save; head `step-10800`.**
 > Per-chain `9093715` (Nov 18-19, 12h) ran 5 attempts; each reached step 10810
 > and died with `signal 11` in `dcp_save` writing `step-10810`.
 >
@@ -211,9 +218,11 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9076330` | 2026-11-14/15 | 12h | 10,801 -> 10,900 (x4) | -> 2.461 | -- | -- | Every run died in the `step-10900` save; head unchanged at step-10,800 ([journal](../../../../journal.md)). |
 | `9094039` seat 0 | 2026-11-16- | 24h (umbrella) | 10,801 -> 10,900 (x2), then 10,801 -> 10,863+ | 2.538 -> 2.461 | -- | 1-15% | **Running, cannot save.** `step-10900` save segfaults ~40 min in (DCP save planning, `PMPI_Wait`); ezpz auto-retry, then supervisor attempt 2. Left looping ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
 | `9093715` (per-chain) | 2026-11-18/19 | 12h | 10,801 -> 10,810 (x5) | -- | -- | -- | Walltime. Every attempt `signal 11` in `dcp_save` at `step-10810`; head stays `step-10800`. |
+| `9107532` seat 0 | 2026-11-22/23 | 24h (umbrella) | 10,801 -> 11,470 (256N) | -> 2.435 | -- | -- | Walltime. Saves work at 256N: persisted `step-10900` .. `step-11400` ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
+| `9143762` seat 0 | 2026-11-30- | 24h (umbrella) | 11,401 -> 11,410+ (256N) | -> 2.436 | -- | -- | **Running** from `step-11400` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
-**Latest checkpoint:** step-10,800 in the fixedpos fork (disk-audited on Aurora
-2026-11-17 03:40 UTC; every `step-10900` save since 2026-11-14 segfaulted). The previous constant-LR chain's last good checkpoint is step-11,100;
+**Latest checkpoint:** step-11,400 in the fixedpos fork (disk-audited on Aurora
+2026-11-30; saved at 256N by `9107532`). Before that, every 512N `step-10900` save since 2026-11-14 segfaulted. The previous constant-LR chain's last good checkpoint is step-11,100;
 its step-11,200 is an empty interrupted save.
 
 **Cumulative steps:** 10,800 resumable (disk-confirmed); 11,148 logged

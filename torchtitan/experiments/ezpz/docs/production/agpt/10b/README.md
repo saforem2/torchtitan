@@ -1,6 +1,7 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-11-17. Aurora checkpoints read from disk at 03:40 UTC;
+> **Last updated:** 2026-11-30 (Aurora rows; disk and logs at 15:15 UTC). Earlier
+> rows from 2026-11-17 03:40 UTC;
 > Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
 
 The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
@@ -12,11 +13,11 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
-| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-4900` | stalled: umbrella `9094039` seat 4 and per-chain `9091888` (Nov 18) both failed to reload `step-4900` before the idle watchdog |
+| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-14100` | training: umbrella `9143762` seat 4, live 14,146, loss 2.549 |
 | Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
 | Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
 
-Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). Sirius has no checkpoint past `step-100`.
+Aurora `9107532` trained 4901 -> 14200 at 512N and left `step-14100` as the head (loss 2.554); `step-14200` was cut off empty by the walltime and quarantined. Earlier, `9076371` trained 1 -> 5000 and saved `step-4900` (loss 2.837). Sirius has no checkpoint past `step-100`.
 
 ## Aurora: 512N
 
@@ -35,6 +36,8 @@ Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). S
 | `9076371` | Nov 14-15 | 512N, 6144 ranks, GBS 6144 | fresh start, `1 -> 5000`, loss `-> 2.837`; 12h walltime. Saved `step-4900`. Step-1 loss normal. |
 | `9094039` seat 4 (umbrella) | Nov 16 | 512N, 6144 ranks, GBS 6144 | three `step-4900` reloads, each killed by the 3600 s idle watchdog mid-load (`rc=143` after 4819 s, 4723 s, 4656 s); seat stopped with `trainer-4.nan-stop` at 21:52 UTC. [Write-up](../../2026-11-16-umbrella-9094039.md). |
 | `9091888` (per-chain) | Nov 18 | 512N, 6144 ranks, GBS 6144 | 5 attempts, no training step logged: each stalled loading `step-4900` (`rc=124`/`127`/`143`); PBS ended the job after 3h32m (`Exit_status=-14`) |
+| `9107532` seat 4 (umbrella) | Nov 22-23 | 512N, 6144 ranks, GBS 6144 | loaded `step-4900` on the first attempt (replica-aware load, `e106d3aac`), `4901 -> 14200`, loss `-> 2.554`; 24h walltime; `step-14200` empty, head `step-14100` ([write-up](../../2026-11-22-umbrella-9107532.md)) |
+| `9143762` seat 4 (umbrella) | Nov 30- | 512N, 6144 ranks, GBS 6144 | **running** from `step-14100`, live 14,146 ([write-up](../../2026-11-30-umbrella-9143762.md)) |
 
 - Unverified inference from the umbrella write-up: oneCCL scale-out allreduce is
   broken at 9216 ranks on this stack. The 4B trained normally at 6144 ranks, so

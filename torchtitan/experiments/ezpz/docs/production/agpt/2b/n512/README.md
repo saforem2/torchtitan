@@ -1,6 +1,12 @@
 # Production Training — agpt 2B @ 512 nodes
 
-> **Last updated: 2026-11-19.** The constant-LR fork below resumed from
+> **Last updated: 2026-11-30.** The constant-LR fork below runs in umbrella
+> [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 2 from `step-43000`;
+> it passed 43,071 and saved `step-43100` (loss 2.689). In
+> [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) it trained
+> 42,801 -> 43,070 and went NaN at 43,071; `step-43000` was saved before that.
+>
+> **2026-11-19:** the constant-LR fork resumed from
 > `step-39900` as `...-REAL-fixedpos` after NaN'ing at 39,943; umbrella `9094039`
 > took it to `step-42200`. Its own 512N job `9101108` is queued. See the
 > [umbrella write-up](../../../2026-11-16-umbrella-9094039.md).
