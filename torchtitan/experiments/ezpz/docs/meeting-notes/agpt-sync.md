@@ -21,10 +21,11 @@
 > 765 on rank 0 over 3 steps. Nathan found non-determinism on that path for
 > some shapes, so we are likely affected. His workaround is the next test.
 >
-> **2B post-training:** the CPT-FineWeb-Edu chain has sat at `step-166400`
-> (87.2% of 100B) since 11-20; `12485852` resumes it. On multiple choice, consistency
-> SFT got all four answer orders right on 70/160 held-out CODAH questions (base: 0);
-> full-split MMLU evals are running (section 7).
+> **2B post-training:** the CPT-FineWeb-Edu chain sat at `step-166400` (87.2% of
+> 100B) from 11-20 until `12485852` resumed it today; it is at `step-169000`, with
+> one more leg queued. On multiple choice, consistency SFT got all four answer
+> orders right on 70/160 held-out CODAH questions (base: 0). On MMLU it raised
+> letter accuracy from 25.12% to 32.35% (section 7).
 
 This entry covers today. September through November are in the
 [production journals](../journal.md) and the umbrella pages linked below.

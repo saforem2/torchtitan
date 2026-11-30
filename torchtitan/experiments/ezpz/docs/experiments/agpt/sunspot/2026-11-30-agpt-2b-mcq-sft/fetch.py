@@ -1,7 +1,13 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Fetch immutable MCQ input files. Enforce the SHA-256 recorded in manifest.json."""
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -24,6 +30,7 @@ jobs.extend(
     for split, digest in manifest["mmlu_exclusion_sha256"].items()
 )
 
+
 def download(job):
     path, url, expected = job
     if path.exists():
@@ -33,16 +40,20 @@ def download(job):
             data = response.read()
     actual = hashlib.sha256(data).hexdigest()
     if actual != expected:
-        raise ValueError(f"{path.name} hash mismatch. Expected {expected}, got {actual}")
+        raise ValueError(
+            f"{path.name} hash mismatch. Expected {expected}, got {actual}"
+        )
     if not path.exists():
         staging = path.with_suffix(".tmp")
         staging.write_bytes(data)
         staging.replace(path)
 
+
 def main():
     with ThreadPoolExecutor(max_workers=4) as workers:
         list(workers.map(download, jobs))
-    (raw / "sources.json").write_text(json.dumps(sources,indent=2) + "\n")
+    (raw / "sources.json").write_text(json.dumps(sources, indent=2) + "\n")
+
 
 if __name__ == "__main__":
     main()
