@@ -648,6 +648,35 @@ TRAJECTORIES: list[dict] = [
         "cls": "live",
     },
     {
+        # 20B fork from the 256N chain's step-3000 at GBS 12288 (2x the parent's
+        # 6144), still 256N. Carried by umbrella seat 5 since 9107532; no chain
+        # page yet, described in the umbrella pages and 20b/README.md.
+        "key": "20b_v2_256_gbs12288_from3000",
+        "model": "20b",
+        "version": "v2",
+        "num_nodes": 256,
+        "ckpt_dir": str(
+            _MAIN_CKPTS / "agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos"
+        ),
+        "readme": f"{_DOCS}/20b/README.md",
+        "gbs": 12288,
+        "seq_len": SEQ_LEN,
+        "token_target": OLMO_MIX_1124_TOKENS,
+        # Step ranges from the trainer-5 console logs. Overlaps are re-trained
+        # by the next auto-retry attempt, so chronological order is correct.
+        "wandb_run_ids": [
+            "s6l23kl5",  # umbrella 9107532 seat 5 attempt 1: 3001-3268 (watchdog)
+            "tx6sg7ws",  # 9107532 seat 5 attempt 2: 3201-3379 (watchdog)
+            "y7fs9ihl",  # 9107532 seat 5 attempt 3: 3301-3447, step-3400
+            # umbrella 9143762 seat 5: attempt 1 (ste0gwfr) never finished
+            # loading step-3400 and logged no steps.
+            "3a5b7u0q",  # 9143762 seat 5 attempt 2 (Nov 30-): 3401-
+        ],
+        "olog_fallbacks": None,
+        "eval_subdir": None,
+        "cls": "live",
+    },
+    {
         "key": "2b_v2_512_lr3.22e-5",
         "model": "2b",
         "version": "v2",

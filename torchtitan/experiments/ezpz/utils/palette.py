@@ -76,6 +76,7 @@ CHAIN_COLORS: dict[str, str] = {
     "2b_v2_512_stage2_dolmino": COLOR_STAGE2,
     "20b_v2_256": COLOR_20B_256N,
     "20b_v2_512": COLOR_20B_512N,
+    "20b_v2_256_gbs12288_from3000": MODEL_COLORS["20b"],
     "80b_v2_256": COLOR_80B_256N,
     "80b_v2_512": COLOR_80B_512N,
     "2b_v1_256": COLOR_V1,

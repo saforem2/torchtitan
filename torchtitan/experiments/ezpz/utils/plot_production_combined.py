@@ -193,6 +193,16 @@ TRAJECTORIES: list[dict] = [
         "linestyle": "-",
         "marker": None,
     },
+    {
+        "model": "20b",
+        "label": "20B-TT v2 fork from step-3000 (n256, GBS 12288)",
+        "source": "wandb",
+        "key": "20b_v2_256_gbs12288_from3000",
+        "tokens_per_step": 12288 * 8192,
+        "color": _pal.MODEL_COLORS["20b"],
+        "linestyle": ":",
+        "marker": None,
+    },
     # agpt-v2 OLMo-3-tokenizer chains: raw olmo-mix-1124 through Grain, seq 4096,
     # GBS 6144 (trajectories.py). Same 4.67T budget as the chains above.
     {
