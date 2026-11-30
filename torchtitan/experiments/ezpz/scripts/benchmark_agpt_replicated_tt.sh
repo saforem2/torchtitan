@@ -77,6 +77,12 @@ case "${MICROBATCH}" in 1|2) ;; *) echo "BENCH_MICROBATCH must be 1 or 2" >&2; e
 GAS=$((SEQS_PER_RANK / MICROBATCH))
 GBS=$((NPROC * SEQS_PER_RANK))
 TOKENS=$((GBS * SEQ))
+# Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
+# are set in the Python recipe (config.profiler.trace / .memory_snapshot).
+if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
+    echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
+    exit 2
+fi
 JOB="${PBS_JOBID%%.*}"
 # BENCH_TAG separates ablation variants of one ARM in one PBS job. When the
 # compile mode overrides the ARM-derived default, include it in the run path.
@@ -278,12 +284,6 @@ else
             export EZPZ_AGPT_COMPILE_BLOCKS="${EZPZ_AGPT_COMPILE_BLOCKS:-default}"
             ;;
     esac
-    # Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
-    # are set in the Python recipe (config.profiler.trace / .memory_snapshot).
-    if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
-        echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
-        exit 2
-    fi
     AC="${BENCH_AC:-none}"
     case "${AC}" in none|full) ;; *) echo "Unknown BENCH_AC=${AC}" >&2; exit 2;; esac
     echo "activation_checkpoint=${AC} memory_snapshot=${BENCH_MEMORY_SNAPSHOT:-0}"

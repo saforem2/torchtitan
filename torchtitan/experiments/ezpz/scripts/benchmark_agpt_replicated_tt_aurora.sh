@@ -44,6 +44,12 @@ case "${ROOT}" in
     *) echo "unexpected worktree realpath: ${ROOT}" >&2; exit 93 ;;
 esac
 
+# Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
+# are set in the Python recipe (config.profiler.trace / .memory_snapshot).
+if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
+    echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
+    exit 2
+fi
 ARM="${ARM:-probe}"
 NODES="${NODES:-2}"
 STEPS="${STEPS:-32}"
@@ -248,12 +254,6 @@ else
 
     COMPILE=(--compile.no-enable)
     [[ "${ARM}" == *losscompile ]] && COMPILE=(--compile.enable --compile.components=loss)
-    # Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
-    # are set in the Python recipe (config.profiler.trace / .memory_snapshot).
-    if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
-        echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
-        exit 2
-    fi
     COMMAND=(ezpz launch --nproc "${NPROC}" --nproc_per_node "${PPN}" --
         "${VENV}/bin/python" "${OUT}/provenance/benchmark_agpt_entrypoint.py"
         --benchmark-output="${OUT}/rank-diagnostics"
