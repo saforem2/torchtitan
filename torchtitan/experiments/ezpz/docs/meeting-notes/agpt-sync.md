@@ -128,10 +128,32 @@ same-node arm died with rc=137 on the first launch and the resume.
 
 **Correction from earlier today:** I called `attn_gym` cleared after a 1N A/B
 (`9144396`) where every arm agreed. That harness ran `max-context-length=512`,
-not the production sequence length -- step 1 was `12.89272`, not `12.88247` --
-so it tested a different config. The control had also always run the visible
-arm first. `9144483` repeats it faithfully: original driver and config, 2N,
-hidden / visible / hidden / visible.
+not the production sequence length -- step 1 was `12.89272`, not `12.88247`.
+The repeat, `9144483`, used the original driver and config on 2N, ordered
+hidden / visible / hidden / visible:
+
+| row | `attn_gym` | step 1 | step 10 | result |
+|---|---|---:|---:|---|
+| `2bhid1` | hidden | 12.88247 | 12.45318 | ok, matches every earlier hidden run |
+| `2bvis1` | visible | 12.88217 | 12.47196 | ok, resume exact |
+| `2bhid2` | hidden | -- | -- | first launch `ur_die`, rc=137; its two resume launches gave 12.88247 -> 12.45318 |
+| `2bvis2` | visible | 12.88233 | 12.19935 | ok, resume exact |
+
+Two findings, not one:
+
+- **The crash is not `attn_gym`.** `2bhid2` died with
+  `ur_die: urEventWait must not be called for an internal event` with
+  `attn_gym` hidden. The control had always run the visible arm first, so the
+  crash looked like it belonged to the import.
+- **The numerics are.** Every hidden launch on record is bit-identical. Each
+  visible row reproduces itself across its own resume, but no two visible rows
+  agree: `12.46375`, `12.47196`, `12.19935` at step 10. Importing `attn_gym`
+  makes 2B vary from run to run. The new version pulls in `cutlass`,
+  `cuda.bindings` and the warpdrive libraries; how that reaches a model that
+  calls none of its kernels is not identified. `jit:gemm` dispatch (section 4)
+  is one candidate, untested.
+
+The production umbrella venvs do not have `attn_gym`.
 
 ### 6. Docs ([#124](https://github.com/saforem2/torchtitan/pull/124))
 
@@ -188,7 +210,8 @@ checked what checkpoint they score.
   delay the umbrella by up to 2h.
 - **Repin seats 0/1/2/5 onto code with the non-finite guard?** It needs a
   resume test first; changing pins under a live chain has broken resume before.
-- **`attn_gym` in the agpt venvs:** decided by `9144483`.
+- **Drop `attn_gym` from the Aurora/Sirius agpt venvs** (agpt does not use it), then merge #125?
+- **`ur_die` to ALCF/Intel** alongside Nathan's `jit:gemm` report?
 
 ---
 
