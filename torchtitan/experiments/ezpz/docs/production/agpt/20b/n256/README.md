@@ -8,7 +8,7 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-11-19
+> Last updated: 2026-11-30
 >
 > **Current status (2026-11-30): training in umbrella
 > [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 1 from `step-22700`;
