@@ -139,8 +139,44 @@ including the new 20B fork. Compute nodes can't reach W&B through any proxy
 setting, so the charts plot from a login-node snapshot (183 runs). The
 combined chart is still the old one; it needs the 2B-MDS `train_metrics.csv`.
 
+### 7. 2B post-training (Sunspot)
+
+Tracker: [production/POST-TRAINING-2B.md](../production/POST-TRAINING-2B.md),
+last updated 11-17. The state below is read from Sunspot today.
+
+**CPT-FineWeb-Edu 4N is idle at `step-166400` of 190,734 (87.2%).**
+(`agpt_2b_mds_mix_owm_edu_6040`, 60/40 FineWeb-Edu, PPN 8, GBS 64, seq 8192,
+base MDS `global_step138650`.) The last leg, `12484947`, ran 11-19 22:16 to
+11-20 10:17 and ended at its 12h walltime (`Exit_status=-29`); `step-166400`
+has `.metadata`. Nothing has resubmitted it in 10 days. About 24.3k steps are
+left, roughly two more 12h legs at the 11-15 rate.
+
+| Purpose | Checkpoint | Result |
+|---|---|---|
+| CoT / math | B2 = `checkpoint-93` | GSM8K-CoT 0.205, format 0.985; drift-proof under GRPO |
+| General instruct | `checkpoint-900-hf` | IFEval prompt-strict 0.253, base LM intact |
+| Arithmetic (RL) | `sft_arithmetic` 8N final | `accuracy_reward` ~0.4 -> ~0.9 over 1000 GRPO steps |
+
+`checkpoint-8672` (end of the full-mix SFT) forgot catastrophically --
+hellaswag 0.593 -> 0.273, arc_easy 0.694 -> 0.298 -- and is not a deliverable.
+
+Merged since the last tracker update: the eval matrix and aggregator fixes
+([#99](https://github.com/saforem2/torchtitan/pull/99)), the Grain-native CPT
+anneal curriculum (olmo / fineweb-edu / cosmopedia, 70/20/10 -> 20/50/30) and
+the CoT/SFT run ledger ([#104](https://github.com/saforem2/torchtitan/pull/104)),
+and SFT sources streamed from frozen manifests with row-group counts
+([#109](https://github.com/saforem2/torchtitan/pull/109)). Seven 2N SFT-MCQ
+probe and Grain-anneal smokes ran on 11-19/20 (`12484920`-`12484932`).
+
+**In flight today:** an MCQ campaign (`agpt-mcq-20261130`, seed 92859, ARC
+and MMLU data pinned by revision and SHA) with two 1N jobs running since
+~18:25 UTC -- `12485848` (`data.json`) and `12485849` (`mmlu.json`, against a
+SmolLM3 reference). No results yet. I did not start these and have not
+checked what checkpoint they score.
+
 **Open questions for the meeting:**
 
+- **Resubmit the CPT chain?** Two legs finish the 100B budget.
 - **One node kills six chains.** Split the umbrella into per-chain jobs, or
   keep the scheduling advantage of one big ask?
 - **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
