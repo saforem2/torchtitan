@@ -1,0 +1,273 @@
+{
+  "seed": 92859,
+  "sources": {
+    "arc_easy": {
+      "repo": "allenai/ai2_arc",
+      "main_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "data_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "license": [
+        "cc-by-sa-4.0"
+      ],
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/train-00000-of-00001.parquet",
+          "file": "arc_easy-train.parquet",
+          "sha256": "b315db8a4be597dc7daa50a4e70d48dd7c990c32085629e6ccd8c926beaa80b5",
+          "rows": 2251
+        },
+        "validation": {
+          "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/validation-00000-of-00001.parquet",
+          "file": "arc_easy-validation.parquet",
+          "sha256": "ed890ff1e4cef7a7140d3a30dcea3ed2c9d467c6458f447ad9ef0176d8dcbb74",
+          "rows": 570
+        }
+      }
+    },
+    "arc_challenge": {
+      "repo": "allenai/ai2_arc",
+      "main_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "data_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "license": [
+        "cc-by-sa-4.0"
+      ],
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Challenge/train-00000-of-00001.parquet",
+          "file": "arc_challenge-train.parquet",
+          "sha256": "e488c1587ffdcfc8443f916c53488a95cd471c5790e0746c6bfe4cecf20962cb",
+          "rows": 1119
+        },
+        "validation": {
+          "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Challenge/validation-00000-of-00001.parquet",
+          "file": "arc_challenge-validation.parquet",
+          "sha256": "395a5c88d1580d69855fbaee9450270578df1ad5af6259771cd0a42c20e99f05",
+          "rows": 299
+        }
+      }
+    },
+    "csqa": {
+      "repo": "tau/commonsense_qa",
+      "main_revision": "94630fe30dad47192a8546eb75f094926d47e155",
+      "data_revision": "94630fe30dad47192a8546eb75f094926d47e155",
+      "license": [
+        "mit"
+      ],
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/tau/commonsense_qa/resolve/94630fe30dad47192a8546eb75f094926d47e155/data/train-00000-of-00001.parquet",
+          "file": "csqa-train.parquet",
+          "sha256": "b0449767ed986bfc2ca52b1244a46ef12f732756727f3cb0a4ab69ac8b3d282b",
+          "rows": 9741
+        },
+        "validation": {
+          "url": "https://huggingface.co/datasets/tau/commonsense_qa/resolve/94630fe30dad47192a8546eb75f094926d47e155/data/validation-00000-of-00001.parquet",
+          "file": "csqa-validation.parquet",
+          "sha256": "bdbd9bf9cc4d2349b24901038b2ab2f58e10e4e507ad2fd425dca55cd3cb6660",
+          "rows": 1221
+        }
+      }
+    },
+    "cosmos": {
+      "repo": "allenai/cosmos_qa",
+      "main_revision": "28d9d5e2aae025e73e11177891a88dba51190013",
+      "data_revision": "ed50fe83db62b355759053b1cd5eef344ee371e0",
+      "license": [
+        "cc-by-4.0"
+      ],
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/allenai/cosmos_qa/resolve/ed50fe83db62b355759053b1cd5eef344ee371e0/default/train/0000.parquet",
+          "file": "cosmos-train.parquet",
+          "sha256": "1d71737bf8ce76575936dd3c6ef24ea5b4a4e081278018a337641c43c6cf563f",
+          "rows": 25262
+        },
+        "validation": {
+          "url": "https://huggingface.co/datasets/allenai/cosmos_qa/resolve/ed50fe83db62b355759053b1cd5eef344ee371e0/default/validation/0000.parquet",
+          "file": "cosmos-validation.parquet",
+          "sha256": "2ef3773febee94c9caa44e419ea3badb6abe311b2662fbf435a7f4e698d3c4a6",
+          "rows": 2985
+        }
+      }
+    },
+    "math": {
+      "repo": "allenai/math_qa",
+      "main_revision": "c4f1cc784c04c4957b50c97858f23893b633eea6",
+      "data_revision": "fafb9f7ee5b9ec4da9499f9c4177a4c91389f2d6",
+      "license": [
+        "apache-2.0"
+      ],
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/allenai/math_qa/resolve/fafb9f7ee5b9ec4da9499f9c4177a4c91389f2d6/default/train/0000.parquet",
+          "file": "math-train.parquet",
+          "sha256": "c16335ea4f7c9a8da44ccec52146d29e040582d2c11ca712fcfa2dd0ee964a99",
+          "rows": 29837
+        },
+        "validation": {
+          "url": "https://huggingface.co/datasets/allenai/math_qa/resolve/fafb9f7ee5b9ec4da9499f9c4177a4c91389f2d6/default/validation/0000.parquet",
+          "file": "math-validation.parquet",
+          "sha256": "488beaa0e6cafe4aefbdd07ac76542547a27681461e3da7641e0777e14756e20",
+          "rows": 4475
+        }
+      }
+    },
+    "codah": {
+      "repo": "jaredfern/codah",
+      "main_revision": "4b0e0e7f33b3ae8cd8e69bcdfa09af9611d8f3bd",
+      "data_revision": "4b0e0e7f33b3ae8cd8e69bcdfa09af9611d8f3bd",
+      "license": "odc-by",
+      "splits": {
+        "train": {
+          "url": "https://huggingface.co/datasets/jaredfern/codah/resolve/4b0e0e7f33b3ae8cd8e69bcdfa09af9611d8f3bd/codah/train-00000-of-00001.parquet",
+          "file": "codah-train.parquet",
+          "sha256": "8600f9d89cfbd531bcf83ccfe96266cf8d4cc51bde05527472bd4facaf99a2ad",
+          "rows": 2776
+        }
+      }
+    }
+  },
+  "mmlu_exclusion_rows": {
+    "dev": 285,
+    "test": 14042
+  },
+  "mmlu_exclusion_sha256": {
+    "dev": "2b19bde1ed8ca6b482fb283abc90e8e0d9d228947029c0b91795d64b28b3bc3f",
+    "test": "74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7"
+  },
+  "normalization": "NFKC + casefold + Unicode words. Exact and word-4-gram near duplicates removed. For >=7 words, require Jaccard >=0.65, or containment >=0.85 with >=8 matching unique 4-grams. This finds lexical overlap only.",
+  "choice_count": "Four options. If the original has five options, strip one deterministic distractor while preserving the correct answer. A single position-relative distractor is removed where possible. Reject position-dependent questions and choices, duplicates, excessive lengths, and invalid answer keys.",
+  "context": "Cosmos QA includes the source passage before the question.",
+  "validation_roles": "64 per official source split (320 total) plus 160 CODAH questions as source-held-out. CODAH is absent from SFT.",
+  "accepted": {
+    "arc_easy:validation": {
+      "selected": 64
+    },
+    "arc_challenge:validation": {
+      "selected": 64
+    },
+    "csqa:validation": {
+      "selected": 64
+    },
+    "cosmos:validation": {
+      "selected": 64
+    },
+    "math:validation": {
+      "selected": 64
+    },
+    "codah:validation": {
+      "selected": 160
+    },
+    "arc_easy:train": {
+      "selected": 1900
+    },
+    "arc_challenge:train": {
+      "selected": 900
+    },
+    "csqa:train": {
+      "selected": 2800
+    },
+    "cosmos:train": {
+      "selected": 2800
+    },
+    "math:train": {
+      "selected": 2800
+    }
+  },
+  "examined_and_rejected": {
+    "arc_easy:validation": {
+      "relative_option": 7,
+      "invalid_labels_or_count": 1,
+      "relative_stem": 4,
+      "mmlu_near": 1
+    },
+    "arc_challenge:validation": {
+      "invalid_labels_or_count": 3,
+      "relative_stem": 4,
+      "invalid_or_duplicate_options": 1
+    },
+    "csqa:validation": {
+      "invalid_or_duplicate_options": 24,
+      "internal_near": 1
+    },
+    "cosmos:validation": {
+      "relative_option": 2159,
+      "internal_exact": 74,
+      "relative_stem": 40,
+      "internal_near": 11
+    },
+    "math:validation": {
+      "relative_stem": 177,
+      "unparsed_math": 115,
+      "invalid_or_duplicate_options": 113,
+      "internal_exact": 11,
+      "internal_near": 589,
+      "relative_option": 5
+    },
+    "codah:validation": {
+      "internal_exact": 99,
+      "internal_near": 15,
+      "invalid_or_duplicate_options": 3,
+      "relative_stem": 2
+    },
+    "arc_easy:train": {
+      "relative_option": 20,
+      "mmlu_near": 1,
+      "relative_stem": 12,
+      "invalid_labels_or_count": 5,
+      "internal_exact": 5,
+      "validation_exact": 2,
+      "validation_near": 1,
+      "internal_near": 3
+    },
+    "arc_challenge:train": {
+      "relative_option": 7,
+      "invalid_or_duplicate_options": 3,
+      "relative_stem": 10,
+      "mmlu_exact": 1,
+      "invalid_labels_or_count": 1,
+      "internal_exact": 2,
+      "mmlu_near": 1,
+      "validation_exact": 1
+    },
+    "csqa:train": {
+      "invalid_or_duplicate_options": 37,
+      "internal_near": 2,
+      "relative_stem": 3,
+      "validation_near": 2
+    },
+    "cosmos:train": {
+      "relative_option": 10468,
+      "relative_stem": 178,
+      "internal_near": 162,
+      "internal_exact": 373,
+      "mmlu_near": 20,
+      "validation_near": 4,
+      "invalid_or_duplicate_options": 4
+    },
+    "math:train": {
+      "relative_stem": 193,
+      "validation_near": 1064,
+      "unparsed_math": 158,
+      "invalid_or_duplicate_options": 100,
+      "relative_option": 4,
+      "internal_near": 344,
+      "validation_exact": 18,
+      "mmlu_near": 1,
+      "internal_exact": 3
+    }
+  },
+  "train_by_domain": {
+    "quantitative": 2800,
+    "science": 2800,
+    "social_reasoning": 2800,
+    "commonsense": 2800
+  },
+  "validation_by_source": {
+    "math": 64,
+    "arc_easy": 64,
+    "codah": 160,
+    "arc_challenge": 64,
+    "cosmos": 64,
+    "csqa": 64
+  }
+}

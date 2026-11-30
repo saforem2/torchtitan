@@ -1,0 +1,90 @@
+# AuroraGPT-2B answer selection and MMLU on Sunspot
+
+Date `2026-11-30`. This experiment measures whether choice-order consistency improves answer selection, and whether an existing continued-pretraining checkpoint improves answer-text scoring. The SFT campaign uses `agpt-2b-v2-256n` step `92859`. The CPT comparison uses a separate MDS lineage with its own parent.
+
+## Baselines
+
+| Checkpoint | Original-order five-shot letters BF16 | FP32 output projection | BF16 top-score ties | Same letter on all four rotations | Full MMLU answer text, raw / per-token |
+|---|---:|---:|---:|---:|---:|
+| MDS stage 1 step `92850` | 24.65% | 26.01% | 56.64% | 98/127 | 33.48% / 36.20% |
+| TorchTitan 256N step `92859` | 24.55% | 25.10% | 55.75% | 100/127 | 33.12% / 35.29% |
+| TorchTitan 512N step `46429` | 25.21% | 25.86% | 41.33% | 87/127 | Pending |
+
+Full-split results use 14,042 `cais/mmlu` test items and five subject-specific dev examples. The rotation audit uses the first 16 test rows in each of eight subjects. It excludes astronomy item 4 from rotations because an option refers to its own answer letters. All three checkpoints followed the same answer through four permutations on `0/127` items. Roughly 97% of the squared, mean-centered A–D logit differences stayed fixed across rotations. All 1,986,054,144 MDS stage 1 weights were finite. MDS layer 0 attention output row `2027` had a 21× median row norm. Zeroing that channel just before the output projection changed its rotation score from `120/508` to `127/508`. The letter failure also appears in TorchTitan.
+
+Local evidence is in `~/Downloads/agpt-2b-mmlu-mds-vs-torchtitan/`. Files include `full-test.csv`, `paired-sample.csv`, `full-answer-text.csv`, `full-answer-text-results.json`, `weights-and-letter-activations.json`, and `outlier-weight-rows.json`. In the raw full-split answer-text comparison, MDS got 50 more questions right than TorchTitan 256N. The paired 95% interval for the MDS lead was −0.26 to +0.97 percentage points.
+
+## Sunspot pilots
+
+Base export SHA-256 `2600c2b71746f4cc06f35dc9395894f12cac9424eb7803ecfc5d97c00400c3d5`. Gemma SentencePiece SHA-256 `61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2`. The 768 unique ARC training questions yielded 3,072 supervised examples with 768 correct labels per letter. Each arm trained a rank-16 LoRA on 84 attention and MLP projections for 192 AdamW steps at `1e-4`, with a frozen base and FP32 vocabulary projection. Both used one Sunspot node and one XPU tile. MMLU dev examples were used only in evaluation prompts. Exact normalized question matches against the local MMLU test and dev splits were filtered before ARC sampling.
+
+| Job | Source | Supervision | ARC rotation correct | MMLU rotation correct | ARC text correct | MMLU text correct | Exit |
+|---|---|---|---:|---:|---:|---:|---:|
+| `12485815` | `73ff124b7f1f5f6ccf52a8ff2382a0bdcd8e572a` | Full-vocabulary next-letter CE | 125 → 180/512 | 122 → 146/508 | 60 → 53/128 | 57 → 52/128 | 0 |
+| `12485816` | `6f485f306ed61e7b514bb4a503e9b2cd998d866c` | Letter CE + 0.5 × answer-text CE | 126 → 134/512 | 122 → 127/508 | 60 → 69/128 | 57 → 54/128 | 0 |
+
+Each job uses its own base control. Letter-only SFT got all four permutations correct on 5/128 ARC items and 1/127 MMLU items. Mixed supervision got zero on both. Letter-only SFT improved ARC rotation accuracy by 10.7 points (question-paired bootstrap 95% interval +5.9 to +16.2 points). Its raw ARC answer-text accuracy fell by 5.5 points (−10.2 to −1.6 points). Selecting between these objectives on 128 MMLU items would overfit that sample.
+
+The Sunspot artifacts are under `/home/foremans/mcq-binding-92859-pilot/results/{12485815,12485816}/pilot/`. Each directory has `adapter.pt`, `train.jsonl`, `base-scores.json`, `sft-scores.json`, and `results.json`. The job directory also has `exit_status`, `job.log`, and the two-step smoke outputs. Local paired bootstrap results are in `~/Downloads/agpt-2b-sunspot-mcq-sft/effects.json`. ARC source and license are documented in its [dataset card](https://huggingface.co/datasets/allenai/ai2_arc).
+
+## Matched SFT campaign
+
+Use the same frozen step `92859` base, data, order, permutations, optimizer, steps, adapter targets, and seed for both training arms. Generate four orders per item with the correct answer in each slot exactly once. Randomize distractor order. The control uses full-vocabulary next-letter cross-entropy. The experimental arm adds generalized Jensen–Shannon divergence over the four restricted A–D distributions after mapping each permutation back to canonical answer identity. Cross-entropy supplies correctness even if an incorrect option has consistent scores.
+
+Select on held-out non-MMLU data. Report rotation accuracy, fully correct four-order groups, same-letter frequency, original-order accuracy, and raw and normalized answer-text scores. Use the question as the paired statistical unit. Run the full MMLU split with locked prompts, metrics, and adapters after selection. Preserve full per-item results and the FP32 vocabulary projection. Treat text accuracy as a guardrail. The eight-subject MMLU audit remains a diagnostic for continuity with the earlier run.
+
+## CPT and SmolLM3 reference
+
+The FineWeb-Edu CPT path starts from MDS `global_step138650` and reaches `step-136800` after 71,722,598,400 tokens at 524,288 per step. Its source curriculum is 60% FineWeb-Edu and 40% OpenWebMath. Evaluate it alongside its own parent with the same prompts and normalization. The [archived CPT run record](../../../run-ledger/12-cot-136800-eval.md) reported 30.2% to 31.7% under the historical scoring stack. The matched evaluation measures the delta under a fixed recipe.
+
+`SmolLM3-3B-Base` reports 44.13% cloze MMLU after 11.2T pretraining tokens. The LightEval task is pinned `cais/mmlu` with `CFFormulation` and token- and character-normalized likelihood. The published value and our five-shot score use different evaluation implementations. Run both with the same pinned task before treating their difference as the measured model gap. See the [model card](https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base), [training recipe](https://huggingface.co/blog/smollm3), and [evaluation code](https://raw.githubusercontent.com/huggingface/smollm/main/text/evaluation/smollm3/tasks.py).
+
+Use new CPT compute only after measuring the existing checkpoint and its parent. Use RL with a verifiable rationale-and-answer reward after SFT establishes parseable, permutation-stable held-out answers. The initial training comparison directly supervises every answer slot.
+
+## Evaluation artifacts
+
+The locked full-split JSON contains 57 subjects, 14,042 test rows, and 285 dev rows. SHA-256 `6d532059df3fa96a7bca0b0c0847146cd99b94843941b3aa6731c2faa0b195b9`. Source test Parquet SHA-256 `74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7`. Source dev Parquet SHA-256 `2b19bde1ed8ca6b482fb283abc90e8e0d9d228947029c0b91795d64b28b3bc3f`. Report the original-order score separately from rotation diagnostics. Use non-MMLU validation for recipe selection.
+
+## Execution record
+
+Campaign started on `2026-11-30`. Source data preparation, the SFT ablation, and CPT conversion/evaluation are in progress. Job IDs, exact commands, dataset pins, and terminal checks will be recorded here.
+
+### Broad SFT data and launch
+
+The pool has 11,200 training items, 2,800 per domain across ARC, MathQA, CommonsenseQA, and CosmosQA. Validation has 320 items from official source validation splits and 160 held-out CODAH items. The filter removed 24 normalized exact or lexical near matches against MMLU test and dev. It does not measure semantic overlap or original pretraining contamination. The 1,024-step rung samples 4,096 unique items under seed 491, four permutations per item. Training data SHA-256 `18c6101c2392ced3814f877556527013bf2e18ad4c22c536c68077596dffdf80`. The source manifests, all source licenses, and tokenizer checks are under `/lus/tegu/projects/datascience/foremans/outputs/evals/agpt-mcq-20261130/`.
+
+Initial SFT and SmolLM3 jobs `12485824` and `12485825` passed login-node preflight and exited 1 before creating application artifacts. PBS left both stdout files in the pinned source checkout. The retries use a fresh checkout, a separate PBS output directory, and job-local logging before source guards. The initial logs and checkout are retained.
+
+### Matched CPT result
+
+Sunspot job `12485823` ended with PBS exit 0 and application exit 0. The launcher ran from TorchTitan `af46f8a2bff02c4955e7a5e387a7af99ed7664cb` with `xpu-torch216-sync-5a7a622f16`. It re-exported the exact parent DCP and used the existing child HF export. Both scored identical MMLU test/dev Parquet hashes, five shots, BF16 backbone, FP32 output projection.
+
+| Checkpoint | Letters | Answer text raw | Answer text per token |
+|---|---:|---:|---:|
+| MDS global step 138650 parent | 3,635 / 14,042 | 4,939 / 14,042 | 5,308 / 14,042 |
+| FineWeb-Edu CPT step 136800 | 3,890 / 14,042 | 5,001 / 14,042 | 5,359 / 14,042 |
+| Child minus parent | +1.82 pp | +0.44 pp | +0.36 pp |
+
+The CPT result sets a measured baseline for a new curriculum. Artifacts, converted parent, logs, and per-item scores live under `/lus/tegu/projects/datascience/foremans/agpt-mcq-20261130-cpt/results/12485823/`. The existing child is at `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-136800/hf`.
+
+### Restarted jobs
+
+| Job | Purpose | Checkout |
+|---|---|---|
+| `12485848` | Matched ordinary and permutation-consistency SFT | `1df412d764a3f2d4e2df6d56ee55d48a7a056766` |
+| `12485849` | Matched SmolLM3 reference at model revision `d78a42f79198603e614095753484a04c10c2b940` | `1df412d764a3f2d4e2df6d56ee55d48a7a056766` |
+
+Both passed the repository submission wrapper. The source checkout is `/lus/tegu/projects/datascience/foremans/outputs/evals/agpt-mcq-20261130/source-retry/`. PBS output is in its sibling `pbs/` directory and application artifacts are in `results/<job-id>/`. The [data manifest](2026-11-30-agpt-2b-mcq-sft/manifest.json), [fetch script](2026-11-30-agpt-2b-mcq-sft/fetch.py), [preparation script](2026-11-30-agpt-2b-mcq-sft/prepare.py), and [tokenizer audit](2026-11-30-agpt-2b-mcq-sft/tokenizer-validation.json) pin the training inputs and transformations.
+
+### SFT holdout results
+
+Job `12485848` exited 0 after both two-step canaries and both 1,024-step arms. The paired audit matched dataset, training order and permutations, step count, seed, and validation IDs. The primary holdout contains 160 CODAH items. The four-order unit is one original question.
+
+| Arm | All four correct | Rotated letters correct | Same letter in all orders | Raw text correct | Per-token text correct |
+|---|---:|---:|---:|---:|---:|
+| Ordinary base | 0/160 | 166/640 | 79/160 | 65/160 | 55/160 |
+| Ordinary SFT | 61/160 | 336/640 | 2/160 | 68/160 | 54/160 |
+| Consistency base | 0/160 | 165/640 | 81/160 | 65/160 | 55/160 |
+| Consistency SFT | 70/160 | 344/640 | 0/160 | 68/160 | 56/160 |
+
+The held-out result selected the consistency adapter for full MMLU. Its SHA-256 is `9204ce61945323f2445cb2df31d378b836beb0f8f4a48862c103ed33a16aeea5`. Jobs `12485850` (base) and `12485851` (adapter) use the same pinned checkout and locked 14,042-item benchmark. The [paired holdout effects](2026-11-30-agpt-2b-mcq-sft/sft-effects.json) include intervals by validation split and base repeatability.

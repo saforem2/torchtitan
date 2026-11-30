@@ -103,7 +103,7 @@ Caveats that matter more than p-value (source: `thread-c-eval-harness.md:121-132
 2. **State format** (`MCF` vs `CF = mmlu_continuation`) for every number; when possible report **both** + `max(CF, MCF)` per OLMES.
 3. **State shot count** (`n-shot`) from `results.json` (persisted since `5ab9e50f6`; older artifacts like step-46429 omit it).
 4. **State constant-letter band** 0.2295–0.2689 (and which letter attains top) next to every MMLU number.
-5. **Do not compare to SmolLM3's 44.1** — that is MMLU-CF (contamination-free variant, arXiv:2412.15194), different task.
+5. **Match the recipe for SmolLM3's 44.13%.** Its evaluation uses the cloze formulation of `cais/mmlu` and token- and character-normalized likelihood. Pin the dataset revision, prompt, few-shot settings, and aggregation before comparing. [SmolLM3 evaluation task](https://raw.githubusercontent.com/huggingface/smollm/main/text/evaluation/smollm3/tasks.py)
 6. Score **every CPT checkpoint** on MMLU in **both** formats (eval-only on existing ckpts) — currently 0 done.
 7. When new base clears band, **re-fit letter prior** `acc(subject) ~ sum_L p_L * keyfreq_L(subject)` before declaring "knows more" — shift in `p(A,B,C,D)` can lift macro without question-conditional knowledge.
 
