@@ -381,6 +381,10 @@ TRAJECTORIES: list[dict] = [
             "g41htqbu",
             "k32a8o23",
             "mqz0au4c",  # umbrella 9094039 seat 0 (Nov 16): 10801-10900 x2, save segfault
+            # Per-chain 9093715 (Nov 18-19) only re-ran 10801-10810 five times
+            # (save segfault) and is not listed.
+            "sx8vvz6c",  # umbrella 9107532 seat 0 (Nov 22-23), 256N: 10801-11470, step-11400
+            "578tce9x",  # umbrella 9143762 seat 0 (Nov 30-), 256N: 11401-
         ],
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
@@ -566,6 +570,11 @@ TRAJECTORIES: list[dict] = [
             "gg6841jm",  # Nov 11 umbrella 9053470, fixedpos: 20901-21143, step-21100
             "32hmonmk",  # 9076346 (Nov 14-15): 21101-21750, step-21700
             "l8rbmuhl",  # umbrella 9094039 seat 1 (Nov 16-): 21701-, step-22000+
+            # Not listed, NaN branches: per-chain 9092662 (Nov 18-19) went NaN at
+            # 22740/22741 and saved NaN step-22800; umbrella 9107532 seat 1
+            # (6khszbiu) loaded it and was NaN from 22801. See
+            # docs/guides/known-bugs/nan-not-reproduced-on-resume.md.
+            "eusezsxm",  # umbrella 9143762 seat 1 (Nov 30-): 22701- from step-22700
         ],
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
@@ -846,6 +855,12 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "vl3xaxrn",  # umbrella 9094039 seat 2 (Nov 16-): 39901-
+            "3ivtg92z",  # per-chain 9101108 (Nov 19-): 42201-42834, step-42800
+            # 9107532 went NaN from 43071 (and logged garbage losses at 43040,
+            # 43045, 43066); the next run resumes step-43000 and, listed last,
+            # replaces every step from 43001.
+            "ta9k0yh6",  # umbrella 9107532 seat 2 (Nov 22-23): 42801-43096
+            "p2zdyxu1",  # umbrella 9143762 seat 2 (Nov 30-): 43001- from step-43000
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
@@ -937,6 +952,8 @@ TRAJECTORIES: list[dict] = [
             # finished loading step-8900; attempt 2 trained 8901-.
             "hj0uuv74",
             "d2et3x1m",
+            "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
+            "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
@@ -959,6 +976,8 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "21detr4f",  # 9076371 (Nov 14-15): fresh 1-5000, step-4900
+            "r3a1xjec",  # umbrella 9107532 seat 4 (Nov 22-23): 4901-14200, step-14100
+            "eg9rrerl",  # umbrella 9143762 seat 4 (Nov 30-): 14101-
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
