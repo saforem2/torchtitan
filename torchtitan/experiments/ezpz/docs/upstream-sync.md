@@ -1,6 +1,145 @@
 # Upstream Sync Log
 
-## 2026-11-20: upstream `078bdc6a`, 10 commits
+## 2026-11-30: upstream `076f2e88`, 77 commits
+
+Merge of `pytorch/torchtitan` `main` at `076f2e88b2` into `ezpz` `af46f8a2` (#123), on
+branch `sync/upstream-076f2e88b` (merge commit `a6e063d6`). Merge base `078bdc6a`: the
+head of the last sync. Upstream is linear over the range, 373 files, +23,235/-5,212.
+Most of it is RL, CI, and new models ezpz does not use (`qwen3_8_flash_next`,
+`kimi_k3_1`, DeepSeek-V4 indexer work).
+
+Three conflicts, all fork patches outside `experiments/ezpz/` meeting new upstream code.
+Each resolution keeps both sides:
+
+| File | Fork side | Upstream side |
+|---|---|---|
+| `models/common/attention/cp_linear_attention.py` | EOF alias `prepare_linear_attention_cp_metadata` for `cp_gdn`/`cp_kda` | head-chunk helpers `check_num_head_chunks`, `chunk_heads` (#6340); alias moved after them |
+| `rl/actors/monarch/system.py` | `torchstore_compat` import for `_torchstore_strategy_from_env` | `ModelStateDictTransport`, `shared_rank_layouts` import (#5413) |
+| `rl/generator/vllm/worker.py` | `current_platform` import for the XPU worker selection | `VllmConfig`, `set_forward_context` imports |
+
+Three upstream changes break ezpz code and are replayed below: #6164 at import time,
+#6325 at step 1 of every BlendCorpus run, and #5881 at every checkpoint resume on our
+torch builds. A fourth, #6172, needs a newer `attn_gym` in the Aurora and Sirius venvs.
+
+### What the 77 commits change for us
+
+| Upstream (PR) | Effect on ezpz |
+|---|---|
+| `ModelConfigConverter`, `validate_converter_compatibility` and the `converters` argument of every `build_model_config` deleted; converters become `ModelConfigTransform`s applied with `apply_transforms` (#6164, #6314, #6316) | **Breaks import of `agpt` and `moe`.** Replay below |
+| Attention FLOPs counted per query position: `Attention.Config.flops(positions)` replaces `flops_per_token(seq_len)`; the `Decoder` estimator reads `input_dict["positions"]` and `input_dict["padding_mask"]` (#6325, #6363, #6372) | **`KeyError` at step 1 for BlendCorpus**, which never yields `padding_mask`. Replay below. Reported MFU drops: a causal query at position `p` now counts `p+1` keys instead of `seq_len`, so the attention term is about half what it was |
+| MTP: shared `MTPDecoder` for DeepSeek-V3/V4 (#6289), remat policy on MTP layers (#6246), V3 double RMSNorm with MTP>1 (#6408) | None: the ezpz MoE is DeepSeek-V3 without MTP |
+| `ActivationRematConfig.apply(model_part, *, block_container_fqns=("layers",))` replaces `apply(module, *, module_fqn)`; activation offload (#6246) | `agpt/parallelize.py` calls `apply(model)`; agpt blocks live in `layers`, so the default covers it |
+| `Profiler.Config` split into per-tool configs `trace`, `memory_snapshot`, `kernel_spans` (#5871, #5792, #6390, #6395) | `trainer.py` builds the profiler with the same keyword arguments and uses `engine.step_profiler`/`close_profiler`: no change. `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` still pass `--profiler.enable-profiling`/`--profiler.profile-freq`/`--profiler.enable-memory-snapshot`, which no longer exist; those two scripts fail at config parse until updated |
+| Checkpointer: fsspec storage (#6169), `model_key_location` keeps frozen base weights out of step checkpoints (#6058), purge skips directories at or past the saving step (#6373) | `GrainStreamingCheckpointManager._load_checkpoint` keeps its signature and its base hooks (`_flattened_model_states_sd`, `_parse_step`, `_ft_load`). #6058 is opt-in. #6373 changes resume-from-an-earlier-step: later `step-N` directories are no longer queued for deletion or counted toward `keep_latest_k` |
+| `Trainer.Config.to_dict` moves to `Configurable.Config`; startup prints `format_config` (#6290, #6315) | `train.py` and `trainer.py` call `config.to_dict()`, now inherited: no change. Startup config log is compact |
+| Data: per-window microbatch balancing, `GlobalBalancer` over gloo (#5992, #6337); `dataloader.build(..., dp_ranks=)`; multimodal document cap (#6426) | `dp_ranks` defaults to `None`; balancing is opt-in. BlendCorpus unaffected |
+| Optim: Adam moments in pinned host memory (#5881); FSDP CPU-offload init without the DTensor RNG tracker (#6161) | Offload is opt-in and ezpz does not use it. But #5881 also wraps every optimizer load in `torch.optim.preserve_state_dtype_on_load()`, which our torch builds lack: **every resume fails**. Replay below |
+| `attn_gym` loader imports the `warpdrive` GDN/KDA kernels (#6172) | A missing `attn_gym` is deferred, but an installed `0.0.17` raises `ModuleNotFoundError` at config parse. Venv fix below |
+| Ulysses CP with CP larger than the KV head count (#6285); parallel-axes validation skipped for configs without layouts (#6359) | agpt CP=2 smoke below |
+| RL: PBS launcher (#5403), stock-path GRPO on XPU (#5402), Monarch RDMA microbatches by default (#5413), failed-rollout accounting (#6116, #6182, #6183, #6204), fp32 master weights in RL recipes (#6344), state-dict pull deadlines (#6124, #6189), SGLang/vLLM/Mooncake KV offload (#5727, #5847, #6172, #6261, #6375, #6389 and its revert #6428), worker metrics (#6174), provisioning (#6112, #6333, #6399), temperature check (#6356) | `build_rl_model_configs` now applies `LMHeadFP32OutputTransform` itself, which is why the agpt `converters` argument can go. RL not exercised; torchmonarch `>=0.8.0` still applies from the last sync |
+| New models and recipes: `qwen3_8_flash_next` (#6046-#6054), Kimi K3.1 (#6007), Kimi K3 Dist-MoE/PP/MXFP8 (#5684, #6049, #5793), DeepSeek-V4 `InnerIndexer` (#6216), qwen3_5 fused gating (#6321), gpt_oss varlen sinks (#6400), fused SwiGLU (#6348), quantized FSDP order (#6259) | Not used by ezpz |
+| CI, review skills, `py.typed`, transformers backend `trust_remote_code` (#6292, #6092, #6330, #6354, #6345, #6358, #6383, #6398, #6405, #6407, #6422, #6431, #6306), torchelastic error file (#6336) | Not used by ezpz |
+
+### Required replays
+
+`5baef8d1` (#6164): drop the `converters` argument from `agpt.model_registry` and
+`agpt.build_model_config`, and the `quantization` argument from `moe.model_registry`,
+as upstream did in `llama3` and `deepseek_v3`. No ezpz caller passed either. The RL path
+that used to pass `converters=[LMHeadFP32OutputConverter]` into `build_model_config`
+(upstream `build_rl_model_configs`) now applies `LMHeadFP32OutputTransform` afterwards.
+
+`53e8e2e3` (#6325): `EzpzTrainingEngine` wraps the FLOPs estimator. When a dict
+microbatch lacks `positions` or `padding_mask`, counting sees no padding and, without
+`positions`, one causal document per `max_context_length` row; that is how the model
+attends when BlendCorpus yields no positions. Model inputs are unchanged. Checked on
+CPU against a stub with the upstream indexing: rows without positions count
+`[0..L-1]` per row, given document positions are kept, and a full core dict passes
+through with padding excluded.
+
+`15efc8b7` (#5881): `load_flat_optim_state_dict` now calls
+`torch.optim.preserve_state_dtype_on_load()`, which `2.16.0.dev20261015+xpu` (Sunspot,
+Aurora) and `2.15.0+cu132` (Sirius) do not have. Every resume failed with
+`AttributeError: module 'torch.optim' has no attribute 'preserve_state_dtype_on_load'`.
+`optim_load_dtype_workaround.py` installs `contextlib.nullcontext` under that name
+when torch lacks it, from `_initialize_distributed_runtime`. Without the context
+manager, `load_state_dict` casts state to the parameter dtype, which is what every
+load did before #5881. The two differ only for optimizer state kept in a dtype other
+than its parameter's, and ezpz enables none. Drop it once our torch has the API.
+
+### Venv fix: `attn_gym` (#6172)
+
+The Aurora venv `xpu-torch216-sync-5a7a622f16` and the Sirius venv had `attn_gym
+0.0.17`, which has no `attn_gym.linear.gdn.impl.warpdrive`. Both now have the repo pin
+`755691f3` (`0.0.21.dev83+g755691f3f`), installed with `--no-deps`; torch is
+unchanged. The old packages are backed up as `attn_gym-0.0.17-backup-20261130` next to
+each venv. A compute-node check on each (Aurora `9143835`, Sirius `34047`) imported both
+`warpdrive` modules and the torchtitan loader, and built `agpt_debugmodel`. The Sunspot
+venv has no `attn_gym`, which the loader defers, so it needed nothing.
+
+### Static checks
+
+An AST check of every `from torchtitan.X import name` under `experiments/ezpz/` against
+the merged tree finds 10 unresolved names after the merge and 8 after the replay. The 8
+are the same set as on `af46f8a2` (pre-existing, e.g. `RouterGateLinear` in
+`tests/moe`). A second AST pass diffs method signatures between `078bdc6a` and
+`076f2e88` and matches them against ezpz call sites; that pass found the FLOPs and
+profiler-script issues above. Neither replaces a run, and the laptop venv is too old
+(torch `2.14.1`) for meta builds.
+
+### Smoke results
+
+Tree `15efc8b7`, pinned clean clones, same harness and settings as the 078bdc6a section
+(10 seeded steps, resume from step 3, steps 4-10 compared; Sunspot 2B with
+`SYCL_UR_USE_LEVEL_ZERO_V2=1`; Sirius 20B with both comm timeouts at 1800 s). Polaris
+was not run.
+
+| Config | Sunspot | Aurora | Sirius (H100) |
+|---|---|---|---|
+| `agpt_2b_real` | ok `12485812` | ok `9143868` | ok `34048` |
+| `agpt_v2_4b_4k_olmo_mix` | ok `12485812` | ok `9143904` | ok `34049` (4N) |
+| `agpt_v2_10b_4k_olmo_mix` | ok `12485812` | ok `9143904` | ok `34049` (4N) |
+| `agpt_20b_real` (8N) | ok `12485813` | ok `9143869` | ok `34050` |
+| `agpt_debugmodel` TP=2 | ok `12485812` | ok `9143868` | ok `34048` |
+| `agpt_debugmodel` CP=2 | ok `12485812` | ok `9143904` | ok `34048` |
+| `moe_debugmodel_ep` EP=2 | ok `12485812` | ok `9143868` | ok `34048` |
+
+All 21 arms pass, and on every one the resumed run matched the uninterrupted run
+exactly (max abs diff `0`, 7/7 steps). Step 1 and step 10 losses of the first run match
+the cc020983 table on every machine and config except:
+
+- 10B on XPU, which is not run-to-run deterministic there: Sunspot `11.99994 -> 10.49171`
+  (was `11.99995 -> 10.48947`), Aurora `12.00499 -> 10.36692` (was `12.00496 -> 11.15326`).
+  Sirius 10B matches exactly (`12.02447 -> 11.21457`).
+- Aurora 2B: `12.88253 -> 12.46375`, where cc020983 and 078bdc6a both printed
+  `12.88247 -> 12.45318`. Same venv path, utils pin and row settings as `9109576`.
+  Sunspot 2B on the same tree is bit-identical to before, and the Sunspot venv has no
+  `attn_gym`. The cause is the `attn_gym` upgrade, not the sync. In `9144065`, the same
+  tree, venv and nodes with `attn_gym` hidden behind a stub that raises
+  `ModuleNotFoundError` printed `12.88247 -> 12.45318` at every step and resumed exactly.
+  The arm with `attn_gym` visible crashed at step 1 in both launches with the Level Zero
+  `ur_die: urEventWait must not be called for an internal event`, which no earlier
+  Aurora 2B run hit. The pre-sync tree cannot be used as a control on this venv: its
+  loader imports `attn_gym.linear.gdn.impl.cudnn`, which the new `attn_gym` dropped
+  (`9144037`). The stub's marker shows the 2B run imports `attn_gym` even though 2B
+  calls none of its kernels, so the import changes something globally; the mechanism is
+  not identified. Open: agpt does not need `attn_gym`, and with it absent (Sunspot, the
+  stub) 2B matches the pre-sync numerics, so the Aurora and Sirius agpt venvs may be
+  better off without it.
+
+MFU from this tree is not comparable with earlier syncs: #6325 counts about half the
+attention FLOPs. Compare tokens/s instead. Neither was measured here.
+
+The first round, on `53e8e2e3`, failed everywhere and found the last two fixes above:
+every Sunspot resume hit the `preserve_state_dtype_on_load` `AttributeError`
+(`12485808`, `12485809`), and every Aurora and Sirius run stopped at config parse on the
+`attn_gym` import (Aurora `9143768`, `9143770`, `9143777`; Sirius `34044`, `34045`,
+`34046`).
+
+Not run: RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`), and
+`scripts/benchmark_agpt_replicated_tt{,_aurora}.sh`, which still pass the removed
+`--profiler.*` flags.
+
+## 2026-11-20: upstream `078bdc6a`, 10 commits (merged as #123, `af46f8a2`)
 
 Merge of `pytorch/torchtitan` `main` at `078bdc6acb` into `ezpz` `6e786a7a` (#120), on
 branch `sync/upstream-078bdc6ac` (merge commit `7f90823f`). Merge base `cc020983`: the
