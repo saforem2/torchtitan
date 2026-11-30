@@ -79,12 +79,24 @@ class ReplicaAwareLoadPlanner(DefaultLoadPlanner):
             for fqn, value in self.state_dict.items()
             if _replicated_over_axis(value, _REPLICATE_AXIS)
         )
-        if not self._replicated_fqns:
+        if not dist.is_initialized() or dist.get_rank() == 0:
+            # Logged even when zero match: a mesh without an axis named
+            # dp_replicate (e.g. a folded dp axis) disables this path, and every
+            # replica then reads its own copy again.
+            logger.info(
+                "replica-aware load: %d tensors replicated over %s",
+                len(self._replicated_fqns),
+                _REPLICATE_AXIS,
+            )
+        # Decide per tensor: each rank keeps the read only where it is rank 0 of
+        # that tensor's own replicate group, which is the broadcast source below.
+        skip = {
+            fqn
+            for fqn in self._replicated_fqns
+            if self.state_dict[fqn].device_mesh.get_local_rank(_REPLICATE_AXIS) != 0
+        }
+        if not skip:
             return plan
-        sample = self.state_dict[self._replicated_fqns[0]]
-        if sample.device_mesh.get_local_rank(_REPLICATE_AXIS) == 0:
-            return plan
-        skip = set(self._replicated_fqns)
         return dataclasses.replace(
             plan, items=[item for item in plan.items if item.dest_index.fqn not in skip]
         )
@@ -111,7 +123,8 @@ class ReplicaAwareLoadPlanner(DefaultLoadPlanner):
                 _REPLICATE_AXIS,
                 num_bytes / 1e9,
             )
-        torch.accelerator.synchronize()
+        if torch.accelerator.is_available():
+            torch.accelerator.synchronize()
 
 
 def replica_aware_dcp_load(
@@ -138,7 +151,8 @@ def replica_aware_dcp_load(
 
 
 def _storage_reader(checkpoint_id: str) -> StorageReader:
-    # Same choice as core's (private) _native_storage_reader.
+    # TODO: duplicates core's private _native_storage_reader; keep in sync on
+    # upstream syncs (see ReplicaAwareCheckpointManager).
     if filesystem.is_remote(checkpoint_id):
         from torch.distributed.checkpoint._fsspec_filesystem import FsspecReader
 
@@ -152,6 +166,13 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
     Only the non-HF branch of ``_load_checkpoint`` differs from core: it calls
     ``replica_aware_dcp_load`` where core calls ``dcp.load``. HF loads go to
     core unchanged.
+
+    TODO: the non-HF branch below is a copy of core
+    ``CheckpointManager._load_checkpoint``
+    (``torchtitan/components/checkpointer/dcp.py``). Upstream changes to that
+    branch do not reach this copy; re-diff it on every upstream sync. The real
+    fix is a DCP load option that reads replicated shards once and broadcasts
+    them (no upstream issue filed yet).
     """
 
     @dataclass(kw_only=True, slots=True)
