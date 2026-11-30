@@ -32,6 +32,15 @@ reloaded in 835 s.
 
 Saves on the 20B seats took 907-941 s each; 4B/10B v2 saves 250-347 s.
 
+### Umbrella `9143762` queued
+
+`umbrella-20261130.pbs` (PR #119), 2346N on `large`, 24h; same seat logic as
+`9107532`. Moved to `outputs/checkpoints-quarantine-20261130/` first, so no seat
+resumes from them: 20B-256 `step-22800` (NaN), 4B `step-34558` and 10B
+`step-14200` (empty, cut off at walltime). Resume points: 20B-512 `step-11400`,
+20B-256 `step-22700`, 2B `step-43000`, 4B `step-34500`, 10B `step-14100`, 20B
+fork `step-3400`. `DRY_RUN=1` passed on the login node before `qsub`.
+
 ### #114: 512N load (`9107456`)
 
 4B `step-20700` at 512N loaded in **614 s** and trained 20701/20702 (loss
@@ -57,8 +66,7 @@ and mbpr. Not moved: mbph's main checkout and Sirius `~/torchtitan`
 
 ### Open
 
-- Seat 1 resume point (`step-22700`) and whether it NaNs again at 22740.
-- Seat 2 NaN at 43071.
+- Whether seat 1 NaNs again at 22740 and seat 2 at 43071 in `9143762`.
 - Seat 5 loss `6.03` at the fork.
 - 20B-512 save segfault (#115) not fixed.
 - `ezpz-cpt111k-eval-sft` commits need a PR.
