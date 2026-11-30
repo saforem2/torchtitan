@@ -1,0 +1,21 @@
+{
+  "train": {
+    "n": 11200,
+    "max_prompt_tokens_with_bos": 258,
+    "prompts_over_x_tokens": {
+      "128": 1589,
+      "256": 1
+    },
+    "invalid_letter_boundaries": 0,
+    "invalid_text_boundaries": 0
+  },
+  "validation": {
+    "n": 480,
+    "max_prompt_tokens_with_bos": 227,
+    "prompts_over_x_tokens": {
+      "128": 51
+    },
+    "invalid_letter_boundaries": 0,
+    "invalid_text_boundaries": 0
+  }
+}
