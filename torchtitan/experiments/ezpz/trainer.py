@@ -203,6 +203,31 @@ class _DictTrainingMicrobatch(TrainingMicrobatch):
         return {k: v for k, v in self._batch.items() if k != "num_valid_tokens"}
 
 
+def _with_dict_microbatch_defaults(estimator, *, row_len: int):
+    """Give the FLOPs estimator the keys ezpz dict microbatches may lack.
+
+    Upstream #6325 counts attention FLOPs per query position and reads
+    ``input_dict["positions"]`` and ``input_dict["padding_mask"]``. Core's
+    collator always emits both; BlendCorpus emits ``positions`` only when it can
+    derive document boundaries and never emits ``padding_mask``. Fill them for
+    counting only, so the model inputs (and numerics) are unchanged: no padding,
+    and each ``row_len``-token row as one causal document, which is how the
+    model attends when ``positions`` is absent.
+    """
+
+    def estimate(input_dict):
+        if "positions" in input_dict and "padding_mask" in input_dict:
+            return estimator(input_dict)
+        tokens = input_dict["input"]
+        filled = dict(input_dict)
+        if "positions" not in filled:
+            filled["positions"] = torch.arange(tokens.numel()) % row_len
+        filled["padding_mask"] = torch.zeros(tokens.numel(), dtype=torch.bool)
+        return estimator(filled)
+
+    return estimate
+
+
 class EzpzTrainingEngine(TorchFTTrainingEngine):
     """TorchFT engine with ezpz runtime hooks and execution state."""
 
@@ -245,6 +270,9 @@ class EzpzTrainingEngine(TorchFTTrainingEngine):
         super()._initialize_model(
             hf_assets_path=hf_assets_path,
             create_seed_checkpoint=create_seed_checkpoint,
+        )
+        self.flops_estimator = _with_dict_microbatch_defaults(
+            self.flops_estimator, row_len=self.model_config.max_context_length
         )
         config = self.config
         if getattr(config.parallelism, "native_ddp_zero1", False) and not getattr(
