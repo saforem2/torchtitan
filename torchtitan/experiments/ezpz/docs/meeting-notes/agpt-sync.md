@@ -4,6 +4,155 @@
 
 ---
 
+## 2026-11-30
+
+> [!IMPORTANT]
+> **Headline:** umbrella `9143762` (2346N, 24h, six chains) died after 2h42m
+> when one node, `x4405c7s1b0n0`, went down. PBS ended the whole job
+> (`Exit_status=-14`, not rerunnable). Every seat's newest checkpoint has
+> `.metadata` and a full shard count. The resubmit, `9144388`, is queued with
+> an estimated start of 23:18 UTC.
+>
+> Both NaNs from the last two umbrellas did **not** come back on resume, on the
+> same checkpoint and data. Neither is the data. Both point at hardware, and
+> that is not confirmed.
+>
+> **Every production 2B matmul goes through oneDNN `jit:gemm:any`** -- 765 of
+> 765 on rank 0 over 3 steps. Nathan found non-determinism on that path for
+> some shapes, so we are likely affected. His workaround is the next test.
+
+This entry covers today. September through November are in the
+[production journals](../journal.md) and the umbrella pages linked below.
+
+### 1. Production: chain heads after `9143762`
+
+| Seat | Chain | Nodes | Resume from | Last logged | Tokens |
+|---|---|---:|---|---|---:|
+| 0 | 20B-512 (`-fixedpos`, on 256N) | 256 | `step-11400` | 11465, 2.43534 | 1,147.6B (24.6%) |
+| 1 | 20B-256 | 256 | `step-22800` | 22807, 2.40598 | 1,147.6B (24.6%) |
+| 2 | 2B const-LR fork | 512 | `step-43300` | 43353, 2.69010 | -- |
+| 3 | 4B v2 (OLMo-3 tok, 4K) | 512 | `step-35600` | 35631, 2.50647 | 895.9B (19.2%) |
+| 4 | 10B v2 (OLMo-3 tok, 4K) | 512 | `step-14800` | 14815, 2.55061 | 372.5B (8.0%) |
+| 5 | 20B fork from `step-3000` | 256 | `step-3400` | 3451, 2.64563 | -- |
+
+v2 tokens are `steps x 6144 x 4096`, against the same 4.67T target as the
+20B chains (the umbrella script marks that budget unverified). Pages: [`9107532`](../production/2026-11-22-umbrella-9107532.md)
+(11-22/23), [`9143762`](../production/2026-11-30-umbrella-9143762.md) (today).
+
+**What killed it.** Seat 2 hung at step 43353 (16:11 UTC). The ezpz watchdog
+killed it after 1800 s with no output and restarted it on the same nodes. The
+restarts died in startup: 575 `MemoryError: std::bad_alloc`, raised inside
+the first `torch.distributed.barrier()`, then a oneCCL KVS
+`Connection reset by peer`. The umbrella relaunched the seat at 16:50. At
+16:58:33 one of its nodes went `down` with no admin comment, and PBS ended all
+2346 nodes in the same second. Whether the restarts took the node down or it
+died on its own, I can't tell. The other five seats were training normally.
+
+### 2. The NaNs are not the data
+
+Write-up: [known-bugs/nan-not-reproduced-on-resume.md](../guides/known-bugs/nan-not-reproduced-on-resume.md).
+
+- **20B-256 at 22740 (`9092662`, 11-19):** loss finite (`2.41462`), grad norm
+  NaN. Clipping scaled every gradient by NaN, the optimizer made every weight
+  NaN, and the job saved `step-22800` from them; `9107532` seat 1 then loaded
+  it. Today's seat 1 resumed from `step-22700` and logged `2.41444` / grad norm
+  `0.1919` at 22740. Every resume logs exactly `2.40919` / `0.1824` at 22701
+  and diverges from 22702 -- `deterministic=false`, oneCCL reduction order.
+- **2B fork at 43071 (`9107532`, 11-23):** impossible values on otherwise
+  normal steps -- loss `1.66e25` at 43040, `7.48e15`, `1.24e16`; grad norm
+  `10580` and `5774` -- then NaN. Today's seat 2 resumed from the `step-43000`
+  that run saved: 43001 matches exactly, and it ran clean through 43353.
+
+| | NaN run's hosts vs today's | Hosts offline now (from the NaN run) |
+|---|---|---|
+| 20B-256 | 0 shared of 256 | 5: HBM errors, PVC page fault, GuC comms (x2), zepeak |
+| 2B fork | 0 shared of 512 | 9, incl. `CPU_IERR` and a DIMM CE threshold |
+
+All of those nodes were marked bad 5-10 days **after** the NaNs, so they are
+a lead, not proof. A replay can't settle it while they are offline, and a
+flaky fault may not recur anyway. What would stop a repeat: seats 0, 1, 2
+and 5 still run October/mid-November pins without the skip-on-non-finite
+guard (`trainer.py:458-536`). `NAN_STOP_STEPS=20` stops a NaN seat, but at
+`CKPT_INTERVAL=100` a NaN checkpoint can still be written.
+
+### 3. oneCCL KVS bootstrap fails often at 6144 ranks
+
+Counted over every umbrella console log on disk:
+
+| Launch | Launches | KVS bootstrap failure |
+|---|---:|---:|
+| fresh | 215 | 25 (12%) |
+| relaunch after watchdog kill (rc 124) | 47 | 13 (28%) |
+| relaunch after SIGTERM teardown (rc 143) | 31 | 6 (19%) |
+| relaunch after launch failure (rc 127) | 21 | 2 (10%) |
+
+Every seat runs with `CCL_KVS_MODE` unset, so oneCCL uses its internal KVS
+server. ALCF support (09-16) recommended `CCL_KVS_MODE=pmi` and no other
+`CCL_*`. `9144468` tests exactly that one change at 512N / 6144 ranks in seat
+2's runtime: 8 cycles per arm, each a launch killed the way the watchdog does
+plus an immediate relaunch. The 2N smoke of the harness (`9144447`) passed.
+
+I first suspected leftover processes from killed attempts. The logs don't
+support it: `bad_alloc` is in 8% of fresh launches (17/215) and 9% of
+relaunches (7/78).
+
+### 4. oneDNN `jit:gemm` (for Nathan)
+
+`9144466`: production runtime (frameworks/2026.1.0, 20B venv, oneDNN `v3.12.0`
+`80afa710`), pinned 2B checkout `151f305`, LBS 2, seq 8192, 2N, 3 steps,
+`ONEDNN_VERBOSE=1` on rank 0. **765/765 matmul execs are `jit:gemm:any`**,
+all bf16, 12 shapes:
+
+| shape | count |
+|---|---:|
+| `16384x2048:2048x2048` | 144 |
+| `16384x2048:2048x11008`, `16384x11008:11008x2048` | 108 each |
+| `16384x2048:2048x512`, `16384x512:512x2048`, `512x16384:16384x2048` | 72 each |
+| `2048x16384:16384x2048`, `11008x16384:16384x2048` | 72 each |
+| `2048x16384:16384x11008` | 36 |
+| vocab (`256128`), three orientations | 3 each |
+
+Sunspot on the torch 2.16 sync stack (`12485845`) also takes `jit:gemm:any`.
+The 10B run-to-run drift on XPU and the 22702 divergence above are both
+candidates for his workaround. Not tested yet.
+
+### 5. Upstream sync `076f2e88` ([#125](https://github.com/saforem2/torchtitan/pull/125))
+
+Smokes pass on Sunspot, Aurora and Sirius except Aurora 2B, whose losses moved
+(`12.88247 -> 12.45318` became `12.88253 -> 12.46375`) with the `attn_gym`
+upgrade. With `attn_gym` hidden it matches exactly. With it visible, the
+same-node arm died with rc=137 on the first launch and the resume.
+
+**Correction from earlier today:** I called `attn_gym` cleared after a 1N A/B
+(`9144396`) where every arm agreed. That harness ran `max-context-length=512`,
+not the production sequence length -- step 1 was `12.89272`, not `12.88247` --
+so it tested a different config. The control had also always run the visible
+arm first. `9144483` repeats it faithfully: original driver and config, 2N,
+hidden / visible / hidden / visible.
+
+### 6. Docs ([#124](https://github.com/saforem2/torchtitan/pull/124))
+
+Umbrella pages for `9107532` and `9143762`, the 20B-256 head corrected to
+`step-22700` (the 11-19 entries called the NaN `step-22800` the head), Active
+Runs tables from disk, and regenerated charts for the six live chains,
+including the new 20B fork. Compute nodes can't reach W&B through any proxy
+setting, so the charts plot from a login-node snapshot (183 runs). The
+combined chart is still the old one; it needs the 2B-MDS `train_metrics.csv`.
+
+**Open questions for the meeting:**
+
+- **One node kills six chains.** Split the umbrella into per-chain jobs, or
+  keep the scheduling advantage of one big ask?
+- **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
+  16 bootstraps per arm is suggestive, not proof.
+- **Hold `9144468` until `9144388` starts?** Same account; the 512N test can
+  delay the umbrella by up to 2h.
+- **Repin seats 0/1/2/5 onto code with the non-finite guard?** It needs a
+  resume test first; changing pins under a live chain has broken resume before.
+- **`attn_gym` in the agpt venvs:** decided by `9144483`.
+
+---
+
 ## 2026-08-31
 
 > [!IMPORTANT]
