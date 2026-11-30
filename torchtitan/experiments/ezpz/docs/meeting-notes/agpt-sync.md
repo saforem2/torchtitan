@@ -20,6 +20,9 @@
 > **Every production 2B matmul goes through oneDNN `jit:gemm:any`** -- 765 of
 > 765 on rank 0 over 3 steps. Nathan found non-determinism on that path for
 > some shapes, so we are likely affected. His workaround is the next test.
+>
+> **2B post-training:** the CPT-FineWeb-Edu chain has sat at `step-166400`
+> (87.2% of 100B) since 11-20. An MCQ eval campaign is running on Sunspot today.
 
 This entry covers today. September through November are in the
 [production journals](../journal.md) and the umbrella pages linked below.
@@ -149,7 +152,7 @@ last updated 11-17. The state below is read from Sunspot today.
 base MDS `global_step138650`.) The last leg, `12484947`, ran 11-19 22:16 to
 11-20 10:17 and ended at its 12h walltime (`Exit_status=-29`); `step-166400`
 has `.metadata`. Nothing has resubmitted it in 10 days. About 24.3k steps are
-left, roughly two more 12h legs at the 11-15 rate.
+left: one to two 12h legs at the ~2k steps/h logged on 11-14.
 
 | Purpose | Checkpoint | Result |
 |---|---|---|
@@ -176,7 +179,7 @@ checked what checkpoint they score.
 
 **Open questions for the meeting:**
 
-- **Resubmit the CPT chain?** Two legs finish the 100B budget.
+- **Resubmit the 2B CPT chain?** One or two 12h legs finish the 100B budget.
 - **One node kills six chains.** Split the umbrella into per-chain jobs, or
   keep the scheduling advantage of one big ask?
 - **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
