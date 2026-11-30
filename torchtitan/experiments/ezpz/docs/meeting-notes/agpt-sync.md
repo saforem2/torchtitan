@@ -124,36 +124,38 @@ candidates for his workaround. Not tested yet.
 ### 5. Upstream sync `076f2e88` ([#125](https://github.com/saforem2/torchtitan/pull/125))
 
 Smokes pass on Sunspot, Aurora and Sirius except Aurora 2B, whose losses moved
-(`12.88247 -> 12.45318` became `12.88253 -> 12.46375`) with the `attn_gym`
-upgrade. With `attn_gym` hidden it matches exactly. With it visible, the
-same-node arm died with rc=137 on the first launch and the resume.
+(`12.88247 -> 12.45318` became `12.88253 -> 12.46375`) after the `attn_gym`
+upgrade.
 
-**Correction from earlier today:** I called `attn_gym` cleared after a 1N A/B
-(`9144396`) where every arm agreed. That harness ran `max-context-length=512`,
-not the production sequence length -- step 1 was `12.89272`, not `12.88247`.
-The repeat, `9144483`, used the original driver and config on 2N, ordered
-hidden / visible / hidden / visible:
+**Correction (twice today):** I first called `attn_gym` cleared after a 1N A/B
+(`9144396`) that ran `max-context-length=512`, not the production sequence
+length -- step 1 was `12.89272`, not `12.88247`. I then blamed `attn_gym` for
+the drift. The full logs don't support that either.
 
-| row | `attn_gym` | step 1 | step 10 | result |
-|---|---|---:|---:|---|
-| `2bhid1` | hidden | 12.88247 | 12.45318 | ok, matches every earlier hidden run |
-| `2bvis1` | visible | 12.88217 | 12.47196 | ok, resume exact |
-| `2bhid2` | hidden | -- | -- | first launch `ur_die`, rc=137; its two resume launches gave 12.88247 -> 12.45318 |
-| `2bvis2` | visible | 12.88233 | 12.19935 | ok, resume exact |
+Each smoke row runs a first launch (10 steps), then `resume-cont` (10 steps,
+checkpoint at 3), then `resume-r2` (resumes from 3). Step 1 / step 10 loss:
 
-Two findings, not one:
+| job / row | `attn_gym` | first launch | `resume-cont` |
+|---|---|---|---|
+| `9144483` `2bhid1` | hidden | 12.88247 / 12.45318 | 12.88244 / 12.47656 |
+| `9144483` `2bhid2` | hidden | `ur_die` | 12.88264 / 12.36627 |
+| `9144483` `2bvis1` | visible | 12.88217 / 12.47196 | 12.88247 / 12.47169 |
+| `9144483` `2bvis2` | visible | 12.88233 / 12.19935 | 12.88255 / 12.32779 |
+| `9144623` `2bnoag1` | uninstalled | 12.88247 / 12.45318 | 12.88254 / 12.42348 |
+| `9144623` `2bnoag2` | uninstalled | `ur_die` | 12.88228 / 12.50660 |
 
-- **The crash is not `attn_gym`.** `2bhid2` died with
-  `ur_die: urEventWait must not be called for an internal event` with
-  `attn_gym` hidden. The control had always run the visible arm first, so the
-  crash looked like it belonged to the import.
-- **The numerics are.** Every hidden launch on record is bit-identical. Each
-  visible row reproduces itself across its own resume, but no two visible rows
-  agree: `12.46375`, `12.47196`, `12.19935` at step 10. Importing `attn_gym`
-  makes 2B vary from run to run. The new version pulls in `cutlass`,
-  `cuda.bindings` and the warpdrive libraries; how that reaches a model that
-  calls none of its kernels is not identified. `jit:gemm` dispatch (section 4)
-  is one candidate, untested.
+- **2B is not run-to-run deterministic, with or without `attn_gym`.**
+  `resume-cont` differs in all 6 rows. Production runs `deterministic=false`,
+  so this is expected; the `jit:gemm` path (section 4) is one candidate.
+- **The `attn_gym` signal is 2 vs 2.** Completed first launches without it
+  match (`12.45318`, 2/2); with it visible they don't (2/2). Too small to call,
+  and the drift exists without it.
+- **The crash is not `attn_gym`.** `ur_die: urEventWait must not be called for
+  an internal event` hit the first launch of `2bhid2` (hidden) and `2bnoag2`
+  (uninstalled). The old control ran the visible arm first, which made the
+  crash look like the import's.
+- **Resume is exact everywhere.** `resume-r2` matches `resume-cont` for steps
+  4-10 (`max_abs_diff=0`) in every row.
 
 **Done 19:00 UTC:** removed from the Aurora sync venv (`xpu-torch216-sync-5a7a622f16`),
 backed up as `attn_gym-0.0.21.dev83-backup-20261130.tgz`; `find_spec` now
@@ -220,7 +222,7 @@ probe and Grain-anneal smokes ran on 11-19/20 (`12484920`-`12484932`).
   take nodes ahead of the umbrella.
 - **Repin seats 0/1/2/5 onto code with the non-finite guard?** It needs a
   resume test first; changing pins under a live chain has broken resume before.
-- **Merge #125** now that `attn_gym` is out of the sync venvs?
+- **Merge #125?** The 2B drift is not `attn_gym`; it is present without it.
 - **`ur_die` to ALCF/Intel** alongside Nathan's `jit:gemm` report?
 
 ---
