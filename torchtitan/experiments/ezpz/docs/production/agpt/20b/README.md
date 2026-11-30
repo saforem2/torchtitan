@@ -2,15 +2,15 @@
 
 > Last updated: 2026-11-30
 >
-> **Both 20B chains run in umbrella [`9143762`](../../2026-11-30-umbrella-9143762.md)**,
+> **Both 20B chains trained in umbrella [`9143762`](../../2026-11-30-umbrella-9143762.md)**,
 > each on 256N, plus a third 20B seat forked from the 512N chain's `step-3000`.
-> Disk-checked on Aurora 2026-11-30 15:15 UTC:
+> PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down. Next: umbrella `9144388` (queued, same seats). Heads at the end of `9143762`:
 >
 > | Chain | Resumable head | Tokens | Job | State |
 > |---|---|---|---|---|
-> | [20B 256N](n256/README.md) | `step-22700` (fixedpos) | 1,142.5B (24.5%) | `9143762` seat 1, 260 nodes | training, live 22,717, loss 2.406. `step-22800` was NaN (quarantined) |
-> | [20B 512N](n512/README.md) | `step-11400` (fixedpos) | 1,147.6B (24.6%) | `9143762` seat 0, 260 nodes | training, live 11,410, loss 2.436. Saves work at 256N |
-> | 20B fork from `step-3000` | `step-3400` | -- | `9143762` seat 5, 260 nodes | relaunched once, loading |
+> | [20B 256N](n256/README.md) | `step-22800` (fixedpos) | 1,142.5B (24.5%) at `step-22700`; not recomputed | `9143762` seat 1, 260 nodes | ended at 22,807, loss 2.406. New finite `step-22800`; the old NaN one stays quarantined |
+> | [20B 512N](n512/README.md) | `step-11400` (fixedpos) | 1,147.6B (24.6%) | `9143762` seat 0, 260 nodes | ended at 11,465, loss 2.435; no new save |
+> | 20B fork from `step-3000` | `step-3400` | -- | `9143762` seat 5, 260 nodes | ended at 3,451, loss 2.646 (3 attempts); no new save |
 >
 > Previous umbrellas: [`9107532`](../../2026-11-22-umbrella-9107532.md) (Nov 22-23),
 > [`9094039`](../../2026-11-16-umbrella-9094039.md) (Nov 16-17).

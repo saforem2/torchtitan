@@ -12,7 +12,7 @@ names use the geometry name `5b`. Its 9.48B twin is [agpt 10B](../10b/README.md)
 
 | Machine | Config | Shape | Head | Tokens | Now |
 |---|---|---|---|---:|---|
-| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-34600` | 870.7B | training: umbrella `9143762` seat 3, live 34,600, loss 2.509 |
+| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-35600` | 895.9B | umbrella `9143762` ended (`Exit_status=-14`) at 35,631, loss 2.506; next `9144388` (queued) |
 | Sirius | `agpt_5b_olmo3_polaris` | 2N, GBS 8 | `step-7400` | 0.24B | finished, `33525` (`Exit_status=-29`, walltime) |
 | Polaris | `agpt_5b_olmo3_polaris` | 16N / 32N | -- | -- | queued since Nov 9, `7832130` / `7832131` |
 
@@ -36,7 +36,7 @@ Tokens are steps x GBS x 4096. The full olmo-mix-1124 budget is 4.67T.
 | `9094039` seat 3 (umbrella) | Nov 16- | `8901 -> 11800+` | `-> 2.672` | 6-7% MFU | First reload ran 9305 s with no output; the 3600 s idle watchdog killed it (`rc=124`). The relaunch loaded alone and trained from 8979 at 23:17 UTC. Saved through `step-11700` as of 03:40 UTC. [Write-up](../../2026-11-16-umbrella-9094039.md). |
 | `9091877` (per-chain) | Nov 18-19 | none | -- | -- | 12h walltime. 10 attempts, no training step logged: all stalled loading `step-20700`; 6 hit the idle watchdog (`rc=124`, ~5000 s), 3 ended `rc=143` (~2600 s). Head stays `step-20700`. |
 | `9107532` seat 3 (umbrella) | Nov 22-23 | `20701 -> 34557` | `-> 2.517` | 250-347 s saves | Loaded `step-20700` on the first attempt (replica-aware load, `e106d3aac`). 24h walltime; `step-34558` left empty and quarantined, head `step-34500` ([write-up](../../2026-11-22-umbrella-9107532.md)). |
-| `9143762` seat 3 (umbrella) | Nov 30- | `34501 -> 34600+` | `-> 2.509` | -- | **Running**; saved `step-34600` ([write-up](../../2026-11-30-umbrella-9143762.md)). |
+| `9143762` seat 3 (umbrella) | Nov 30 | `34501 -> 35631` | `-> 2.506` | -- | PBS ended the umbrella after 2h42m (`Exit_status=-14`, a node in seat 2's slice went down). Saved through `step-35600` ([write-up](../../2026-11-30-umbrella-9143762.md)). |
 
 Umbrella `9053470` (the manual 24h umbrella: 2088 nodes on `large`, launched in a
 placeholder job named `test.sh`) trained this seat from 03:07:54 to 07:01:41 UTC on

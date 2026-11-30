@@ -10,9 +10,10 @@
 
 > Last updated: 2026-11-30
 >
-> **Current status (2026-11-30): training in umbrella
-> [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 1 from `step-22700`;
-> live 22,717, loss 2.406.** Clean head `step-22700`.
+> **Current status (2026-11-30): head `step-22800` (finite).** Umbrella
+> [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 1 trained
+> 22,701 -> 22,807 (loss 2.406) and saved a new `step-22800`; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
+> Next: umbrella `9144388` (queued) resumes from `step-22800`.
 >
 > **Correction (2026-11-30):** `step-22800` is NaN. Per-chain `9092662`
 > (Nov 18-19) went NaN at step 22740 (grad norm; loss `2.41462`) and 22741 (loss),
@@ -167,7 +168,7 @@
 | `9094039` seat 1 | 2026-11-16- | 24h (umbrella) | 21,701 -> 22,100+ | -> 2.422 | -- | 4-18% | **Running.** 18% MFU when the 4B/10B reloads are idle, ~4% while they load. Persisted 21,800 / 21,900 / 22,000 as of 2026-11-17 03:40 UTC ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
 | `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -> **nan** | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 went NaN at 22,740/22,741 and saved NaN `step-22800` (corrected 2026-11-30). |
 | `9107532` seat 1 | 2026-11-22/23 | 24h (umbrella) | 22,801 -> 22,820 | **nan** | -- | -- | Loaded NaN `step-22800` (808 s); NaN every step; stopped by `NAN_STOP_STEPS` after 2649 s ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
-| `9143762` seat 1 | 2026-11-30- | 24h (umbrella) | 22,701 -> 22,717+ | -> 2.406 | -- | -- | **Running** from `step-22700` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
+| `9143762` seat 1 | 2026-11-30 | 2h42m of 24h (umbrella) | 22,701 -> 22,807 | -> 2.406 | -- | -- | PBS ended the umbrella (`Exit_status=-14`, a node in seat 2's slice went down). Passed 22,740 finite; saved a new `step-22800` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
 **Latest checkpoint:** step-22,700 in the fixedpos fork (disk-audited on Aurora 2026-11-30). `step-22800` is NaN and quarantined.
 

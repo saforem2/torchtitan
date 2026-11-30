@@ -13,7 +13,7 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
-| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-14100` | training: umbrella `9143762` seat 4, live 14,146, loss 2.549 |
+| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-14800` | umbrella `9143762` ended (`Exit_status=-14`) at 14,815, loss 2.551; next `9144388` (queued) |
 | Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
 | Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
 
@@ -37,7 +37,7 @@ Aurora `9107532` trained 4901 -> 14200 at 512N and left `step-14100` as the head
 | `9094039` seat 4 (umbrella) | Nov 16 | 512N, 6144 ranks, GBS 6144 | three `step-4900` reloads, each killed by the 3600 s idle watchdog mid-load (`rc=143` after 4819 s, 4723 s, 4656 s); seat stopped with `trainer-4.nan-stop` at 21:52 UTC. [Write-up](../../2026-11-16-umbrella-9094039.md). |
 | `9091888` (per-chain) | Nov 18 | 512N, 6144 ranks, GBS 6144 | 5 attempts, no training step logged: each stalled loading `step-4900` (`rc=124`/`127`/`143`); PBS ended the job after 3h32m (`Exit_status=-14`) |
 | `9107532` seat 4 (umbrella) | Nov 22-23 | 512N, 6144 ranks, GBS 6144 | loaded `step-4900` on the first attempt (replica-aware load, `e106d3aac`), `4901 -> 14200`, loss `-> 2.554`; 24h walltime; `step-14200` empty, head `step-14100` ([write-up](../../2026-11-22-umbrella-9107532.md)) |
-| `9143762` seat 4 (umbrella) | Nov 30- | 512N, 6144 ranks, GBS 6144 | **running** from `step-14100`, live 14,146 ([write-up](../../2026-11-30-umbrella-9143762.md)) |
+| `9143762` seat 4 (umbrella) | Nov 30- | 512N, 6144 ranks, GBS 6144 | `14101 -> 14815`, loss `-> 2.551`; PBS ended the umbrella after 2h42m (`Exit_status=-14`, a node in seat 2's slice went down). Saved through `step-14800` ([write-up](../../2026-11-30-umbrella-9143762.md)) |
 
 - Unverified inference from the umbrella write-up: oneCCL scale-out allreduce is
   broken at 9216 ranks on this stack. The 4B trained normally at 6144 ranks, so

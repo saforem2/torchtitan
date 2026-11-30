@@ -1,8 +1,12 @@
 # Production Training — agpt 2B @ 512 nodes
 
-> **Last updated: 2026-11-30.** The constant-LR fork below runs in umbrella
+> **Last updated: 2026-11-30.** The constant-LR fork below trained in umbrella
 > [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 2 from `step-43000`;
-> it passed 43,071 and saved `step-43100` (loss 2.689). In
+> it passed 43,071 and saved through `step-43300`. It hung at step 43,353 around
+> 16:11 UTC; the watchdog killed it, and the restarts hit `std::bad_alloc` in the
+> blendcorpus `_cache_indices` barrier and a oneCCL KVS connection reset
+> (`FAILOVER STOP`). The umbrella relaunched the seat at 16:50; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
+> Head `step-43300`. Next: umbrella `9144388` (queued) resumes it. In
 > [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) it trained
 > 42,801 -> 43,070 and went NaN at 43,071; `step-43000` was saved before that.
 > Before the NaN it logged isolated garbage values (loss `1.7e25` at 43,040, grad
