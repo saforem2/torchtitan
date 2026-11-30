@@ -22,7 +22,9 @@
 > some shapes, so we are likely affected. His workaround is the next test.
 >
 > **2B post-training:** the CPT-FineWeb-Edu chain has sat at `step-166400`
-> (87.2% of 100B) since 11-20. An MCQ eval campaign is running on Sunspot today.
+> (87.2% of 100B) since 11-20; `12485852` resumes it. On multiple choice, consistency
+> SFT got all four answer orders right on 70/160 held-out CODAH questions (base: 0);
+> full-split MMLU evals are running (section 7).
 
 This entry covers today. September through November are in the
 [production journals](../journal.md) and the umbrella pages linked below.
@@ -155,7 +157,8 @@ Two findings, not one:
 
 **Done 19:00 UTC:** removed from the Aurora sync venv (`xpu-torch216-sync-5a7a622f16`),
 backed up as `attn_gym-0.0.21.dev83-backup-20261130.tgz`; `find_spec` now
-returns `None`. Sirius is in progress. The production venvs
+returns `None`. Sirius done too (`/home/foremans/torchtitan/.venv`, backup
+`~/attn_gym-0.0.21.dev83-backup-20261130.tgz`). The production venvs
 (`torchtitan-20b-frameworks-2026.1.0`, `torchtitan-v2-frameworks-2026.1.0-zstd`)
 carry the old `0.0.17`, which loads none of the new native libraries; I left
 them alone.
