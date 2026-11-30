@@ -1,5 +1,71 @@
 # Development Journal
 
+## 2026-11-30: umbrella `9107532` results; 512N load passes; #123 merged
+
+### Umbrella `9107532` (2346N, `large`, 2026-11-22 09:13 -> 11-23 09:13)
+
+Ran the full 24h; PBS killed it at the walltime. Host preflight: 2346/2346 healthy.
+
+| Seat | Run | Steps | End |
+|---|---|---|---|
+| 0 | 20B-512 (`constlr-from9000`), 256N | 10801 -> 11470 | walltime |
+| 1 | 20B, 256N, GBS 6144 | 22801 -> 22820 | stopped on NaN after 2649 s |
+| 2 | 2B `REAL`, 512N | 42801 -> 43096 | stopped on NaN after 6130 s |
+| 3 | 4B v2, 512N | 20701 -> 34557 | walltime |
+| 4 | 10B v2, 512N | 4901 -> 14200 | walltime |
+| 5 | 20B fork from `step-3000`, 256N | 3001 -> 3447 | walltime |
+
+Seat 1 was NaN from its first step because it loaded a poisoned checkpoint. `step-22800`
+was written on 2026-11-19 by `9092662`, which had gone NaN at step 22741 (grad norm NaN
+at 22740 with loss still `2.41462`). Every attempt of `9092662` started from
+`step-22700`, which loads clean (`2.40919` at 22701). The next resume of this chain must
+start from `step-22700`, not the latest step. Every attempt reproduced `2.40919` at
+22701, so the data order is deterministic and the NaN at 22740 may recur.
+
+Seat 2 went NaN at step 43071 after `2.70490` at 43070. Its newest checkpoint,
+`step-43000`, was saved before that, so it is clean.
+
+Seat 5 started badly: step 3001 loss `6.02834`, grad norm `19.5`; step 3003 grad norm
+`60.5`. It recovered to `2.65019` by step 3447. Not explained yet. It also hung once with
+no output for 3600 s (watchdog, 2026-11-22 19:18); auto-retry rotated a spare in and
+reloaded in 835 s.
+
+Saves on the 20B seats took 907-941 s each; 4B/10B v2 saves 250-347 s.
+
+### #114: 512N load (`9107456`)
+
+4B `step-20700` at 512N loaded in **614 s** and trained 20701/20702 (loss
+`2.58163`/`2.58191`), exit 0. The ladder: 147 s (64N), 197 s (128N), 346 s (256N),
+614 s (512N).
+
+### Upstream `078bdc6a` sync (#123, merged `af46f8a2b`)
+
+10 commits, no conflicts, no model changes. One replay: #5451 deletes
+`Rubric.Config.truncation_reward`, so both `rl/reason_agpt` rubrics dropped it; a
+truncated rollout now keeps its reward-fn score instead of a flat `0.0`. Smokes on
+Sunspot, Aurora and Sirius pass with an exact 7/7 resume; losses match the cc020983
+sync. Sirius 20B resume needs `--comm.train-timeout-seconds=1800
+--comm.init-timeout-seconds=1800`: the step-3 save to `/home` took 337 s on the pass and
+over 600 s on `33898`. Polaris, RL and the laptop checks were not run. #6199 needs
+torchmonarch `>=0.8.0`; the RL venvs are on `0.6`/`0.7`. Matrix in `upstream-sync.md`.
+
+### Checkouts
+
+`ezpz` at `af46f8a2b` on Aurora (`torchtitan-ezpz`), Sunspot (`/lus/tegu/.../torchtitan`)
+and mbpr. Not moved: mbph's main checkout and Sirius `~/torchtitan`
+(`ezpz-cpt111k-eval-sft`), and Sunspot `~/torchtitan` (`ezpz-sync-20261119`).
+
+### Open
+
+- Seat 1 resume point (`step-22700`) and whether it NaNs again at 22740.
+- Seat 2 NaN at 43071.
+- Seat 5 loss `6.03` at the fork.
+- 20B-512 save segfault (#115) not fixed.
+- `ezpz-cpt111k-eval-sft` commits need a PR.
+- `SYCL_UR_USE_LEVEL_ZERO_V2=1` throughput.
+- RL venv rebuild for torchmonarch `0.8`.
+- Upstream is 77 commits past `078bdc6a`.
+
 ## 2026-11-20: #114 load ladder; umbrella resubmitted with a step-3000 20B fork; #120 merged; Sunspot quota cleared
 
 ### #114 load ladder (PR #118)
