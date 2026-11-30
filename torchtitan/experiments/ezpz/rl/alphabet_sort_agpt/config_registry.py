@@ -6,7 +6,7 @@
 """GRPO+LoRA-on-XPU config for AuroraGPT-2B (the SFT checkpoint-900 deliverable).
 
 Thin ezpz overlay: imports the UPSTREAM `torchtitan.rl` engine and
-backs it with OUR `ezpz.agpt` model (`model_registry("2b-rl", converters=...)`).
+backs it with OUR `ezpz.agpt` model (`model_registry("2b-rl")`).
 Nothing in `experiments/rl/` or core is modified. `ezpz.agpt.model_registry`
 returns the model config consumed directly by the RL controller.
 

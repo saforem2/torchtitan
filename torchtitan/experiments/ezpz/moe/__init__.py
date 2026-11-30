@@ -1406,10 +1406,7 @@ moe_configs["debugmodel_flex_attn_hf"] = moe_configs["debugmodel_flex_attn"]
 def model_registry(
     flavor: str,
     moe_comm_backend: str = "standard",
-    quantization: list | None = None,
 ) -> moeModel.Config:
-    from torchtitan.config.transform.quantization import QuantizationConverter
-
     config = moe_configs[flavor]()
 
     # Rebuild token dispatchers per #3125 — comm_backend is now always set
@@ -1422,13 +1419,6 @@ def model_registry(
             top_k=routed_cfg.token_dispatcher.top_k,
             comm_backend=moe_comm_backend,
         )
-
-    # Quantization is now applied to the config at model_registry time
-    # rather than to the runtime model (#3127).
-    if quantization is not None:
-        for q in quantization:
-            assert isinstance(q, QuantizationConverter.Config)
-            q.build().convert(config)
 
     # Read context length from the flavor's own RoPE config (same approach as
     # the AGPT twin) so the registry cannot drift from the model it describes.
