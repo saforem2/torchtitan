@@ -30,19 +30,21 @@ Per-model pages for these OLMo-3 tokenizer, 4K runs on every machine (Aurora
 olmo-mix seats, Sirius and Polaris Dolma runs): [agpt 4B](4b/README.md),
 [agpt 10B](10b/README.md).
 
-## Headline (2026-11-30): six-seat umbrella `9143762` running
+## Headline (2026-11-30): umbrella `9143762` ended after 2h42m; `9144388` queued
 
-Umbrella `9143762` (2346N, 24h) started 2026-11-30 14:13 UTC. As of
-15:15 UTC:
+Umbrella `9143762` (2346N, 24h) started 2026-11-30 14:13 UTC and ended at
+16:58 UTC with PBS `Exit_status=-14` when a node in seat 2's slice went down.
+Seats 1 and 2 passed the steps where they went NaN before. The next umbrella,
+`9144388`, resumes all six seats from these heads:
 
-| Seat | Chain | Latest checkpoint | Live step | Loss | State |
-|---|---|---|---:|---:|---|
-| 0 | 20B 512N fixedpos (on 256N) | `step-11400` | 11,410 | 2.436 | training; saves work at 256N |
-| 1 | 20B 256N fixedpos | `step-22700` | 22,717 | 2.406 | training; `step-22800` was NaN and is quarantined |
-| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-43100` | 43,100 | 2.689 | training; past the 43,071 NaN of `9107532` |
-| 3 | 4B v2 512N | `step-34600` | 34,600 | 2.509 | training |
-| 4 | 10B v2 512N | `step-14100` | 14,146 | 2.549 | training |
-| 5 | 20B fork from `step-3000` (256N) | `step-3400` | -- | -- | relaunched once, loading |
+| Seat | Chain | Head after | Last live step | Loss |
+|---|---|---|---:|---:|
+| 0 | 20B 512N fixedpos (on 256N) | `step-11400` | 11,465 | 2.435 |
+| 1 | 20B 256N fixedpos | `step-22800` (finite) | 22,807 | 2.406 |
+| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-43300` | -- | -- |
+| 3 | 4B v2 512N | `step-35600` | 35,631 | 2.506 |
+| 4 | 10B v2 512N | `step-14800` | 14,815 | 2.551 |
+| 5 | 20B fork from `step-3000` (256N) | `step-3400` | 3,451 | 2.646 |
 
 Detail: [umbrella `9143762`](../2026-11-30-umbrella-9143762.md); the previous
 umbrella: [`9107532`](../2026-11-22-umbrella-9107532.md).

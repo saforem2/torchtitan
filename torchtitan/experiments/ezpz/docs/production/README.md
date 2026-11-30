@@ -4,7 +4,7 @@
 > Run `scripts/refresh_all.sh` to regenerate the tables/charts below from
 > disk + W&B.
 >
-> Last updated: 2026-11-30 (umbrella `9143762` running; results of umbrella `9107532`; historical generated metrics remain labeled below)
+> Last updated: 2026-11-30 (umbrella `9143762` final heads, `9144388` queued; results of umbrella `9107532`; historical generated metrics remain labeled below)
 
 > **Polaris (A100) production** is tracked separately (different hardware,
 > `dolma` dataset, `72xxxxx` job IDs): see
@@ -32,24 +32,26 @@
 [Other jobs](#other-jobs) · [Known issues](#known-issues) ·
 [Overview](#overview)
 
-## Current — umbrella `9143762` (2026-11-30, 2346N, 24h)
+## Current — umbrella `9143762` finished; `9144388` queued
 
-Started 2026-11-30 14:13:57 UTC on `large`, six seats, same seat logic as
-`9107532`. As of 15:15 UTC five seats train; seat 5 (20B fork) relaunched once
-and is loading. Detail: [umbrella `9143762`](2026-11-30-umbrella-9143762.md).
+`9143762` (2346N, 24h) started 2026-11-30 14:13:57 UTC and ended at 16:58:33
+UTC, 2h42m in, with PBS `Exit_status=-14`: a node in seat 2's slice went down.
+Next: umbrella `9144388`, same six seats, each resuming from its newest step;
+queued. Detail: [umbrella `9143762`](2026-11-30-umbrella-9143762.md).
 
-| Chain | Seat | Resumed from | Live step | Loss | Notes |
+| Chain | Seat | Resumed from | Last live step | Loss | Head after |
 |---|---|---|---:|---:|---|
-| 20B 512N | 0 | `step-11400` | 11410 | 2.436 | |
-| 20B 256N | 1 | `step-22700` | 22717 | 2.406 | `step-22800` is NaN and quarantined; the last run went NaN at 22740/22741 |
-| 2B 512N fork | 2 | `step-43000` | 43100 | 2.689 | past the 43071 NaN of `9107532`; saved `step-43100` |
-| 4B v2 512N | 3 | `step-34500` | 34600 | 2.509 | saved `step-34600` |
-| 10B v2 512N | 4 | `step-14100` | 14146 | 2.549 | |
-| 20B fork from `step-3000` | 5 | `step-3400` | -- | -- | attempt 2 loading |
+| 20B 512N | 0 | `step-11400` | 11465 | 2.435 | `step-11400` |
+| 20B 256N | 1 | `step-22700` | 22807 | 2.406 | `step-22800` (finite; passed the 22740 NaN) |
+| 2B 512N fork | 2 | `step-43000` | -- | -- | `step-43300` (passed the 43071 NaN) |
+| 4B v2 512N | 3 | `step-34500` | 35631 | 2.506 | `step-35600` |
+| 10B v2 512N | 4 | `step-14100` | 14815 | 2.551 | `step-14800` |
+| 20B fork from `step-3000` | 5 | `step-3400` | 3451 | 2.646 | `step-3400` |
 
 Three dirs were moved to `outputs/checkpoints-quarantine-20261130/` before
-submitting so no seat resumes from them: 20B-256 `step-22800` (NaN), 4B
-`step-34558` and 10B `step-14200` (empty, cut off by the `9107532` walltime).
+submitting so no seat resumes from them: the NaN 20B-256 `step-22800` written
+by `9092662`, 4B `step-34558` and 10B `step-14200` (empty, cut off by the
+`9107532` walltime).
 
 ### Umbrella `9107532` (2026-11-22, 2346N, 24h)
 
@@ -152,9 +154,9 @@ per-seat jobs (2026-11-14) and umbrella `9094039` (2026-11-16) ran after it. See
 ### Pre-training
 
 One row per trajectory; `% target` is against the 4.67T olmo-mix budget.
-The 20B, 2B-fork, 4B and 10B rows reflect umbrella `9143762` as of 2026-11-30
-15:15 UTC; see
-[Current](#current--umbrella-9143762-2026-11-30-2346n-24h). The other rows are historical generated rows. Post-training stages (CPT / SFT /
+The 20B, 2B-fork, 4B and 10B rows reflect the end of umbrella `9143762`
+(2026-11-30 16:58 UTC); see
+[Current](#current--umbrella-9143762-finished-9144388-queued). The other rows are historical generated rows. Post-training stages (CPT / SFT /
 RL-GRPO) are in the [next table](#post-training-stages-cpt--sft--rl). Detail +
 per-dispatch history is in the linked pages.
 
@@ -162,13 +164,13 @@ per-dispatch history is in the linked pages.
 |------------|-------|---------------:|-----:|---------:|-------|
 | [**2B 256N**](agpt/2b/n256/README.md) async | **COMPLETE** ✅ | **92,859** | 2.652 | **100.0%** | 🏁 target reached (4.674T) |
 | [2B 512N](agpt/2b/n512/README.md) sync | **COMPLETE** | 46,429 | **2.687** | **100.0%** | ✅ **finished 2026-08-13 19:11 UTC** as umbrella 8744247 t0, exit 0. Full 4.674T olmo-mix-1124 budget. Final eval: MMLU 0.2511 (chance), and the last 500B tokens moved no metric. Stage 2 (dolmino CPT) seeded from step-46429 **has since run** (8756070 t0, 8756957 t0, then later legs); its last checkpoint is `step-23746` (disk, written 2026-09-25), idle. |
-| [20B 256N](agpt/20b/n256/README.md) | **running** (`9143762` seat 1) | **22,700** | 2.406 | 24.5% | ▶️ `9092662` went NaN at 22,741 and saved NaN `step-22800` (quarantined); `9107532` loaded it and stopped. Resumed from `step-22700`; live 22,717. |
-| [20B 512N](agpt/20b/n512/README.md) | **running** (`9143762` seat 0, 256N) | **11,400** (fixedpos) | 2.436 | 24.6% | ▶️ moved to 256N at GBS 12288: saves work (`9107532` 10,801 -> 11,470, saved through `step-11400`). The 512N `step-10900` save segfault (#115) is not fixed. |
-| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **running** (`9143762` seat 3, Aurora 512N) | **34,600** | 2.509 | 18.6% | ▶️ `9107532` 20,701 -> 34,557 (loaded on the first attempt with the replica-aware load); `step-34558` cut off empty by the walltime. |
-| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **running** (`9143762` seat 4, Aurora 512N) | **14,100** | 2.549 | 7.6% | ▶️ `9107532` 4,901 -> 14,200 (loaded `step-4900` on the first attempt with the replica-aware load); `step-14200` cut off empty by the walltime. |
+| [20B 256N](agpt/20b/n256/README.md) | **queued** (`9144388` seat 1) | **22,800** | 2.406 | 24.6% | ⏸️ `9143762` resumed `step-22700`, passed the 22,740 NaN of `9092662` with finite loss, saved `step-22800`; ended by a node failure at live 22,807. |
+| [20B 512N](agpt/20b/n512/README.md) | **queued** (`9144388` seat 0, 256N) | **11,400** (fixedpos) | 2.435 | 24.6% | ⏸️ `9143762` 11,401 -> 11,465, no new save before the node failure. Runs at 256N, GBS 12288: saves work there. The 512N `step-10900` save segfault (#115) is not fixed. |
+| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **queued** (`9144388` seat 3, Aurora 512N) | **35,600** | 2.506 | 19.2% | ⏸️ `9143762` 34,501 -> 35,631, saved `step-35600`. |
+| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **queued** (`9144388` seat 4, Aurora 512N) | **14,800** | 2.551 | 8.0% | ⏸️ `9143762` 14,101 -> 14,815, saved `step-14800`. |
 | [**80B**](agpt/80b/README.md) | **blocked** (dp wall) | — | nan | — | 🔴 optimizer-independent grad-path overflow at dp>~186; not a SophiaG bug |
 | [2B 512N stage-2 dolmino](cpt/README.md) | **idle** | **23,746** (disk, written 2026-09-25) | 2.481 (step 22,384) | n/a (CPT) | ⏸️ last checkpoint `step-23746`; a 2B-512 seat of `8773440` had logged **0 steps**. Seeded from 2B-512 step-46429. |
-| [2B 512N constlr fork](agpt/2b/n512/README.md) (`-REAL-fixedpos`) | **running** (`9143762` seat 2) | **43,100** | 2.689 | n/a (fork) | ▶️ `9107532` went NaN at 43,071 (head `step-43000`); `9143762` resumed `step-43000` and passed 43,071; saved `step-43100`. |
+| [2B 512N constlr fork](agpt/2b/n512/README.md) (`-REAL-fixedpos`) | **queued** (`9144388` seat 2) | **43,300** | 2.689 (43,100) | n/a (fork) | ⏸️ `9143762` resumed `step-43000`, passed the 43,071 NaN of `9107532`, saved `step-43300`; hung at 43,353, then its restarts failed (`bad_alloc`, oneCCL KVS reset) and a node in its slice took the job down. |
 
 ### Post-training stages (CPT / SFT / RL)
 
@@ -280,8 +282,9 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 
 ## Active Runs
 
-> **Status 2026-11-30 15:46 UTC.** The 20B-512, 20B-256, 2B const-LR fork, 4B and
-> 10B chains train in umbrella [`9143762`](2026-11-30-umbrella-9143762.md). The two
+> **Status 2026-11-30 19:30 UTC.** Umbrella [`9143762`](2026-11-30-umbrella-9143762.md)
+> ended at 16:58 UTC (node failure, `Exit_status=-14`). The 20B-512, 20B-256, 2B
+> const-LR fork, 4B and 10B chains wait for umbrella `9144388` (queued). The two
 > 2B stage-2 (dolmino) chains are idle; their heads below are read from disk.
 > "Active" here means "on the live roster", not "executing".
 
@@ -290,22 +293,22 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 | Model | Nodes | Cumulative steps | Loss | Tokens | Latest job | Status |
 |-------|------:|-----------------:|-----:|-------:|------------|--------|
 | 2B  | 512 | **46,429** (FINAL) | **2.687** | **4.67T** (100.0%) | — chain complete | ✅ **COMPLETE 2026-08-13 19:11 UTC.** Finished the full olmo-mix-1124 budget as trainer 0 of umbrella 8744247: step 46,429/46,429, exit 0 (`FAILOVER STOP: success`), final ckpt step-46429 with 6,144 shards + `.metadata`. Do NOT submit continuations against this ckpt dir -- there is no budget left. Post-training and stage-2 work seed from step-46429. |
-| 20B | 512 | **11,400** (disk, 2026-11-30) | **2.436** (live 11,410) | **1,147.6B** (24.6%) | [`9143762`](2026-11-30-umbrella-9143762.md) seat 0 | ▶️ training on 256N at GBS 12288, where saves work; `9107532` saved `step-10900` .. `step-11400`. The 6144-rank save segfault (#115) is not fixed. [History](#20b-512n-history-mayjune-2026) |
+| 20B | 512 | **11,400** (disk, 2026-11-30) | **2.435** (live 11,465) | **1,147.6B** (24.6%) | [`9143762`](2026-11-30-umbrella-9143762.md) seat 0; next `9144388` (queued) | ⏸️ runs on 256N at GBS 12288, where saves work; `9107532` saved `step-10900` .. `step-11400`; `9143762` reached 11,465 without a new save. The 6144-rank save segfault (#115) is not fixed. [History](#20b-512n-history-mayjune-2026) |
 | 80B | 512 | — (NaN'd) | nan | — | [`8574385`](agpt/80b/README.md) F (NaN) | **SophiaG production config NaN'd 2026-07-03.** The 512N head ran a full 12h but **diverged at step-14** (grad_norm->inf, loss flat mid-warmup, then NaN for ~12h / ~6,100 node-h wasted). Long warmup (4650) + grad-clip (max_norm=1.0) were both already on and did NOT help -- overflow is inside SophiaG's Hessian at dim=9216. **Next: mano @ 1e-6, probing at 32N/GBS=6144 first (8647404).** (2048N head 8574387 had earlier SIGSEGV'd in set_determinism at 24,864 ranks = init ceiling; 1024N untested.) Analysis: [20260703-80b-512n-sophiag-nan.md](../experiments/agpt/aurora/20260703-80b-512n-sophiag-nan.md). |
 
 > **Failover wrapper production-validated 2026-05-23**: [`8505298`](agpt/2b/n256/README.md) (2B 8N smoke) caught a real silent hang at step 37, watchdog tripped, blind-swapped the bad node, attempt-2 recovered cleanly + persisted DCP checkpoints. **First end-to-end real-world validation of the swap-and-retry path on a true silent-hang failure.** See [incident report](../experiments/agpt/aurora/20260523-failover-silent-hang-recovery-8505298.md).
 
 ### Active 256N trajectories
 
-> The 2B 256N stage-1 chain is finished. The 20B-256 and 2B const-LR fork train in umbrella `9143762`; the two 2B stage-2 chains are idle.
+> The 2B 256N stage-1 chain is finished. The 20B-256 and 2B const-LR fork wait for umbrella `9144388` (queued); the two 2B stage-2 chains are idle.
 
 | Model | Nodes | Cumulative steps | Loss | Tokens | Latest job | Status |
 |-------|------:|-----------------:|-----:|-------:|------------|--------|
 | 2B  | 256 | **92,859** (persisted) | **2.652** | **4.674T** (**100.0%**) | [`8558531`](agpt/2b/n256/README.md) Done ✅ (cont12) | **COMPLETE — target reached.** cont12 (`8558531`) finished clean exit-0 (~10.2h) on 2026-06-29 03:03 at **step-92,859 = 4.674T tokens (100.0%** of 4.67T). Full v2 2B base pre-training run done. cont13 (`8558532`) Q behind it but <1 ckpt-interval to target (no-op). The final step-92,859 checkpoint **has since been evaluated** (job 8638581): see [`evals/agpt/2b/`](../evals/agpt/2b/README.md). |
-| 20B | 256 | **22,700** (disk, 2026-11-30) | **2.406** (live 22,717) | **1,142.5B** (24.5%) | [`9143762`](2026-11-30-umbrella-9143762.md) seat 1 | ▶️ training. `step-22800` was saved from NaN weights by `9092662` and is quarantined ([why](../guides/known-bugs/nan-not-reproduced-on-resume.md)). [History](#20b-256n-history-june-2026) |
+| 20B | 256 | **22,800** (disk, 2026-11-30) | **2.406** (live 22,807) | **1,147.6B** (24.6%) | [`9143762`](2026-11-30-umbrella-9143762.md) seat 1; next `9144388` (queued) | ⏸️ `9143762` passed the 22,740 NaN with finite loss and saved a new, finite `step-22800`. The NaN `step-22800` from `9092662` stays quarantined ([why](../guides/known-bugs/nan-not-reproduced-on-resume.md)). [History](#20b-256n-history-june-2026) |
 | 2B  | 512 | **23,746** (disk, written 2026-09-25) | 2.481 (step 22,384, last exported) | stage-2 | -- | ⏸️ idle. The metrics export stops at step 22,384; the loss at 23,746 is not in it. Stage-2 step numbering is separate from the 46,429 stage-1 endpoint. |
 | 2B  | 256 | **47,492** (disk, written 2026-10-10) | 2.469 (step 28,032, last exported) | stage-2 | -- | ⏸️ idle. The metrics export stops at step 28,032; the job that took it to 47,492 is not identified here. **No trajectory record and no evals** -- see the note below. |
-| 2B  | 512 | **43,100** (disk, 2026-11-30) | **2.689** | constlr | [`9143762`](2026-11-30-umbrella-9143762.md) seat 2 | ▶️ training (`-REAL-fixedpos`). Went NaN at 43,071 in `9107532`; this run passed it ([why](../guides/known-bugs/nan-not-reproduced-on-resume.md)). Constant-LR fork off step-9200. |
+| 2B  | 512 | **43,300** (disk, 2026-11-30) | **2.689** (step 43,100) | constlr | [`9143762`](2026-11-30-umbrella-9143762.md) seat 2; next `9144388` (queued) | ⏸️ `-REAL-fixedpos`. Went NaN at 43,071 in `9107532`; `9143762` passed it and saved `step-43300`, then hung at 43,353 ([why](../guides/known-bugs/nan-not-reproduced-on-resume.md)). Constant-LR fork off step-9200. |
 
 ### Every dispatch (individual + umbrella)
 
