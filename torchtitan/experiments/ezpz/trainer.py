@@ -253,12 +253,12 @@ class EzpzTrainingEngine(TorchFTTrainingEngine):
         from torchtitan.experiments.ezpz.gloo_new_group_workaround import (
             maybe_install_gloo_new_group_workaround,
         )
-        from torchtitan.experiments.ezpz.xccl_split_group_workaround import (
-            maybe_install_xccl_split_group_workaround,
-        )
 
         from torchtitan.experiments.ezpz.optim_load_dtype_workaround import (
             maybe_install_optim_load_dtype_workaround,
+        )
+        from torchtitan.experiments.ezpz.xccl_split_group_workaround import (
+            maybe_install_xccl_split_group_workaround,
         )
 
         maybe_install_xccl_split_group_workaround()
