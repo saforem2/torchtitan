@@ -656,7 +656,8 @@ TRAJECTORIES: list[dict] = [
         "version": "v2",
         "num_nodes": 256,
         "ckpt_dir": str(
-            _MAIN_CKPTS / "agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos"
+            _MAIN_CKPTS
+            / "agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos"
         ),
         "readme": f"{_DOCS}/20b/README.md",
         "gbs": 12288,
