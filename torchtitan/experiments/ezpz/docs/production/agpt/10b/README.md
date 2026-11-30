@@ -1,6 +1,6 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-11-30 (Aurora rows; disk and logs at 15:15 UTC). Earlier
+> **Last updated:** 2026-11-30 (Aurora rows; final heads of umbrella `9143762`, ended 16:58 UTC). Earlier
 > rows from 2026-11-17 03:40 UTC;
 > Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
 

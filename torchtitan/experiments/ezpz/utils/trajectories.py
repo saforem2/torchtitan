@@ -648,8 +648,8 @@ TRAJECTORIES: list[dict] = [
         "cls": "live",
     },
     {
-        # 20B fork from the 256N chain's step-3000 at GBS 12288 (2x the parent's
-        # 6144), still 256N. Carried by umbrella seat 5 since 9107532; no chain
+        # 20B fork from the 512N chain's step-3000 at the same GBS 12288, run
+        # on 256N. Carried by umbrella seat 5 since 9107532; no chain
         # page yet, described in the umbrella pages and 20b/README.md.
         "key": "20b_v2_256_gbs12288_from3000",
         "model": "20b",
@@ -671,7 +671,7 @@ TRAJECTORIES: list[dict] = [
             "y7fs9ihl",  # 9107532 seat 5 attempt 3: 3301-3447, step-3400
             # umbrella 9143762 seat 5: attempt 1 (ste0gwfr) never finished
             # loading step-3400 and logged no steps.
-            "3a5b7u0q",  # 9143762 seat 5 attempt 2 (Nov 30-): 3401-
+            "3a5b7u0q",  # 9143762 seat 5 (Nov 30-): 3401-
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,

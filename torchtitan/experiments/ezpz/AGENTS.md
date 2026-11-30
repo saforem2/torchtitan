@@ -464,11 +464,12 @@ that touches one of these areas.
 ## Production Training Status (Aurora)
 
 Tracking in `docs/production/` (index: `docs/production/README.md`). Status as
-of 2026-11-30 15:15 UTC.
+of 2026-11-30 21:20 UTC.
 
 **Production path:** one multi-seat umbrella PBS job,
 `submit/aurora/umbrella-*.pbs` (current: `umbrella-20261130.pbs`, job
-`9143762`, 2346N, 24h on `large`; scripts on the PR #119 branch). Seats run on the node-local
+`9144388`, 2346N, 24h on `large`, started 19:51 UTC; the previous job `9143762`
+died after 2h42m when one node failed; scripts on the PR #119 branch). Seats run on the node-local
 `frameworks/2026.1.0` image (torch `2.13.0a0`) with Lustre uv overlay venvs,
 each from a pinned worktree (20B-512 and the 20B `step-3000` fork `dc6c150`;
 20B-256 and 2B `151f305`; 4B/10B v2 `e106d3aac`, the replica-aware load). Nothing is yeeted. A supervisor relaunches a dead seat
@@ -480,13 +481,14 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 | Chain | Checkpoint dir (under `outputs/checkpoints/`) | Head | State |
 |---|---|---|---|
 | 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-11400` | training on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
-| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-22700` | training; `step-22800` is NaN (moved to `outputs/checkpoints-quarantine-20261130/`) |
-| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-43100` | training; NaN'd at 43,071 in `9107532`, passed it in `9143762` |
-| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-34600` | training |
-| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-14100` | training |
-| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-3400` | relaunched once in `9143762`, loading |
+| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-22800` | training; this `step-22800` is finite (written by `9143762`); the NaN one from `9092662` is in `outputs/checkpoints-quarantine-20261130/` |
+| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-43300` | NaN-stopped in `9144388`: loss NaN from the first step after loading `step-43300`, although that checkpoint and `step-43200` hold no non-finite tensors (scan `9144819`). Suspect a node in its slice |
+| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-36000` | training |
+| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-15000` | training |
+| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-3400` | training |
 
 Operational facts:
+- `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. The umbrella default is now 3600; check the last job's `Finished loading the checkpoint in N seconds` before submitting.
 - A seat resumes from the newest `step-*` in its own dir. A NaN or empty step dir
   (walltime cuts a save off) must be moved out of the dir before resubmitting.
 - 6144-rank checkpoint loads print nothing; under concurrent loads they can

@@ -15,7 +15,7 @@
 > 22,701 -> 22,807 (loss 2.406) and saved a new `step-22800`; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
 > Next: umbrella `9144388` (queued) resumes from `step-22800`.
 >
-> **Correction (2026-11-30):** `step-22800` is NaN. Per-chain `9092662`
+> **Correction (2026-11-30):** the `step-22800` written by `9092662` was NaN (it is quarantined; the current `step-22800` was written by `9143762` and is finite). Per-chain `9092662`
 > (Nov 18-19) went NaN at step 22740 (grad norm; loss `2.41462`) and 22741 (loss),
 > then saved `step-22800` from those weights. The 2026-11-19 entries below that
 > call `step-22800` the head are wrong. Umbrella
@@ -170,11 +170,11 @@
 | `9107532` seat 1 | 2026-11-22/23 | 24h (umbrella) | 22,801 -> 22,820 | **nan** | -- | -- | Loaded NaN `step-22800` (808 s); NaN every step; stopped by `NAN_STOP_STEPS` after 2649 s ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
 | `9143762` seat 1 | 2026-11-30 | 2h42m of 24h (umbrella) | 22,701 -> 22,807 | -> 2.406 | -- | -- | PBS ended the umbrella (`Exit_status=-14`, a node in seat 2's slice went down). Passed 22,740 finite; saved a new `step-22800` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
-**Latest checkpoint:** step-22,700 in the fixedpos fork (disk-audited on Aurora 2026-11-30). `step-22800` is NaN and quarantined.
+**Latest checkpoint:** step-22,800 in the fixedpos fork, written by `9143762` (finite). The NaN `step-22800` from `9092662` is quarantined.
 
-**Cumulative persisted steps:** 22,700 (disk-confirmed, 2026-11-30)
+**Cumulative persisted steps:** 22,800 (2026-11-30)
 
-**Tokens consumed:** 22,700 x 6,144 x 8,192 = **1,142.5B tokens** (24.5% of 4.67T target)
+**Tokens consumed:** 22,800 x 6,144 x 8,192 = **1,147.6B tokens** (24.6% of 4.67T target)
 
 **Loss:** 2.4219, the last value W&B holds for the umbrella `9094039` run (`l8rbmuhl`, at
 step 22,099, 2026-11-17 ~03:45 UTC). A single-step value.

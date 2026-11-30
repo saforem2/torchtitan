@@ -11,7 +11,7 @@
 > **2026-11-30: the 512N constant-LR fork runs as seat 2 of umbrella
 > [`9143762`](../../2026-11-30-umbrella-9143762.md)**, from `step-43000`. In
 > [`9107532`](../../2026-11-22-umbrella-9107532.md) it went NaN at step 43,071;
-> this run passed 43,071 and saved `step-43100` (loss 2.689).
+> this run passed 43,071 and saved through `step-43300` (finite through 43,353, loss 2.690).
 >
 > **2026-11-17: the 512N constant-LR fork is running again** as seat 2 of
 > umbrella [`9094039`](../../2026-11-16-umbrella-9094039.md). The `-REAL` fork

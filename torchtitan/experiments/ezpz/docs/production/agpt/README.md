@@ -1,6 +1,6 @@
 # Production Training — Dense (agpt) Models
 
-> Last updated: 2026-11-30 (live numbers as of 15:15 UTC)
+> Last updated: 2026-11-30 (final heads of umbrella `9143762`, which ended 16:58 UTC)
 >
 > **Restarted in v2 clones on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
@@ -41,7 +41,7 @@ Seats 1 and 2 passed the steps where they went NaN before. The next umbrella,
 |---|---|---|---:|---:|
 | 0 | 20B 512N fixedpos (on 256N) | `step-11400` | 11,465 | 2.435 |
 | 1 | 20B 256N fixedpos | `step-22800` (finite) | 22,807 | 2.406 |
-| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-43300` | -- | -- |
+| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-43300` | 43,353 | 2.690 |
 | 3 | 4B v2 512N | `step-35600` | 35,631 | 2.506 |
 | 4 | 10B v2 512N | `step-14800` | 14,815 | 2.551 |
 | 5 | 20B fork from `step-3000` (256N) | `step-3400` | 3,451 | 2.646 |

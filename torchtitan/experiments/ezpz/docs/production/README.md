@@ -43,7 +43,7 @@ queued. Detail: [umbrella `9143762`](2026-11-30-umbrella-9143762.md).
 |---|---|---|---:|---:|---|
 | 20B 512N | 0 | `step-11400` | 11465 | 2.435 | `step-11400` |
 | 20B 256N | 1 | `step-22700` | 22807 | 2.406 | `step-22800` (finite; passed the 22740 NaN) |
-| 2B 512N fork | 2 | `step-43000` | -- | -- | `step-43300` (passed the 43071 NaN) |
+| 2B 512N fork | 2 | `step-43000` | 43353 | 2.690 | `step-43300` (passed the 43071 NaN) |
 | 4B v2 512N | 3 | `step-34500` | 35631 | 2.506 | `step-35600` |
 | 10B v2 512N | 4 | `step-14100` | 14815 | 2.551 | `step-14800` |
 | 20B fork from `step-3000` | 5 | `step-3400` | 3451 | 2.646 | `step-3400` |
