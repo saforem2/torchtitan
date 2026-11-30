@@ -22,7 +22,9 @@
 > NaN from its first step; it was stopped after 2649 s. `step-22800` was moved to
 > `outputs/checkpoints-quarantine-20261130/`. Every `9092662` attempt reproduced
 > `2.40919` at 22701, so the data order is deterministic and the NaN at 22740 may
-> recur in `9143762`.
+> recur in `9143762`. It did not: `9143762` passed 22,740 with finite loss and
+> grad norm. Why one run went NaN and the other did not is open:
+> [nan-not-reproduced-on-resume.md](../../../../guides/known-bugs/nan-not-reproduced-on-resume.md).
 >
 > **Earlier status (2026-11-19):** Per-chain
 > `9092662` (Nov 18-19, 12h walltime) resumed `step-22700`; attempt 1 stopped

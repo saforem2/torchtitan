@@ -5,6 +5,9 @@
 > it passed 43,071 and saved `step-43100` (loss 2.689). In
 > [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) it trained
 > 42,801 -> 43,070 and went NaN at 43,071; `step-43000` was saved before that.
+> Before the NaN it logged isolated garbage values (loss `1.7e25` at 43,040, grad
+> norm `10580` at 43,063) on otherwise normal steps; the rerun saw none. Open:
+> [nan-not-reproduced-on-resume.md](../../../../guides/known-bugs/nan-not-reproduced-on-resume.md).
 >
 > **2026-11-19:** the constant-LR fork resumed from
 > `step-39900` as `...-REAL-fixedpos` after NaN'ing at 39,943; umbrella `9094039`
