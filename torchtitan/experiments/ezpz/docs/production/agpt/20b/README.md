@@ -8,7 +8,7 @@
 >
 > | Chain | Resumable head | Tokens | Job | State |
 > |---|---|---|---|---|
-> | [20B 256N](n256/README.md) | `step-22800` (fixedpos) | 1,142.5B (24.5%) at `step-22700`; not recomputed | `9143762` seat 1, 260 nodes | ended at 22,807, loss 2.406. New finite `step-22800`; the old NaN one stays quarantined |
+> | [20B 256N](n256/README.md) | `step-22800` (fixedpos) | 1,147.6B (24.6%) | `9143762` seat 1, 260 nodes | ended at 22,807, loss 2.406. New finite `step-22800`; the old NaN one stays quarantined |
 > | [20B 512N](n512/README.md) | `step-11400` (fixedpos) | 1,147.6B (24.6%) | `9143762` seat 0, 260 nodes | ended at 11,465, loss 2.435; no new save |
 > | 20B fork from `step-3000` | `step-3400` | -- | `9143762` seat 5, 260 nodes | ended at 3,451, loss 2.646 (3 attempts); no new save |
 >

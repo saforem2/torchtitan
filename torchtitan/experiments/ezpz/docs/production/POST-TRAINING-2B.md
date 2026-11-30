@@ -2,6 +2,8 @@
 
 **Last updated: 2026-11-17 03:45 UTC.** Every number is quoted from a run doc — links go to the source. Most recent first.
 
+> **2026-11-30 19:45 UTC (CPT only, read from Sunspot):** CPT-FineWeb-Edu 4N sat idle at **`step-166400` (87.2% of 190,734)** from 2026-11-20 10:12 until today: nothing was queued behind the last leg. Resubmitted as `12485852` (4N, 12h, `~/torchtitan` at `65bae8189f`); it started 18:55 UTC, resumed from `step-166400` and has saved through **`step-167800` (88.0%)**. At ~2k steps/h the remaining ~22.9k steps need about one more 12h leg after this one. The SFT/RL/eval lines below were not re-checked; the MCQ results are in [`2026-11-30-agpt-2b-mcq-sft.md`](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md).
+>
 > **2026-11-17 03:45 UTC (CPT only, read from Sunspot):** CPT-FineWeb-Edu 4N frontier **`step-143200` (75.1% of 190,734)** in `~/torchtitan/outputs/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64`. `12483856` ended at its 12h walltime (`Exit_status=-29`); continuation `12484193` (`cpt-fwe-4n`, 4N) started 03:39 UTC. The SFT/RL/eval lines below were not re-checked.
 
 > **One-line status (2026-11-15):** CPT-FineWeb-Edu 4N at **111.2k/190.7k (58.3% budget, `12483856 R` MFU 15.8% tps 4625 healthy, step-111200 `23G` frontier, 556 ckpt dirs)** — `12h` walltime (`99e918b342`) healthy, resumed from `step-100000` at `01:31 UTC`, `+11.2k` steps in `06:04` (`~1.9k steps/hr`). HF converts at `74000/74200` `3.7G` verified; Sunspot `~/torchtitan/outputs/hf*` empty — next convert at 112k gate. Raw CPT CoT `0/200` pre-SFT expected; B2 `0.205` remains best CoT.

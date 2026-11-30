@@ -11,7 +11,7 @@
 > when one node, `x4405c7s1b0n0`, went down. PBS ended the whole job
 > (`Exit_status=-14`, not rerunnable). Every seat's newest checkpoint has
 > `.metadata` and a full shard count. The resubmit, `9144388`, is queued with
-> an estimated start of 23:18 UTC.
+> PBS's start estimate at 19:47 UTC was 19:49 UTC.
 >
 > Both NaNs from the last two umbrellas did **not** come back on resume, on the
 > same checkpoint and data. Neither is the data. Both point at hardware, and
@@ -183,9 +183,9 @@ last updated 11-17. The state below is read from Sunspot today.
 (`agpt_2b_mds_mix_owm_edu_6040`, 60/40 FineWeb-Edu, PPN 8, GBS 64, seq 8192,
 base MDS `global_step138650`.) The last leg, `12484947`, ran 11-19 22:16 to
 11-20 10:17 and ended at its 12h walltime (`Exit_status=-29`); `step-166400`
-has `.metadata`. Nothing resubmitted it for 10 days; `12485852` resumes it
-from there (submitted 19:00 UTC). About 24.3k steps are
-left: one to two 12h legs at the ~2k steps/h logged on 11-14.
+has `.metadata`. Nothing resubmitted it for 10 days. `12485852` started 18:55
+UTC, resumed from `step-166400` and saved `step-167800` by 19:45. About 22.9k
+steps are left: this leg and one more at ~2k steps/h.
 
 | Purpose | Checkpoint | Result |
 |---|---|---|
@@ -213,7 +213,7 @@ probe and Grain-anneal smokes ran on 11-19/20 (`12484920`-`12484932`).
 
 **Open questions for the meeting:**
 
-- **2B CPT chain:** resubmitted as `12485852` (4N, 12h) from `step-166400`.
+- **2B CPT chain:** `12485852` (4N, 12h) resumed from `step-166400`; at `step-167800`.
 - **One node kills six chains.** Split the umbrella into per-chain jobs, or
   keep the scheduling advantage of one big ask?
 - **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
