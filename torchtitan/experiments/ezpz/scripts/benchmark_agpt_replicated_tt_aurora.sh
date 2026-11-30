@@ -248,11 +248,11 @@ else
 
     COMPILE=(--compile.no-enable)
     [[ "${ARM}" == *losscompile ]] && COMPILE=(--compile.enable --compile.components=loss)
-    PROFILE=()
-    if [[ "${BENCH_PROFILE:-1}" == 1 && "${STEPS}" -ge 21 ]]; then
-        PROFILE=(--profiler.enable-profiling --profiler.profile-freq=7
-            --profiler.profiler-warmup=3 --profiler.profiler-active=1
-            --profiler.profiler-repeat=1 --profiler.profiler-skip-first=5)
+    # Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
+    # are set in the Python recipe (config.profiler.trace / .memory_snapshot).
+    if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
+        echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
+        exit 2
     fi
     COMMAND=(ezpz launch --nproc "${NPROC}" --nproc_per_node "${PPN}" --
         "${VENV}/bin/python" "${OUT}/provenance/benchmark_agpt_entrypoint.py"
@@ -271,7 +271,7 @@ else
         --metrics.enable-tensorboard --metrics.enable-wandb
         --dump-folder="${OUT}" --checkpointer.folder="${OUT}/checkpoints"
         --checkpointer.interval=10000 --checkpointer.keep-latest-k=0
-        "${COMPILE[@]}" "${PROFILE[@]}" activation-checkpoint:none)
+        "${COMPILE[@]}" activation-checkpoint:none)
 fi
 
 printf '%q ' "${COMMAND[@]}" > "${OUT}/provenance/launch-command.sh"

@@ -40,4 +40,13 @@ from torchtitan.experiments.ezpz.local_device_compat import (  # noqa: E402
 
 maybe_install_local_device_compat()
 
+# Old torch builds lack torch.optim.preserve_state_dtype_on_load, which core's
+# optimizer load calls since upstream #5881. Installed here (not in the trainer)
+# so the RL overlays, which do not build EzpzTrainingEngine, get it too.
+from torchtitan.experiments.ezpz.optim_load_dtype_workaround import (  # noqa: E402
+    maybe_install_optim_load_dtype_workaround,
+)
+
+maybe_install_optim_load_dtype_workaround()
+
 __all__ = []
