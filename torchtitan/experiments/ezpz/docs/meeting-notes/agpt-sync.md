@@ -207,7 +207,7 @@ probe and Grain-anneal smokes ran on 11-19/20 (`12484920`-`12484932`).
 - Base MDS and TorchTitan 256N scored `26.01% / 25.10%` on five-shot MMLU letters with an FP32 output projection and `36.20% / 35.29%` on per-token answer text across `14,042` items. The three tested base checkpoints picked the same letter in all four answer orders on `87–100/127` items.
 - CPT job `12485823` compared the exact MDS `global_step138650` parent with FineWeb-Edu `step-136800`. The child gained `255/14,042` correct letters and `62/14,042` raw answer-text answers.
 - Broad SFT job `12485848` finished both `1,024`-step arms on TorchTitan `step-92859`. On `160` source-held-out CODAH questions, the base got all four answer orders right on `0`, ordinary SFT on `61`, and consistency SFT on `70`. Raw answer-text correct rose from `65` to `68` for both arms.
-- The held-out result selected the consistency adapter. Locked full-split jobs `12485850` (base) and `12485851` (adapter) are running alongside SmolLM3 reference job `12485849`.
+- The held-out result selected the consistency adapter. Locked MMLU jobs `12485850` and `12485851` exited 0. Letters rose from `25.12%` to `32.35%` and all-four correct from `0/127` to `21/127`. Raw answer text fell from `33.20%` to `30.35%`. SmolLM3 reference job `12485849` exited 0 at `61.69%` letters and `48.31%` per-token answer text under the same prompts and questions.
 
 **Open questions for the meeting:**
 

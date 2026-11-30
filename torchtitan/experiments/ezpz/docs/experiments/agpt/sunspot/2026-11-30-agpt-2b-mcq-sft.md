@@ -88,3 +88,17 @@ Job `12485848` exited 0 after both two-step canaries and both 1,024-step arms. T
 | Consistency SFT | 70/160 | 344/640 | 0/160 | 68/160 | 56/160 |
 
 The held-out result selected the consistency adapter for full MMLU. Its SHA-256 is `9204ce61945323f2445cb2df31d378b836beb0f8f4a48862c103ed33a16aeea5`. Jobs `12485850` (base) and `12485851` (adapter) use the same pinned checkout and locked 14,042-item benchmark. The [paired holdout effects](2026-11-30-agpt-2b-mcq-sft/sft-effects.json) include intervals by validation split and base repeatability.
+
+### Locked full MMLU
+
+Both TorchTitan jobs finished with PBS exit 0. The paired audit matched all 14,042 question IDs and gold choices. Both used a BF16 backbone and FP32 output projection. The legacy rotation diagnostic covers 127 items.
+
+| Model | Sunspot job | Letters | Raw answer text | Per-token answer text | All four rotations correct |
+|---|---|---:|---:|---:|---:|
+| base | `12485850` | 3,527/14,042 (25.12%) | 4,662/14,042 (33.20%) | 4,973/14,042 (35.42%) | 0/127 |
+| adapter | `12485851` | 4,543/14,042 (32.35%) | 4,262/14,042 (30.35%) | 4,638/14,042 (33.03%) | 21/127 |
+| SmolLM3-3B-Base | `12485849` | 8,662/14,042 (61.69%) | 6,418/14,042 (45.71%) | 6,784/14,042 (48.31%) | 57/127 |
+
+The adapter gained 7.24 percentage points on letters (paired 95% interval +6.18 to +8.29), while raw text fell 2.85 points (−3.48 to −2.22) and per-token text fell 2.39 points (−3.01 to −1.77). Same-letter behavior fell from 96/127 to 15/127. The source-held-out CODAH text guardrail did not predict the MMLU regression. The adapter establishes a gain in answer selection with an answer-text cost. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/mmlu-paired-effects.json).
+
+SmolLM3 job `12485849` exited 0. The reference used its native tokenizer, the same prompt text and five examples per subject, and an FP32 output projection. All three prediction files matched on 14,042 question IDs and gold choices. SmolLM3 kept the same letter across all rotations on 0/127 items. The matched SmolLM3 evaluation uses this campaign’s recipe. Its model card reports a separate LightEval aggregate.
