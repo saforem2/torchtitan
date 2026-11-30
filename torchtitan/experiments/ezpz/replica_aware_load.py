@@ -12,8 +12,9 @@ checkpoint chunk, and ``dcp.load`` has each rank read its own copy. At 4B v2
 and optimizer state 512 times (~29 TB) and stalls past the idle watchdog; the
 10B reads ~59 TB. An FSDP-only checkpoint (2B 512N) reads each byte once.
 
-``ReplicaAwareLoadPlanner`` keeps the reads only on ranks whose
-``dp_replicate`` coordinate is 0 and drops them elsewhere;
+``ReplicaAwareLoadPlanner`` keeps each replicated tensor's read only on the
+rank at coordinate 0 of that tensor's ``dp_replicate`` group and drops it
+elsewhere;
 ``broadcast_replicas`` then broadcasts those local shards along
 ``dp_replicate``. Every rank still joins DCP planning, so no subset process
 group is needed. Tensors that are not DTensors replicated over
