@@ -102,3 +102,93 @@ Both TorchTitan jobs finished with PBS exit 0. The paired audit matched all 14,0
 The adapter gained 7.24 percentage points on letters (paired 95% interval +6.18 to +8.29), while raw text fell 2.85 points (−3.48 to −2.22) and per-token text fell 2.39 points (−3.01 to −1.77). Same-letter behavior fell from 96/127 to 15/127. The source-held-out CODAH text guardrail did not predict the MMLU regression. The adapter establishes a gain in answer selection with an answer-text cost. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/mmlu-paired-effects.json).
 
 SmolLM3 job `12485849` exited 0. The reference used its native tokenizer, the same prompt text and five examples per subject, and an FP32 output projection. All three prediction files matched on 14,042 question IDs and gold choices. SmolLM3 kept the same letter across all rotations on 0/127 items. The matched SmolLM3 evaluation uses this campaign’s recipe. Its model card reports a separate LightEval aggregate.
+
+## Follow-up campaign
+
+Retain the original MMLU recipe and checkpoint controls. Compare the consistency adapter with a matched adapter trained on the same letter batches plus frozen-base distillation over four length-normalized answer-text scores. Use disjoint non-MMLU questions for retention and model selection. Use the existing FineWeb-Edu `step-166400` DCP to measure how far the current curriculum moved since `step-136800`. The parent remains `global_step138650`.
+
+The expanded suite reports capability-specific metrics. Retain established commonsense tests for regression detection. Add numeric reasoning with generation and answer extraction, evidence-grounded reading, and instruction compliance. Separate base completion prompts from instruction prompts and record the template in each run. Compare per-item predictions with the same scoring policy. Keep new public datasets out of training and select adapters on non-MMLU held-out data.
+
+### Four-choice calibration
+
+Apply softmax to the four candidate scores. Report mean negative log likelihood, multiclass Brier score, and ten-bin top-label ECE. These probabilities are conditional on the provided choices. The raw-text and length-normalized scores define separate forecasts. Eval harness: [mcq_calibration.py](../../../../eval/mcq_calibration.py).
+
+| Model | Letter NLL | Letter Brier | Letter ECE | Per-token text NLL | Per-token text Brier | Per-token text ECE |
+|---|---:|---:|---:|---:|---:|---:|
+| TorchTitan base | 1.3960 | 0.7549 | 0.0442 | 1.4495 | 0.7463 | 0.1068 |
+| Consistency SFT | 1.3761 | 0.7427 | 0.0744 | 1.5239 | 0.7732 | 0.1278 |
+| SmolLM3-3B-Base | 0.9065 | 0.4829 | 0.0080 | 1.2277 | 0.6390 | 0.0152 |
+
+All rows include 14,042 questions. Letter-only NLL for a uniform four-choice forecast is `ln(4) = 1.3863` and Brier is `0.75`. The consistency adapter improves letter accuracy and Brier while its top-label calibration error increases. The adapter also worsens all three per-token answer-text metrics. See the per-bin results for [base](2026-11-30-agpt-2b-mcq-sft/base-calibration.json), [adapter](2026-11-30-agpt-2b-mcq-sft/adapter-calibration.json), and [SmolLM3](2026-11-30-agpt-2b-mcq-sft/smollm3-calibration.json).
+
+### Follow-up job pins
+
+| Sunspot job | Arm | Source | Artifact root |
+|---|---|---|---|
+| `12485862` | CPT `166400` read-only conversion and evaluation | TorchTitan `af46f8a2bff02c4955e7a5e387a7af99ed7664cb`, launcher SHA-256 `7afc62c0adc90356cd9fbc39357a6fe99712fb597640f15f082906bf25aaecf2` | `/lus/tegu/projects/datascience/foremans/agpt-mcq-20261130-cpt/results/12485862/` |
+| `12485863` | Consistency SFT plus retention | `dce416b87bdce92efa84b9845bd17d69cfe90ae3` | `/lus/tegu/projects/datascience/foremans/outputs/evals/agpt-mcq-retention-20261130/results/12485863/` |
+
+Both use one Sunspot node and `xpu-torch216-sync-5a7a622f16`. The CPT job uses the same locked 14,042-question suite and 127-item rotation subset as the earlier CPT comparison. The DCP source is `/home/foremans/torchtitan/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64/step-166400/`.
+
+The retention job repeats the previous consistency arm’s 4,096 letter-training IDs, permutations, seed 491, and 1,024 steps. Replay uses four disjoint cloze items per step, temperature 1, and KL weight 1.0 over normalized answer-text distributions from the frozen base. Replay ordered-ID SHA-256 `3e450fbc3928e4f9c517dfe87c8515b7fff824bc0d9c53aa2566553ac8a0e888`. The original 480 validation questions and 640 additional untrained items evaluate retention at steps 256, 512, and 1,024. The prespecified eligibility rules allow at most two percentage points of per-token answer-text loss on either validation set and three points of CODAH rotation loss against the previous consistency adapter. Among eligible checkpoints, rank all-four CODAH correctness first and then answer-text accuracy. Select before scoring locked MMLU.
+
+### Expanded behavioral suite
+
+Sunspot job `12485864` runs the suite canary on TorchTitan `92859`. It uses one node and one visible tile, source `7b65e897e824b7dea2781478ae095c0f958c3684` at `/home/foremans/agpt-behavior-20261130/source`, and job-local outputs at `/home/foremans/agpt-behavior-20261130/results/12485864/`. The compute runtime is `frameworks/2026.1.0` with `lm-eval 0.4.12`, `transformers 5.14.1`, and Intel `torch 2.13`. An isolated overlay supplies IFEval task dependencies. The repository preflight wrapper checked its dependency floor using the separate XPU 2.16 runtime.
+
+| Capability | Benchmark and protocol |
+|---|---|
+| Numeric reasoning | GSM8K five-shot generation with exact extracted answer |
+| Grounded reading and arithmetic | DROP zero-shot generation with exact match and token F1 |
+| Verifiable instruction following | IFEval zero-shot strict prompt-level and instruction-level scores |
+| Commonsense regression | HellaSwag zero-shot normalized likelihood accuracy |
+| Science regression | ARC-Easy zero-shot normalized likelihood accuracy. Six exact normalized training/question overlaps were detected in the full test split, outside the canary. |
+
+The runner retains per-example scoring artifacts, dataset revisions, limits, and generator settings. A canary checks load, inference, scoring and artifact completeness. Report model comparisons on the same fixed evaluation items. Document generation and completion prompts separately.
+
+### CPT step 166400 and retention selection
+
+Job `12485862` exited 0 in PBS and in the application. The `step-166400` export loaded all 111 tensors. Safetensors SHA-256 `a0f8cafe69043ddec0399171a29bc2db8f303e09130038b3249611c2c178904d`.
+
+| CPT checkpoint | Letters correct | Raw answer text correct | Per-token answer text correct |
+|---|---:|---:|---:|
+| Parent `global_step138650` | 3,635/14,042 | 4,939/14,042 | 5,308/14,042 |
+| `step-136800` | 3,890/14,042 | 5,001/14,042 | 5,359/14,042 |
+| `step-166400` | 3,798/14,042 | 4,976/14,042 | 5,340/14,042 |
+
+The additional 29,600 steps yielded 19 fewer per-token correct answers than step `136800`. The step `166400` result is 32 questions above the parent on that metric. The rotation canary got 120/508 rotated answers right, with 0/127 all-four groups correct.
+
+Retention job `12485863` exited 0 and used the exact prior letter-question and permutation digest. The two-step smoke measured finite nonzero KL and gradients. The prespecified holdout gates selected step `1024`.
+
+| Step | Original validation per-token text | Separate diagnostic per-token text | CODAH rotations | CODAH all four | Eligible |
+|---|---:|---:|---:|---:|---:|
+| 256 | 37.29% | 36.25% | 25.94% | 0/160 | No |
+| 512 | 38.33% | 38.28% | 50.16% | 33/160 | No |
+| 1024 | 37.29% | 37.19% | 53.13% | 65/160 | Yes |
+
+The expanded suite's first canary `12485864` exited 1 because the fast tokenizer returned no EOS ID. The second, `12485865`, resolved EOS from the native model config and generated all four GSM8K responses. Its result validator exited 1 because generation emits one item record per output filter. Source `682c291` validates the expected item IDs per filter.
+
+Canary `12485886` passed all five tasks with 4 items per task and complete item/filter records. The reusable [behavior runner](../../../../eval/behavior/README.md) pins the harness task revisions and the seeded trial panel.
+
+| Sunspot job | Follow-up evaluation | Inputs |
+|---|---|---|
+| `12485887` | Retention step `1024` on locked MMLU | `12485863/retention/adapter.pt`, original locked MMLU JSON, existing Sunspot evaluation recipe |
+| `12485892` | Behavior panel, base | TorchTitan `92859` |
+| `12485893` | Behavior panel, consistency | Prior `12485848/consistency/adapter.pt` |
+| `12485894` | Behavior panel, retention | `12485863/retention/adapter.pt` |
+
+Panel launcher source `682c291464c09a7dab79207043889fe7589d1a8f` at `/home/foremans/agpt-behavior-20261130/source-v6/`. Panel SHA-256 `de1e3c6171897eefcd6584e108d5764710ad36fb1e0e7bd186e9f9348ad6b3de`. Results are under the campaign's `results/<job-id>/evaluation/`. The locked MMLU job uses source `1df412d764a3f2d4e2df6d56ee55d48a7a056766` and artifacts under `/lus/tegu/projects/datascience/foremans/outputs/evals/agpt-mcq-20261130/results/12485887/mmlu/`.
+
+### Locked retention result
+
+Job `12485887` exited 0. The per-question audit matched the question IDs and gold choices across all three TorchTitan artifacts.
+
+| Model | Letters | Raw answer text | Per-token answer text | All four rotations correct |
+|---|---:|---:|---:|---:|
+| Base | 3,527/14,042 (25.12%) | 4,662/14,042 (33.20%) | 4,973/14,042 (35.41%) | 0/127 |
+| Consistency | 4,543/14,042 (32.35%) | 4,262/14,042 (30.35%) | 4,638/14,042 (33.03%) | 21/127 |
+| Consistency + retention | 4,855/14,042 (34.58%) | 4,501/14,042 (32.05%) | 4,844/14,042 (34.50%) | 24/127 |
+
+Retention gained 2.22 points on letters (paired 95% interval +1.51 to +2.94) and 1.47 points on per-token text (+0.93 to +2.00) against the prior adapter. Per-token text stayed 0.92 points below base (−1.37 to −0.47). Same-letter behavior was 5/127 with retention, 15/127 with the previous adapter, and 96/127 on the base. The number of correct responses across all 508 rotations was 199 for both adapters. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/retention-effects.json) and [retention calibration](2026-11-30-agpt-2b-mcq-sft/retention-calibration.json).
+
+The CPT `166400` per-token score changed +0.23 points relative to its parent (paired 95% interval −0.29 to +0.74) and −0.14 versus `136800` (−0.46 to +0.19). These estimates use the same 14,042 items with identical answer keys.
