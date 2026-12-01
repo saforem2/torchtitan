@@ -208,3 +208,30 @@ Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 ite
 Consistency SFT lost 21.88 percentage points on normalized ARC-Easy accuracy against base (paired bootstrap 95% interval −34.38 to −9.38). Retention restored 12 of those 14 correct items on net. Its remaining delta versus base was −3.13 points (−10.94 to +4.69). These are 64-item diagnostics. GSM8K and DROP show that the base and both adapters struggle to generate task answers under these completion prompts. They leave open how performance changes with reasoning SFT and an instruction template.
 
 Per-task aggregates are available for [base](2026-11-30-agpt-2b-mcq-sft/behavior-panel-base.json), [consistency](2026-11-30-agpt-2b-mcq-sft/behavior-panel-consistency.json), and [retention](2026-11-30-agpt-2b-mcq-sft/behavior-panel-retention.json). [Paired panel effects](2026-11-30-agpt-2b-mcq-sft/behavior-panel-effects.json) include item-level bootstrap intervals. Per-item model outputs remain in the Sunspot job directories.
+
+## Worked-solution SFT pilot
+
+The earlier GSM8K panel yielded 58/64 strict parses for base, 56/64 for consistency, and 58/64 for retention. Exact correct was 0/64, 0/64, and 1/64, respectively. These runs usually produced an extractable number. The worked-solution pilot trains on calculations and final numeric answers.
+
+Sunspot job `12485935` runs one node and one Intel Max 1550 tile with `xpu-torch216-sync-5a7a622f16`. Source `8d89cbc867333c0d98abbcaddf87832ade0ebda9` at `/home/foremans/agpt-reasoning-20261130/source/`. Launcher `reasoning.pbs`. Artifacts are in sibling `results/12485935/`; PBS output is in `pbs/`. The job runs a two-step smoke, then two matched arms with 192 optimizer steps each. Both freeze TorchTitan step `92859` and use rank-16 LoRA, AdamW at `5e-5`, and FP32 output projection. One arm initializes a fresh adapter. The other loads the step-1024 retention adapter from `12485863`. Both see the exact same 768 worked solutions and final answers, four per step.
+
+The builder uses [MathQA](https://huggingface.co/datasets/allenai/math_qa) train data at Parquet revision `fafb9f7ee5b9ec4da9499f9c4177a4c91389f2d6`. It evaluates supported arithmetic expressions using exact fractions, requires agreement with the labeled numeric option, and writes recomputed calculation steps. It removes exact and lexical near-duplicates of all pinned GSM8K train/test and MMLU dev/test questions. This check covers lexical overlap. The arithmetic subset has 406 general, 161 physics, 129 gain, 55 other, 16 geometry, and one probability item. Locked dataset SHA-256 `cd4f061754fab28e55f759fa43c11497711ee29378e71d60a5e0b44ab39019ee`.
+
+Evaluate each initialization before and after training. The primary diagnostic uses 192 GSM8K test items sampled with seed 641, two pinned train demonstrations, greedy decoding, and a 192-token cap. The answer parser records explicit-format parse rate, exact numeric match, flexible numeric match, and generation length. The regression checks use 128 MMLU items and the 63 four-choice ARC-Easy items from the behavior panel. GSM8K evaluation source is [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k) at `740312add88f781978c0658806c59bc2815b9866`.
+
+A checksum-verified archive in `~/Downloads/agpt-2b-reasoning-and-retention-archive/` holds the previous retention run, raw five-task panel outputs, locked retention MMLU outputs, and pinned source bundles. The local archive contains experiment data and model adapters.
+
+### Reasoning pilot results
+
+Job `12485935` exited 0 in PBS and in the application. Both arms finished 192 updates and all before/after evaluations. The paired audit verified all 192 GSM8K question IDs and gold answers across both arms.
+
+| Initialization | Phase | GSM8K explicit numeric parse | GSM8K strict correct | GSM8K flexible correct | At 192-token cap | MMLU per-token text | ARC-Easy per-token text |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Base | Before | 23/192 | 0/192 | 3/192 | 192/192 | 53/128 | 38/63 |
+| Base | After | 29/192 | 1/192 | 6/192 | 163/192 | 52/128 | 34/63 |
+| Retention | Before | 8/192 | 1/192 | 2/192 | 192/192 | 47/128 | 41/63 |
+| Retention | After | 89/192 | 1/192 | 2/192 | 104/192 | 50/128 | 41/63 |
+
+The retention arm produced 81 more explicit numeric answers. Strict correctness stayed at one and flexible correctness stayed at two. The intervention taught the response form without a measured correctness gain on GSM8K. The base arm gained three flexible matches, with four fewer correct answers on the ARC-Easy slice. The subset results do not support promoting either reasoning adapter. The training distribution consists of filtered MathQA arithmetic traces with integer answers. A broader worked-solution recipe remains untested in this pilot.
+
+[Paired estimates](2026-11-30-agpt-2b-mcq-sft/reasoning-paired-effects.json) include per-question comparisons for both arms. The verified archive now also contains `agpt-reasoning-12485935.tar` with the new adapters, job log, per-item generations, and regression outputs. See `REASONING-SHA256SUMS.txt`.

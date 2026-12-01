@@ -1,0 +1,126 @@
+{
+  "base": {
+    "parseable": {
+      "n": 192,
+      "before": 23,
+      "after": 29,
+      "gains": 23,
+      "losses": 17,
+      "paired_bootstrap_ci95": [
+        -0.03125,
+        0.09895833333333333
+      ],
+      "mcnemar_exact_p": 0.42959050784338615
+    },
+    "exact": {
+      "n": 192,
+      "before": 0,
+      "after": 1,
+      "gains": 1,
+      "losses": 0,
+      "paired_bootstrap_ci95": [
+        0,
+        0.015625
+      ],
+      "mcnemar_exact_p": 1.0
+    },
+    "flexible": {
+      "n": 192,
+      "before": 3,
+      "after": 6,
+      "gains": 6,
+      "losses": 3,
+      "paired_bootstrap_ci95": [
+        -0.015625,
+        0.046875
+      ],
+      "mcnemar_exact_p": 0.5078125
+    },
+    "mmlu-128-normalized-text": {
+      "n": 128,
+      "before": 53,
+      "after": 52,
+      "gains": 2,
+      "losses": 3,
+      "paired_bootstrap_ci95": [
+        -0.046875,
+        0.0234375
+      ],
+      "mcnemar_exact_p": 1.0
+    },
+    "arc-heldout-normalized-text": {
+      "n": 63,
+      "before": 38,
+      "after": 34,
+      "gains": 0,
+      "losses": 4,
+      "paired_bootstrap_ci95": [
+        -0.12698412698412698,
+        -0.015873015873015872
+      ],
+      "mcnemar_exact_p": 0.125
+    }
+  },
+  "retention": {
+    "parseable": {
+      "n": 192,
+      "before": 8,
+      "after": 89,
+      "gains": 85,
+      "losses": 4,
+      "paired_bootstrap_ci95": [
+        0.34375,
+        0.5
+      ],
+      "mcnemar_exact_p": 8.269208261418977e-21
+    },
+    "exact": {
+      "n": 192,
+      "before": 1,
+      "after": 1,
+      "gains": 1,
+      "losses": 1,
+      "paired_bootstrap_ci95": [
+        -0.015625,
+        0.015625
+      ],
+      "mcnemar_exact_p": 1.0
+    },
+    "flexible": {
+      "n": 192,
+      "before": 2,
+      "after": 2,
+      "gains": 2,
+      "losses": 2,
+      "paired_bootstrap_ci95": [
+        -0.020833333333333332,
+        0.020833333333333332
+      ],
+      "mcnemar_exact_p": 1.0
+    },
+    "mmlu-128-normalized-text": {
+      "n": 128,
+      "before": 47,
+      "after": 50,
+      "gains": 7,
+      "losses": 4,
+      "paired_bootstrap_ci95": [
+        -0.0234375,
+        0.078125
+      ],
+      "mcnemar_exact_p": 0.548828125
+    },
+    "arc-heldout-normalized-text": {
+      "n": 63,
+      "before": 41,
+      "after": 41,
+      "gains": 1,
+      "losses": 1,
+      "paired_bootstrap_ci95": [
+        -0.047619047619047616,
+        0.047619047619047616
+      ],
+      "mcnemar_exact_p": 1.0
+    }
+  }
+}
