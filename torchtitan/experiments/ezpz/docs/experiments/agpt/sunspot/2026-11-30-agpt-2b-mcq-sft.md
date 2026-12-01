@@ -805,3 +805,23 @@ xychart-beta horizontal
 ```
 
 The final checkpoint gained three HellaSwag answers and lost two GSM8K and four ARC-Easy answers versus the parent. IFEval strict prompt accuracy tied the parent. Each task has 64 items.
+
+## Matched CPT data-mix pilot
+
+The control uses FineWeb-Edu. The treatment replaces 25% of packed training rows with filtered `Cosmopedia` auto-math and OpenStax text. Grain mixes fixed-length rows, so the target weight is a token share. This pure FineWeb-Edu control is a new comparison arm. The historical 100B CPT run used its own data recipe.
+
+Both arms fork the model-only MDS `global_step138650` DCP with fresh AdamW, 20 warmup steps, and a constant `2e-6` learning rate afterward. The pilot uses 24 XPU tiles on two Sunspot nodes, 8,192 tokens per rank per update, and 512 updates for **100,663,296 training tokens per arm**. Checkout `af46f8a2bff02c4955e7a5e387a7af99ed7664cb`, runtime `xpu-torch216-sync-5a7a622f16`. The training jobs save a separate DCP, export BF16 weights, and score all 14,042 locked MMLU questions with an FP32 output projection. Per-token answer-text accuracy is primary. Letters and raw answer text are secondary. The paired comparison checks matching question IDs, labels, and token counts. Run the five-task panel before selecting an arm for retention SFT.
+
+Corpus prep pins `HuggingFaceTB/cosmopedia` at `0ae6ec63f91742bd2d1eaef4f02232c55d719385` and selects the first auto-math and OpenStax train shards. It removes normalized exact MMLU dev/test question matches of at least 40 characters from the added corpus. This checks literal overlap with those splits. The prep job records the raw and filtered data hashes and row counts.
+
+Sunspot workspace `/home/foremans/agpt-cpt-mix-20261201/`. See `source.sha256`, `parent.sha256`, `prepared.sha256` once prep completes, and `results/<job-id>/` for job-local outputs.
+
+| Stage | Sunspot job | Dependency |
+|---|---|---|
+| Corpus prep | `12485988` | None |
+| Control smoke, 10 updates | `12485989` | Corpus prep |
+| Textbook smoke, 10 updates | `12485990` | Corpus prep |
+| Control pilot, 512 updates | `12485991` | Both smokes |
+| Textbook pilot, 512 updates | `12485992` | Both smokes |
+
+Submission verified. Training and evaluation results are pending.
