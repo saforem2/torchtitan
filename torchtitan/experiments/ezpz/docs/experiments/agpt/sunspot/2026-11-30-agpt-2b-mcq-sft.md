@@ -759,4 +759,47 @@ CPT finished at step `190734` (100% of the 100B budget); job `12485861` saved th
 | CPT `186000` | `12485964` | 0.2718 | 0.3543 | 0.3787 |
 | CPT `190734` (final) | `12485976` | 0.2762 | 0.3533 | 0.3796 |
 
-All rows: 14,042 questions, 5-shot. CPT moved per-token answer-text MMLU by **+0.0016** over the full 100B tokens. Letter rose 1.7 points and stays inside the chance band. The five-task behavior panel at `186000` (64 items per task) scored below the parent on GSM8K (0.047 vs 0.078), DROP F1 (0.016 vs 0.074) and IFEval strict (0.172 vs 0.219); at n=64 none of these differences is significant.
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 450}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CPT checkpoints - locked MMLU"
+    x-axis ["Parent letters", "166400 letters", "186000 letters", "190734 letters", "Parent raw text", "166400 raw text", "186000 raw text", "190734 raw text", "Parent per-token text", "166400 per-token text", "186000 per-token text", "190734 per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.89, 27.05, 27.18, 27.62, 35.17, 35.44, 35.43, 35.33, 37.8, 38.03, 37.87, 37.96]
+```
+
+All four runs used 14,042 questions and five shots. Jobs `12485964`, `12485965`, and `12485976` exited 0 in PBS and in the application. The paired audit matched question IDs, answer keys, and answer-token counts. Final CPT gained **1.74 points** on letters (paired 95% interval +0.77 to +2.71) and **0.16 points** on per-token answer text (−0.35 to +0.67) versus the parent. Step `186000` gained **0.07 points** on per-token text (−0.44 to +0.58).
+
+The five-task panel completed for the parent, `166400`, and `186000`, with 64 questions per task. Final-checkpoint panel job `12485984` reuses the same tasks and inputs. Final panel results are pending.
+
+| Metric | Parent | 166400 | 186000 |
+|---|---:|---:|---:|
+| GSM8K flexible exact match | 5/64 | 2/64 | 3/64 |
+| DROP token F1 × 100 | 7.41 | 3.06 | 1.63 |
+| HellaSwag normalized accuracy | 33/64 | 36/64 | 36/64 |
+| ARC-Easy normalized accuracy | 40/64 | 38/64 | 38/64 |
+| IFEval strict prompt accuracy | 14/64 | 14/64 | 11/64 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 450}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CPT five-task panel - accuracy"
+    x-axis ["GSM8K Parent", "GSM8K 166400", "GSM8K 186000", "HellaSwag Parent", "HellaSwag 166400", "HellaSwag 186000", "ARC-Easy Parent", "ARC-Easy 166400", "ARC-Easy 186000", "IFEval Parent", "IFEval 166400", "IFEval 186000"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [7.81, 3.13, 4.69, 51.56, 56.25, 56.25, 62.5, 59.38, 59.38, 21.88, 21.88, 17.19]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CPT five-task panel - DROP"
+    x-axis ["Parent", "166400", "186000"]
+    y-axis "Token F1 x 100" 0 --> 10
+    bar [7.41, 3.06, 1.63]
+```
