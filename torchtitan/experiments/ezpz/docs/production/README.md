@@ -32,7 +32,16 @@
 [Other jobs](#other-jobs) · [Known issues](#known-issues) ·
 [Overview](#overview)
 
-## Current — umbrella `9143762` finished; `9144388` queued
+## Current — umbrella `9144388` ended by a node power failure; `9146445` queued
+
+`9144388` (2346N, 24h) started 2026-11-30 19:52:17 UTC and ended 2026-12-01
+05:06:32 UTC, 9h12m in, with PBS `Exit_status=-14`: node `x4518c2s1b0n0` lost
+power (StabilityDB `IVOC_pwrgood_failure`). Heads: 20B-512 `step-11600`, 20B-256
+`step-23200`, 2B fork `step-43300`, v2-4B `step-41100`, v2-10B `step-18200`,
+20B fork `step-3600`. Next: umbrella `9146445`, queued. Detail:
+[umbrella `9144388`](2026-12-01-umbrella-9144388.md).
+
+### Previous — umbrella `9143762`
 
 `9143762` (2346N, 24h) started 2026-11-30 14:13:57 UTC and ended at 16:58:33
 UTC, 2h42m in, with PBS `Exit_status=-14`: a node in seat 2's slice went down.
@@ -156,7 +165,7 @@ per-seat jobs (2026-11-14) and umbrella `9094039` (2026-11-16) ran after it. See
 One row per trajectory; `% target` is against the 4.67T olmo-mix budget.
 The 20B, 2B-fork, 4B and 10B rows reflect the end of umbrella `9143762`
 (2026-11-30 16:58 UTC); see
-[Current](#current--umbrella-9143762-finished-9144388-queued). The other rows are historical generated rows. Post-training stages (CPT / SFT /
+[Current](#current--umbrella-9144388-ended-by-a-node-power-failure-9146445-queued). The other rows are historical generated rows. Post-training stages (CPT / SFT /
 RL-GRPO) are in the [next table](#post-training-stages-cpt--sft--rl). Detail +
 per-dispatch history is in the linked pages.
 
