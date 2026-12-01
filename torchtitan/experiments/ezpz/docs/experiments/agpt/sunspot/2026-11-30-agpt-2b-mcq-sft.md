@@ -738,3 +738,12 @@ xychart-beta horizontal
 The starting adapter parsed 550/556 math answers. Answer-only SFT raised that to 556/556 and emitted an end token on every item. Its exact-match counts stayed fixed on both tasks. The worked-solution arm tied answer-only on GSM8K and scored two fewer exact matches on SVAMP (−0.67 points, paired bootstrap 95% interval −2.33 to +0.67). Both arms lost four net ARC-Easy answers relative to the starting adapter. The MMLU slice moved in opposite directions by three net answers per arm. Its paired 95% intervals relative to the starting adapter both cross zero. Keep the starting retention adapter for this recipe. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/answer-ablation-paired-effects.json)
 
 The checksum-verified Downloads archive contains `agpt-answer-ablation-12485940.tar`, `agpt-answer-ablation-source.bundle`, and the paired estimates. See `ABLATION-SHA256SUMS.txt`.
+
+## CPT step 186000 follow-up
+
+Training job `12485852` was still running at submission. Step `186000` was the newest completed save at inspection, with 32 DCP shards and metadata SHA-256 `600c1b93f221e2dc8d228bd438cb07a11d7666de1cba05018b43fe3ba3c2a140`. The job reads the save at `/home/foremans/torchtitan/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64/step-186000`.
+
+- `12485964` exports the DCP to BF16 HF weights and runs the locked 14,042-item MMLU protocol. Compare letters, raw answer text, and per-token answer text against the exact MDS parent and CPT `166400` using the existing per-item outputs. Checkout `af46f8a2bff02c4955e7a5e387a7af99ed7664cb`, runtime `xpu-torch216-sync-5a7a622f16`, launcher `mmlu.pbs`.
+- `12485965` starts after `12485964` exits successfully. It scores all three exports on the pinned five-task, 64-item-per-task behavior panel. Checkout `682c291464c09a7dab79207043889fe7589d1a8f`, runtime `frameworks/2026.1.0`, launcher `panel.pbs`.
+
+Both launchers, input checksums, and job-local outputs are under `/home/foremans/agpt-cpt-followup-20261130/`. The evaluation jobs each use one Sunspot node and one XPU tile. Results are pending.
