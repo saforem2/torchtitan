@@ -845,3 +845,7 @@ Launcher `train-v6.pbs` uses the absolute `global_step138650` tokenizer path. Th
 The v6 smokes failed while Hugging Face Datasets opened materialized Arrow files. Multiple ranks in both arms hit truncated reads. Each arm had built a roughly 56 GiB cache. Neither full job ran.
 
 Cache prep `12486024` takes the first 16,384 documents from each of the same 16 FineWeb-Edu shards and writes a text-only Parquet slice. One process materializes both datasets in a shared cache and checks row counts before releasing the workers. Both arms use the same reduced FineWeb-Edu pool, and the optimizer schedule, replacement fraction, and token budget stay fixed. Smokes `12486025` and `12486026` gate full pilots `12486027` and `12486028`. See `retry-v7.sha256`, `retry-v7-submissions.txt`, and `fwe-v7.sha256` after preparation completes.
+
+Shared cache prep `12486024` exited 0 with 262,144 FineWeb-Edu and 163,511 textbook rows. Smokes `12486025` and `12486026` loaded the MDS parent, completed 10 optimizer updates, and saved model-only DCPs with 24 nonempty shards each. The trainer and `ezpz launch` completed successfully. The PBS wrapper exited 1 because its final assertion looked for the checkpoint outside `checkpoints/exports/`. The held v7 pilots did not run.
+
+Launcher `train-v8.pbs` checks and converts `checkpoints/exports/step-512`. The verified smokes cleared the training gate, and full pilot jobs `12486034` (control) and `12486035` (textbook) were submitted. See `retry-v8.sha256` and `retry-v8-submissions.txt`.
