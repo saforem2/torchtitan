@@ -833,3 +833,7 @@ Launcher `train-v2.pbs` starts Python under Sunspot PALS `mpiexec` with explicit
 The direct PALS smokes also exited 1 before training. Both launcher logs were empty. The corresponding dependent pilot jobs did not run. The first failure occurred in MPI initialization during the pilot's Python launch bootstrap. The earlier 100B CPT job `12485861` completed using `ezpz launch` on Sunspot with the same venv, which verifies a working path on this system.
 
 Smokes `12486001` and `12486002` restore `ezpz launch` in `train-v3.pbs`. They match the earlier job's module order and library search order, and write diagnostics directly to per-job logs. The MPI root cause remains unverified. Wait for both 10-step runs and their checkpoints before releasing the 512-step arms.
+
+Both v3 jobs stopped at the clean-checkout assertion. The shared checkout contained two untracked core dumps from the original MPI startup crashes. This confirms why v3 stopped and is consistent with the silent v2 exits at the same guard. The direct MPI retry did not establish that its worker launcher ran.
+
+Smokes `12486005` and `12486006` use `train-v4.pbs` and a clean campaign-local checkout at the same SHA. They use `ezpz launch` with core dumps disabled. The original dumps remain in the shared checkout.
