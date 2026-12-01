@@ -6,21 +6,9 @@ Date `2026-11-30`. This experiment measures whether choice-order consistency imp
 
 The four runs use the same 14,042 questions and five-shot prompts. Answer-text scores use per-token normalization.
 
-```mermaid
-xychart-beta horizontal
-    title "MMLU letter accuracy"
-    x-axis ["AGPT base", "Consistency", "Retention", "SmolLM3 base"]
-    y-axis "Correct (%)" 0 --> 100
-    bar [25.12, 32.35, 34.57, 61.69]
-```
+![MMLU accuracy by answer format and adapter changes relative to AGPT base](2026-11-30-agpt-2b-mcq-sft/charts/mmlu.svg)
 
-```mermaid
-xychart-beta horizontal
-    title "MMLU answer-text accuracy"
-    x-axis ["AGPT base", "Consistency", "Retention", "SmolLM3 base"]
-    y-axis "Correct (%)" 0 --> 100
-    bar [35.42, 33.03, 34.5, 48.31]
-```
+Mermaid source · [accuracy](2026-11-30-agpt-2b-mcq-sft/charts/mmlu-accuracy.mmd) · [change vs base](2026-11-30-agpt-2b-mcq-sft/charts/mmlu-delta.mmd)
 
 ## Baselines
 
@@ -226,13 +214,9 @@ Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 ite
 | IFEval | Strict prompt accuracy | 13/64 | 10/64 | 14/64 |
 
 
-```mermaid
-xychart-beta horizontal
-    title "ARC-Easy behavior panel"
-    x-axis ["AGPT base", "Consistency", "Retention"]
-    y-axis "Correct out of 64" 0 --> 64
-    bar [39, 25, 37]
-```
+![ARC-Easy correct out of 64 for base, consistency, and retention](2026-11-30-agpt-2b-mcq-sft/charts/arc.svg)
+
+Mermaid source · [ARC-Easy](2026-11-30-agpt-2b-mcq-sft/charts/arc.mmd)
 
 Consistency SFT lost 21.88 percentage points on normalized ARC-Easy accuracy against base (paired bootstrap 95% interval −34.38 to −9.38). Retention restored 12 of those 14 correct items on net. Its remaining delta versus base was −3.13 points (−10.94 to +4.69). These are 64-item diagnostics. GSM8K and DROP show that the base and both adapters struggle to generate task answers under these completion prompts. They leave open how performance changes with reasoning SFT and an instruction template.
 
@@ -262,21 +246,9 @@ Job `12485935` exited 0 in PBS and in the application. Both arms finished 192 up
 | Retention | After | 89/192 | 1/192 | 2/192 | 104/192 | 50/128 | 41/63 |
 
 
-```mermaid
-xychart-beta horizontal
-    title "GSM8K explicit numeric parses"
-    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
-    y-axis "Parsed out of 192" 0 --> 192
-    bar [23, 29, 8, 89]
-```
+![GSM8K parse counts and strict correct counts before and after worked-solution SFT](2026-11-30-agpt-2b-mcq-sft/charts/reasoning.svg)
 
-```mermaid
-xychart-beta horizontal
-    title "GSM8K strictly correct answers"
-    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
-    y-axis "Correct out of 192" 0 --> 6
-    bar [0, 1, 1, 1]
-```
+Mermaid source · [parse counts](2026-11-30-agpt-2b-mcq-sft/charts/reasoning-parse.mmd) · [strict correct counts](2026-11-30-agpt-2b-mcq-sft/charts/reasoning-accuracy.mmd)
 
 The retention arm produced 81 more explicit numeric answers. Strict correctness stayed at one and flexible correctness stayed at two. The intervention taught the response form without a measured correctness gain on GSM8K. The base arm gained three flexible matches, with four fewer correct answers on the ARC-Easy slice. The subset results do not support promoting either reasoning adapter. The training distribution consists of filtered MathQA arithmetic traces with integer answers. A broader worked-solution recipe remains untested in this pilot.
 
@@ -291,3 +263,21 @@ Both arms start from the step-1024 retention adapter from `12485863`. They see t
 The builder checks every calculator annotation in each retained solution with exact rational arithmetic and requires the final annotation to match the labeled answer. It excludes lexical duplicates against GSM8K test, both SVAMP splits, and MMLU dev/test. This verifies the annotations and numeric labels. It leaves semantic contamination and the unannotated prose outside that check. Locked input SHA-256 `038478723ed74433d6d152016f3011c77ad65497ccddee885e98e95deccf91a3`. GSM8K revision `740312add88f781978c0658806c59bc2815b9866`. SVAMP revision `5e0bf1e5e7c0e9c4bc39180d224f41f3f801b7ef`.
 
 Evaluation uses 256 seeded GSM8K test questions, all 300 SVAMP test questions, four demonstrations from each task's train split, greedy answer-only generation with a 32-token cap, and a numeric parser that reads the start of the answer. The `SmolLM3-3B-Base` positive control must get at least 8 of 32 items correct on each task before training. The two-step smoke checks finite loss and nonzero gradients for each arm. Terminal model evaluation includes the 128-question MMLU slice and 63-question ARC-Easy regression slice. Both adapters must be compared against the untouched retention checkpoint on the same questions.
+
+### Ablation results
+
+Job `12485940` exited 0 in PBS and in the application. The `SmolLM3-3B-Base` control scored 11/32 on GSM8K and 22/32 on SVAMP. Both AGPT arms finished 384 updates. The answer-only arm used 8,185 supervised tokens. The worked-solution arm used 144,651.
+
+| Model | GSM8K parsed | GSM8K correct | SVAMP parsed | SVAMP correct | MMLU per-token text | ARC-Easy per-token text |
+|---|---:|---:|---:|---:|---:|---:|
+| Retention start | 250/256 | 5/256 | 300/300 | 6/300 | 46/128 | 41/63 |
+| Answer only | 256/256 | 5/256 | 300/300 | 6/300 | 43/128 | 37/63 |
+| Answer + solution | 255/256 | 5/256 | 300/300 | 4/300 | 49/128 | 37/63 |
+
+![Numeric exact match and SFT accuracy changes relative to the retention adapter](2026-11-30-agpt-2b-mcq-sft/charts/ablation.svg)
+
+Mermaid source · [exact match](2026-11-30-agpt-2b-mcq-sft/charts/ablation-accuracy.mmd) · [change vs retention](2026-11-30-agpt-2b-mcq-sft/charts/ablation-delta.mmd)
+
+The starting adapter parsed 550/556 math answers. Answer-only SFT raised that to 556/556 and emitted an end token on every item. Its exact-match counts stayed fixed on both tasks. The worked-solution arm tied answer-only on GSM8K and scored two fewer exact matches on SVAMP (−0.67 points, paired bootstrap 95% interval −2.33 to +0.67). Both arms lost four net ARC-Easy answers relative to the starting adapter. The MMLU slice moved in opposite directions by three net answers per arm. Its paired 95% intervals relative to the starting adapter both cross zero. Keep the starting retention adapter for this recipe. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/answer-ablation-paired-effects.json)
+
+The checksum-verified Downloads archive contains `agpt-answer-ablation-12485940.tar`, `agpt-answer-ablation-source.bundle`, and the paired estimates. See `ABLATION-SHA256SUMS.txt`.
