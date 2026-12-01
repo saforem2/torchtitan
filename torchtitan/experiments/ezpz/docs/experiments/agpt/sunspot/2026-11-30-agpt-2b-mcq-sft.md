@@ -837,3 +837,7 @@ Smokes `12486001` and `12486002` restore `ezpz launch` in `train-v3.pbs`. They m
 Both v3 jobs stopped at the clean-checkout assertion. The shared checkout contained two untracked core dumps from the original MPI startup crashes. This confirms why v3 stopped and is consistent with the silent v2 exits at the same guard. The direct MPI retry did not establish that its worker launcher ran.
 
 Smokes `12486005` and `12486006` use `train-v4.pbs` and a clean campaign-local checkout at the same SHA. They use `ezpz launch` with core dumps disabled. The original dumps remain in the shared checkout.
+
+The v4 jobs launched all workers through `ezpz launch`. The custom wrapper skipped TorchTitan's distributed entry point, so device selection stopped at `LOCAL_RANK`. V5 jobs `12486011` and `12486012` used the normal entry point and reached trainer construction. Both stopped because the isolated checkout lacked the relative tokenizer path.
+
+Launcher `train-v6.pbs` uses the absolute `global_step138650` tokenizer path. The tokenizer JSON matches the earlier CPT tokenizer byte for byte, with SHA-256 `c15eb04bc5ad609fb26533e8525302c5640a945e5f67f65b7c849900acda7d99`. Smokes `12486014` and `12486015` gate the 512-step control `12486016` and textbook arm `12486017`. See `retry-v6.sha256` and `retry-v6-submissions.txt`.
