@@ -75,6 +75,90 @@ Wiring repairs `40b29ca`/`d551d04`/`927dd1e`/`d49706b`/`d962fd6`/`39e65d9`/`4867
 | B2v2 ep3 final (6 steps) | **0.09** | 0.86 | 416 | 22 | **-0.115** |
 | B2v2 ep6 final (12 steps) | **0.105** | 0.91 | 378 | 15 | **-0.10** |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT accuracy, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "CoT acc (fraction)" 0 --> 1
+    bar [0.205, 0.09, 0.105]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT format rate, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "Format (fraction)" 0 --> 1
+    bar [0.985, 0.86, 0.91]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Mean generation length, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "Gen len (tokens)" 0 --> 500
+    bar [282, 416, 378]
+```
+
 Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts: `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` (243K/235K) and `submit_cot_eval.sh.o12482572/73` on `/lus/tegu`. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
 
 **Run:** 2N Sunspot, `torchtitan/experiments/ezpz/rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`, base `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf`, TRL `SFTTrainer` FSDP `full_shard`, LR 2e-5 cosine, batch 2 / GAS 8 / seq 2048 (GBS 384), 3→6 epochs (6→12 steps), `dataset_num_proc=8`, bf16, `save_strategy=epoch`. W&B **`xakno7kg`** (ep3) / **`ur6pqqhp`** (ep6), checkpoints at 2/4/6+final and 2/4/6/8/10/12+final. Loss 0.8069, acc 0.8198 — descends cleanly.
@@ -97,6 +181,34 @@ After B2's two-stage result, we tried to do it in one shot. All collapsed — va
 | **B3** — [instruct+CoT mix](sft/agpt/2b-mds/b3-instruct-cot-mix/design.md) | tulu + OpenR1 0.25 in one SFT, seq 8192 | **0.05** — long-CoT dilution |
 | **B4a** — [finish-and-reweight](sft/agpt/2b-mds/b4-finish-and-reweight/README.md) | bolt B2's finishing stage onto B3 base | **0.02**, format 0.26, 133/200 unclosed |
 | **B4b** — [finish-and-reweight](sft/agpt/2b-mds/b4-finish-and-reweight/README.md) | reweight gsm8k-r1cot→0.40 + length-filter, seq 4096 | **0.065** — fixed the symptom, not the accuracy |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT accuracy, single-stage rebuilds B3/B4"
+    x-axis ["B3 instruct+CoT mix", "B4a finish-and-reweight", "B4b reweight+length-filter"]
+    y-axis "CoT acc (fraction)" 0 --> 1
+    bar [0.05, 0.02, 0.065]
+```
 
 B4b is the sharpest datapoint: it restored format (0.86) and verbosity (gen_len 611, 27 unclosed) to healthy levels and still only moved 0.05→0.065. Run-on style was a symptom, not the cause. B4a is explicitly refuted — a short finishing stage cannot un-teach a verbose base. B2v2 above is the same story with more epochs instead of a new base: training metrics healthy, eval halved.
 

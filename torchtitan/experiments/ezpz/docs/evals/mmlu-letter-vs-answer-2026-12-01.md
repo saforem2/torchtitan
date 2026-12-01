@@ -23,6 +23,118 @@ score separates the models.
 | 20B 512N | `step-11500` | 1,157.6B | 0.2612 | 0.3721 | 0.6948 | 0.7361 | 0.4505 | **0.7856** | 0.6014 |
 | 20B fork (from 3000) | `step-3500` | 352.3B | 0.2661 | 0.3294 | 0.5894 | 0.6696 | 0.3797 | 0.7497 | 0.5525 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 332
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU answer text (5-shot) by model"
+    x-axis ["2B 512N final", "2B 256N final", "2B 512N const-LR fork", "v2-4B step-38000", "v2-10B step-16300", "20B 256N step-22900", "20B 512N step-11500", "20B fork step-3500"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.3203, 0.3321, 0.3223, 0.3630, 0.3607, 0.3794, 0.3721, 0.3294]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 332
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU letter (5-shot) by model, chance band 0.23-0.27"
+    x-axis ["2B 512N final", "2B 256N final", "2B 512N const-LR fork", "v2-4B step-38000", "v2-10B step-16300", "20B 256N step-22900", "20B 512N step-11500", "20B fork step-3500"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.2521, 0.2460, 0.2434, 0.2640, 0.2436, 0.2698, 0.2612, 0.2661]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag acc_norm (0-shot) by model"
+    x-axis ["2B 512N final", "2B 256N final", "v2-4B step-38000", "v2-10B step-16300", "20B 256N step-22900", "20B 512N step-11500", "20B fork step-3500"]
+    y-axis "acc_norm (fraction)" 0 --> 1
+    bar [0.5385, 0.5600, 0.6717, 0.6607, 0.7006, 0.6948, 0.5894]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Challenge acc_norm (25-shot) by model"
+    x-axis ["2B 512N final", "2B 256N final", "v2-4B step-38000", "v2-10B step-16300", "20B 256N step-22900", "20B 512N step-11500", "20B fork step-3500"]
+    y-axis "acc_norm (fraction)" 0 --> 1
+    bar [0.3549, 0.3737, 0.4437, 0.4300, 0.4642, 0.4505, 0.3797]
+```
+
 All rows are lm-eval 0.4.12 on Sunspot, except `*` (lm-eval 0.4.10 on Aurora).
 Tokens are steps x GBS x sequence length.
 

@@ -30,6 +30,34 @@ test-split answer keys (`scripts/eval/mmlu_letter_baseline.py`):
 | always C | 0.2551 |
 | **always D** | **0.2689** |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU score by constant-letter strategy"
+    x-axis ["always A", "always B", "always C", "always D"]
+    y-axis "MMLU score (fraction)" 0 --> 1
+    bar [0.2295, 0.2465, 0.2551, 0.2689]
+```
+
 The spread is not 0.25 +/- noise. The answer key itself is not uniform, so
 "chance" for a letter-guessing model is a **band 0.2295-0.2689** — wider
 than the nominal 0.25 and wider than the ~0.0036 standard error at N=14,042.
@@ -48,6 +76,34 @@ All agpt-2B-family MMLU scores land inside that band:
 | mix arm `owm100` | ~600B + 10B | 0.2482 |
 | mix arm `owm75` | ~600B + 10B | 0.2393 |
 | **always answer "D"** | -- | **0.2689** |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 332
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU 5-shot MCF score by model vs always-D"
+    x-axis ["flagship 2B (step 46429)", "Megatron-DeepSpeed 2B", "20B-256", "20B-512", "mix arm edu100", "mix arm owm100", "mix arm owm75", "always answer D"]
+    y-axis "MMLU score (fraction)" 0 --> 1
+    bar [0.2579, 0.2413, 0.2599, 0.2655, 0.2476, 0.2482, 0.2393, 0.2689]
+```
 
 Twelve configurations across a ~20x token span, two model scales, and five
 data treatments all between 0.2413 and 0.2655. **No ordering among them is
@@ -88,6 +144,62 @@ fitted per arm:
 | owm100 | (0.37, 0.32, 0.21, 0.09) | 0.34 | 1.26 (was 1.90) |
 | owm75  | (0.57, 0.34, 0.03, 0.06) | 0.55 | **0.88** (was 1.97) |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Letter-prior fit R2 by mix arm"
+    x-axis ["edu100", "owm100", "owm75"]
+    y-axis "R2 (fraction)" 0 --> 1
+    bar [0.32, 0.34, 0.55]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Residual var / binomial floor after letter-prior fit"
+    x-axis ["edu100", "owm100", "owm75"]
+    y-axis "residual var / binomial floor" 0 --> 1.5
+    bar [1.14, 1.26, 0.88]
+```
+
 Per-subject accuracy correlates +0.64 to +0.76 with key letter frequency. The
 "strong" subjects (virology, human_aging, business_ethics) are A/B-heavy;
 the "weak" ones (professional_medicine 0.45 "D", high_school_statistics
@@ -123,6 +235,34 @@ Job 12474382 ran both formats on 30B step-2000 (`--limit 10` per subject,
 | MCF (letters) | `mmlu` | 0.2281 | 21/57 |
 | CF (cloze) | `mmlu_continuation` | 0.2386 | 24/57 |
 | CF - MCF | | +0.0105 | SE 0.0256 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU macro by format, 30B step-2000 limit 10"
+    x-axis ["MCF (letters) mmlu", "CF (cloze) continuation"]
+    y-axis "MMLU macro (fraction)" 0 --> 1
+    bar [0.2281, 0.2386]
+```
 
 Not significant at this N, and at 3.93B tokens arguably too early for either
 format. The null excludes only a *large* CF/MCF gap (double-digit, per the

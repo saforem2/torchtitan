@@ -15,6 +15,90 @@
 | B2 ckpt-93 (only SFT that worked) | — | — | — | — | 0.205 fmt 0.985 gen 282 |
 | B2v2/B3/B4/B4a re-tries | — | — | — | — | 0.02-0.105 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU MCF 5-shot by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 46429", "MDS dolmino 7.06T", "MDS stage3-mix 154391", "MDS stage3 math/code 154391"]
+    y-axis "MMLU MCF 5-shot (fraction)" 0 --> 1
+    bar [0.2437, 0.2413, 0.2463, 0.2591]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 46429", "MDS dolmino 7.06T", "MDS stage3-mix 154391", "MDS stage3 math/code 154391"]
+    y-axis "HellaSwag (fraction)" 0 --> 1
+    bar [0.561, 0.49, 0.587, 0.42]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Easy by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 46429", "MDS dolmino 7.06T", "MDS stage3-mix 154391"]
+    y-axis "ARC-Easy (fraction)" 0 --> 1
+    bar [0.651, 0.547, 0.714]
+```
+
 Every MMLU 0.24-0.26 inside constant-letter band 0.2295-0.2689 (always-D 0.2689 beats all). Letter prior p~(0.37,0.32,0.20,0.11) R2 0.64-0.76 — no lift at any scale/mix.
 
 ## 2. Unmeasured gaps

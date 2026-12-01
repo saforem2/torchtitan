@@ -99,6 +99,34 @@ report ARC-Challenge). Peer numbers [CONFIRMED]:
 |---|---|---|---|---|
 | HellaSwag | ~0.61 | 76.2 | 83.8 | 86.4 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag by peer model"
+    x-axis ["SmolLM3-3B", "OLMo-2-7B", "OLMo-2-13B"]
+    y-axis "HellaSwag (%)" 0 --> 100
+    bar [76.2, 83.8, 86.4]
+```
+
 The gap is large but **expected** -- HellaSwag climbs steeply *late* in training;
 0.61 at 12% of tokens is mid-trajectory, not final.
 
@@ -110,6 +138,90 @@ The gap is large but **expected** -- HellaSwag climbs steeply *late* in training
 | GSM8K | (instruct 44.4) | (instruct 77.7) | 67.6 (5-sh) | 67.5 | 75.1 |
 | ARC-Challenge | 32.8 | 69.1 | -- | 79.8 | 83.5 |
 | AGIEval (En) | 23.3 | 39.2 | -- | 50.4 | 54.2 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU 5-shot by peer base model"
+    x-axis ["Llama-3.2-1B base", "Llama-3.2-3B base", "SmolLM3-3B base (CF)", "OLMo-2-7B", "OLMo-2-13B"]
+    y-axis "MMLU 5-shot (%)" 0 --> 100
+    bar [32.2, 58.0, 44.1, 63.7, 67.5]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K by peer base model"
+    x-axis ["SmolLM3-3B base (5-sh)", "OLMo-2-7B", "OLMo-2-13B"]
+    y-axis "GSM8K (%)" 0 --> 100
+    bar [67.6, 67.5, 75.1]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Challenge by peer base model"
+    x-axis ["Llama-3.2-1B base", "Llama-3.2-3B base", "OLMo-2-7B", "OLMo-2-13B"]
+    y-axis "ARC-Challenge (%)" 0 --> 100
+    bar [32.8, 69.1, 79.8, 83.5]
+```
 
 ### Data-quality flags (so we don't cite bad numbers)
 - **Llama-3.2 base card has NO published HellaSwag or GSM8K** -- any such figure
