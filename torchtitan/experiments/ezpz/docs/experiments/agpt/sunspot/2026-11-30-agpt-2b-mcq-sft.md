@@ -829,3 +829,7 @@ Submission verified. Training and evaluation results are pending.
 Corpus prep exited 0. It retained 100,352 auto-math rows and 63,159 OpenStax rows, and removed seven OpenStax rows with exact normalized question overlap. Both original smokes exited 139 at `MPI_Init_thread` before training, with `PMIX_Init returned -25`. The dependent pilot jobs did not run.
 
 Launcher `train-v2.pbs` starts Python under Sunspot PALS `mpiexec` with explicit distributed ranks. It uses the same training source and prepared data. Replacement smokes `12485995` (control) and `12485996` (textbook) gate replacement pilot jobs `12485997` and `12485998`. See `retry.sha256` and `retry-submissions.txt` in the Sunspot workspace.
+
+The direct PALS smokes also exited 1 before training. Both launcher logs were empty. The corresponding dependent pilot jobs did not run. The first failure occurred in MPI initialization during the pilot's Python launch bootstrap. The earlier 100B CPT job `12485861` completed using `ezpz launch` on Sunspot with the same venv, which verifies a working path on this system.
+
+Smokes `12486001` and `12486002` restore `ezpz launch` in `train-v3.pbs`. They match the earlier job's module order and library search order, and write diagnostics directly to per-job logs. The MPI root cause remains unverified. Wait for both 10-step runs and their checkpoints before releasing the 512-step arms.
