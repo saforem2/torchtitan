@@ -2,6 +2,26 @@
 
 Date `2026-11-30`. This experiment measures whether choice-order consistency improves answer selection, and whether an existing continued-pretraining checkpoint improves answer-text scoring. The SFT campaign uses `agpt-2b-v2-256n` step `92859`. The CPT comparison uses a separate MDS lineage with its own parent.
 
+## Matched MMLU results
+
+The four runs use the same 14,042 questions and five-shot prompts. Answer-text scores use per-token normalization.
+
+```mermaid
+xychart-beta horizontal
+    title "MMLU letter accuracy"
+    x-axis ["AGPT base", "Consistency", "Retention", "SmolLM3 base"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.12, 32.35, 34.57, 61.69]
+```
+
+```mermaid
+xychart-beta horizontal
+    title "MMLU answer-text accuracy"
+    x-axis ["AGPT base", "Consistency", "Retention", "SmolLM3 base"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [35.42, 33.03, 34.5, 48.31]
+```
+
 ## Baselines
 
 | Checkpoint | Original-order five-shot letters BF16 | FP32 output projection | BF16 top-score ties | Same letter on all four rotations | Full MMLU answer text, raw / per-token |
@@ -205,6 +225,15 @@ Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 ite
 | ARC-Easy | Normalized accuracy | 39/64 | 25/64 | 37/64 |
 | IFEval | Strict prompt accuracy | 13/64 | 10/64 | 14/64 |
 
+
+```mermaid
+xychart-beta horizontal
+    title "ARC-Easy behavior panel"
+    x-axis ["AGPT base", "Consistency", "Retention"]
+    y-axis "Correct out of 64" 0 --> 64
+    bar [39, 25, 37]
+```
+
 Consistency SFT lost 21.88 percentage points on normalized ARC-Easy accuracy against base (paired bootstrap 95% interval −34.38 to −9.38). Retention restored 12 of those 14 correct items on net. Its remaining delta versus base was −3.13 points (−10.94 to +4.69). These are 64-item diagnostics. GSM8K and DROP show that the base and both adapters struggle to generate task answers under these completion prompts. They leave open how performance changes with reasoning SFT and an instruction template.
 
 Per-task aggregates are available for [base](2026-11-30-agpt-2b-mcq-sft/behavior-panel-base.json), [consistency](2026-11-30-agpt-2b-mcq-sft/behavior-panel-consistency.json), and [retention](2026-11-30-agpt-2b-mcq-sft/behavior-panel-retention.json). [Paired panel effects](2026-11-30-agpt-2b-mcq-sft/behavior-panel-effects.json) include item-level bootstrap intervals. Per-item model outputs remain in the Sunspot job directories.
@@ -232,6 +261,33 @@ Job `12485935` exited 0 in PBS and in the application. Both arms finished 192 up
 | Retention | Before | 8/192 | 1/192 | 2/192 | 192/192 | 47/128 | 41/63 |
 | Retention | After | 89/192 | 1/192 | 2/192 | 104/192 | 50/128 | 41/63 |
 
+
+```mermaid
+xychart-beta horizontal
+    title "GSM8K explicit numeric parses"
+    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
+    y-axis "Parsed out of 192" 0 --> 192
+    bar [23, 29, 8, 89]
+```
+
+```mermaid
+xychart-beta horizontal
+    title "GSM8K strictly correct answers"
+    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
+    y-axis "Correct out of 192" 0 --> 6
+    bar [0, 1, 1, 1]
+```
+
 The retention arm produced 81 more explicit numeric answers. Strict correctness stayed at one and flexible correctness stayed at two. The intervention taught the response form without a measured correctness gain on GSM8K. The base arm gained three flexible matches, with four fewer correct answers on the ARC-Easy slice. The subset results do not support promoting either reasoning adapter. The training distribution consists of filtered MathQA arithmetic traces with integer answers. A broader worked-solution recipe remains untested in this pilot.
 
 [Paired estimates](2026-11-30-agpt-2b-mcq-sft/reasoning-paired-effects.json) include per-question comparisons for both arms. The verified archive now also contains `agpt-reasoning-12485935.tar` with the new adapters, job log, per-item generations, and regression outputs. See `REASONING-SHA256SUMS.txt`.
+
+## Answer-only and worked-solution ablation
+
+Job `12485940` uses one Sunspot node, one XPU tile, and source `367a2a31e71ba8e35600fdc285a57880f4bc91a4` at `/home/foremans/agpt-answer-ablation-20261130/source/`. Runtime `xpu-torch216-sync-5a7a622f16`. Launcher `ablation.pbs`, job-local outputs `results/12485940/`, scheduler output `pbs/`.
+
+Both arms start from the step-1024 retention adapter from `12485863`. They see the same 1,536 GSM8K training questions in the same order, with four questions per step for 384 AdamW updates at `5e-5`. The control target is the number alone. The auxiliary arm sees that same number followed by the dataset's natural-language worked solution. Both predict the number first so the answer-only evaluation uses the same opening target. The auxiliary arm sees more supervised tokens. This experiment tests auxiliary explanation supervision and leaves inference-time chain-of-thought untested.
+
+The builder checks every calculator annotation in each retained solution with exact rational arithmetic and requires the final annotation to match the labeled answer. It excludes lexical duplicates against GSM8K test, both SVAMP splits, and MMLU dev/test. This verifies the annotations and numeric labels. It leaves semantic contamination and the unannotated prose outside that check. Locked input SHA-256 `038478723ed74433d6d152016f3011c77ad65497ccddee885e98e95deccf91a3`. GSM8K revision `740312add88f781978c0658806c59bc2815b9866`. SVAMP revision `5e0bf1e5e7c0e9c4bc39180d224f41f3f801b7ef`.
+
+Evaluation uses 256 seeded GSM8K test questions, all 300 SVAMP test questions, four demonstrations from each task's train split, greedy answer-only generation with a 32-token cap, and a numeric parser that reads the start of the answer. The `SmolLM3-3B-Base` positive control must get at least 8 of 32 items correct on each task before training. The two-step smoke checks finite loss and nonzero gradients for each arm. Terminal model evaluation includes the 128-question MMLU slice and 63-question ARC-Easy regression slice. Both adapters must be compared against the untouched retention checkpoint on the same questions.
