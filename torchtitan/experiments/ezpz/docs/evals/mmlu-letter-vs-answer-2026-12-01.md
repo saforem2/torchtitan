@@ -34,7 +34,7 @@ Tokens are steps x GBS x sequence length.
 - **20B fork at 352B** trails the parent chains on every task, as expected from its
   token count.
 - **Commonsense:** at a quarter of the 2B tokens, 20B 256N leads the 2B finals by
-  14 points on HellaSwag (0.701 vs 0.539-0.560), 10 on ARC-E and 9-11 on ARC-C.
+  14-16 points on HellaSwag (0.701 vs 0.539-0.560), 10 on ARC-E and 9-11 on ARC-C.
   The 2B commonsense rows are job `12486022` (Sunspot, same harness and shots).
 
 ## Harness version check
