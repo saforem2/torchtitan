@@ -746,4 +746,17 @@ Training job `12485852` was still running at submission. Step `186000` was the n
 - `12485964` exports the DCP to BF16 HF weights and runs the locked 14,042-item MMLU protocol. Compare letters, raw answer text, and per-token answer text against the exact MDS parent and CPT `166400` using the existing per-item outputs. Checkout `af46f8a2bff02c4955e7a5e387a7af99ed7664cb`, runtime `xpu-torch216-sync-5a7a622f16`, launcher `mmlu.pbs`.
 - `12485965` starts after `12485964` exits successfully. It scores all three exports on the pinned five-task, 64-item-per-task behavior panel. Checkout `682c291464c09a7dab79207043889fe7589d1a8f`, runtime `frameworks/2026.1.0`, launcher `panel.pbs`.
 
-Both launchers, input checksums, and job-local outputs are under `/home/foremans/agpt-cpt-followup-20261130/`. The evaluation jobs each use one Sunspot node and one XPU tile. Results are pending.
+Both launchers, input checksums, and job-local outputs are under `/home/foremans/agpt-cpt-followup-20261130/`. The evaluation jobs each use one Sunspot node and one XPU tile.
+
+## CPT final step 190734
+
+CPT finished at step `190734` (100% of the 100B budget); job `12485861` saved the final checkpoint at 2026-12-01 08:25 UTC. Job `12485976` ran the same `mmlu.pbs` with only the step, job name, and output directory changed. DCP metadata SHA-256 `3f4417c4e6f2f30bbe08407c377495d72378e8a1fbd588dc8a0237d5602efa8e`. Launcher and outputs: `/home/foremans/agpt-cpt-final-20261201/`.
+
+| Checkpoint | Job | Letter | Answer text (raw) | Answer text (per-token) |
+|---|---|---:|---:|---:|
+| MDS parent | `12485823` | 0.2589 | 0.3517 | 0.3780 |
+| CPT `166400` | `12485862` | 0.2705 | 0.3544 | 0.3803 |
+| CPT `186000` | `12485964` | 0.2718 | 0.3543 | 0.3787 |
+| CPT `190734` (final) | `12485976` | 0.2762 | 0.3533 | 0.3796 |
+
+All rows: 14,042 questions, 5-shot. CPT moved per-token answer-text MMLU by **+0.0016** over the full 100B tokens. Letter rose 1.7 points and stays inside the chance band. The five-task behavior panel at `186000` (64 items per task) scored below the parent on GSM8K (0.047 vs 0.078), DROP F1 (0.016 vs 0.074) and IFEval strict (0.172 vs 0.219); at n=64 none of these differences is significant.
