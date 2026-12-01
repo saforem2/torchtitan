@@ -192,3 +192,19 @@ Job `12485887` exited 0. The per-question audit matched the question IDs and gol
 Retention gained 2.22 points on letters (paired 95% interval +1.51 to +2.94) and 1.47 points on per-token text (+0.93 to +2.00) against the prior adapter. Per-token text stayed 0.92 points below base (−1.37 to −0.47). Same-letter behavior was 5/127 with retention, 15/127 with the previous adapter, and 96/127 on the base. The number of correct responses across all 508 rotations was 199 for both adapters. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/retention-effects.json) and [retention calibration](2026-11-30-agpt-2b-mcq-sft/retention-calibration.json).
 
 The CPT `166400` per-token score changed +0.23 points relative to its parent (paired 95% interval −0.29 to +0.74) and −0.14 versus `136800` (−0.46 to +0.19). These estimates use the same 14,042 items with identical answer keys.
+
+### Matched behavior panel results
+
+Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 items per task. The paired audit matched document, prompt, and target hashes for every item. Generation used greedy completion without a chat template.
+
+| Task | Metric | Base | Consistency | Retention |
+|---|---|---:|---:|---:|
+| GSM8K | Flexible exact match | 0/64 | 0/64 | 1/64 |
+| DROP | Token F1 × 100 | 2.50 | 1.27 | 3.22 |
+| HellaSwag | Normalized accuracy | 32/64 | 33/64 | 32/64 |
+| ARC-Easy | Normalized accuracy | 39/64 | 25/64 | 37/64 |
+| IFEval | Strict prompt accuracy | 13/64 | 10/64 | 14/64 |
+
+Consistency SFT lost 21.88 percentage points on normalized ARC-Easy accuracy against base (paired bootstrap 95% interval −34.38 to −9.38). Retention restored 12 of those 14 correct items on net. Its remaining delta versus base was −3.13 points (−10.94 to +4.69). These are 64-item diagnostics. GSM8K and DROP show that the base and both adapters struggle to generate task answers under these completion prompts. They leave open how performance changes with reasoning SFT and an instruction template.
+
+Per-task aggregates are available for [base](2026-11-30-agpt-2b-mcq-sft/behavior-panel-base.json), [consistency](2026-11-30-agpt-2b-mcq-sft/behavior-panel-consistency.json), and [retention](2026-11-30-agpt-2b-mcq-sft/behavior-panel-retention.json). [Paired panel effects](2026-11-30-agpt-2b-mcq-sft/behavior-panel-effects.json) include item-level bootstrap intervals. Per-item model outputs remain in the Sunspot job directories.
