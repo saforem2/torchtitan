@@ -772,15 +772,15 @@ xychart-beta horizontal
 
 All four runs used 14,042 questions and five shots. Jobs `12485964`, `12485965`, and `12485976` exited 0 in PBS and in the application. The paired audit matched question IDs, answer keys, and answer-token counts. Final CPT gained **1.74 points** on letters (paired 95% interval +0.77 to +2.71) and **0.16 points** on per-token answer text (−0.35 to +0.67) versus the parent. Step `186000` gained **0.07 points** on per-token text (−0.44 to +0.58).
 
-The five-task panel completed for the parent, `166400`, and `186000`, with 64 questions per task. Final-checkpoint panel job `12485984` reuses the same tasks and inputs. Final panel results are pending.
+The five-task panel completed for the parent, `166400`, and `186000`, with 64 questions per task. Final-checkpoint panel job `12485984` reused the same tasks and inputs and exited 0 in PBS and in the application.
 
-| Metric | Parent | 166400 | 186000 |
-|---|---:|---:|---:|
-| GSM8K flexible exact match | 5/64 | 2/64 | 3/64 |
-| DROP token F1 × 100 | 7.41 | 3.06 | 1.63 |
-| HellaSwag normalized accuracy | 33/64 | 36/64 | 36/64 |
-| ARC-Easy normalized accuracy | 40/64 | 38/64 | 38/64 |
-| IFEval strict prompt accuracy | 14/64 | 14/64 | 11/64 |
+| Metric | Parent | 166400 | 186000 | 190734 |
+|---|---:|---:|---:|---:|
+| GSM8K flexible exact match | 5/64 | 2/64 | 3/64 | 3/64 |
+| DROP token F1 × 100 | 7.41 | 3.06 | 1.63 | 1.38 |
+| HellaSwag normalized accuracy | 33/64 | 36/64 | 36/64 | 36/64 |
+| ARC-Easy normalized accuracy | 40/64 | 38/64 | 38/64 | 36/64 |
+| IFEval strict prompt accuracy | 14/64 | 14/64 | 11/64 | 14/64 |
 
 ```mermaid
 ---
@@ -788,9 +788,9 @@ config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900
 ---
 xychart-beta horizontal
     title "CPT five-task panel - accuracy"
-    x-axis ["GSM8K Parent", "GSM8K 166400", "GSM8K 186000", "HellaSwag Parent", "HellaSwag 166400", "HellaSwag 186000", "ARC-Easy Parent", "ARC-Easy 166400", "ARC-Easy 186000", "IFEval Parent", "IFEval 166400", "IFEval 186000"]
+    x-axis ["GSM8K Parent", "GSM8K 166400", "GSM8K 186000", "GSM8K 190734", "HellaSwag Parent", "HellaSwag 166400", "HellaSwag 186000", "HellaSwag 190734", "ARC-Easy Parent", "ARC-Easy 166400", "ARC-Easy 186000", "ARC-Easy 190734", "IFEval Parent", "IFEval 166400", "IFEval 186000", "IFEval 190734"]
     y-axis "Correct (%)" 0 --> 100
-    bar [7.81, 3.13, 4.69, 51.56, 56.25, 56.25, 62.5, 59.38, 59.38, 21.88, 21.88, 17.19]
+    bar [7.81, 3.13, 4.69, 4.69, 51.56, 56.25, 56.25, 56.25, 62.5, 59.38, 59.38, 56.25, 21.88, 21.88, 17.19, 21.88]
 ```
 
 ```mermaid
@@ -799,7 +799,9 @@ config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900
 ---
 xychart-beta horizontal
     title "CPT five-task panel - DROP"
-    x-axis ["Parent", "166400", "186000"]
+    x-axis ["Parent", "166400", "186000", "190734"]
     y-axis "Token F1 x 100" 0 --> 10
-    bar [7.41, 3.06, 1.63]
+    bar [7.41, 3.06, 1.63, 1.38]
 ```
+
+The final checkpoint gained three HellaSwag answers and lost two GSM8K and four ARC-Easy answers versus the parent. IFEval strict prompt accuracy tied the parent. Each task has 64 items.
