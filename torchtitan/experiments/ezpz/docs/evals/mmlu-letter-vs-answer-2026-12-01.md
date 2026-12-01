@@ -14,8 +14,8 @@ score separates the models.
 
 | Model | Checkpoint | Tokens | MMLU letter | MMLU answer text | HellaSwag (norm) | ARC-E | ARC-C 25-shot (norm) | PIQA (norm) | Winogrande |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2B 512N | `step-46429` (final) | 4.674T | 0.2521 | 0.3203 | | | | | |
-| 2B 256N | `step-92859` (final) | 4.674T | 0.2460 | 0.3321 | | | | | |
+| 2B 512N | `step-46429` (final) | 4.674T | 0.2521 | 0.3203 | 0.5385 | 0.6519 | 0.3549 | 0.7171 | 0.5241 |
+| 2B 256N | `step-92859` (final) | 4.674T | 0.2460 | 0.3321 | 0.5600 | 0.6490 | 0.3737 | 0.7323 | 0.5501 |
 | 2B 512N const-LR fork | `step-43300` | 4.359T | 0.2434 * | 0.3223 * | | | | | |
 | v2-4B (OLMo-3, 4K) | `step-38000` | 956B | 0.2640 | 0.3630 | 0.6717 | 0.7172 | 0.4437 | | |
 | v2-10B (OLMo-3, 4K) | `step-16300` | 410B | 0.2436 | 0.3607 | 0.6607 | 0.7159 | 0.4300 | | |
@@ -33,6 +33,9 @@ Tokens are steps x GBS x sequence length.
 - **v2-10B ~= v2-4B** at 43% of the 4B's tokens.
 - **20B fork at 352B** trails the parent chains on every task, as expected from its
   token count.
+- **Commonsense:** at a quarter of the 2B tokens, 20B 256N leads the 2B finals by
+  14 points on HellaSwag (0.701 vs 0.539-0.560), 10 on ARC-E and 9-11 on ARC-C.
+  The 2B commonsense rows are job `12486022` (Sunspot, same harness and shots).
 
 ## Harness version check
 
