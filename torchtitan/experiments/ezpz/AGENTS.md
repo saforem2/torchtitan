@@ -482,7 +482,7 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 |---|---|---|---|
 | 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-11400` | training on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
 | 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-22800` | training; this `step-22800` is finite (written by `9143762`); the NaN one from `9092662` is in `outputs/checkpoints-quarantine-20261130/` |
-| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-43300` | NaN-stopped in `9144388`: loss NaN from the first step after loading `step-43300`, although that checkpoint and `step-43200` hold no non-finite tensors (scan `9144819`). Suspect a node in its slice |
+| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-43300` | NaN-stopped in `9144388`: loss NaN from the first step after loading `step-43300`, although that checkpoint and `step-43200` hold no non-finite tensors (scan `9144819`), and `step-43300` loaded on 2 other nodes continues at loss 2.692 (`9145356`). The checkpoint is good; the NaN came from that slice's nodes or runtime. Resume from `step-43300` |
 | 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-36000` | training |
 | 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-15000` | training |
 | 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-3400` | training |
