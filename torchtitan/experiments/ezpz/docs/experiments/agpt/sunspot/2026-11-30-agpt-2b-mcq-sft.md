@@ -825,3 +825,7 @@ Sunspot workspace `/home/foremans/agpt-cpt-mix-20261201/`. See `source.sha256`, 
 | Textbook pilot, 512 updates | `12485992` | Both smokes |
 
 Submission verified. Training and evaluation results are pending.
+
+Corpus prep exited 0. It retained 100,352 auto-math rows and 63,159 OpenStax rows, and removed seven OpenStax rows with exact normalized question overlap. Both original smokes exited 139 at `MPI_Init_thread` before training, with `PMIX_Init returned -25`. The dependent pilot jobs did not run.
+
+Launcher `train-v2.pbs` starts Python under Sunspot PALS `mpiexec` with explicit distributed ranks. It uses the same training source and prepared data. Replacement smokes `12485995` (control) and `12485996` (textbook) gate replacement pilot jobs `12485997` and `12485998`. See `retry.sha256` and `retry-submissions.txt` in the Sunspot workspace.
