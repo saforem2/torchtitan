@@ -13,7 +13,7 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
-| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-14800` | umbrella `9143762` ended (`Exit_status=-14`) at 14,815, loss 2.551; next `9144388` (queued) |
+| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-18200` | umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) ended (`Exit_status=-14`, node power failure) at 18,300, loss 2.509; `step-18300` was mid-save (empty, skipped on resume); next `9146603` (queued) |
 | Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
 | Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
 

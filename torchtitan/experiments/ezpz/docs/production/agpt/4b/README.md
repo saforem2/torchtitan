@@ -12,7 +12,7 @@ names use the geometry name `5b`. Its 9.48B twin is [agpt 10B](../10b/README.md)
 
 | Machine | Config | Shape | Head | Tokens | Now |
 |---|---|---|---|---:|---|
-| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-35600` | 895.9B | umbrella `9143762` ended (`Exit_status=-14`) at 35,631, loss 2.506; next `9144388` (queued) |
+| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-41100` | 1,034.5B | umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) ended (`Exit_status=-14`, node power failure) at 41,111, loss 2.501; next `9146603` (queued) |
 | Sirius | `agpt_5b_olmo3_polaris` | 2N, GBS 8 | `step-7400` | 0.24B | finished, `33525` (`Exit_status=-29`, walltime) |
 | Polaris | `agpt_5b_olmo3_polaris` | 16N / 32N | -- | -- | queued since Nov 9, `7832130` / `7832131` |
 

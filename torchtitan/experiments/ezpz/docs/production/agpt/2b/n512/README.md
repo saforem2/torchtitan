@@ -6,7 +6,9 @@
 > 16:11 UTC; the watchdog killed it, and the restarts hit `std::bad_alloc` in the
 > blendcorpus `_cache_indices` barrier and a oneCCL KVS connection reset
 > (`FAILOVER STOP`). The umbrella relaunched the seat at 16:50; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
-> Head `step-43300`. Next: umbrella `9144388` (queued) resumes it. In
+> In [`9144388`](../../../2026-12-01-umbrella-9144388.md) the seat went NaN from `step-43300` on its node slice and was
+> NaN-stopped at 43,324; the same `step-43300` trains at 2.692 on other nodes (job
+> `9145356`). Head `step-43300`. Next: umbrella `9146603` (queued) resumes it. In
 > [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) it trained
 > 42,801 -> 43,070 and went NaN at 43,071; `step-43000` was saved before that.
 > Before the NaN it logged isolated garbage values (loss `1.7e25` at 43,040, grad

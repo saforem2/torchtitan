@@ -8,12 +8,16 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-11-30
+> Last updated: 2026-12-01
 >
-> **Current status (2026-11-30): head `step-22800` (finite).** Umbrella
+> **Current status (2026-12-01): head `step-23200`.** Umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) seat 1
+> trained 22,801 -> 23,238 (loss 2.404) and saved `step-22900` .. `step-23200`; PBS ended it at
+> 05:06 UTC (`Exit_status=-14`) when node `x4518c2s1b0n0` lost power.
+> Next: umbrella `9146603` (queued) resumes from `step-23200`.
+>
+> Before that, umbrella
 > [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 1 trained
 > 22,701 -> 22,807 (loss 2.406) and saved a new `step-22800`; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
-> Next: umbrella `9144388` (queued) resumes from `step-22800`.
 >
 > **Correction (2026-11-30):** the `step-22800` written by `9092662` was NaN (it is quarantined; the current `step-22800` was written by `9143762` and is finite). Per-chain `9092662`
 > (Nov 18-19) went NaN at step 22740 (grad norm; loss `2.41462`) and 22741 (loss),

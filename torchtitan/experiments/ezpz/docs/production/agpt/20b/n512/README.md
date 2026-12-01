@@ -4,10 +4,15 @@
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-11-30): head `step-11400`.** Umbrella
+> **Current status (2026-12-01): head `step-11600`.** Umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) seat 0
+> trained at 256N 11,401 -> 11,639 (loss 2.426) and saved `step-11500` and `step-11600`; PBS
+> ended it at 05:06 UTC (`Exit_status=-14`) when node `x4518c2s1b0n0` lost power.
+> Next: umbrella `9146603` (queued) resumes from `step-11600`.
+>
+> Before that, umbrella
 > [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 0 trained at 256N
 > 11,401 -> 11,465 (loss 2.435) and saved nothing new; PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down.
-> Next: umbrella `9144388` (queued) resumes from `step-11400`. At 256N (3072 ranks, GBS 12288) the chain saves:
+> At 256N (3072 ranks, GBS 12288) the chain saves:
 > [`9107532`](../../../2026-11-22-umbrella-9107532.md) (Nov 22-23) trained
 > 10,801 -> 11,470 and saved `step-10900` .. `step-11400`, 907-941 s each. The 512N
 > (6144-rank) save segfault below (#115) is not fixed.
