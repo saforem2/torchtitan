@@ -841,3 +841,7 @@ Smokes `12486005` and `12486006` use `train-v4.pbs` and a clean campaign-local c
 The v4 jobs launched all workers through `ezpz launch`. The custom wrapper skipped TorchTitan's distributed entry point, so device selection stopped at `LOCAL_RANK`. V5 jobs `12486011` and `12486012` used the normal entry point and reached trainer construction. Both stopped because the isolated checkout lacked the relative tokenizer path.
 
 Launcher `train-v6.pbs` uses the absolute `global_step138650` tokenizer path. The tokenizer JSON matches the earlier CPT tokenizer byte for byte, with SHA-256 `c15eb04bc5ad609fb26533e8525302c5640a945e5f67f65b7c849900acda7d99`. Smokes `12486014` and `12486015` gate the 512-step control `12486016` and textbook arm `12486017`. See `retry-v6.sha256` and `retry-v6-submissions.txt`.
+
+The v6 smokes failed while Hugging Face Datasets opened materialized Arrow files. Multiple ranks in both arms hit truncated reads. Each arm had built a roughly 56 GiB cache. Neither full job ran.
+
+Cache prep `12486024` takes the first 16,384 documents from each of the same 16 FineWeb-Edu shards and writes a text-only Parquet slice. One process materializes both datasets in a shared cache and checks row counts before releasing the workers. Both arms use the same reduced FineWeb-Edu pool, and the optimizer schedule, replacement fraction, and token budget stay fixed. Smokes `12486025` and `12486026` gate full pilots `12486027` and `12486028`. See `retry-v7.sha256`, `retry-v7-submissions.txt`, and `fwe-v7.sha256` after preparation completes.
