@@ -71,6 +71,39 @@ xychart-beta
 | TorchTitan 256N step `92859` | 24.55% | 25.10% | 55.75% | 100/127 | 33.12% / 35.29% |
 | TorchTitan 512N step `46429` | 25.21% | 25.86% | 41.33% | 87/127 | Pending |
 
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU letter accuracy by output precision"
+    x-axis ["MDS 92850 - BF16", "TT 256N 92859 - BF16", "TT 512N 46429 - BF16", "MDS 92850 - FP32", "TT 256N 92859 - FP32", "TT 512N 46429 - FP32"]
+    y-axis "Percent" 0 --> 100
+    bar [24.65, 24.55, 25.21, 26.01, 25.10, 25.86]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU ties and fixed-letter predictions"
+    x-axis ["MDS 92850 - Top-score tie", "TT 256N 92859 - Top-score tie", "TT 512N 46429 - Top-score tie", "MDS 92850 - Same letter", "TT 256N 92859 - Same letter", "TT 512N 46429 - Same letter"]
+    y-axis "Percent" 0 --> 100
+    bar [56.64, 55.75, 41.33, 77.17, 78.74, 68.50]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU baseline answer-text accuracy"
+    x-axis ["MDS 92850 - Raw", "TT 256N 92859 - Raw", "MDS 92850 - Per-token", "TT 256N 92859 - Per-token"]
+    y-axis "Percent" 0 --> 100
+    bar [33.48, 33.12, 36.20, 35.29]
+```
+
 Full-split results use 14,042 `cais/mmlu` test items and five subject-specific dev examples. The rotation audit uses the first 16 test rows in each of eight subjects. It excludes astronomy item 4 from rotations because an option refers to its own answer letters. All three checkpoints followed the same answer through four permutations on `0/127` items. Roughly 97% of the squared, mean-centered A–D logit differences stayed fixed across rotations. All 1,986,054,144 MDS stage 1 weights were finite. MDS layer 0 attention output row `2027` had a 21× median row norm. Zeroing that channel just before the output projection changed its rotation score from `120/508` to `127/508`. The letter failure also appears in TorchTitan.
 
 Local evidence is in `~/Downloads/agpt-2b-mmlu-mds-vs-torchtitan/`. Files include `full-test.csv`, `paired-sample.csv`, `full-answer-text.csv`, `full-answer-text-results.json`, `weights-and-letter-activations.json`, and `outlier-weight-rows.json`. In the raw full-split answer-text comparison, MDS got 50 more questions right than TorchTitan 256N. The paired 95% interval for the MDS lead was −0.26 to +0.97 percentage points.
@@ -83,6 +116,28 @@ Base export SHA-256 `2600c2b71746f4cc06f35dc9395894f12cac9424eb7803ecfc5d97c0040
 |---|---|---|---:|---:|---:|---:|---:|
 | `12485815` | `73ff124b7f1f5f6ccf52a8ff2382a0bdcd8e572a` | Full-vocabulary next-letter CE | 125 → 180/512 | 122 → 146/508 | 60 → 53/128 | 57 → 52/128 | 0 |
 | `12485816` | `6f485f306ed61e7b514bb4a503e9b2cd998d866c` | Letter CE + 0.5 × answer-text CE | 126 → 134/512 | 122 → 127/508 | 60 → 69/128 | 57 → 54/128 | 0 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Sunspot pilots - rotated letters"
+    x-axis ["ARC 12485815 - Before", "ARC 12485815 - After", "ARC 12485816 - Before", "ARC 12485816 - After", "MMLU 12485815 - Before", "MMLU 12485815 - After", "MMLU 12485816 - Before", "MMLU 12485816 - After"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [24.41, 35.16, 24.61, 26.17, 24.02, 28.74, 24.02, 25.00]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Sunspot pilots - answer text"
+    x-axis ["ARC 12485815 - Before", "ARC 12485815 - After", "ARC 12485816 - Before", "ARC 12485816 - After", "MMLU 12485815 - Before", "MMLU 12485815 - After", "MMLU 12485816 - Before", "MMLU 12485816 - After"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [46.88, 41.41, 46.88, 53.91, 44.53, 40.63, 44.53, 42.19]
+```
 
 Each job uses its own base control. Letter-only SFT got all four permutations correct on 5/128 ARC items and 1/127 MMLU items. Mixed supervision got zero on both. Letter-only SFT improved ARC rotation accuracy by 10.7 points (question-paired bootstrap 95% interval +5.9 to +16.2 points). Its raw ARC answer-text accuracy fell by 5.5 points (−10.2 to −1.6 points). Selecting between these objectives on 128 MMLU items would overfit that sample.
 
@@ -126,6 +181,17 @@ Sunspot job `12485823` ended with PBS exit 0 and application exit 0. The launche
 | FineWeb-Edu CPT step 136800 | 3,890 / 14,042 | 5,001 / 14,042 | 5,359 / 14,042 |
 | Child minus parent | +1.82 pp | +0.44 pp | +0.36 pp |
 
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Matched CPT - MMLU accuracy"
+    x-axis ["Parent - Letters", "CPT 136800 - Letters", "Parent - Raw text", "CPT 136800 - Raw text", "Parent - Per-token text", "CPT 136800 - Per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.89, 27.70, 35.17, 35.61, 37.80, 38.16]
+```
+
 The CPT result sets a measured baseline for a new curriculum. Artifacts, converted parent, logs, and per-item scores live under `/lus/tegu/projects/datascience/foremans/agpt-mcq-20261130-cpt/results/12485823/`. The existing child is at `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-136800/hf`.
 
 ### Restarted jobs
@@ -148,6 +214,39 @@ Job `12485848` exited 0 after both two-step canaries and both 1,024-step arms. T
 | Consistency base | 0/160 | 165/640 | 81/160 | 65/160 | 55/160 |
 | Consistency SFT | 70/160 | 344/640 | 0/160 | 68/160 | 56/160 |
 
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CODAH holdout - rotation accuracy"
+    x-axis ["Ordinary base - All four", "Ordinary SFT - All four", "Consistency base - All four", "Consistency SFT - All four", "Ordinary base - Rotated letters", "Ordinary SFT - Rotated letters", "Consistency base - Rotated letters", "Consistency SFT - Rotated letters"]
+    y-axis "Percent" 0 --> 100
+    bar [0.00, 38.13, 0.00, 43.75, 25.94, 52.50, 25.78, 53.75]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CODAH holdout - fixed-letter predictions"
+    x-axis ["Ordinary base - Same letter", "Ordinary SFT - Same letter", "Consistency base - Same letter", "Consistency SFT - Same letter"]
+    y-axis "Percent" 0 --> 100
+    bar [49.38, 1.25, 50.63, 0.00]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CODAH holdout - answer-text accuracy"
+    x-axis ["Ordinary base - Raw", "Ordinary SFT - Raw", "Consistency base - Raw", "Consistency SFT - Raw", "Ordinary base - Per-token", "Ordinary SFT - Per-token", "Consistency base - Per-token", "Consistency SFT - Per-token"]
+    y-axis "Percent" 0 --> 100
+    bar [40.63, 42.50, 40.63, 42.50, 34.38, 33.75, 34.38, 35.00]
+```
+
 The held-out result selected the consistency adapter for full MMLU. Its SHA-256 is `9204ce61945323f2445cb2df31d378b836beb0f8f4a48862c103ed33a16aeea5`. Jobs `12485850` (base) and `12485851` (adapter) use the same pinned checkout and locked 14,042-item benchmark. The [paired holdout effects](2026-11-30-agpt-2b-mcq-sft/sft-effects.json) include intervals by validation split and base repeatability.
 
 ### Locked full MMLU
@@ -159,6 +258,28 @@ Both TorchTitan jobs finished with PBS exit 0. The paired audit matched all 14,0
 | base | `12485850` | 3,527/14,042 (25.12%) | 4,662/14,042 (33.20%) | 4,973/14,042 (35.42%) | 0/127 |
 | adapter | `12485851` | 4,543/14,042 (32.35%) | 4,262/14,042 (30.35%) | 4,638/14,042 (33.03%) | 21/127 |
 | SmolLM3-3B-Base | `12485849` | 8,662/14,042 (61.69%) | 6,418/14,042 (45.71%) | 6,784/14,042 (48.31%) | 57/127 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 356}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Locked MMLU - accuracy"
+    x-axis ["Base - Letters", "Consistency - Letters", "SmolLM3 - Letters", "Base - Raw text", "Consistency - Raw text", "SmolLM3 - Raw text", "Base - Per-token text", "Consistency - Per-token text", "SmolLM3 - Per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.12, 32.35, 61.69, 33.20, 30.35, 45.71, 35.42, 33.03, 48.31]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Locked MMLU - all four orders correct"
+    x-axis ["Base - All four", "Consistency - All four", "SmolLM3 - All four"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [0.00, 16.54, 44.88]
+```
 
 The adapter gained 7.24 percentage points on letters (paired 95% interval +6.18 to +8.29), while raw text fell 2.85 points (−3.48 to −2.22) and per-token text fell 2.39 points (−3.01 to −1.77). Same-letter behavior fell from 96/127 to 15/127. The source-held-out CODAH text guardrail did not predict the MMLU regression. The adapter establishes a gain in answer selection with an answer-text cost. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/mmlu-paired-effects.json).
 
@@ -179,6 +300,39 @@ Apply softmax to the four candidate scores. Report mean negative log likelihood,
 | TorchTitan base | 1.3960 | 0.7549 | 0.0442 | 1.4495 | 0.7463 | 0.1068 |
 | Consistency SFT | 1.3761 | 0.7427 | 0.0744 | 1.5239 | 0.7732 | 0.1278 |
 | SmolLM3-3B-Base | 0.9065 | 0.4829 | 0.0080 | 1.2277 | 0.6390 | 0.0152 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU calibration - NLL"
+    x-axis ["Base - Letters", "Consistency - Letters", "SmolLM3 - Letters", "Base - Per-token text", "Consistency - Per-token text", "SmolLM3 - Per-token text"]
+    y-axis "NLL" 0 --> 1.6
+    bar [1.3960, 1.3761, 0.9065, 1.4495, 1.5239, 1.2277]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU calibration - Brier score"
+    x-axis ["Base - Letters", "Consistency - Letters", "SmolLM3 - Letters", "Base - Per-token text", "Consistency - Per-token text", "SmolLM3 - Per-token text"]
+    y-axis "Brier score" 0 --> 0.8
+    bar [0.7549, 0.7427, 0.4829, 0.7463, 0.7732, 0.6390]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU calibration - ECE"
+    x-axis ["Base - Letters", "Consistency - Letters", "SmolLM3 - Letters", "Base - Per-token text", "Consistency - Per-token text", "SmolLM3 - Per-token text"]
+    y-axis "ECE" 0 --> 0.14
+    bar [0.0442, 0.0744, 0.0080, 0.1068, 0.1278, 0.0152]
+```
 
 All rows include 14,042 questions. Letter-only NLL for a uniform four-choice forecast is `ln(4) = 1.3863` and Brier is `0.75`. The consistency adapter improves letter accuracy and Brier while its top-label calibration error increases. The adapter also worsens all three per-token answer-text metrics. See the per-bin results for [base](2026-11-30-agpt-2b-mcq-sft/base-calibration.json), [adapter](2026-11-30-agpt-2b-mcq-sft/adapter-calibration.json), and [SmolLM3](2026-11-30-agpt-2b-mcq-sft/smollm3-calibration.json).
 
@@ -217,6 +371,17 @@ Job `12485862` exited 0 in PBS and in the application. The `step-166400` export 
 | `step-136800` | 3,890/14,042 | 5,001/14,042 | 5,359/14,042 |
 | `step-166400` | 3,798/14,042 | 4,976/14,042 | 5,340/14,042 |
 
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 356}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "CPT checkpoints - MMLU accuracy"
+    x-axis ["Parent - Letters", "136800 - Letters", "166400 - Letters", "Parent - Raw text", "136800 - Raw text", "166400 - Raw text", "Parent - Per-token text", "136800 - Per-token text", "166400 - Per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.89, 27.70, 27.05, 35.17, 35.61, 35.44, 37.80, 38.16, 38.03]
+```
+
 The additional 29,600 steps yielded 19 fewer per-token correct answers than step `136800`. The step `166400` result is 32 questions above the parent on that metric. The rotation canary got 120/508 rotated answers right, with 0/127 all-four groups correct.
 
 Retention job `12485863` exited 0 and used the exact prior letter-question and permutation digest. The two-step smoke measured finite nonzero KL and gradients. The prespecified holdout gates selected step `1024`.
@@ -226,6 +391,28 @@ Retention job `12485863` exited 0 and used the exact prior letter-question and p
 | 256 | 37.29% | 36.25% | 25.94% | 0/160 | No |
 | 512 | 38.33% | 38.28% | 50.16% | 33/160 | No |
 | 1024 | 37.29% | 37.19% | 53.13% | 65/160 | Yes |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Retention selection - per-token text"
+    x-axis ["Step 256 - Validation", "Step 512 - Validation", "Step 1024 - Validation", "Step 256 - Diagnostic", "Step 512 - Diagnostic", "Step 1024 - Diagnostic"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [37.29, 38.33, 37.29, 36.25, 38.28, 37.19]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Retention selection - CODAH rotations"
+    x-axis ["Step 256 - Rotated letters", "Step 512 - Rotated letters", "Step 1024 - Rotated letters", "Step 256 - All four", "Step 512 - All four", "Step 1024 - All four"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.94, 50.16, 53.13, 0.00, 20.63, 40.63]
+```
 
 The expanded suite's first canary `12485864` exited 1 because the fast tokenizer returned no EOS ID. The second, `12485865`, resolved EOS from the native model config and generated all four GSM8K responses. Its result validator exited 1 because generation emits one item record per output filter. Source `682c291` validates the expected item IDs per filter.
 
@@ -250,6 +437,28 @@ Job `12485887` exited 0. The per-question audit matched the question IDs and gol
 | Consistency | 4,543/14,042 (32.35%) | 4,262/14,042 (30.35%) | 4,638/14,042 (33.03%) | 21/127 |
 | Consistency + retention | 4,855/14,042 (34.57%) | 4,501/14,042 (32.05%) | 4,844/14,042 (34.50%) | 24/127 |
 
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 356}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Locked retention - MMLU accuracy"
+    x-axis ["Base - Letters", "Consistency - Letters", "Retention - Letters", "Base - Raw text", "Consistency - Raw text", "Retention - Raw text", "Base - Per-token text", "Consistency - Per-token text", "Retention - Per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.12, 32.35, 34.57, 33.20, 30.35, 32.05, 35.42, 33.03, 34.50]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Locked retention - all four orders correct"
+    x-axis ["Base - All four", "Consistency - All four", "Retention - All four"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [0.00, 16.54, 18.90]
+```
+
 Retention gained 2.22 points on letters (paired 95% interval +1.51 to +2.94) and 1.47 points on per-token text (+0.93 to +2.00) against the prior adapter. Per-token text stayed 0.92 points below base (−1.37 to −0.47). Same-letter behavior was 5/127 with retention, 15/127 with the previous adapter, and 96/127 on the base. The number of correct responses across all 508 rotations was 199 for both adapters. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/retention-effects.json) and [retention calibration](2026-11-30-agpt-2b-mcq-sft/retention-calibration.json).
 
 The CPT `166400` per-token score changed +0.23 points relative to its parent (paired 95% interval −0.29 to +0.74) and −0.14 versus `136800` (−0.46 to +0.19). These estimates use the same 14,042 items with identical answer keys.
@@ -265,6 +474,39 @@ Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 ite
 | HellaSwag | Normalized accuracy | 32/64 | 33/64 | 32/64 |
 | ARC-Easy | Normalized accuracy | 39/64 | 25/64 | 37/64 |
 | IFEval | Strict prompt accuracy | 13/64 | 10/64 | 14/64 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Behavior panel - HellaSwag and IFEval"
+    x-axis ["HellaSwag - Base", "HellaSwag - Consistency", "HellaSwag - Retention", "IFEval - Base", "IFEval - Consistency", "IFEval - Retention"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [50.00, 51.56, 50.00, 20.31, 15.63, 21.88]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Behavior panel - GSM8K flexible exact match"
+    x-axis ["GSM8K - Base", "GSM8K - Consistency", "GSM8K - Retention"]
+    y-axis "Correct (%)" 0 --> 3
+    bar [0.00, 0.00, 1.56]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 235}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Behavior panel - DROP token F1"
+    x-axis ["DROP - Base", "DROP - Consistency", "DROP - Retention"]
+    y-axis "Token F1 x 100" 0 --> 5
+    bar [2.50, 1.27, 3.22]
+```
 
 
 ```mermaid
@@ -321,6 +563,28 @@ Job `12485935` exited 0 in PBS and in the application. Both arms finished 192 up
 | Base | After | 29/192 | 1/192 | 6/192 | 163/192 | 52/128 | 34/63 |
 | Retention | Before | 8/192 | 1/192 | 2/192 | 192/192 | 47/128 | 41/63 |
 | Retention | After | 89/192 | 1/192 | 2/192 | 104/192 | 50/128 | 41/63 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Reasoning pilot - GSM8K flexible correctness and token cap"
+    x-axis ["Base before - Flexible correct", "Base after - Flexible correct", "Retention before - Flexible correct", "Retention after - Flexible correct", "Base before - At cap", "Base after - At cap", "Retention before - At cap", "Retention after - At cap"]
+    y-axis "Percent" 0 --> 100
+    bar [1.56, 3.13, 1.04, 1.04, 100.00, 84.90, 100.00, 54.17]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 327}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Reasoning pilot - regression checks"
+    x-axis ["Base before - MMLU", "Base after - MMLU", "Retention before - MMLU", "Retention after - MMLU", "Base before - ARC-Easy", "Base after - ARC-Easy", "Retention before - ARC-Easy", "Retention after - ARC-Easy"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [41.41, 40.63, 36.72, 39.06, 60.32, 53.97, 65.08, 65.08]
+```
 
 
 ```mermaid
@@ -402,6 +666,17 @@ Job `12485940` exited 0 in PBS and in the application. The `SmolLM3-3B-Base` con
 | Retention start | 250/256 | 5/256 | 300/300 | 6/300 | 46/128 | 41/63 |
 | Answer only | 256/256 | 5/256 | 300/300 | 6/300 | 43/128 | 37/63 |
 | Answer + solution | 255/256 | 5/256 | 300/300 | 4/300 | 49/128 | 37/63 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Answer ablation - numeric parse rate"
+    x-axis ["Start - GSM8K", "Answer only - GSM8K", "With solution - GSM8K", "Start - SVAMP", "Answer only - SVAMP", "With solution - SVAMP"]
+    y-axis "Parsed (%)" 0 --> 100
+    bar [97.66, 100.00, 99.61, 100.00, 100.00, 100.00]
+```
 
 ```mermaid
 ---
