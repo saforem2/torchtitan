@@ -6,9 +6,62 @@ Date `2026-11-30`. This experiment measures whether choice-order consistency imp
 
 The four runs use the same 14,042 questions and five-shot prompts. Answer-text scores use per-token normalization.
 
-![MMLU accuracy by answer format and adapter changes relative to AGPT base](2026-11-30-agpt-2b-mcq-sft/charts/mmlu.svg)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU accuracy by answer format"
+    x-axis ["AGPT base letters", "Consistency letters", "Retention letters", "SmolLM3 base letters", "AGPT base text", "Consistency text", "Retention text", "SmolLM3 base text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [25.12, 32.35, 34.57, 61.69, 35.42, 33.03, 34.5, 48.31]
+```
 
-Mermaid source · [accuracy](2026-11-30-agpt-2b-mcq-sft/charts/mmlu-accuracy.mmd) · [change vs base](2026-11-30-agpt-2b-mcq-sft/charts/mmlu-delta.mmd)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 330
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50, #838383"
+---
+xychart-beta
+    title "AGPT change vs base"
+    x-axis ["Consistency letters", "Retention letters", "Consistency text", "Retention text"]
+    y-axis "Percentage points" -4 --> 12
+    bar [7.24, 9.46, -2.39, -0.92]
+    line [0, 0, 0, 0]
+```
 
 ## Baselines
 
@@ -193,9 +246,9 @@ Job `12485887` exited 0. The per-question audit matched the question IDs and gol
 
 | Model | Letters | Raw answer text | Per-token answer text | All four rotations correct |
 |---|---:|---:|---:|---:|
-| Base | 3,527/14,042 (25.12%) | 4,662/14,042 (33.20%) | 4,973/14,042 (35.41%) | 0/127 |
+| Base | 3,527/14,042 (25.12%) | 4,662/14,042 (33.20%) | 4,973/14,042 (35.42%) | 0/127 |
 | Consistency | 4,543/14,042 (32.35%) | 4,262/14,042 (30.35%) | 4,638/14,042 (33.03%) | 21/127 |
-| Consistency + retention | 4,855/14,042 (34.58%) | 4,501/14,042 (32.05%) | 4,844/14,042 (34.50%) | 24/127 |
+| Consistency + retention | 4,855/14,042 (34.57%) | 4,501/14,042 (32.05%) | 4,844/14,042 (34.50%) | 24/127 |
 
 Retention gained 2.22 points on letters (paired 95% interval +1.51 to +2.94) and 1.47 points on per-token text (+0.93 to +2.00) against the prior adapter. Per-token text stayed 0.92 points below base (−1.37 to −0.47). Same-letter behavior was 5/127 with retention, 15/127 with the previous adapter, and 96/127 on the base. The number of correct responses across all 508 rotations was 199 for both adapters. See the [paired estimates](2026-11-30-agpt-2b-mcq-sft/retention-effects.json) and [retention calibration](2026-11-30-agpt-2b-mcq-sft/retention-calibration.json).
 
@@ -214,9 +267,33 @@ Jobs `12485892`, `12485893`, and `12485894` all exited 0. Each arm scored 64 ite
 | IFEval | Strict prompt accuracy | 13/64 | 10/64 | 14/64 |
 
 
-![ARC-Easy correct out of 64 for base, consistency, and retention](2026-11-30-agpt-2b-mcq-sft/charts/arc.svg)
-
-Mermaid source · [ARC-Easy](2026-11-30-agpt-2b-mcq-sft/charts/arc.mmd)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 330
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta
+    title "ARC-Easy behavior panel"
+    x-axis ["AGPT base", "Consistency", "Retention"]
+    y-axis "Correct out of 64" 0 --> 64
+    bar [39, 25, 37]
+```
 
 Consistency SFT lost 21.88 percentage points on normalized ARC-Easy accuracy against base (paired bootstrap 95% interval −34.38 to −9.38). Retention restored 12 of those 14 correct items on net. Its remaining delta versus base was −3.13 points (−10.94 to +4.69). These are 64-item diagnostics. GSM8K and DROP show that the base and both adapters struggle to generate task answers under these completion prompts. They leave open how performance changes with reasoning SFT and an instruction template.
 
@@ -246,9 +323,61 @@ Job `12485935` exited 0 in PBS and in the application. Both arms finished 192 up
 | Retention | After | 89/192 | 1/192 | 2/192 | 104/192 | 50/128 | 41/63 |
 
 
-![GSM8K parse counts and strict correct counts before and after worked-solution SFT](2026-11-30-agpt-2b-mcq-sft/charts/reasoning.svg)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 330
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta
+    title "GSM8K explicit numeric parses"
+    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
+    y-axis "Parsed out of 192" 0 --> 192
+    bar [23, 29, 8, 89]
+```
 
-Mermaid source · [parse counts](2026-11-30-agpt-2b-mcq-sft/charts/reasoning-parse.mmd) · [strict correct counts](2026-11-30-agpt-2b-mcq-sft/charts/reasoning-accuracy.mmd)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 330
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "GSM8K strictly correct answers"
+    x-axis ["Base before", "Base after", "Retention before", "Retention after"]
+    y-axis "Correct out of 192" 0 --> 6
+    bar [0, 1, 1, 1]
+```
 
 The retention arm produced 81 more explicit numeric answers. Strict correctness stayed at one and flexible correctness stayed at two. The intervention taught the response form without a measured correctness gain on GSM8K. The base arm gained three flexible matches, with four fewer correct answers on the ARC-Easy slice. The subset results do not support promoting either reasoning adapter. The training distribution consists of filtered MathQA arithmetic traces with integer answers. A broader worked-solution recipe remains untested in this pilot.
 
@@ -274,9 +403,62 @@ Job `12485940` exited 0 in PBS and in the application. The `SmolLM3-3B-Base` con
 | Answer only | 256/256 | 5/256 | 300/300 | 6/300 | 43/128 | 37/63 |
 | Answer + solution | 255/256 | 5/256 | 300/300 | 4/300 | 49/128 | 37/63 |
 
-![Numeric exact match and SFT accuracy changes relative to the retention adapter](2026-11-30-agpt-2b-mcq-sft/charts/ablation.svg)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Numeric exact match"
+    x-axis ["GSM8K Start", "GSM8K Answer only", "GSM8K With solution", "SVAMP Start", "SVAMP Answer only", "SVAMP With solution"]
+    y-axis "Correct (%)" 0 --> 4
+    bar [1.95, 1.95, 1.95, 2.0, 2.0, 1.33]
+```
 
-Mermaid source · [exact match](2026-11-30-agpt-2b-mcq-sft/charts/ablation-accuracy.mmd) · [change vs retention](2026-11-30-agpt-2b-mcq-sft/charts/ablation-delta.mmd)
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50, #838383"
+---
+xychart-beta horizontal
+    title "SFT change vs retention start"
+    x-axis ["GSM8K answer", "GSM8K solution", "SVAMP answer", "SVAMP solution", "MMLU answer", "MMLU solution", "ARC-Easy answer", "ARC-Easy solution"]
+    y-axis "Percentage points" -8 --> 4
+    bar [0, 0, 0, -0.67, -2.34, 2.34, -6.35, -6.35]
+    line [0, 0, 0, 0, 0, 0, 0, 0]
+```
 
 The starting adapter parsed 550/556 math answers. Answer-only SFT raised that to 556/556 and emitted an end token on every item. Its exact-match counts stayed fixed on both tasks. The worked-solution arm tied answer-only on GSM8K and scored two fewer exact matches on SVAMP (−0.67 points, paired bootstrap 95% interval −2.33 to +0.67). Both arms lost four net ARC-Easy answers relative to the starting adapter. The MMLU slice moved in opposite directions by three net answers per arm. Its paired 95% intervals relative to the starting adapter both cross zero. Keep the starting retention adapter for this recipe. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/answer-ablation-paired-effects.json)
 
