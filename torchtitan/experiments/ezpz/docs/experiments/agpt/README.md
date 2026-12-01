@@ -29,6 +29,8 @@ Dense transformer training benchmarks across ALCF machines.
 
 ### Sunspot
 
+- [Dense vs. looped AGPT pilot](sunspot/looped-transformer/README.md) covers the 2B, 4B, 10B, and 20B pairs, their parameter and historical reference figures, and the Sunspot measurement protocol.
+
 - [Recovered Sunspot MDS/TT comparison (2026-11-02)](sunspot/2026-11-02-recovery-comparison.md): historical 90+ TFLOP/s TT rates remain unrecovered; fresh same-allocation TT native DDP at 2.418 s versus 2.344 s MDS; eager/compiled comparison; all-rank audits; bucket-size trial; TFLOPs, MFU, memory, traces, and explicit numerical limits.
 
 - [Sunspot startup isolation and Aurora fallback (2026-11-01)](sunspot/2026-11-01-startup-incident.md): shell-only pre-run failure; Aurora 24-rank probe completed.

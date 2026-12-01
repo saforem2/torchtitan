@@ -66,3 +66,33 @@ def test_moe_ep_config_parses(xpu_with_graphs, argv):
             for linear in (moe.routed_experts.w13, moe.routed_experts.w2):
                 weight = linear.sharding_config.state_shardings["weight"]
                 assert MeshAxisName.EP in weight.local_type
+
+
+def test_agpt_looped_cli_matches_baseline_depth_and_counts_executed_flops():
+    import torch
+
+    from torchtitan.experiments.ezpz.agpt.model import AgptModel, LoopedAgptModel
+
+    baseline = _parse(["--model", "agpt-2b"])
+    looped = _parse(["--model=agpt-2b-looped"])
+    assert type(baseline.model) is AgptModel.Config
+    assert isinstance(looped.model, LoopedAgptModel.Config)
+    assert len(baseline.model.layers) == 12
+    assert len(looped.model.layers) == 6
+    assert looped.model.num_loops == 2
+    assert baseline.checkpointer.folder != looped.checkpointer.folder
+
+    with torch.device("meta"):
+        baseline_model = baseline.model.build()
+        looped_model = looped.model.build()
+
+    assert type(looped_model) is LoopedAgptModel
+    assert len(list(looped_model.layers.values())) == 6
+    assert looped.model.get_parameter_counts(looped_model)[0] < (
+        baseline.model.get_parameter_counts(baseline_model)[0]
+    )
+
+    inputs = {"input": torch.empty(128, device="meta")}
+    baseline_flops = baseline.model.build_flops_estimator(baseline_model, seq_len=128)
+    looped_flops = looped.model.build_flops_estimator(looped_model, seq_len=128)
+    assert baseline_flops(inputs) == looped_flops(inputs)

@@ -67,6 +67,65 @@ MODEL=2b bash torchtitan/experiments/ezpz/run_train.sh
 For other models / machines / data files, see
 [`run_train.sh`](run_train.sh) and the detailed setup guide above.
 
+## Looped AGPT-2B comparison
+
+With the ezpz training entry point, use the same dataset, seed, token batch
+size, and step budget for both presets. Each run needs its own output directory.
+
+```bash
+# Pass these arguments to your ezpz trainer launch command.
+--model agpt-2b --dump-folder outputs/agpt-2b
+--model agpt-2b-looped --dump-folder outputs/agpt-2b-looped
+```
+
+The corresponding config names for `--module ezpz.agpt --config` are
+`agpt_2b` and `agpt_2b_looped`. The baseline has 12 independent decoder
+blocks. The looped preset applies six shared blocks twice in the same order.
+Both apply the embeddings, final norm, and LM head once. Parameter counts
+count each shared weight once and the FLOP estimate includes both passes.
+The looped preset uses native TorchTitan checkpoints and requires pipeline
+parallel degree 1. Start each arm from fresh weights.
+
+## AGPT dense vs. looped pilot
+
+Use the same launch settings within each pair. The looped preset runs the
+first half of the decoder stack twice. Each pair has the same estimated
+training FLOPs per token and a different number of unique parameters.
+
+| Selectors (`--model`) | Dense blocks | Shared blocks × passes | Dense params | Looped params |
+|---|---:|---:|---:|---:|
+| `agpt-2b`, `agpt-2b-looped` | 12 | 6 × 2 | 1.987B | 1.518B |
+| `agpt-4b`, `agpt-4b-looped` | 40 | 20 × 2 | 4.738B | 2.677B |
+| `agpt-10b`, `agpt-10b-looped` | 48 | 24 × 2 | 9.631B | 5.226B |
+| `agpt-20b`, `agpt-20b-looped` | 64 | 32 × 2 | 20.743B | 11.683B |
+
+The 4B and 10B selectors use the production 4K OLMo recipes with the
+DP12-compatible FFN widths. Set `AGPT_V2_DATA_MANIFEST` to the same raw
+olmo-mix training shard list for both arms. For 2B and 20B, supply the same
+Gemma-tokenized BlendCorpus list to both arms of each size. Keep tokenizer
+assets fixed within each pair. Compare token-level loss and perplexity within
+pairs because the Gemma and OLMo vocabularies segment text differently.
+
+1. Run 50 steps per arm from fresh weights on the same accelerator allocation.
+   Keep precision, sharding, rematerialization, optimizer, learning rate, seed,
+   context length, and global and local token batch sizes matched within each
+   pair. Compare median throughput per device and step time over steps 11–50.
+   Record effective TFLOP/s, MFU, data-loading time, and peak active memory.
+2. Start the quality pilot from fresh weights. Target 10B tokens per arm
+   (80B across eight arms). With a fixed global token batch, set
+   `--training.num-tokens-per-train-step` and set `--training.steps` to
+   `ceil(10_000_000_000 / tokens_per_train_step)`. Use the same batch and
+   learning-rate schedule within each pair and give each run its own
+   `--dump-folder`. The preset optimizer defaults are starting points. Record
+   the LR chosen for each size before launching the pilot.
+3. Evaluate at matched token milestones using identical held-out documents and
+   a fixed evaluation token budget per pair. For 4B and 10B, wire the validator
+   to a held-out Grain loader with the OLMo tokenizer. The inherited BlendCorpus
+   validation loader is for the Gemma data path. Report validation cross-entropy
+   and perplexity (`exp(validation cross-entropy)`) alongside training loss and
+   cumulative wall time. A 100B-token run per arm costs ten times the pilot's
+   training-token budget.
+
 ## Smoke test (all four machines)
 
 [`scripts/sync_smoke_alcf.sh`](scripts/sync_smoke_alcf.sh) is the 2-node check run after

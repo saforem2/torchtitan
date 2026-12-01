@@ -6,7 +6,7 @@
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace as dataclass_replace
+from dataclasses import dataclass, field, fields, replace as dataclass_replace
 from functools import partial
 from typing import Any, Literal
 
@@ -457,7 +457,7 @@ class ReLUSquaredGLU(BinaryActivationFn):
         return h * h * up
 
 
-from torchtitan.experiments.ezpz.agpt.model import AgptModel
+from torchtitan.experiments.ezpz.agpt.model import AgptModel, LoopedAgptModel
 from torchtitan.experiments.ezpz.agpt.sharding import set_agpt_sharding_config
 
 from torchtitan.models.common.param_init import depth_scaled_std
@@ -1172,6 +1172,16 @@ agpt_configs = {
 
 # Case-insensitive aliases
 agpt_configs["2b"] = agpt_configs["2B"]
+_baseline_2b = agpt_configs["2b"]
+agpt_configs["2b-looped"] = LoopedAgptModel.Config(
+    **{
+        item.name: getattr(_baseline_2b, item.name)
+        for item in fields(_baseline_2b)
+        if item.name != "layers"
+    },
+    layers=_baseline_2b.layers[: len(_baseline_2b.layers) // 2],
+    num_loops=2,
+)
 agpt_configs["2b_50k"] = agpt_configs["2B_50K"]
 agpt_configs["2b_flex_attn"] = agpt_configs["2B_flex_attn"]
 agpt_configs["7b"] = agpt_configs["7B"]

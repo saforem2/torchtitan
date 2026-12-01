@@ -58,6 +58,7 @@ from torchtitan.experiments.ezpz.wandb_logger import EzpzWandBLogger
 from torchtitan.experiments.torchft.config.job_config import FaultTolerance
 
 from . import model_registry
+from .model import LoopedAgptModel
 from .sft_data import (
     distill_cot_mix_streaming_dataset,
     gsm8k_plus_distill_cot_streaming_dataset,
@@ -88,6 +89,13 @@ def agpt_2b_50k() -> FaultTolerantTrainer.Config:
     )
     cfg.optim.optimizer.optimizers[0].lr = 2.2e-4
     cfg.checkpointer.keep_latest_k = 0
+    return cfg
+
+
+def agpt_2b_looped() -> FaultTolerantTrainer.Config:
+    """Depth-matched AGPT-2B with one shared stack applied twice."""
+    cfg = agpt("2b-looped", activation_checkpoint_mode="none")
+    cfg.checkpointer.folder = "checkpoints/agpt-2b-looped"
     return cfg
 
 
@@ -2186,6 +2194,38 @@ def agpt_v2_10b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
     """9.48B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat)."""
 
     return _agpt_v2_4k_olmo_mix("10b_olmo2tok_dp12")
+
+
+def _looped_comparison(
+    cfg: FaultTolerantTrainer.Config, *, size: str
+) -> FaultTolerantTrainer.Config:
+    baseline = cfg.model
+    num_blocks = len(baseline.layers)
+    if num_blocks % 2:
+        raise ValueError("A two-pass depth-matched comparison needs an even depth.")
+    cfg.model = LoopedAgptModel.Config(
+        **{
+            field.name: getattr(baseline, field.name)
+            for field in fields(baseline)
+            if field.name != "layers"
+        },
+        layers=baseline.layers[: num_blocks // 2],
+        num_loops=2,
+    )
+    cfg.checkpointer.folder = f"checkpoints/agpt-{size}-looped"
+    return cfg
+
+
+def agpt_4b_looped() -> FaultTolerantTrainer.Config:
+    return _looped_comparison(agpt_v2_4b_4k_olmo_mix(), size="4b")
+
+
+def agpt_10b_looped() -> FaultTolerantTrainer.Config:
+    return _looped_comparison(agpt_v2_10b_4k_olmo_mix(), size="10b")
+
+
+def agpt_20b_looped() -> FaultTolerantTrainer.Config:
+    return _looped_comparison(agpt_20b(), size="20b")
 
 
 # Optimizer-comparison arms for the OLMo-2 ladder.

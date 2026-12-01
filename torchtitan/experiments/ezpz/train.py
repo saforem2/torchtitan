@@ -78,6 +78,15 @@ _FLAVOR_TO_CONFIG = {
     "debug": "ezpz_agpt_debugmodel",
     "debugmodel": "ezpz_agpt_debugmodel",
     "2b": "ezpz_agpt_2b",
+    "agpt-2b": "agpt_2b",
+    "2b-looped": "agpt_2b_looped",
+    "agpt-2b-looped": "agpt_2b_looped",
+    "agpt-4b": "agpt_v2_4b_4k_olmo_mix",
+    "agpt-4b-looped": "agpt_4b_looped",
+    "agpt-10b": "agpt_v2_10b_4k_olmo_mix",
+    "agpt-10b-looped": "agpt_10b_looped",
+    "agpt-20b": "agpt_20b",
+    "agpt-20b-looped": "agpt_20b_looped",
     "7b": "ezpz_agpt_7b",
     "8b": "ezpz_agpt_8b",
     "auroragpt-2b": "ezpz_agpt_2b",
@@ -343,7 +352,7 @@ def _translate_legacy_args(args: list[str]) -> list[str]:
             i += 2 if consume_next else 1
             continue
 
-        elif key == "model.flavor":
+        elif key in {"model", "model.flavor"}:
             if value is not None:
                 translated.extend(["--config", _config_name_from_flavor(value)])
             i += 2 if consume_next else 1
