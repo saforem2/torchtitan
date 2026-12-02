@@ -1,0 +1,40 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -q workq
+#PBS -l filesystems=tegu:home
+#PBS -l walltime=02:00:00
+#PBS -j oe
+set -eo pipefail
+base=/lus/tegu/projects/datascience/foremans
+repo=$base/agpt-looped-8056fbeab
+cd "$repo"
+test "$(git rev-parse HEAD)" = 8056fbeab7e9910bbb781049506328f12371650b
+v=$base/venvs/xpu-torch216-sync-5a7a622f16
+module load oneapi/release/2025.3.1 hdf5 pti-gpu
+export PATH="$v/bin:$PATH" LD_LIBRARY_PATH="$HOME/torchtitan/.cache/xpu-ld-first/xpu-torch216-sync-5a7a622f16:$v/lib:${LD_LIBRARY_PATH:-}"
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT CCL_OP_SYNC=1 CCL_ATL_SYNC_COLL=1 WANDB_MODE=offline HF_HUB_OFFLINE=1
+export PYTHONPATH="$repo" PYTHONUNBUFFERED=1
+run=$repo/outputs/loop-pilot/$PBS_JOBID
+mkdir -p "$run"
+sort -u "$PBS_NODEFILE" > "$run/nodes"
+ranks=$((12 * $(wc -l < "$run/nodes")))
+tokenizer=gemma-7b
+if [[ $SIZE == 4b || $SIZE == 10b ]]; then
+    tokenizer=OLMo-2-1124-7B
+    export AGPT_V2_DATA_MANIFEST="$run/manifest.txt"
+    find -L /lus/tegu/projects/datasets/hf_cache/hub/datasets--allenai--olmo-mix-1124/snapshots/99ee6aaace88779d1ef099d36251b91101c1679b -type f -name '*.json.gz' | sort > "$AGPT_V2_DATA_MANIFEST"
+    test -s "$AGPT_V2_DATA_MANIFEST"
+fi
+git rev-parse HEAD
+"$v/bin/python" -c 'import torch, torchtitan; print(torch.__version__, torchtitan.__file__)'
+rc=0
+for model in agpt-$SIZE agpt-$SIZE-looped; do
+    args=(--model "$model" --dump-folder "$run/$model" --hf-assets-path "$base/projects/saforem2/torchtitan/assets/hf/$tokenizer" --training.steps 50 --training.max-context-length 4096 --training.num-tokens-per-microbatch-per-dp-rank 4096 --debug.seed 42 --checkpoint.no-enable --compile.no-enable)
+    cmd=("$v/bin/python" -c 'from ezpz.cli import main; main()' launch --nproc "$ranks" --ppn 12 -- "$v/bin/python" -m torchtitan.experiments.ezpz.train "${args[@]}")
+    printf '%q ' "${cmd[@]}" > "$run/$model.cmd"
+    status=0
+    "${cmd[@]}" > "$run/$model.log" 2>&1 || status=$?
+    echo "$status" > "$run/$model.exit"
+    if ((status)); then rc=1; fi
+done
+exit "$rc"

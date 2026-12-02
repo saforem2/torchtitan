@@ -1,0 +1,48 @@
+# Sunspot dense and looped AGPT pilot · 2026-12-02
+
+Six arms completed 50 optimizer steps at `8056fbeab7e9910bbb781049506328f12371650b`. Each pair used one allocation, dense first, with 4,096 tokens per tile per update, seed 42, compilation disabled, and fresh weights. The 2B pair used Books. The 4B and 10B pairs used the two staged OLMo wiki shards.
+
+![Matched throughput and memory](figures/pilot-measured.png)
+
+| Arm | PBS job | Tiles | Seconds, steps 11–50 | Aggregate tok/s | Peak GiB/tile logged | Step 50 training loss | Hours/10B tokens* |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `agpt-2b` | `12486174` | 24 | 62 | 63,422 | 29.84 | 6.70839 | 43.8 |
+| `agpt-2b-looped` | `12486174` | 24 | 54 | 72,818 | 24.81 | 6.90891 | 38.1 |
+| `agpt-4b` | `12486176` | 24 | 87 | 45,197 | 27.74 | 7.82010 | 61.5 |
+| `agpt-4b-looped` | `12486176` | 24 | 81 | 48,545 | 27.02 | 7.41605 | 57.2 |
+| `agpt-10b` | `12486177` | 48 | 170 | 46,261 | 40.33 | 7.94056 | 60.0 |
+| `agpt-10b-looped` | `12486177` | 48 | 159 | 49,461 | 38.03 | 7.92543 | 56.2 |
+
+Throughput uses 40 updates × tiles × 4,096 tokens divided by elapsed time between the step 10 and step 50 log timestamps. Timestamps resolve to one second. Memory is the largest value printed by the metrics logger. The per-step CSV retains the trainer's printed throughput, TFLOP/s and MFU separately. *The 10B-token projection assumes the same mesh and steady-state throughput and excludes checkpoint, validation, queue and restart time. Step 50 loss is training cross-entropy from a single batch.
+
+![Training loss across all 50 steps](figures/pilot-loss.png)
+
+## Launch history and reproduction
+
+- `12486085–12486088` exited 1 before step 1. All eight logs ended at MPI startup with `PMIX_Init returned -25`.
+- The retry sourced the repository's pinned ezpz utilities, ran `ezpz_setup_job` and `ezpz_load_modules`, and launched with the `xpu-torch216-sync-5a7a622f16` Python runtime. PyTorch reported `2.16.0.dev20261015+xpu`.
+- `12486174`, `12486176`, and `12486177` exited 0. Both arms in each allocation recorded steps 1–50 and exit 0.
+- `12486178` exited 1. Both 20B arms hit `UR_RESULT_ERROR_OUT_OF_RESOURCES` during FSDP all-gather before logging step 1. Job `12486251` retries the pair at 96 tiles with 12-way sharding and eight replicas.
+- Sunspot checkout: `/lus/tegu/projects/datascience/foremans/agpt-looped-8056fbeab`. Raw arm logs, commands, exit files, node lists and OLMo manifests are under `outputs/loop-pilot/<full PBS job ID>/`. The job scripts are `loop-pair-r2.pbs` and `loop-20b-r3.pbs`. Each arm has a `.cmd` file with its exact launch command.
+- Launch example from that checkout: `/opt/pbs/bin/qsub -N loop-2b-r2 -l select=2 -v SIZE=2b loop-pair-r2.pbs`. Set `SIZE=4b` on two nodes or `SIZE=10b` on four. Use eight nodes for the 20B retry.
+- Held-out loss and perplexity require a separate validation stream and matched evaluation tokens. These short runs had checkpointing disabled. The longer campaign needs a checkpoint/resume test and a verified held-out split.
+
+## Checkpoint recovery test
+
+PBS job `12486252` tests dense and looped 2B on two Sunspot nodes. Each arm starts from fresh weights, saves a full native checkpoint at step 5, then starts a second process against the same checkpoint directory with a step cap of 10. Success requires the load record, steps 6–10, full checkpoint metadata, and zero process exits. This run uses a short test schedule. The pilot 2B logs also show the configured 200-step warmup clamped to the 50-step run length.
+
+## December 2 follow-up
+
+Both 2B arms in `12486252` loaded their own `step-5` checkpoint, logged steps 6–10 and saved step 10. PBS exit 0. This verifies restart and forward progress. Exact numerical replay would require an uninterrupted control.
+
+Dense job `12486261` and looped job `12486262` target **100,073,472 tokens per arm** from fresh weights (1,018 steps × 98,304 tokens). Each requests two nodes. Both use seed 42, native checkpointing and eight validation batches at steps 509 and 1,018 on the Books validation split. The LR schedule is sized for this standalone experiment. The next section records the measured validation loss and perplexity.
+
+Both 20B arms in `12486251` exited before the first step with the same Level Zero resource error after reducing the shard group to 12. Job `12486263` tests tensor parallel degree 2 on eight nodes, keeping context and tokens per DP rank fixed within the pair. Tensor parallelism halves the number of DP ranks and therefore the global token batch relative to the previous 20B launch.
+
+## 2B validation at 100M tokens
+
+Jobs `12486261` (dense) and `12486262` (looped) each completed 1,018 steps and exited 0. The Books split was `95,5,0` with `serve_validation=true` on the validator. At 50,036,736 tokens validation losses were 4.2147 and 4.2246. At 100,073,472 tokens they were 3.7638 and 3.8047. Perplexities computed from the printed final losses were 43.11 and 44.91. PBS walltimes were 28m55s and 28m37s. Each result covers one seed and eight validation batches per evaluation.
+
+![Held-out Books comparison at 50M and 100M tokens](figures/quality-100m.png)
+
+Jobs `12486280` and `12486281` start fresh with a matched 10,173-step schedule (1,000,046,592 tokens per arm), two nodes each, and evaluation every 1,018 steps. Launcher: `loop-quality-1b.pbs`. For 20B, TP2 job `12486263` recorded a dense Level Zero resource failure and looped step 14 with training loss 133.71216. The 20B pair has no valid speed or quality comparison.

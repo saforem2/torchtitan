@@ -1,10 +1,6 @@
 # Sunspot AGPT dense vs. looped pilot
 
-**Status, December 1, 2026.** Sunspot is the selected target. No jobs have been
-submitted. The Cloud workspace has no PBS client or configured Sunspot SSH
-identity. A direct SSH check stopped at hostname resolution. The figures below
-contain config calculations and historical dense measurements. The pilot has
-no measured throughput, memory, loss, or perplexity yet.
+Measured results and launch records are in the [December 2 pilot report](pilot-results.md).
 
 ## Comparison matrix
 
