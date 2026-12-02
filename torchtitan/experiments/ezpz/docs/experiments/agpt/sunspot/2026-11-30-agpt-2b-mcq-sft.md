@@ -871,3 +871,11 @@ xychart-beta horizontal
 ```
 
 The textbook mix lost **0.68 percentage points** on the primary per-token metric versus control (paired 95% interval −1.13 to −0.23). It lost **1.40 points** on letters (−2.13 to −0.66) and **0.16 points** on raw answer text (−0.60 to +0.27). This is one seed at 100.7M tokens. Keep the existing retention adapter for letter scoring. The textbook arm did not clear the MMLU gate for a follow-up retention run. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/cpt-mix-pilot-paired-effects.json)
+
+## Supervised answer-text ranking SFT
+
+Sunspot jobs `12486083` (retention control) and `12486084` (retention plus answer-text ranking) start from the TorchTitan `92859` base with fresh rank-16 adapters. Both run a two-step smoke before 1,024 updates with the original retention setup. Seed `491`, AdamW at `1e-4`, four letter questions and four disjoint answer-text replay questions per update, unit consistency and retention KL weights, and FP32 output projection. The training JSON is byte-identical to historical retention job `12485863`.
+
+The treatment adds weight-1 cross-entropy over the four per-token answer-text scores, using the labeled correct option on the same replay questions. The control has weight 0. Both use the same training examples, permutations, and replay order. Compare the fixed step `1024` adapters on all 14,042 locked MMLU questions. Per-token answer-text accuracy is primary. Report paired letter accuracy and the 63-item ARC-Easy text slice as regression checks, and compare the control with the prior retention run.
+
+Source `596ed965e68e0bdd9d6ea5b584fdc4f57d5ad57c`, runtime `xpu-torch216-sync-5a7a622f16`, one node and one XPU tile per arm. Launcher `source/campaign.pbs`, checksums `inputs.sha256`, and job-local artifacts `results/<job-id>/` live under `/home/foremans/agpt-answer-rank-20261201/`. Results are pending.
