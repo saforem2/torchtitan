@@ -4,10 +4,11 @@
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-12-01): head `step-11600`.** Umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) seat 0
+> **Current status (2026-12-02, 16:53 UTC): head `step-11900`.** Umbrella `9146603` seat 0 is running at 256N. The verified checkpoint has metadata and 3,072 nonempty shards. The log reached step 11,994 at loss 2.42711.
+>
+> Previous umbrella [`9144388`](../../../2026-12-01-umbrella-9144388.md) seat 0
 > trained at 256N 11,401 -> 11,639 (loss 2.426) and saved `step-11500` and `step-11600`; PBS
 > ended it at 05:06 UTC (`Exit_status=-14`) when node `x4518c2s1b0n0` lost power.
-> Next: umbrella `9146603` (queued) resumes from `step-11600`.
 >
 > Before that, umbrella
 > [`9143762`](../../../2026-11-30-umbrella-9143762.md) seat 0 trained at 256N
@@ -227,13 +228,13 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9107532` seat 0 | 2026-11-22/23 | 24h (umbrella) | 10,801 -> 11,470 (256N) | -> 2.435 | -- | -- | Walltime. Saves work at 256N: persisted `step-10900` .. `step-11400` ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
 | `9143762` seat 0 | 2026-11-30 | 2h42m of 24h (umbrella) | 11,401 -> 11,465 (256N) | -> 2.435 | -- | -- | PBS ended the umbrella (`Exit_status=-14`, a node in seat 2's slice went down). No new save; head `step-11400` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
-**Checkpoint at the end of umbrella `9144388`:** `step-11600` in the fixedpos fork, saved at 256N on 2026-12-01. The previous constant-LR chain's last good checkpoint is `step-11100`. Its `step-11200` is an empty interrupted save.
+**Verified checkpoint (2026-12-02, 16:53 UTC):** `step-11900` in the fixedpos fork, saved at 256N by umbrella `9146603`. The previous constant-LR chain's last good checkpoint is `step-11100`. Its `step-11200` is an empty interrupted save.
 
-**Cumulative steps at that checkpoint:** 11,600 resumable. Umbrella `9144388` logged through step 11,639.
+**Cumulative steps at that checkpoint:** 11,900 resumable. Umbrella `9146603` logged through step 11,994 at the snapshot.
 
-**Tokens at the checkpoint:** 11,600 × 12,288 × 8,192 = **1,167.7B tokens** (25.0% of the 4.67T target).
+**Tokens at the checkpoint:** 11,900 × 12,288 × 8,192 = **1,197.9B tokens** (25.7% of the 4.67T target).
 
-**Last logged loss for `9144388`:** 2.426 at step 11,639.
+**Last logged loss at the snapshot:** 2.42711 at step 11,994.
 
 ### Recovery
 
