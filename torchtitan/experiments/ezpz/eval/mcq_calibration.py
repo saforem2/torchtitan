@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Measure four-choice calibration from paired AGPT evaluation score files."""
 
 import argparse
@@ -43,13 +49,21 @@ def summarize(rows, scores_for, num_bins=10):
             accuracy = sum(hit for _, hit in bucket) / len(bucket)
             weighted_error += len(bucket) * abs(mean_confidence - accuracy)
             details.append(
-                dict(lower=i / num_bins, upper=(i + 1) / num_bins,
-                     count=len(bucket), confidence=mean_confidence, accuracy=accuracy)
+                dict(
+                    lower=i / num_bins,
+                    upper=(i + 1) / num_bins,
+                    count=len(bucket),
+                    confidence=mean_confidence,
+                    accuracy=accuracy,
+                )
             )
     return dict(
-        n=len(rows), accuracy=sum(hit for b in bins for _, hit in b) / len(rows),
-        nll=nll / len(rows), multiclass_brier=brier / len(rows),
-        top_label_ece=weighted_error / len(rows), confidence_bins=details,
+        n=len(rows),
+        accuracy=sum(hit for b in bins for _, hit in b) / len(rows),
+        nll=nll / len(rows),
+        multiclass_brier=brier / len(rows),
+        top_label_ece=weighted_error / len(rows),
+        confidence_bins=details,
     )
 
 
@@ -67,7 +81,9 @@ def evaluate(artifact):
             texts,
             lambda r: [
                 score / length
-                for score, length in zip(r["loglikelihoods"], r["n_tokens"], strict=True)
+                for score, length in zip(
+                    r["loglikelihoods"], r["n_tokens"], strict=True
+                )
             ],
         ),
     }
