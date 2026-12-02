@@ -879,3 +879,27 @@ Sunspot jobs `12486083` (retention control) and `12486084` (retention plus answe
 The treatment adds weight-1 cross-entropy over the four per-token answer-text scores, using the labeled correct option on the same replay questions. The control has weight 0. Both use the same training examples, permutations, and replay order. Compare the fixed step `1024` adapters on all 14,042 locked MMLU questions. Per-token answer-text accuracy is primary. Report paired letter accuracy and the 63-item ARC-Easy text slice as regression checks, and compare the control with the prior retention run.
 
 Source `596ed965e68e0bdd9d6ea5b584fdc4f57d5ad57c`, runtime `xpu-torch216-sync-5a7a622f16`, one node and one XPU tile per arm. Launcher `source/campaign.pbs`, checksums `inputs.sha256`, and job-local artifacts `results/<job-id>/` live under `/home/foremans/agpt-answer-rank-20261201/`. Results are pending.
+
+### Answer-text ranking results
+
+Both jobs exited 0 in PBS and in the application, completed 1,024 updates, and matched on the ordered training and permutation digest. The paired audit matched evaluation item IDs, labels, and continuation token counts.
+
+| Metric | Retention control | + Answer-text ranking | Paired delta (95% interval), pp |
+|---|---:|---:|---:|
+| MMLU per-token text | 4,875/14,042 | 5,188/14,042 | +2.23 (+1.58 to +2.88) |
+| MMLU letters | 4,845/14,042 | 4,206/14,042 | −4.55 (−5.54 to −3.56) |
+| ARC-Easy per-token text | 37/63 | 44/63 | +11.11 (+1.08 to +21.14) |
+| ARC-Easy letters | 46/63 | 39/63 | −11.11 (−26.55 to +4.32) |
+
+```mermaid
+---
+config: {"fontFamily":"Iosevka25, Iosevka, monospace","xyChart":{"width":900,"height":320},"themeVariables":{"xyChart":{"backgroundColor":"transparent","titleColor":"#838383","xAxisLabelColor":"#838383","yAxisLabelColor":"#838383","yAxisTitleColor":"#838383","plotColorPalette":"#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Locked answer selection by scoring format"
+    x-axis ["MMLU text control", "MMLU text ranking", "MMLU letters control", "MMLU letters ranking", "ARC text control", "ARC text ranking", "ARC letters control", "ARC letters ranking"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [34.72, 36.95, 34.50, 29.95, 58.73, 69.84, 73.02, 61.90]
+```
+
+The control scored 31 more MMLU text items and 10 fewer letters than historical retention job `12485887`. The ranking arm gained 215 per-token text answers versus the untouched TorchTitan base. Keep the retention adapter for letter scoring. Lower ranking weights are the next test for a joint adapter. [Paired effects](2026-11-30-agpt-2b-mcq-sft/answer-ranking-paired-effects.json)
