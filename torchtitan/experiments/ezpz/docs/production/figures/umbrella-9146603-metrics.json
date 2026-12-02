@@ -1,0 +1,201 @@
+{
+  "data_sources": {
+    "historical": "/flare/AuroraGPT/foremans/production-metrics (2026-11-17 export)",
+    "tokens": "Console step \u00d7 trajectory GBS \u00d7 sequence length",
+    "unavailable": "Current learning rate and max loss are absent from console logs",
+    "console_timezone": "America/Chicago trainer timestamps converted to UTC"
+  },
+  "chains": {
+    "20b_v2_512": {
+      "first_step": 1,
+      "last_step": 11995,
+      "rows": 11278,
+      "historical_export_last_step": 11147,
+      "first_console_step": 10801,
+      "last_console_loss": 2.44115,
+      "step_gaps_at_least_50": [
+        [
+          5399,
+          6001
+        ],
+        [
+          8599,
+          8701
+        ]
+      ],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9107532/trainer-0-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-0-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9144388/trainer-0-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "sx8vvz6c",
+        "578tce9x",
+        "6b6bu85m",
+        "5g8u24y4",
+        "9gzw7mhy"
+      ],
+      "last_metric_utc": "2026-12-02T16:53:35+00:00"
+    },
+    "20b_v2_256": {
+      "first_step": 1,
+      "last_step": 24086,
+      "rows": 16319,
+      "historical_export_last_step": 22107,
+      "first_console_step": 21701,
+      "last_console_loss": 2.39111,
+      "step_gaps_at_least_50": [
+        [
+          3602,
+          4201
+        ],
+        [
+          4374,
+          5101
+        ],
+        [
+          10380,
+          13101
+        ],
+        [
+          16035,
+          19401
+        ],
+        [
+          21142,
+          21501
+        ]
+      ],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9094039/trainer-1-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-1-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9144388/trainer-1-20b-n256-attempt-2.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "l8rbmuhl",
+        "fpr735fr",
+        "iasgkxj6",
+        "eusezsxm",
+        "366n4jbk",
+        "jwvco32m"
+      ],
+      "last_metric_utc": "2026-12-02T16:54:45+00:00"
+    },
+    "2b_v2_512_constlr_real_fixedpos": {
+      "first_step": 39901,
+      "last_step": 45253,
+      "rows": 5353,
+      "historical_export_last_step": 40852,
+      "first_console_step": 39901,
+      "last_console_loss": 2.68677,
+      "step_gaps_at_least_50": [],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9094039/trainer-2-2b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9101108/trainer-2-2b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9107532/trainer-2-2b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-2-2b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "5t5c8lm0",
+        "1px5lgms",
+        "vl3xaxrn",
+        "omxpjjkk",
+        "9xmprz04",
+        "p95u1yds",
+        "4zb513c2",
+        "vlu74vwb",
+        "sus7ixjt",
+        "3ivtg92z",
+        "ta9k0yh6",
+        "p2zdyxu1",
+        "z894ojwy",
+        "tkmor2rp",
+        "9f40cx7w",
+        "lrj5t234",
+        "ymlaltiw",
+        "shby975a"
+      ],
+      "last_metric_utc": "2026-12-02T15:46:41+00:00"
+    },
+    "4b_v2_512": {
+      "first_step": 1,
+      "last_step": 43521,
+      "rows": 43521,
+      "historical_export_last_step": 12100,
+      "first_console_step": 8901,
+      "last_console_loss": 2.50177,
+      "step_gaps_at_least_50": [],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9094039/trainer-3-v2-4b-n512-attempt-2.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9107532/trainer-3-v2-4b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-3-v2-4b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9144388/trainer-3-v2-4b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "d2et3x1m",
+        "76kkoxii",
+        "kgk5so47",
+        "pq9hf593",
+        "qvoynx28"
+      ],
+      "last_metric_utc": "2026-12-02T04:32:22+00:00"
+    },
+    "10b_v2_512": {
+      "first_step": 1,
+      "last_step": 24665,
+      "rows": 24665,
+      "historical_export_last_step": 5000,
+      "first_console_step": 4901,
+      "last_console_loss": 2.46529,
+      "step_gaps_at_least_50": [],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9107532/trainer-4-v2-10b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-4-v2-10b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9144388/trainer-4-v2-10b-n512-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "r3a1xjec",
+        "eg9rrerl",
+        "r2x0jmmz",
+        "tygtm2rs"
+      ],
+      "last_metric_utc": "2026-12-02T16:55:08+00:00"
+    },
+    "20b_v2_256_gbs12288_from3000": {
+      "first_step": 3001,
+      "last_step": 3971,
+      "rows": 971,
+      "historical_export_last_step": 0,
+      "first_console_step": 3001,
+      "last_console_loss": 2.58883,
+      "step_gaps_at_least_50": [],
+      "console_logs": [
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9107532/trainer-5-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9143762/trainer-5-20b-n256-attempt-2.console.log",
+        "/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/logs/multi-autoretry-9144388/trainer-5-20b-n256-attempt-1.console.log",
+        "/flare/AuroraGPT/foremans/scratch/umbrella-20261130/logs/multi-autoretry-9146603/trainer-5-20b-n256-attempt-1.console.log"
+      ],
+      "wandb_runs_observed": [
+        "s6l23kl5",
+        "tx6sg7ws",
+        "y7fs9ihl",
+        "3a5b7u0q",
+        "srof40h9",
+        "5ed05459",
+        "a1ifpc46"
+      ],
+      "last_metric_utc": "2026-12-02T16:53:35+00:00"
+    }
+  },
+  "input_sha256": {
+    "metrics-earlier.tsv": "512cdc9009627a120df63766f46d8eeea21aafc4703519cbc83294e00163c11d",
+    "metrics-console.tsv": "5f88edcf7e7f88dcaec05e7034ceb8804b4947d605037edeb448cecfd2e1a441",
+    "historical.tar": "33b218606994a13a333e4e33351cebdb8f1073a1e66f7acbd4258ce7a6c1c945"
+  },
+  "renderer_base": "9f88754e7002aec346e9b7bde19ab5640423306f"
+}

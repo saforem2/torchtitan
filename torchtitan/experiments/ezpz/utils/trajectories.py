@@ -385,6 +385,9 @@ TRAJECTORIES: list[dict] = [
             # (save segfault) and is not listed.
             "sx8vvz6c",  # umbrella 9107532 seat 0 (Nov 22-23), 256N: 10801-11470, step-11400
             "578tce9x",  # umbrella 9143762 seat 0 (Nov 30-), 256N: 11401-
+            "6b6bu85m",  # umbrella 9144388
+            "5g8u24y4",  # umbrella 9146603
+            "9gzw7mhy",  # umbrella 9146603
         ],
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
@@ -575,6 +578,8 @@ TRAJECTORIES: list[dict] = [
             # (6khszbiu) loaded it and was NaN from 22801. See
             # docs/guides/known-bugs/nan-not-reproduced-on-resume.md.
             "eusezsxm",  # umbrella 9143762 seat 1 (Nov 30-): 22701- from step-22700
+            "366n4jbk",  # umbrella 9144388
+            "jwvco32m",  # umbrella 9146603
         ],
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
@@ -672,6 +677,9 @@ TRAJECTORIES: list[dict] = [
             # umbrella 9143762 seat 5: attempt 1 (ste0gwfr) never finished
             # loading step-3400 and logged no steps.
             "3a5b7u0q",  # 9143762 seat 5 (Nov 30-): 3401-
+            "srof40h9",  # umbrella 9144388
+            "5ed05459",  # umbrella 9146603
+            "a1ifpc46",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
@@ -891,6 +899,12 @@ TRAJECTORIES: list[dict] = [
             # replaces every step from 43001.
             "ta9k0yh6",  # umbrella 9107532 seat 2 (Nov 22-23): 42801-43096
             "p2zdyxu1",  # umbrella 9143762 seat 2 (Nov 30-): 43001- from step-43000
+            "z894ojwy",  # umbrella 9146603
+            "tkmor2rp",  # umbrella 9146603
+            "9f40cx7w",  # umbrella 9146603
+            "lrj5t234",  # umbrella 9146603
+            "ymlaltiw",  # umbrella 9146603
+            "shby975a",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
@@ -984,6 +998,8 @@ TRAJECTORIES: list[dict] = [
             "d2et3x1m",
             "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
             "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
+            "pq9hf593",  # umbrella 9144388
+            "qvoynx28",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,
@@ -1008,6 +1024,8 @@ TRAJECTORIES: list[dict] = [
             "21detr4f",  # 9076371 (Nov 14-15): fresh 1-5000, step-4900
             "r3a1xjec",  # umbrella 9107532 seat 4 (Nov 22-23): 4901-14200, step-14100
             "eg9rrerl",  # umbrella 9143762 seat 4 (Nov 30-): 14101-
+            "r2x0jmmz",  # umbrella 9144388
+            "tygtm2rs",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
         "eval_subdir": None,

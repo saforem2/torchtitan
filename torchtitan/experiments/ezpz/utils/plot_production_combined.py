@@ -185,7 +185,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 (n512, sync)",
+        "label": "20B-TT v2 (n512, resumed on n256)",
         "source": "wandb",
         "key": "20b_v2_512",
         "tokens_per_step": 12288 * 8192,
