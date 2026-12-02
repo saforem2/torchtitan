@@ -15,24 +15,56 @@ date: 2026-03-15
 
 ## Recently Updated
 
-The 25 most-recently-changed docs by git commit date (across all 367
+The 25 most-recently-changed docs by git commit date (across all 376
 docs, not just the curated tables below). Auto-generated -- do not edit
 by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 
 <!-- BEGIN recently-updated (auto-generated) -->
 | Modified | Doc |
 |---------:|-----|
+| 2026-12-02 | [Production Training — agpt 20B @ 512 nodes](./production/agpt/20b/n512/README.md) |
+| 2026-12-02 | [AuroraGPT-2B answer selection and MMLU on Sunspot](./experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md) |
+| 2026-12-01 | [Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep](./production/cpt/README.md) |
+| 2026-12-01 | [Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K](./production/agpt/4b/README.md) |
+| 2026-12-01 | [Production Training — agpt 2B @ 512 nodes](./production/agpt/2b/n512/README.md) |
+| 2026-12-01 | [Production Training — agpt 20B @ 256 nodes](./production/agpt/20b/n256/README.md) |
+| 2026-12-01 | [Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K](./production/agpt/10b/README.md) |
+| 2026-12-01 | [Production Training Runs — Aurora](./production/README.md) |
+| 2026-12-01 | [AuroraGPT-2B post-training: complete status](./production/POST-TRAINING-2B.md) |
+| 2026-12-01 | [Umbrella 9144388 -- ended by a node power failure (2026-12-01)](./production/2026-12-01-umbrella-9144388.md) |
+| 2026-12-01 | [MMLU letter vs answer text, all production chains (2026-12-01)](./evals/mmlu-letter-vs-answer-2026-12-01.md) |
+| 2026-12-01 | [MMLU letter-prior gating note: constant-D beats every agpt-2B model](./evals/mmlu-letter-prior-gating.md) |
+| 2026-12-01 | [AuroraGPT MMLU sits at chance because the models answer with a letter prior](./evals/mmlu-letter-prior-at-chance.md) |
+| 2026-12-01 | [Eval Matrix Plan — AGPT-2B across MDS / TT-256N / TT-512N / CPT-FWE + post-training](./evals/eval-matrix/eval-matrix-2026-11-16.md) |
+| 2026-12-01 | [AuroraGPT evaluation strategy: modern-suite review (2026-07)](./evals/eval-landscape-2026-07.md) |
+| 2026-12-01 | [Evaluation Results — agpt 2B](./evals/agpt/2b/README.md) |
+| 2026-12-01 | [Evaluation Results — agpt 20B](./evals/agpt/20b/README.md) |
+| 2026-12-01 | [Evaluation Results](./evals/README.md) |
+| 2026-11-30 | [03 — Eval Harness Ledger (GSM8K-CoT + MMLU + Commonsense)](./run-ledger/03-eval-harness.md) |
+| 2026-11-30 | [Production Training — Dense (agpt) Models](./production/agpt/README.md) |
+| 2026-11-30 | [Production Training — agpt 2B](./production/agpt/2b/README.md) |
+| 2026-11-30 | [Production Training — agpt 20B](./production/agpt/20b/README.md) |
+| 2026-11-30 | [Umbrella 9143762 -- 2346N, 24h, six seats (2026-11-30)](./production/2026-11-30-umbrella-9143762.md) |
+| 2026-11-30 | [Umbrella 9107532 -- 2346N, 24h, six seats (2026-11-22)](./production/2026-11-22-umbrella-9107532.md) |
+| 2026-11-30 | [AuroraGPT Sync — Meeting Notes](./meeting-notes/agpt-sync.md) |
+
+<details>
+<summary>Next 25 (#26-50)</summary>
+
+| Modified | Doc |
+|---------:|-----|
+| 2026-11-30 | [Development Journal](./journal.md) |
+| 2026-11-30 | [NaNs that do not come back on resume (20B-256 at 22740, 2B fork at 43071)](./guides/known-bugs/nan-not-reproduced-on-resume.md) |
+| 2026-11-30 | [agpt (Dense AuroraGPT) Benchmarks](./experiments/agpt/README.md) |
+| 2026-11-20 | [Upstream Sync Log](./upstream-sync.md) |
+| 2026-11-20 | [ProcessGroupXCCL never overrides supportsSplitting()](./upstream-issues/xccl_split_group_unsupported.md) |
 | 2026-11-19 | [13 — Aurora Grain CPT Anneal Smoke (2N PVC)](./run-ledger/13-aurora-smokes.md) |
 | 2026-11-19 | [12 — Grain-Native CPT Curriculum (olmo / FineWeb-Edu / Cosmopedia Anneal)](./run-ledger/12-cpt-grain-curriculum.md) |
-| 2026-11-19 | [Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K](./production/agpt/4b/README.md) |
-| 2026-11-19 | [Production Training — agpt 2B @ 512 nodes](./production/agpt/2b/n512/README.md) |
-| 2026-11-19 | [Production Training — agpt 20B @ 512 nodes](./production/agpt/20b/n512/README.md) |
-| 2026-11-19 | [Production Training — agpt 20B @ 256 nodes](./production/agpt/20b/n256/README.md) |
-| 2026-11-19 | [Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K](./production/agpt/10b/README.md) |
-| 2026-11-19 | [Production Training Runs — Aurora](./production/README.md) |
-| 2026-11-19 | [Development Journal](./journal.md) |
+| 2026-11-19 | [Leftovers after #97-#112](./handoff-2026-11-19.md) |
+| 2026-11-19 | [Known Issues and Operational Notes](./guides/known-issues.md) |
+| 2026-11-19 | [20B 512N cannot save: DCP save-plan scatter_object_list segfaults at 6144 ranks](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md) |
+| 2026-11-19 | [4B/10B v2 512N cannot resume: 6144-rank DCP load stalls past the idle watchdog](./guides/known-bugs/dcp-load-stall-6144-ranks.md) |
 | 2026-11-19 | [Pre-Training AuroraGPT with TorchTitan + 🍋 ezpz](./README.md) |
-| 2026-11-18 | [Upstream Sync Log](./upstream-sync.md) |
 | 2026-11-18 | [13 - SFT MCQ Template Probe Smoke (2N, 20 Steps, Grain Streaming)](./run-ledger/13-sft-mcq-smoke.md) |
 | 2026-11-18 | [13 — Launches 2026-11-18 (Grain CPT Anneal + SFT MCQ Probe)](./run-ledger/13-launches-20261118.md) |
 | 2026-11-18 | [13 — Grain CPT anneal smoke (2N)](./run-ledger/13-grain-cpt-smoke.md) |
@@ -41,43 +73,11 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | 2026-11-18 | [12 — CoT Eval at CPT Step 136800 (CPT Cannot Solve CoT)](./run-ledger/12-cot-136800-eval.md) |
 | 2026-11-18 | [11 — Eval Matrix (MMLU + Commonsense + CoT) — updated 2026-11-18 with CPT 136800](./run-ledger/11-eval-matrix.md) |
 | 2026-11-18 | [05 — Infra / RL / Storage Ledger](./run-ledger/05-infra-rl-storage.md) |
-| 2026-11-18 | [03 — Eval Harness Ledger (GSM8K-CoT + MMLU + Commonsense)](./run-ledger/03-eval-harness.md) |
 | 2026-11-18 | [agpt-2B post-training plan: best general instruct model](./production/POST-TRAINING-PLAN.md) |
-| 2026-11-18 | [Eval Matrix Plan — AGPT-2B across MDS / TT-256N / TT-512N / CPT-FWE + post-training](./evals/eval-matrix/eval-matrix-2026-11-16.md) |
-| 2026-11-18 | [Evaluation Results](./evals/README.md) |
 | 2026-11-17 | [10 — Infra Readiness — VENV, LD-first, PBS, Host Routing, Preflight](./run-ledger/10-infra-readiness.md) |
 | 2026-11-17 | [09 — Gate & RL Probe Ledger (150k Decision Gate + GRPO Probe + Ranked Next-Course Matrix)](./run-ledger/09-gate-rl-probe.md) |
-
-<details>
-<summary>Next 25 (#26-50)</summary>
-
-| Modified | Doc |
-|---------:|-----|
 | 2026-11-17 | [08 — SFT broad distill unpark (E7 Thread B §§4-5, SYNTHESIS E7, POST-TRAINING-PLAN phases 1-3)](./run-ledger/08-sft-broad-distill-unpark.md) |
 | 2026-11-17 | [07 — Eval Sweeps Unpark (E2 + E4-E6)](./run-ledger/07-eval-sweeps-unpark.md) |
-| 2026-11-17 | [06 — HF Ladder Unpark (E1 Scoring Ladder P0-P3, 14 Converts)](./run-ledger/06-hf-ladder-unpark.md) |
-| 2026-11-17 | [04 — SFT broad distill (distill_cot_mix @ 8192, pretok-gated)](./run-ledger/04-sft-broad-distill.md) |
-| 2026-11-17 | [02 — HF Conversion Batch Ledger (CPT-FWE DCP -> HF)](./run-ledger/02-hf-conversion.md) |
-| 2026-11-17 | [01 — CPT-FWE 4N Frontier Ledger (60/40 FineWeb-Edu Kind-Shift)](./run-ledger/01-cpt-frontier.md) |
-| 2026-11-17 | [Run-Ledger Index — agpt-2B Post-Training (ezpz-cpt111k-eval-sft @ a6135a79)](./run-ledger/00-index.md) |
-| 2026-11-17 | [Thread E — SFT/RL Hyperparameter and Recipe Optimization](./exploration/thread-e-recipe-optimization.md) |
-| 2026-11-17 | [B2 Autopsy: Why 0.205 Worked and Everything Else Did Not](./exploration/thread-d-b2-autopsy.md) |
-| 2026-11-17 | [Eval Harness Robustness and Scoring Strategy for agpt-2B Post-Training](./exploration/thread-c-eval-harness.md) |
-| 2026-11-17 | [Broad-Distill SFT Path: Deep Analysis](./exploration/thread-b-broad-distill.md) |
-| 2026-11-17 | [CPT Trajectory Analysis: Is 60/40 FineWeb-Edu Learning, Plateauing, or Drifting?](./exploration/thread-a-cpt-trajectory.md) |
-| 2026-11-17 | [agpt-2B Post-Training Synthesis: Where We Stand and What to Do Next](./exploration/SYNTHESIS.md) |
-| 2026-11-17 | [LR Finder — agpt 5B OLMo-tokenizer](./experiments/lr-finder/agpt/5b/README.md) |
-| 2026-11-17 | [OLMo-3-vocab LR finder: 5B / 10B at GBS=128 on Sirius (OLMo-3-1K)](./experiments/lr-finder/agpt/2026-11-12-olmo3-gbs128-sirius.md) |
-| 2026-11-17 | [LR Finder -- agpt 10B OLMo-tokenizer](./experiments/lr-finder/agpt/10b/README.md) |
-| 2026-11-16 | [Production Training — Dense (agpt) Models](./production/agpt/README.md) |
-| 2026-11-16 | [Production Training — agpt 2B](./production/agpt/2b/README.md) |
-| 2026-11-16 | [Production Training — agpt 20B](./production/agpt/20b/README.md) |
-| 2026-11-16 | [AuroraGPT-2B post-training: complete status](./production/POST-TRAINING-2B.md) |
-| 2026-11-16 | [Umbrella 9094039 -- 2346N, 24h, five seats (2026-11-16)](./production/2026-11-16-umbrella-9094039.md) |
-| 2026-11-15 | [sft_distill_cot_4n — Phase 2 broad CoT lever verification](./production/sft_distill_cot_4n_verification.md) |
-| 2026-11-15 | [RL guardrail — CoT-gated GRPO on agpt-2B](./production/rl_guardrail_note.md) |
-| 2026-11-15 | [Verified OLMo-3-1K GBS=128 Sirius evidence -- 2026-11-11 to 2026-11-15](./experiments/lr-finder/agpt/data/2026-11-12-olmo3-gbs128-sirius/README.md) |
-| 2026-11-14 | [Production Training Runs -- Polaris (A100)](./production/polaris/README.md) |
 
 </details>
 <!-- END recently-updated (auto-generated) -->
