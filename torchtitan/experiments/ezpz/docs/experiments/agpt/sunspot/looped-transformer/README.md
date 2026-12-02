@@ -82,4 +82,4 @@ perplexity versus training tokens and cumulative wall time. Record optimizer
 steps, actual token counts, and accelerator-hours at each milestone so any
 throughput/quality trade-off can be checked against the underlying runs.
 
-Regenerate the checked-in figures with `python plot.py` using Matplotlib.
+Regenerate the checked-in figures with `python plot.py` using Matplotlib, the installed `ambivalent` stylesheet, and the shared ezpz `plot_style` helper. Install Iosevka25 or Iosevka to reproduce the figure typography.
