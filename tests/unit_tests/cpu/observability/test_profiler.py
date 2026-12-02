@@ -291,7 +291,11 @@ class TestProfilerEnabledPaths(unittest.TestCase):
             )
         )[torch.profiler.ProfilerActivity.CUDA]
         cuspy_config, pm_config = activity_config.profiler_configs
-        self.assertTrue(cuspy_config.enable_event_node_ids)
+        if hasattr(cuspy_config, "enable_event_node_ids"):
+            self.assertTrue(cuspy_config.enable_event_node_ids)
+            self.assertFalse(cuspy_config.enable_cuda_sync_events)
+        else:
+            self.assertTrue(cuspy_config.enable_cuda_sync_events)
         self.assertEqual(pm_config.metric_names, ["sm__cycles_active.avg"])
         self.assertEqual(pm_config.sampling_interval_ms, 0.5)
 

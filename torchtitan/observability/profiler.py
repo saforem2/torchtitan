@@ -161,14 +161,20 @@ def _cuspy_unavailable_reasons(config: CuspyProfilerConfig) -> list[str]:
 def _get_cuspy_activity_config(config: CuspyProfilerConfig) -> dict[Any, Any]:
     """Build the ``torch.profiler.profile`` activity that collects CUDA with Cuspy,
     used in place of ``ProfilerActivity.CUDA``."""
-    profiler_configs: list[Any] = [
-        torch.profiler.CuspyConfig(
-            enable_cuda_sync_events=config.enable_cuda_sync_events,
-            enable_environment_counters=config.enable_environment_counters,
-            enable_graph_dependencies=config.enable_graph_dependencies,
-            enable_event_node_ids=config.enable_event_node_ids,
-        )
-    ]
+    # pytorch/pytorch#206322 folded graph event spans into CUDA sync events.
+    options = dict(
+        enable_cuda_sync_events=config.enable_cuda_sync_events,
+        enable_environment_counters=config.enable_environment_counters,
+        enable_graph_dependencies=config.enable_graph_dependencies,
+    )
+    if (
+        "enable_event_node_ids"
+        in inspect.signature(torch.profiler.CuspyConfig).parameters
+    ):
+        options["enable_event_node_ids"] = config.enable_event_node_ids
+    else:
+        options["enable_cuda_sync_events"] |= config.enable_event_node_ids
+    profiler_configs: list[Any] = [torch.profiler.CuspyConfig(**options)]
     if config.performance_metrics:
         profiler_configs.append(
             torch.profiler.PerformanceMetricsConfig(
