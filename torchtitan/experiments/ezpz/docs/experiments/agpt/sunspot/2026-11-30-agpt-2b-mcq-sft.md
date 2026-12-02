@@ -849,3 +849,25 @@ Cache prep `12486024` takes the first 16,384 documents from each of the same 16 
 Shared cache prep `12486024` exited 0 with 262,144 FineWeb-Edu and 163,511 textbook rows. Smokes `12486025` and `12486026` loaded the MDS parent, completed 10 optimizer updates, and saved model-only DCPs with 24 nonempty shards each. The trainer and `ezpz launch` completed successfully. The PBS wrapper exited 1 because its final assertion looked for the checkpoint outside `checkpoints/exports/`. The held v7 pilots did not run.
 
 Launcher `train-v8.pbs` checks and converts `checkpoints/exports/step-512`. The verified smokes cleared the training gate, and full pilot jobs `12486034` (control) and `12486035` (textbook) were submitted. See `retry-v8.sha256` and `retry-v8-submissions.txt`.
+
+### Pilot results
+
+Jobs `12486034` and `12486035` exited 0 in PBS and in the application. Both saved step `512` and scored all 14,042 locked MMLU questions. The paired audit matched question IDs, gold choices, and answer-token counts.
+
+| Arm | Letters | Raw answer text | Per-token answer text |
+|---|---:|---:|---:|
+| FineWeb-Edu control | 3,700/14,042 (26.35%) | 4,942/14,042 (35.19%) | 5,289/14,042 (37.67%) |
+| 25% textbook mix | 3,504/14,042 (24.95%) | 4,919/14,042 (35.03%) | 5,193/14,042 (36.98%) |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 269}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "Matched 100.7M-token CPT pilot"
+    x-axis ["Control letters", "Textbook letters", "Control raw text", "Textbook raw text", "Control per-token text", "Textbook per-token text"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [26.35, 24.95, 35.19, 35.03, 37.67, 36.98]
+```
+
+The textbook mix lost **0.68 percentage points** on the primary per-token metric versus control (paired 95% interval −1.13 to −0.23). It lost **1.40 points** on letters (−2.13 to −0.66) and **0.16 points** on raw answer text (−0.60 to +0.27). This is one seed at 100.7M tokens. Keep the existing retention adapter for letter scoring. The textbook arm did not clear the MMLU gate for a follow-up retention run. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/cpt-mix-pilot-paired-effects.json)

@@ -1,0 +1,35 @@
+{
+  "letter_correct": {
+    "base": 3700,
+    "latest": 3504,
+    "gain": 1298,
+    "loss": 1494,
+    "delta": -0.013958125623130608,
+    "paired_question_normal_ci_95": [
+      -0.02133016072212385,
+      -0.006586090524137364
+    ]
+  },
+  "text_raw_correct": {
+    "base": 4942,
+    "latest": 4919,
+    "gain": 468,
+    "loss": 491,
+    "delta": -0.0016379433129183876,
+    "paired_question_normal_ci_95": [
+      -0.005960526306593708,
+      0.0026846396807569325
+    ]
+  },
+  "text_token_correct": {
+    "base": 5289,
+    "latest": 5193,
+    "gain": 469,
+    "loss": 565,
+    "delta": -0.006836632958268053,
+    "paired_question_normal_ci_95": [
+      -0.011323724831788652,
+      -0.002349541084747453
+    ]
+  }
+}
