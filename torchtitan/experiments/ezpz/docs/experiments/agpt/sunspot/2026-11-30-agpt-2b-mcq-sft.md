@@ -903,3 +903,9 @@ xychart-beta horizontal
 ```
 
 The control scored 31 more MMLU text items and 10 fewer letters than historical retention job `12485887`. The ranking arm gained 215 per-token text answers versus the untouched TorchTitan base. Keep the retention adapter for letter scoring. Lower ranking weights are the next test for a joint adapter. [Paired effects](2026-11-30-agpt-2b-mcq-sft/answer-ranking-paired-effects.json)
+
+### Ranking-weight sweep
+
+Sunspot jobs `12486121`, `12486122`, and `12486123` test answer-text ranking weights `0.10`, `0.25`, and `0.50`. Source `1840897a872c1ae9404e7b5f4a8aa6ff8f1286d4` adds these values to the argument parser. All arms use the same frozen `92859` base, seed, replay order, optimizer schedule, and 1,024 updates. Each runs a two-step smoke, the locked MMLU evaluation, and the 63-item ARC-Easy check. Compare against the completed weight-`0` and weight-`1` runs. Compare both MMLU scoring formats before selecting a joint adapter.
+
+Launcher `sweep-source/campaign.pbs`, runtime `xpu-torch216-sync-5a7a622f16`. See `sweep-submissions.txt`, `inputs.sha256`, and `results/<job-id>/` under `/home/foremans/agpt-answer-rank-20261201/`. Results are pending.
