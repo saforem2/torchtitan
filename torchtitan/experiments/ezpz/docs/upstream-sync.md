@@ -32,7 +32,7 @@ torch builds. A fourth, #6172, needs a newer `attn_gym` in the Aurora and Sirius
 | Attention FLOPs counted per query position: `Attention.Config.flops(positions)` replaces `flops_per_token(seq_len)`; the `Decoder` estimator reads `input_dict["positions"]` and `input_dict["padding_mask"]` (#6325, #6363, #6372) | **`KeyError` at step 1 for BlendCorpus**, which never yields `padding_mask`. Replay below. Reported MFU drops: a causal query at position `p` now counts `p+1` keys instead of `seq_len`, so the attention term is about half what it was |
 | MTP: shared `MTPDecoder` for DeepSeek-V3/V4 (#6289), remat policy on MTP layers (#6246), V3 double RMSNorm with MTP>1 (#6408) | None: the ezpz MoE is DeepSeek-V3 without MTP |
 | `ActivationRematConfig.apply(model_part, *, block_container_fqns=("layers",))` replaces `apply(module, *, module_fqn)`; activation offload (#6246) | `agpt/parallelize.py` calls `apply(model)`; agpt blocks live in `layers`, so the default covers it |
-| `Profiler.Config` split into per-tool configs `trace`, `memory_snapshot`, `kernel_spans` (#5871, #5792, #6390, #6395) | `trainer.py` builds the profiler with the same keyword arguments and uses `engine.step_profiler`/`close_profiler`: no change. `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` still pass `--profiler.enable-profiling`/`--profiler.profile-freq`/`--profiler.enable-memory-snapshot`, which no longer exist; those two scripts fail at config parse until updated |
+| `Profiler.Config` split into per-tool configs `trace`, `memory_snapshot`, `kernel_spans` (#5871, #5792, #6390, #6395) | `trainer.py` builds the profiler with the same keyword arguments and uses `engine.step_profiler`/`close_profiler`: no change. `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` exit 2 with a clear message (`BENCH_PROFILE`/`BENCH_MEMORY_SNAPSHOT` unsupported since #5871; profiling set in the recipe), added in `14b717ef7` |
 | Checkpointer: fsspec storage (#6169), `model_key_location` keeps frozen base weights out of step checkpoints (#6058), purge skips directories at or past the saving step (#6373) | `GrainStreamingCheckpointManager._load_checkpoint` keeps its signature and its base hooks (`_flattened_model_states_sd`, `_parse_step`, `_ft_load`). #6058 is opt-in. #6373 changes resume-from-an-earlier-step: later `step-N` directories are no longer queued for deletion or counted toward `keep_latest_k` |
 | `Trainer.Config.to_dict` moves to `Configurable.Config`; startup prints `format_config` (#6290, #6315) | `train.py` and `trainer.py` call `config.to_dict()`, now inherited: no change. Startup config log is compact |
 | Data: per-window microbatch balancing, `GlobalBalancer` over gloo (#5992, #6337); `dataloader.build(..., dp_ranks=)`; multimodal document cap (#6426) | `dp_ranks` defaults to `None`; balancing is opt-in. BlendCorpus unaffected |
@@ -64,9 +64,10 @@ through with padding excluded.
 Aurora) and `2.15.0+cu132` (Sirius) do not have. Every resume failed with
 `AttributeError: module 'torch.optim' has no attribute 'preserve_state_dtype_on_load'`.
 `optim_load_dtype_workaround.py` installs `contextlib.nullcontext` under that name
-when torch lacks it, from `_initialize_distributed_runtime`. Without the context
-manager, `load_state_dict` casts state to the parameter dtype, which is what every
-load did before #5881. The two differ only for optimizer state kept in a dtype other
+when torch lacks it, at package import
+(`experiments/ezpz/__init__.py`), so RL overlays that never build EzpzTrainingEngine also
+get it. Without the context manager, `load_state_dict` casts state to the parameter dtype,
+which is what every load did before #5881. The two differ only for optimizer state kept in a dtype other
 than its parameter's, and ezpz enables none. Drop it once our torch has the API.
 
 ### Venv fix: `attn_gym` (#6172)
@@ -138,9 +139,29 @@ every Sunspot resume hit the `preserve_state_dtype_on_load` `AttributeError`
 `attn_gym` import (Aurora `9143768`, `9143770`, `9143777`; Sirius `34044`, `34045`,
 `34046`).
 
-Not run: RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`), and
-`scripts/benchmark_agpt_replicated_tt{,_aurora}.sh`, which still pass the removed
-`--profiler.*` flags.
+Not run: RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`). The
+`scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` scripts now exit 2 with a clear
+message (`BENCH_PROFILE`/`BENCH_MEMORY_SNAPSHOT` unsupported since #5871; profiling set
+in the recipe); that guard was added in `14b717ef7`.
+
+### Smoke results (re-run at 6314d451f, 2026-12-02)
+
+HEAD is `6314d451f`, a second upstream merge (`57de56867` of `2492504af3`) plus fixes
+`b4d27b591`/`7213ff236`/`14b717ef7`/`6314d451f`, landed after the `15efc8b7` doc
+commit. The `15efc8b7` section above covers the pre-second-merge tree only; the
+HEAD tree was verified only by the runs listed here. This re-run covers only the
+configs listed below: RL was not run, the Polaris full matrix was not run (one
+canary only), and Sirius was not run.
+
+| Config | Sunspot | Aurora | Sirius (H100) | Polaris |
+|---|---|---|---|---|
+| `agpt_2b_real` | ok `12486089` | ok `9149467` (2B/TP=2/MoE-EP) | queued (`34069`) | ok `7910229` (debug-scaling, 10:33 wall, new venv) |
+| `agpt_v2_4b_4k_olmo_mix` | ok `12486090` | ok `9149480` (CP=2) | queued (`34070`) | not run |
+| `agpt_v2_10b_4k_olmo_mix` | ok `12486090` | ok `9149480` (CP=2) | queued (`34071`, held) | not run |
+| `agpt_20b_real` (8N) | not run | ok `9152040` (capacity queue, `PS_TIMEOUT=3600`, 47 min) | not run | not run |
+
+Sunspot resume 7/7 steps max_abs_diff=0, bit-identical to the `12485812` baseline
+except the 10B row (not run-to-run deterministic on XPU).
 
 ## 2026-11-20: upstream `078bdc6a`, 10 commits (merged as #123, `af46f8a2`)
 
