@@ -1142,6 +1142,11 @@ class FaultTolerantTrainer(TorchFTTrainer):
         )
         # Emit the previous logged step after this step is queued, so waiting
         # for its values overlaps with this step on the device.
+        # Placement mirrors upstream Trainer.train_step (flush after
+        # forward_backward). torchft's trainer flushes before forward_backward
+        # to avoid FT-replica collectives racing zero_grad; ezpz replays
+        # upstream deliberately, so this divergence from the FT sibling is
+        # intentional for this sync. Revisit if ezpz adopts async-quorum FT.
         self.metrics_processor.flush()
         accumulated_loss = forward_backward_result.loss
 
