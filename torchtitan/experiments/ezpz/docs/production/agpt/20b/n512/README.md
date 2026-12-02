@@ -1,6 +1,6 @@
 # Production Training — agpt 20B @ 512 nodes
 
-> **Last updated:** 2026-11-30
+> **Last updated:** 2026-12-02
 >
 > **This is the canonical 20B production chain.**
 >
@@ -227,16 +227,13 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9107532` seat 0 | 2026-11-22/23 | 24h (umbrella) | 10,801 -> 11,470 (256N) | -> 2.435 | -- | -- | Walltime. Saves work at 256N: persisted `step-10900` .. `step-11400` ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
 | `9143762` seat 0 | 2026-11-30 | 2h42m of 24h (umbrella) | 11,401 -> 11,465 (256N) | -> 2.435 | -- | -- | PBS ended the umbrella (`Exit_status=-14`, a node in seat 2's slice went down). No new save; head `step-11400` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 
-**Latest checkpoint:** step-11,400 in the fixedpos fork (disk-audited on Aurora
-2026-11-30; saved at 256N by `9107532`). Before that, every 512N `step-10900` save since 2026-11-14 segfaulted. The previous constant-LR chain's last good checkpoint is step-11,100;
-its step-11,200 is an empty interrupted save.
+**Checkpoint at the end of umbrella `9144388`:** `step-11600` in the fixedpos fork, saved at 256N on 2026-12-01. The previous constant-LR chain's last good checkpoint is `step-11100`. Its `step-11200` is an empty interrupted save.
 
-**Cumulative steps:** 10,800 resumable (disk-confirmed); 11,148 logged
+**Cumulative steps at that checkpoint:** 11,600 resumable. Umbrella `9144388` logged through step 11,639.
 
-**Tokens consumed:** 10,800 x 12,288 x 8,192 = **1,087.2B tokens** (23.3% of 4.67T target)
+**Tokens at the checkpoint:** 11,600 × 12,288 × 8,192 = **1,167.7B tokens** (25.0% of the 4.67T target).
 
-**Loss:** 2.4606, the last value W&B holds for umbrella `9094039` attempt 1
-(`mqz0au4c`, step 10,899). A single-step value.
+**Last logged loss for `9144388`:** 2.426 at step 11,639.
 
 ### Recovery
 
