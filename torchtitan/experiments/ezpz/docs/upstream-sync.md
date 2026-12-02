@@ -17,6 +17,9 @@ Each resolution keeps both sides:
 | `rl/actors/monarch/system.py` | `torchstore_compat` import for `_torchstore_strategy_from_env` | `ModelStateDictTransport`, `shared_rank_layouts` import (#5413) |
 | `rl/generator/vllm/worker.py` | `current_platform` import for the XPU worker selection | `VllmConfig`, `set_forward_context` imports |
 
+Follow-up: the `cp_linear_attention.py` alias had no importers left (`cp_gdn.py` and
+`cp_kda.py` match upstream and use the new name), so it was removed.
+
 Three upstream changes break ezpz code and are replayed below: #6164 at import time,
 #6325 at step 1 of every BlendCorpus run, and #5881 at every checkpoint resume on our
 torch builds. A fourth, #6172, needs a newer `attn_gym` in the Aurora and Sirius venvs.

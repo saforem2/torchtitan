@@ -190,7 +190,3 @@ def chunk_heads(
     chunks = zip(*(t.chunk(num_head_chunks, dim=2) for t in inputs_1TH))
     outputs_1THV = [kernel(*chunk, **kwargs)[0] for chunk in chunks]
     return torch.cat(outputs_1THV, dim=2)
-
-
-# Compat: ezpz cp_gdn/cp_kda still import the old name.
-prepare_linear_attention_cp_metadata = prepare_cp_linear_attention_metadata

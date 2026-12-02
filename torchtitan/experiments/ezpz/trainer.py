@@ -222,7 +222,7 @@ def _with_dict_microbatch_defaults(estimator, *, row_len: int):
         filled = dict(input_dict)
         if "positions" not in filled:
             filled["positions"] = torch.arange(tokens.numel()) % row_len
-        filled["padding_mask"] = torch.zeros(tokens.numel(), dtype=torch.bool)
+        filled.setdefault("padding_mask", torch.zeros(tokens.numel(), dtype=torch.bool))
         return estimator(filled)
 
     return estimate
