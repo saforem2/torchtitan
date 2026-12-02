@@ -19,7 +19,7 @@ from torch.utils.checkpoint import checkpoint
 
 from torchtitan.distributed.spmd_types import maybe_set_sparse_mesh, spmd_sparse_mesh
 from torchtitan.models.common.moe import RoutedExperts
-from torchtitan.models.common.moe.token_dispatcher import DeepEPDispatchMetadata
+from torchtitan.models.common.moe.token_dispatcher import EPDispatchMetadata
 
 from .experts import (
     _env_flag_enabled,
@@ -112,15 +112,19 @@ class EzpzRoutedExperts(RoutedExperts):
         )
         with maybe_set_sparse_mesh():
             # The portable expert kernels below read the dispatched tokens and
-            # counts with bare ops (not torch_remat regions).
-            remat.recompute_needs_tensor(routed_input_RD, counts_e)
+            # counts with bare ops (not torch_remat regions). They hold no
+            # references to dispatch internals, so the output buffer is theirs.
+            remat.recompute_needs_tensor(routed_input_RD)
+            # Upstream GroupedLinear absorbs the scores into W2 instead of
+            # materializing a full expert output; these kernels cannot, so
+            # the scores stay on the output, matching upstream's postprocess
+            # path and HybridEP's combine (which no longer applies them).
+            if isinstance(metadata, EPDispatchMetadata):
+                remat.recompute_needs_tensor(metadata.scores_R)
             routed_output_RD = self._run_backend(routed_input_RD, counts_e)
             if self.output_postprocess is not None:
                 routed_output_RD = self.output_postprocess(routed_output_RD)
-            if isinstance(metadata, DeepEPDispatchMetadata):
-                # #5543: DeepEP's combine no longer applies the router scores;
-                # upstream folds them into w2, these backends apply them here.
-                remat.recompute_needs_tensor(routed_output_RD, metadata.scores_R)
+            if isinstance(metadata, EPDispatchMetadata):
                 routed_output_RD = (
                     routed_output_RD
                     * metadata.scores_R.reshape(-1, 1).to(torch.float32)
