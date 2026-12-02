@@ -878,7 +878,7 @@ Sunspot jobs `12486083` (retention control) and `12486084` (retention plus answe
 
 The treatment adds weight-1 cross-entropy over the four per-token answer-text scores, using the labeled correct option on the same replay questions. The control has weight 0. Both use the same training examples, permutations, and replay order. Compare the fixed step `1024` adapters on all 14,042 locked MMLU questions. Per-token answer-text accuracy is primary. Report paired letter accuracy and the 63-item ARC-Easy text slice as regression checks, and compare the control with the prior retention run.
 
-Source `596ed965e68e0bdd9d6ea5b584fdc4f57d5ad57c`, runtime `xpu-torch216-sync-5a7a622f16`, one node and one XPU tile per arm. Launcher `source/campaign.pbs`, checksums `inputs.sha256`, and job-local artifacts `results/<job-id>/` live under `/home/foremans/agpt-answer-rank-20261201/`. Results are pending.
+Source `596ed965e68e0bdd9d6ea5b584fdc4f57d5ad57c`, runtime `xpu-torch216-sync-5a7a622f16`, one node and one XPU tile per arm. Launcher `source/campaign.pbs`, checksums `inputs.sha256`, and job-local artifacts `results/<job-id>/` live under `/home/foremans/agpt-answer-rank-20261201/`.
 
 ### Answer-text ranking results
 
@@ -908,4 +908,38 @@ The control scored 31 more MMLU text items and 10 fewer letters than historical 
 
 Sunspot jobs `12486121`, `12486122`, and `12486123` test answer-text ranking weights `0.10`, `0.25`, and `0.50`. Source `1840897a872c1ae9404e7b5f4a8aa6ff8f1286d4` adds these values to the argument parser. All arms use the same frozen `92859` base, seed, replay order, optimizer schedule, and 1,024 updates. Each runs a two-step smoke, the locked MMLU evaluation, and the 63-item ARC-Easy check. Compare against the completed weight-`0` and weight-`1` runs. Compare both MMLU scoring formats before selecting a joint adapter.
 
-Launcher `sweep-source/campaign.pbs`, runtime `xpu-torch216-sync-5a7a622f16`. See `sweep-submissions.txt`, `inputs.sha256`, and `results/<job-id>/` under `/home/foremans/agpt-answer-rank-20261201/`. Results are pending.
+Launcher `sweep-source/campaign.pbs`, runtime `xpu-torch216-sync-5a7a622f16`. See `sweep-submissions.txt`, `inputs.sha256`, and `results/<job-id>/` under `/home/foremans/agpt-answer-rank-20261201/`.
+
+All three sweep jobs exited 0 in PBS and in the application. All five arms completed 1,024 updates with identical training permutation and replay digests. The paired audit matched item IDs, answer keys, and continuation token counts. Intervals are paired 95% normal intervals over evaluation questions for one training seed.
+
+| Weight | Job | MMLU text | MMLU text delta, pp | MMLU letters | MMLU letter delta, pp | ARC-Easy text | ARC-Easy letters |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| `0` | `12486083` | 4,875/14,042 | — | 4,845/14,042 | — | 37/63 | 46/63 |
+| `0.10` | `12486121` | 4,903/14,042 | +0.20 (−0.17 to +0.57) | 4,597/14,042 | −1.77 (−2.46 to −1.08) | 42/63 | 45/63 |
+| `0.25` | `12486122` | 4,958/14,042 | +0.59 (+0.16 to +1.02) | 4,634/14,042 | −1.50 (−2.18 to −0.83) | 41/63 | 43/63 |
+| `0.50` | `12486123` | 5,049/14,042 | +1.24 (+0.68 to +1.80) | 4,779/14,042 | −0.47 (−1.23 to +0.29) | 44/63 | 44/63 |
+| `1.0` | `12486084` | 5,188/14,042 | +2.23 (+1.58 to +2.88) | 4,206/14,042 | −4.55 (−5.54 to −3.56) | 44/63 | 39/63 |
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 385}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "MMLU answer-text ranking sweep"
+    x-axis ["0 per-token answer text", "0.10 per-token answer text", "0.25 per-token answer text", "0.50 per-token answer text", "1.0 per-token answer text", "0 letters", "0.10 letters", "0.25 letters", "0.50 letters", "1.0 letters"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [34.72, 34.92, 35.31, 35.96, 36.95, 34.5, 32.74, 33.0, 34.03, 29.95]
+```
+
+```mermaid
+---
+config: {"fontFamily": "Iosevka25, Iosevka, monospace", "xyChart": {"width": 900, "height": 385}, "themeVariables": {"xyChart": {"titleColor": "#838383", "xAxisTitleColor": "#838383", "xAxisLabelColor": "#838383", "xAxisTickColor": "#838383", "xAxisLineColor": "#838383", "yAxisLabelColor": "#838383", "yAxisTitleColor": "#838383", "yAxisTickColor": "#838383", "yAxisLineColor": "#838383", "backgroundColor": "transparent", "plotColorPalette": "#2196F3"}}}
+---
+xychart-beta horizontal
+    title "ARC-Easy answer-text ranking sweep"
+    x-axis ["0 per-token answer text", "0.10 per-token answer text", "0.25 per-token answer text", "0.50 per-token answer text", "1.0 per-token answer text", "0 letters", "0.10 letters", "0.25 letters", "0.50 letters", "1.0 letters"]
+    y-axis "Correct (%)" 0 --> 100
+    bar [58.73, 66.67, 65.08, 69.84, 69.84, 73.02, 71.43, 68.25, 69.84, 61.9]
+```
+
+Every tested positive weight lost MMLU letter accuracy versus the retention control. At weight `0.50`, MMLU answer text gained 174 items and letters lost 66. ARC-Easy answer text gained seven items on the 63-item slice. Keep weight `0` for letter scoring. Weight `0.50` is the candidate for a follow-up that requires retaining most of the letter score while improving answer-text ranking. Verify it across seeds and on a separate evaluation set before selecting a joint adapter. [Paired estimates](2026-11-30-agpt-2b-mcq-sft/answer-ranking-sweep-paired-effects.json)
