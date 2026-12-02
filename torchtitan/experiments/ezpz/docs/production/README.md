@@ -32,6 +32,8 @@
 [Other jobs](#other-jobs) · [Known issues](#known-issues) ·
 [Overview](#overview)
 
+The production dashboards and token-progress charts include trainer logs from umbrella `9146603` through the 2026-12-02 16:55 UTC snapshot. Chart endpoints are logged steps. The [chart inputs and coverage](figures/umbrella-9146603-metrics.json) record the capture boundaries. The detailed LR and max-loss charts retain their earlier coverage.
+
 ## Current — umbrella `9144388` ended by a node power failure; `9146603` queued
 
 `9144388` (2346N, 24h) started 2026-11-30 19:52:17 UTC and ended 2026-12-01
