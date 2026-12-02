@@ -23,13 +23,14 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | Modified | Doc |
 |---------:|-----|
 | 2026-12-02 | [Production Training — agpt 20B @ 512 nodes](./production/agpt/20b/n512/README.md) |
+| 2026-12-02 | [Production Training Runs — Aurora](./production/README.md) |
 | 2026-12-02 | [AuroraGPT-2B answer selection and MMLU on Sunspot](./experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md) |
+| 2026-12-02 | [Pre-Training AuroraGPT with TorchTitan + 🍋 ezpz](./README.md) |
 | 2026-12-01 | [Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep](./production/cpt/README.md) |
 | 2026-12-01 | [Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K](./production/agpt/4b/README.md) |
 | 2026-12-01 | [Production Training — agpt 2B @ 512 nodes](./production/agpt/2b/n512/README.md) |
 | 2026-12-01 | [Production Training — agpt 20B @ 256 nodes](./production/agpt/20b/n256/README.md) |
 | 2026-12-01 | [Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K](./production/agpt/10b/README.md) |
-| 2026-12-01 | [Production Training Runs — Aurora](./production/README.md) |
 | 2026-12-01 | [AuroraGPT-2B post-training: complete status](./production/POST-TRAINING-2B.md) |
 | 2026-12-01 | [Umbrella 9144388 -- ended by a node power failure (2026-12-01)](./production/2026-12-01-umbrella-9144388.md) |
 | 2026-12-01 | [MMLU letter vs answer text, all production chains (2026-12-01)](./evals/mmlu-letter-vs-answer-2026-12-01.md) |
@@ -46,13 +47,13 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | 2026-11-30 | [Production Training — agpt 20B](./production/agpt/20b/README.md) |
 | 2026-11-30 | [Umbrella 9143762 -- 2346N, 24h, six seats (2026-11-30)](./production/2026-11-30-umbrella-9143762.md) |
 | 2026-11-30 | [Umbrella 9107532 -- 2346N, 24h, six seats (2026-11-22)](./production/2026-11-22-umbrella-9107532.md) |
-| 2026-11-30 | [AuroraGPT Sync — Meeting Notes](./meeting-notes/agpt-sync.md) |
 
 <details>
 <summary>Next 25 (#26-50)</summary>
 
 | Modified | Doc |
 |---------:|-----|
+| 2026-11-30 | [AuroraGPT Sync — Meeting Notes](./meeting-notes/agpt-sync.md) |
 | 2026-11-30 | [Development Journal](./journal.md) |
 | 2026-11-30 | [NaNs that do not come back on resume (20B-256 at 22740, 2B fork at 43071)](./guides/known-bugs/nan-not-reproduced-on-resume.md) |
 | 2026-11-30 | [agpt (Dense AuroraGPT) Benchmarks](./experiments/agpt/README.md) |
@@ -64,7 +65,6 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | 2026-11-19 | [Known Issues and Operational Notes](./guides/known-issues.md) |
 | 2026-11-19 | [20B 512N cannot save: DCP save-plan scatter_object_list segfaults at 6144 ranks](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md) |
 | 2026-11-19 | [4B/10B v2 512N cannot resume: 6144-rank DCP load stalls past the idle watchdog](./guides/known-bugs/dcp-load-stall-6144-ranks.md) |
-| 2026-11-19 | [Pre-Training AuroraGPT with TorchTitan + 🍋 ezpz](./README.md) |
 | 2026-11-18 | [13 - SFT MCQ Template Probe Smoke (2N, 20 Steps, Grain Streaming)](./run-ledger/13-sft-mcq-smoke.md) |
 | 2026-11-18 | [13 — Launches 2026-11-18 (Grain CPT Anneal + SFT MCQ Probe)](./run-ledger/13-launches-20261118.md) |
 | 2026-11-18 | [13 — Grain CPT anneal smoke (2N)](./run-ledger/13-grain-cpt-smoke.md) |
