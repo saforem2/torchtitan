@@ -13,7 +13,7 @@
 > - Two cut-off checkpoint dirs were quarantined, not resumed: 4B `step-43522` and 10B `step-27173` (both empty, no `.metadata`).
 > - Umbrella relaunch `9155162` (2346N, `large`) is queued behind the `large` queue; resume position is taken from each checkpoint's stored `consumed_samples`, not the stale `RESUME_SAMPLES_*` constants.
 > - Smoke at the merged tree `b830fc453`/`09c1caea0`: **Sunspot** 2N matrix `12486354` all six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; 8N 20B `12486357` also `VERDICT: ok` (exit 0). **Polaris** `7911685` (2B, `debug` queue) `VERDICT: ok`, resume bit-exact. **Aurora** `9155212`: 2B ok, TP2/MoE-EP exited `rc=137` after training completed (resume comparison still bit-exact). **Aurora** `9155226`: 4B resume leg crashed in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank killed), 10B resume is **not bit-exact** (`max_abs_diff=0.21546`, `RESUME_MISMATCH`) though losses are close (`10.33390` vs `10.54936`); CP2 ok. Treat the 4B/10B rows as unproven on Aurora, not as passing. Polaris TP2 `7911713` (`debug-scaling`) finished `VERDICT: ok` (`max_abs_diff=0`); Polaris CP2 `7911714`, MoE-EP `7911715`, 4B `7911951` and the 10B row remain queued/blocked (`preemptable` capacity; `debug-scaling` admits one queued job per user). Sirius remained unreachable from Aurora, Sunspot, and mbph.
-> - The tables below are therefore **historical**. Per-chain step counts, losses, charts, and "Active Runs" rosters have **not** been regenerated from the December checkpoints; do not quote them as current. A metrics re-export (`utils/export_ground_truth.py` on Aurora) is required before this page can be treated as current again.
+> - The metrics store was re-exported 2026-12-03T14:51Z (`manifest.json` `exported_at`): 16 chains, 331,509 rows, `20b_v2_512` to step 12,075, `20b_v2_256` to 24,393, `4b_v2_512` to 43,522, `10b_v2_512` to 27,173, `2b_v2_512_constlr_real_fixedpos` to 45,953. The tables below, the charts, and the "Active Runs" rosters on this page were **not** regenerated from that export -- they are the 2026-11-19 snapshot and still stale for per-chain head/step/loss. Treat them as illustrative; the README tables themselves are not authoritative for December chain positions.
 
 > **Polaris (A100) production** is tracked separately (different hardware,
 > `dolma` dataset, `72xxxxx` job IDs): see
@@ -181,8 +181,8 @@ has its own token/step goal in the linked page.
     20B chains (`8764675`: 20B-512 to 10,699, 20B-256 to 11,800) -- logged is
     not persisted, checkpoints save on an interval, and the log's own reading
     rules say to take the resumable head from disk. Losses are the tips of the
-    committed [metrics store](metrics/README.md) (as exported 2026-08-17), whose
-    nearest sampled steps are 10,380 / 9,694 / 7,730 / 21,307.
+    committed [metrics store](metrics/README.md) (as exported 2026-12-03), whose
+    tips for the live chains are 24,393 / 12,075 / 38,363 / 45,953.
     Seat-to-chain attribution for `8773440` is by node count plus the seat's
     reported loss: its two 2B-512 seats logged 0 and 504 steps, and the 504
     seat's 2.74535 matches the constlr tip. Its 2B-256 seat (+782 steps,
