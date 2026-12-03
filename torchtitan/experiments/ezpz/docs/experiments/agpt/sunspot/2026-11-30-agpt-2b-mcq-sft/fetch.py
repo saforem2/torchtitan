@@ -24,9 +24,14 @@ jobs = [
     for source in sources.values()
     for item in source["splits"].values()
 ]
-base = "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/all"
+dataset_url = "https://huggingface.co/datasets/cais/mmlu"
+revision = "c30699e8356da336a370243923dbaf21066bb9fe"
 jobs.extend(
-    (benchmark / f"{split}.parquet", f"{base}/{split}-00000-of-00001.parquet", digest)
+    (
+        benchmark / f"{split}.parquet",
+        f"{dataset_url}/resolve/{revision}/all/{split}-00000-of-00001.parquet",
+        digest,
+    )
     for split, digest in manifest["mmlu_exclusion_sha256"].items()
 )
 
