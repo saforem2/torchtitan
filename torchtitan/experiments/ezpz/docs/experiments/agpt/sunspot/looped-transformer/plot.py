@@ -123,6 +123,28 @@ def plot_validation():
     save(fig, "quality-100m.png")
 
 
+def plot_billion():
+    from statistics import median
+
+    with (HERE / "quality-1b.csv").open() as fp:
+        rows = list(csv.DictReader(fp))
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), layout="constrained")
+    for arm, color in (("dense", DENSE), ("looped", LOOPED)):
+        series = [r for r in rows if r["arm"] == arm]
+        for ax, field in zip(axes[:2], ("training_loss", "grad_norm"), strict=True):
+            blocks = [series[i:i + 100] for i in range(0, len(series), 100)]
+            ax.plot([int(b[-1]["tokens"]) / 1e9 for b in blocks],
+                    [median(float(r[field]) for r in b) for b in blocks],
+                    label=arm.title(), color=color)
+        evaluated = [r for r in series if r["validation_loss"] and int(r["step"]) > 1]
+        axes[2].plot([int(r["tokens"]) / 1e9 for r in evaluated],
+                     [float(r["perplexity"]) for r in evaluated], marker="o", color=color)
+    for ax, label in zip(axes, ("Training loss (100-step median)", "Grad norm (100-step median)", "Held-out perplexity"), strict=True):
+        ax.set(xlabel="Training tokens (billions)", ylabel=label)
+    axes[0].legend()
+    save(fig, "quality-1b.png")
+
+
 if __name__ == "__main__":
     FIGURES.mkdir(exist_ok=True)
     plot_parameters()
@@ -130,3 +152,4 @@ if __name__ == "__main__":
     plot_aurora_loss()
     plot_pilot()
     plot_validation()
+    plot_billion()

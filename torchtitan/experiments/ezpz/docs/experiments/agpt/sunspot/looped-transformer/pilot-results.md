@@ -46,3 +46,15 @@ Jobs `12486261` (dense) and `12486262` (looped) each completed 1,018 steps and e
 ![Held-out Books comparison at 50M and 100M tokens](figures/quality-100m.png)
 
 Jobs `12486280` and `12486281` start fresh with a matched 10,173-step schedule (1,000,046,592 tokens per arm), two nodes each, and evaluation every 1,018 steps. Launcher: `loop-quality-1b.pbs`. For 20B, TP2 job `12486263` recorded a dense Level Zero resource failure and looped step 14 with training loss 133.71216. The 20B pair has no valid speed or quality comparison.
+
+## 1B-token 2B comparison
+
+Both arms finished 10,173 steps on 24 Sunspot tiles and exited 0. Dense job `12486280` used 4h40m40s. Looped job `12486281` used 4h25m20s. Looped finished 15m20s earlier (5.5% less PBS wall time). Both jobs used the same 98,304 tokens per step and seed 42.
+
+The last scheduled validation was step 9,162. Dense Books cross-entropy was 2.9769 and looped was 3.0021. Dense led from step 3,054 through the last evaluation. At the final training step, loss was 2.90342 dense and 2.93423 looped. The eval interval of 1,018 did not divide the step cap. The final checkpoint therefore has no endpoint validation measurement in these logs.
+
+![Dense and looped training loss, gradient norm and held-out perplexity](figures/quality-1b.png)
+
+[All optimizer steps and validation measurements](quality-1b.csv). The first two panels use nonoverlapping 100-step medians with a final partial window. The validation panel starts at the 100M-token evaluation. Raw logs on Sunspot are under the checkout's `outputs/loop-pilot/<full PBS job ID>/`. Reproduce with `launchers/loop-quality-1b.pbs`, setting `MODEL=agpt-2b` or `MODEL=agpt-2b-looped`.
+
+20B TP2 job `12486263` exited 1. Dense failed with a Level Zero resource error. Looped reached step 50 with training loss 60.38750 and gradient norm 1788.9564. This pair yields no matched throughput or quality estimate.
