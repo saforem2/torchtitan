@@ -1,6 +1,6 @@
 # Development Journal
 
-## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke matrix green on Sunspot
+## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke green on Sunspot and CP2/2B, not on Aurora 4B/10B resume
 
 ### Upstream syncs merged (`ezpz`)
 - #125 (`71be5f9f4`) and #126 (`39474cff7`) merged 2026-12-03. #126 moved from base `sync/upstream-076f2e88b` to `ezpz` before merge. Branch lint was green; the PR-head smoke was run on Sunspot at `b830fc453` (plus test-only follow-up `09c1caea0`).
@@ -19,9 +19,10 @@
 Resume position for a relaunch reads `consumed_samples` from each checkpoint (the `RESUME_SAMPLES_*` constants in `umbrella-20261130.pbs` are fallback-only and stale; the loader logs `Ignoring resume_consumed_samples=...` when the checkpoint already stores one). Empty `step-43522` / `step-27173` have no `.metadata` and were moved to `outputs/checkpoints-quarantine-20261203/`. Relaunch queued as `9155162` (2346N, `large`).
 
 ### Smoke (sync PRs, tree `b830fc453`)
-- Sunspot 2N `12486354`: all six rows ok (`tp2`, `cp2`, `moeep`, `2b`, `4b`, `10b`), `max_abs_diff=0`, resume bit-exact. 20B 8N `12486357` also ok, resume bit-exact.
-- Aurora `9155212` (2b/tp2/moeep): 2b `VERDICT: ok`; tp2/moeep exited `rc=137` after training completed, resume still bit-exact. Aurora `9155226` (4b/10b/cp2) was submitted 2026-12-03 ~00:39; result pending at time of writing.
-- Sirius unreachable from mbph / Aurora / Sunspot / Polaris; Polaris jobs queued but not run (project-cap on `preemptable`; `debug`/`debug-scaling` limited to one queued job per user).
+- Sunspot 2N `12486354`: all six rows ok (`tp2`, `cp2`, `moeep`, `2b`, `4b`, `10b`), `max_abs_diff=0`, resume bit-exact. 20B 8N `12486357` also ok, resume bit-exact (exit 0).
+- Aurora `9155212` (2b/tp2/moeep): 2b `VERDICT: ok`; tp2 and moeep exited `rc=137` after training had completed, resume comparison still bit-exact.
+- Aurora `9155226` (4b/10b/cp2): **4b** exited `rc=137`; the resume leg died in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank 9 sigkilled), so resume was never checked. **10b** resumed and ran, but is **not** bit-exact (`max_abs_diff=0.21546`, `RESUME_MISMATCH`; cont loss `10.54936` vs r2 `10.33390`) -- logged as unresolved, not as pass. CP2 ok.
+- Sirius unreachable from mbph / Aurora / Sunspot / Polaris; Polaris jobs queued but never ran (per-project `preemptable` cap; `debug`/`debug-scaling` limited to one queued job per user, both already occupied).
 
 ### Docs
 `production/README.md` banner updated 2026-12-03: the per-chain tables are explicitly a 2026-11-19 snapshot and are stale for December; a metrics re-export is required before they can be treated as current.
