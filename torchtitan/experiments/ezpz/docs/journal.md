@@ -1,5 +1,146 @@
 # Development Journal
 
+## 2026-11-30: umbrella `9107532` results; 512N load passes; #123 merged
+
+### Umbrella `9107532` (2346N, `large`, 2026-11-22 09:13 -> 11-23 09:13)
+
+Ran the full 24h; PBS killed it at the walltime. Host preflight: 2346/2346 healthy.
+
+| Seat | Run | Steps | End |
+|---|---|---|---|
+| 0 | 20B-512 (`constlr-from9000`), 256N | 10801 -> 11470 | walltime |
+| 1 | 20B, 256N, GBS 6144 | 22801 -> 22820 | stopped on NaN after 2649 s |
+| 2 | 2B `REAL`, 512N | 42801 -> 43096 | stopped on NaN after 6130 s |
+| 3 | 4B v2, 512N | 20701 -> 34557 | walltime |
+| 4 | 10B v2, 512N | 4901 -> 14200 | walltime |
+| 5 | 20B fork from `step-3000`, 256N | 3001 -> 3447 | walltime |
+
+Seat 1 was NaN from its first step because it loaded a poisoned checkpoint. `step-22800`
+was written on 2026-11-19 by `9092662`, which had gone NaN at step 22741 (grad norm NaN
+at 22740 with loss still `2.41462`). Every attempt of `9092662` started from
+`step-22700`, which loads clean (`2.40919` at 22701). The next resume of this chain must
+start from `step-22700`, not the latest step. Every attempt reproduced `2.40919` at
+22701, so the data order is deterministic and the NaN at 22740 may recur.
+
+Seat 2 went NaN at step 43071 after `2.70490` at 43070. Its newest checkpoint,
+`step-43000`, was saved before that, so it is clean.
+
+Seat 5 started badly: step 3001 loss `6.02834`, grad norm `19.5`; step 3003 grad norm
+`60.5`. It recovered to `2.65019` by step 3447. Not explained yet. It also hung once with
+no output for 3600 s (watchdog, 2026-11-22 19:18); auto-retry rotated a spare in and
+reloaded in 835 s.
+
+Saves on the 20B seats took 907-941 s each; 4B/10B v2 saves 250-347 s.
+
+### Umbrella `9143762` queued
+
+`umbrella-20261130.pbs` (PR #119), 2346N on `large`, 24h; same seat logic as
+`9107532`. Moved to `outputs/checkpoints-quarantine-20261130/` first, so no seat
+resumes from them: 20B-256 `step-22800` (NaN), 4B `step-34558` and 10B
+`step-14200` (empty, cut off at walltime). Resume points: 20B-512 `step-11400`,
+20B-256 `step-22700`, 2B `step-43000`, 4B `step-34500`, 10B `step-14100`, 20B
+fork `step-3400`. `DRY_RUN=1` passed on the login node before `qsub`.
+
+### #114: 512N load (`9107456`)
+
+4B `step-20700` at 512N loaded in **614 s** and trained 20701/20702 (loss
+`2.58163`/`2.58191`), exit 0. The ladder: 147 s (64N), 197 s (128N), 346 s (256N),
+614 s (512N).
+
+### Upstream `078bdc6a` sync (#123, merged `af46f8a2b`)
+
+10 commits, no conflicts, no model changes. One replay: #5451 deletes
+`Rubric.Config.truncation_reward`, so both `rl/reason_agpt` rubrics dropped it; a
+truncated rollout now keeps its reward-fn score instead of a flat `0.0`. Smokes on
+Sunspot, Aurora and Sirius pass with an exact 7/7 resume; losses match the cc020983
+sync. Sirius 20B resume needs `--comm.train-timeout-seconds=1800
+--comm.init-timeout-seconds=1800`: the step-3 save to `/home` took 337 s on the pass and
+over 600 s on `33898`. Polaris, RL and the laptop checks were not run. #6199 needs
+torchmonarch `>=0.8.0`; the RL venvs are on `0.6`/`0.7`. Matrix in `upstream-sync.md`.
+
+### Checkouts
+
+`ezpz` at `af46f8a2b` on Aurora (`torchtitan-ezpz`), Sunspot (`/lus/tegu/.../torchtitan`)
+and mbpr. Not moved: mbph's main checkout and Sirius `~/torchtitan`
+(`ezpz-cpt111k-eval-sft`), and Sunspot `~/torchtitan` (`ezpz-sync-20261119`).
+
+### Open
+
+- Whether seat 1 NaNs again at 22740 and seat 2 at 43071 in `9143762`.
+- Seat 5 loss `6.03` at the fork.
+- 20B-512 save segfault (#115) not fixed.
+- `ezpz-cpt111k-eval-sft` commits need a PR.
+- `SYCL_UR_USE_LEVEL_ZERO_V2=1` throughput.
+- RL venv rebuild for torchmonarch `0.8`.
+- Upstream is 77 commits past `078bdc6a`.
+
+## 2026-11-20: #114 load ladder; umbrella resubmitted with a step-3000 20B fork; #120 merged; Sunspot quota cleared
+
+### #114 load ladder (PR #118)
+
+4B `step-20700`, `dp_shard=12`, `dp_replicate=N`, `debug-scaling`:
+
+| Run | Job | Load |
+|---|---|---|
+| fix, 64N | `9105700` | 147 s |
+| control, 64N | `9105991` | ~318 s |
+| fix, 128N | `9106167` | 197 s |
+| fix, 256N | `9106856` | 346 s |
+
+Bytes read stay flat at ~57 GB with the fix. 256N trained steps 20701/20702 (loss `2.56936`/`2.58342`). The dataloader state does not restore when the DP degree changes; `--checkpoint.exclude-from-loading dataloader` works around it. 512N `9107456` is queued on `small`. The ladder table is in `docs/guides/known-bugs/dcp-load-stall-6144-ranks.md`.
+
+### #115 plan-exchange benchmark at 3072 ranks
+
+xccl `reduce_scatter`, synthetic plans: 256 KB 17.8 s, 512 KB 5.1 s (1.6 GB gathered), 1 MB 178.5 s (3.2 GB). The first attempt `9107039` crashed in the timing reduce (gloo group was `None`); fixed by always creating the group. The 20B-512 gather is ~2.6 GB at 6144 ranks, and the September stack saved at that size, so size alone does not explain the segfault. No fix designed yet.
+
+### Umbrella `9107532` (PR #119)
+
+`umbrella-20261120.pbs`, 2346N on `large`, 24h. Kept above 2048N for the Monday large-run boost. Six seats:
+
+- 20B-512 moved to 256N (`NNODES_20B512=256`, GBS still 12288).
+- New seat 5: 20B fork from `step-3000` of the 512N independent chain, 256N, pin `dc6c150`, `RESUME_SAMPLES_20B3K=10653696`, checkpoint dir `...-n256-gbs12288-from3000-fixedpos`.
+- 4B/10B v2 on `e106d3aac` (the replica-aware load backport).
+
+Why `step-3000`: the 20B-512 chain resumed 73 times, each restarting the data stream at sample 0, so ~89% of its tokens are replays. The first loss spike is at step 4410 and the oscillation starts near step 6000. `step-3000` and `step-10800` share the `qkv_linear.wq/wk/wv` schema, so `dc6c150` loads both. Resume samples: longest segment (301 -> 1125, 825 steps) x 1.05, ceiled to GBS -> 867 x 12288.
+
+Queued as of this entry.
+
+### Upstream `cc020983` sync (#120, merged `6e786a7af`)
+
+Smoked on all four machines; the matrix is in `upstream-sync.md`. Every config passes with an exact 7/7 resume except Sunspot `agpt_2b_real`.
+
+- Sunspot 2B: intermittent Level Zero `ur_die: urEventWait must not be called for an internal event` at step 1, also on the pre-sync tree. Control 8/11 launches crash; `SYCL_UR_USE_LEVEL_ZERO_V2=1` 0/13 (`12484977`/`78`, `12484980`, `12484981`). v2 losses match Aurora's. Throughput under v2 not measured.
+- Sirius: nodes `x3200c0s13`, `s31`, `s37` fail `torch.cuda.set_device` with `CUDA-capable device(s) is/are busy or unavailable` (`33881`, `33884`); `s1`/`s7`/`s19`/`s25` pass. Emailed `help@alcf.anl.gov`.
+- Sirius resume runs need `--comm.train-timeout-seconds=600`: the step-3 save to `/home` outlasts the 100 s watchdog at 2N/4N.
+
+Corrections, same shape every time: hand-built job wrappers instead of the reference argv. `-- /bin/bash wrapper.sh` drops the `--login` shebang (no `module`, no proxy) and cost three Sirius batches and two Sunspot jobs; the Sunspot wrappers also dropped the olmo-mix manifest and `--parallelism.data-parallel-replicate-degree=3` (20B OOM). The fixed runs reuse `prod_smoke.sh` with the Nov 19 settings.
+
+PR #121 (`f068e09fb`) fixed the dead NCCL link that failed lychee on #118-#120.
+
+### Sunspot quota
+
+Project `datascience` on `/lus/tegu`: **33T -> 22.41T**, under the 30T soft limit (it had a 5d 9h grace timer running at 30.51T). Deleted from two frozen, hashed manifests, each path rechecked before `rm`: checkpoint `step-*` dirs only (`.distcp`/`.metadata`/`.pt`, none hard-linked or tracked) plus one 12 GB ELF core.
+
+| Manifest | Folders | Size |
+|---|---|---|
+| 1 | `torchtitan-agpt-replicated-20261031-perf/outputs`, `torchtitan-upstream-7cc86ebc.../outputs` | 2,553 GiB |
+| 2 | `torchtitan-pr90-{919e2eeb3c,1fc1fce71c}/logs`, `torchtitan-smoke-6612da935/logs`, `scratch/ckpt-async-sunspot`, `scratch/ckpt-sweep-dpshard` | 8,293 GiB |
+
+Logs, traces, TensorBoard and the scratch clones stay. Tier 2 untouched.
+
+### Checkouts
+
+`ezpz` checkouts on Aurora (`torchtitan-ezpz`), Sunspot (`torchtitan`, moved off a detached `e796d6dd2`) and mbpr are at `6e786a7af`. Not moved: mbph's main checkout and Sirius `~/torchtitan` (`ezpz-cpt111k-eval-sft`, 20+ commits not on `ezpz`).
+
+### Open
+
+- Umbrella `9107532` and 512N load test `9107456` queued.
+- 20B-512 save segfault (#115) not fixed.
+- `ezpz-cpt111k-eval-sft` commits need a PR.
+- Whether production sets `SYCL_UR_USE_LEVEL_ZERO_V2=1` (Aurora is not crashing; measure throughput first).
+- Smoke harness: per-trial log dir, so repeated trials in one job do not share checkpoints.
+- Follow-up upstream sync (8 newer commits).
+
 ## 2026-11-19: #104 smokes on Sunspot; manifest streaming; agpt CP; MoE EP fix; SFT row-group sharding
 
 Sunspot was up all day. SSH from the laptop fails at `bastion` (interactive auth); hop through Aurora instead. Sirius answers again but also wants interactive auth. Polaris `7860529` (duplicate 20B smoke) is still queued; the qdel was refused by the permission check.
