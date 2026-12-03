@@ -24,6 +24,11 @@ state kept in a dtype other than its parameter's (e.g. #5881's bfloat16 offloade
 moments), which ezpz does not enable. It is installed only when torch lacks the
 real one.
 
+Precondition: no ezpz path stores optimizer state in a dtype other than its
+parameter dtype (e.g. no bfloat16 Adam moments). The shim is a no-op stand-in
+for #5881's context manager and only reproduces the pre-#5881 cast semantics;
+it does not preserve dtypes on load.
+
 TODO: drop this once every ezpz runtime ships a torch that has
 ``torch.optim.preserve_state_dtype_on_load``.
 """
@@ -41,7 +46,7 @@ def maybe_install_optim_load_dtype_workaround() -> None:
     if hasattr(torch.optim, "preserve_state_dtype_on_load"):
         return
     torch.optim.preserve_state_dtype_on_load = contextlib.nullcontext
-    logger.info(
+    logger.warning(
         "torch %s has no torch.optim.preserve_state_dtype_on_load; optimizer "
         "loads cast state to the parameter dtype, as before upstream #5881.",
         torch.__version__,

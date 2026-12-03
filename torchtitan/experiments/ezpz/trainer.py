@@ -212,7 +212,9 @@ def _with_dict_microbatch_defaults(estimator, *, row_len: int):
     derive document boundaries and never emits ``padding_mask``. Fill them for
     counting only, so the model inputs (and numerics) are unchanged: no padding,
     and each ``row_len``-token row as one causal document, which is how the
-    model attends when ``positions`` is absent.
+    model attends when ``positions`` is absent. ``positions`` are synthesized
+    only for a single row (``tokens.numel() == row_len``) or when the trailing
+    dim equals ``row_len``; otherwise a ``ValueError`` is raised.
     """
 
     def estimate(input_dict):
@@ -221,7 +223,22 @@ def _with_dict_microbatch_defaults(estimator, *, row_len: int):
         tokens = input_dict["input"]
         filled = dict(input_dict)
         if "positions" not in filled:
-            filled["positions"] = torch.arange(tokens.numel()) % row_len
+            if tokens.numel() == row_len:
+                filled["positions"] = torch.arange(tokens.numel()) % row_len
+            elif tokens.dim() >= 2 and tokens.shape[-1] == row_len:
+                # Unambiguous per-row length: one document per row.
+                filled["positions"] = (
+                    torch.arange(row_len)
+                    .unsqueeze(0)
+                    .expand(tokens.numel() // row_len, row_len)
+                    .reshape(-1)
+                )
+            else:
+                raise ValueError(
+                    f"Cannot synthesize positions for dict microbatch: tokens.shape={tuple(tokens.shape)}, "
+                    f"row_len={row_len}. Expected tokens.numel() == row_len, or a trailing "
+                    f"dimension equal to row_len."
+                )
         filled.setdefault("padding_mask", torch.zeros(tokens.numel(), dtype=torch.bool))
         return estimator(filled)
 
