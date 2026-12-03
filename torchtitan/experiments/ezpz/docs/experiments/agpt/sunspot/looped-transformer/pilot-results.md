@@ -70,3 +70,7 @@ The first segment requests 40 minutes and exercises validation and native checkp
 Jobs `12486382` and `12486383` each logged optimizer step 1, then exited 1 when validation called `pop` on a Grain `TokenizedTrainingMicrobatch`. No successor was submitted. Commit `ed43637bcb` sends typed microbatches through their native device-transfer method and preserves the BlendCorpus mapping path.
 
 The two-node retries, dense `12486393` and looped `12486394`, completed step-1 held-out validation at 12.9161 and 12.8944 cross-entropy respectively. Both subsequently logged optimizer step 25, with training loss 8.91399 dense and 8.83954 looped. These early values verify the training and validation paths. The first scheduled comparison after startup is step 10,173 (1,000,046,592 training tokens per arm).
+
+### First automatic continuation
+
+Both short segments exited 0. Dense job `12486393` saved step 114 and submitted `12486395`, which loaded that checkpoint and logged step 115. Looped job `12486394` saved step 121 and submitted `12486396`, which loaded step 121 and logged step 122. Both successor allocations have 24-hour walltimes and two nodes each. The December 3 check found dense at step 312 and looped at step 335. The next matched validation is step 10,173.
