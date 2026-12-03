@@ -1,6 +1,6 @@
 # B3 Cold-Start SFT (instruct + CoT rebuild) Implementation Plan
 
-> **Last updated: 2026-08-30. This plan has already been executed -- do not
+> **Last updated: 2026-12-03. This plan has already been executed -- do not
 > pick it up and run it.** B3 was built, trained and evaluated: it scored
 > **0.05** cot_accuracy against B2's 0.205 (a long-CoT dilution regression),
 > and the B4 follow-ups failed to recover it. Verdict and numbers:

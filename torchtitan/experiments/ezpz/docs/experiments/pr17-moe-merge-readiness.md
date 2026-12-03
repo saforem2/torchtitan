@@ -1,6 +1,6 @@
 # PR #17 MoE integration: merge-readiness review
 
-> **Last updated:** 2026-09-21
+> **Last updated:** 2026-12-03
 > **PR:** [saforem2/torchtitan#17](https://github.com/saforem2/torchtitan/pull/17)
 > **Target:** `ezpz`
 > **Reviewed head:** `0f7f0c7f5` plus documentation follow-up

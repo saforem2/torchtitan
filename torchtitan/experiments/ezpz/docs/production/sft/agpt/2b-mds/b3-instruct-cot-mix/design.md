@@ -3,7 +3,7 @@
 Date: 2026-07-22
 Status when written: approved (brainstorming), pending implementation plan
 
-> **Last updated: 2026-08-30.** This is the original design document and is
+> **Last updated: 2026-12-03.** This is the original design document and is
 > kept as written. It has since been **built and run**: the plan is
 > [`implementation-plan.md`](implementation-plan.md) in this directory, and
 > B3 was trained and evaluated. **It lost** -- 0.05 cot_accuracy against

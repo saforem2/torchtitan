@@ -1,6 +1,6 @@
 # Teaching agpt-2b Chain-of-Thought Reasoning (plan)
 
-> **Last updated: 2026-08-30.** Nothing in this plan is running or queued;
+> **Last updated: 2026-12-03.** Nothing in this plan is running or queued;
 > the last dated section is 2026-07-24 and the effort has since concluded.
 > The bottom line across everything tried -- RL (0.205 -> 0.215), B3 (0.05),
 > B4a (0.02), B4b (0.065) -- is that **nothing beat B2's 0.205**, and ~0.2

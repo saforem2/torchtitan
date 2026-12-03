@@ -4,7 +4,7 @@
 > `12473338` (PRE reference) through `12473368` (POST7), plus MoE sweep
 > `12473367`.
 
-> Last updated: 2026-08-31 (one correction added below: the `full_dtensor`
+> Last updated: 2026-12-03 (one correction added below: the `full_dtensor`
 > pin was reversed on 2026-08-20 and that value is now illegal).
 
 ## Result

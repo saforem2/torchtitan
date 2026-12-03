@@ -1,6 +1,6 @@
 # Production Training — MoE 10B_2B_sdpa EP=12
 
-> Last updated: 2026-08-30
+> Last updated: 2026-12-03
 
 **Status:** Not planned any more -- **EP=12 has since been measured and does
 not work on this stack.** This page is a 2026-04 draft that predates every

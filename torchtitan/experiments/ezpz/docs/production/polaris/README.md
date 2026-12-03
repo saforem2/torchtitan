@@ -2,7 +2,7 @@
 
 > **Living document** -- updated as jobs complete and new runs are submitted.
 >
-> Last updated: 2026-11-14 -- the 20B chain is idle at step 6800 (Oct 18). Both
+> Last updated: 2026-12-03 -- the 20B chain is idle at step 6800 (Oct 18). Both
 > re-armed legs stopped before training: `7803246` (Nov 1, `No module named
 > 'torch_remat'`) and `7803247` (Nov 2, unknown Lmod module, exit 2), each with
 > `FAILOVER STOP: stuck_pre_training`. Nothing 20B is queued on Polaris.

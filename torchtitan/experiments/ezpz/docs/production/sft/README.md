@@ -2,7 +2,7 @@
 
 > **2026-11-09 — Corpus mix note:** FineWeb-Edu 60/40 kind-shift as the next pre-training lever vs 94.8% DCLM olmo-mix — see [fineweb-edu-60-40-kind-shift.md](fineweb-edu-60-40-kind-shift.md) (SmolLM2 33.6% @38B, W&B `xakno7kg`/`ur6pqqhp` narrow-SFT halving 0.205->0.09/0.105 cited). MMLU gating companion: [mmlu-letter-prior-gating.md](../../evals/mmlu-letter-prior-gating.md) (constant-D 0.2689 > all 2B 0.2413-0.2655 — harness prior, not model bug).
 
-> **Last updated: 2026-11-05.** B2v2 stage-2 SFT training + eval complete (jobs 12482423/12482485 training Exit 0, 12482572/73 eval Exit 0 on frameworks 2026.1.0 vLLM 0.26 XPU): **0.09/0.105 CoT vs B2 0.205** — more narrow epochs hurt, same as B3/B4. Training: loss 0.8069, acc 0.8198, W&B `xakno7kg`/`ur6pqqhp`. See [POST-TRAINING-2B](../POST-TRAINING-2B.md#b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04) and [journal](../../journal.md). 16N fanout wired, not yet executed. Everything else below is finished/blocked/abandoned as of 2026-08-30.
+> **Last updated: 2026-12-03.** B2v2 stage-2 SFT training + eval complete (jobs 12482423/12482485 training Exit 0, 12482572/73 eval Exit 0 on frameworks 2026.1.0 vLLM 0.26 XPU): **0.09/0.105 CoT vs B2 0.205** — more narrow epochs hurt, same as B3/B4. Training: loss 0.8069, acc 0.8198, W&B `xakno7kg`/`ur6pqqhp`. See [POST-TRAINING-2B](../POST-TRAINING-2B.md#b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04) and [journal](../../journal.md). 16N fanout wired, not yet executed. Everything else below is finished/blocked/abandoned as of 2026-08-30.
 
 > [!IMPORTANT]
 > **Start here: [AuroraGPT-2B post-training status](../POST-TRAINING-2B.md)** --

@@ -1,6 +1,6 @@
 # Umbrella `std::bad_alloc` at init -- intermittent, not yet root-caused
 
-> Last updated: 2026-09-09
+> Last updated: 2026-12-03
 
 > [!IMPORTANT]
 > **2026-09-09: `t0` ran a full 12h window.** Umbrella `8808931` finished 5/5

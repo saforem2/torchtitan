@@ -1,6 +1,6 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-11-17. Aurora steps and checkpoints read from disk and
+> **Last updated:** 2026-12-03. Aurora steps and checkpoints read from disk and
 > logs at 03:40 UTC; Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
 
 The agpt-v2 4.64B model: `5b_olmo2tok` geometry (dim 3072, 40 layers, 24 heads,

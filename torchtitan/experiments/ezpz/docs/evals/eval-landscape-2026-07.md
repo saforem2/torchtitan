@@ -1,6 +1,6 @@
 # AuroraGPT evaluation strategy: modern-suite review (2026-07)
 
-> Last updated: 2026-08-31
+> Last updated: 2026-12-03
 
 > **Coverage audit (2026-09-30).** The modern backfill is no longer merely in
 > progress, but its artifacts are not uniform enough for one combined curve.

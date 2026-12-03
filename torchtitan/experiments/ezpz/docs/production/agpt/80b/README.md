@@ -1,6 +1,6 @@
 # Production Training — agpt 80B
 
-> Last updated: 2026-10-01
+> Last updated: 2026-12-03
 
 > [!NOTE]
 > **2026-10-01 status.** Wall 1 (the high-dp NaN) is still open, but its

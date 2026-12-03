@@ -6,7 +6,7 @@
 > below are completed experiment records; links to TRL/server-mode launchers are
 > historical reproductions, not the default path for new runs.
 
-> Last updated: 2026-08-30
+> Last updated: 2026-12-03
 
 > GRPO-tuned checkpoints derived from SFT'd or pre-trained AuroraGPT
 > models. Each entry is a recipe + checkpoint pair: a specific task

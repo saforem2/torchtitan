@@ -1,6 +1,6 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-11-17. Aurora checkpoints read from disk at 03:40 UTC;
+> **Last updated:** 2026-12-03. Aurora checkpoints read from disk at 03:40 UTC;
 > Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
 
 The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,

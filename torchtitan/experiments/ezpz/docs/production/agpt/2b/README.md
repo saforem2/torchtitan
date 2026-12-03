@@ -1,6 +1,6 @@
 # Production Training — agpt 2B
 
-> Last updated: 2026-11-17
+> Last updated: 2026-12-03
 >
 > Current v2 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at

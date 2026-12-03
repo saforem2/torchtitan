@@ -1,6 +1,6 @@
 # B4 Cold-Start SFT Fix (finishing-stage + reweighted-mix) Implementation Plan
 
-> **Last updated: 2026-08-30. This plan has already been executed -- do not
+> **Last updated: 2026-12-03. This plan has already been executed -- do not
 > pick it up and run it.** Both paths were built, trained and evaluated:
 > path A (B4a) scored **0.02** and path B (B4b) **0.065** against B2's
 > 0.205, so neither met its goal. Results:

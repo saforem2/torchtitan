@@ -9,7 +9,7 @@
 > view (sections ordered by importance, with last-modified dates).
 > This file is the structural map.
 >
-> Last updated: 2026-08-31 (full tree regenerated from `find` against the
+> Last updated: 2026-12-03 (full tree regenerated from `find` against the
 > real directory; the previous revision predated `notes/`, `ops/`,
 > `production/{cpt,rl,sft,polaris,metrics}/`, `experiments/{mup,optimizer-comparison,synthetic}/`
 > and several top-level pages, and carried per-chain step counts that had

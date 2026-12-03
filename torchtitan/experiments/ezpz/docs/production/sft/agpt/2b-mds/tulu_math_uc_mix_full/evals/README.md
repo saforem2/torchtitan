@@ -1,6 +1,6 @@
 # Evals: full-mix 8N SFT (gs138650 x tulu_math_uc_mix_full)
 
-> **Last updated: 2026-08-30.** Sweep itself unchanged since 2026-07-17;
+> **Last updated: 2026-12-03.** Sweep itself unchanged since 2026-07-17;
 > the 08-30 edit only records that the `checkpoint-900-hf` export is no
 > longer on disk (the sharded checkpoint is).
 

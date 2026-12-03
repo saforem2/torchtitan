@@ -5,7 +5,7 @@
 
 ## v2 — 2B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-09-30
+> Last updated: 2026-12-03
 > Last updated: 2026-09-29
 >
 > Status: **COMPLETE — target reached** (2026-06-29). Nothing has been

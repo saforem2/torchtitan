@@ -1,6 +1,6 @@
 # 30B-exp experiment log
 
-> **Last updated: 2026-08-30.**
+> **Last updated: 2026-12-03.**
 >
 > **These run on Sunspot, not on the Aurora production allocation.**
 >

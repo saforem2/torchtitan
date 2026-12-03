@@ -2,7 +2,7 @@
 
 > **Update 2026-11-14:** live kind-shift CPT `60/40 FineWeb-Edu` at `75k/190k` (`12483799 R` `step-75000` `39.4%` budget, `MFU ~18%`, `12h` walltime `99e918b342`, HFs `74000/74200` `3.7G`) — see `POST-TRAINING-2B.md` `2026-11-14`.
 >
-> Last updated: 2026-08-31
+> Last updated: 2026-12-03
 >
 > **If you arrived here from the "2B 512N stage-2 dolmino" row of the
 > [production status page](../README.md), this is the wrong page for that

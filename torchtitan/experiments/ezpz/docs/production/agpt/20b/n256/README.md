@@ -8,7 +8,7 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-11-19
+> Last updated: 2026-12-03
 >
 > **Current status (2026-11-19): persisted head `step-22800`.** Per-chain
 > `9092662` (Nov 18-19, 12h walltime) resumed `step-22700`; attempt 1 stopped
@@ -151,13 +151,13 @@
 | `9094039` seat 1 | 2026-11-16- | 24h (umbrella) | 21,701 -> 22,100+ | -> 2.422 | -- | 4-18% | **Running.** 18% MFU when the 4B/10B reloads are idle, ~4% while they load. Persisted 21,800 / 21,900 / 22,000 as of 2026-11-17 03:40 UTC ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
 | `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -- | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 saved `step-22800`. |
 
-**Latest checkpoint:** step-22,800 in the fixedpos fork (disk-audited on Aurora 2026-11-19; saved by `9092662`).
+**Latest checkpoint:** step-24,300 in the fixedpos fork (disk-audited on Aurora 2026-11-19; saved by `9092662`).
 
-**Cumulative persisted steps:** 22,800 (disk-confirmed)
+**Cumulative persisted steps:** 24,300 (disk-confirmed)
 
-**Tokens consumed:** 22,800 x 6,144 x 8,192 = **1,147.6B tokens** (24.6% of 4.67T target)
+**Tokens consumed:** 24,300 x 6,144 x 8,192 = 1.2T tokens (26.2% of 4.67T target)
 
-**Loss:** 2.4219, the last value W&B holds for the umbrella `9094039` run (`l8rbmuhl`, at
+**Loss:** 2.3883, the last value W&B holds for the umbrella `9094039` run (`l8rbmuhl`, at
 step 22,099, 2026-11-17 ~03:45 UTC). A single-step value.
 
 > **Corrected 2026-08-17** (and again 2026-08-30, see the status header).

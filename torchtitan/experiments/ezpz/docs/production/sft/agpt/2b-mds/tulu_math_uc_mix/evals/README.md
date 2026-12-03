@@ -1,6 +1,6 @@
 # lm-eval: SFT'd AuroraGPT-2B (tulu_math_uc_mix) vs pretrained baseline
 
-> **Last updated: 2026-08-30.** Results unchanged since 2026-06-10; the
+> **Last updated: 2026-12-03.** Results unchanged since 2026-06-10; the
 > 08-30 edit only marks the two "planned" follow-up evals as done.
 
 **Date:** 2026-06-10

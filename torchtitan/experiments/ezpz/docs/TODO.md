@@ -1,6 +1,6 @@
 # TODO
 
-> Last updated: 2026-08-31 (each item audited against the tree and `git log`;
+> Last updated: 2026-12-03 (each item audited against the tree and `git log`;
 > completed items are marked DONE and collapsed rather than deleted, so the
 > original proposal stays readable).
 

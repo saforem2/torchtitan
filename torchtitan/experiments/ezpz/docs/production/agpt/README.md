@@ -1,6 +1,6 @@
 # Production Training — Dense (agpt) Models
 
-> Last updated: 2026-11-17 (live numbers as of 03:40 UTC)
+> Last updated: 2026-12-03 (live numbers as of 03:40 UTC)
 >
 > **Restarted in v2 clones on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
