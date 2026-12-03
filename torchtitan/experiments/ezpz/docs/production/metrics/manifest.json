@@ -1,6 +1,6 @@
 {
-  "exported_at": "2026-11-17T04:11:23+0000",
-  "exported_from": "/lus/flare/projects/AuroraGPT/foremans/scratch/docs-refresh-20261117",
+  "exported_at": "2026-12-03T14:51:05+0000",
+  "exported_from": "/lus/flare/projects/AuroraGPT/foremans/scratch/metrics-export-20261203",
   "full_store_dir": "/flare/AuroraGPT/foremans/production-metrics",
   "columns": [
     "_step",
@@ -50,11 +50,13 @@
       "full_file": "2b_v1_256.csv",
       "full_bytes": 5241276,
       "full_sha256": "ffddf5ae873c2af9b9c213ec937050b05eb9f2297aa6da7d289d6c549c37b67e",
+      "full_verified": true,
       "summary_file": "2b_v1_256.csv",
       "summary_rows": 1688,
       "summary_step_stride": 20,
       "summary_bytes": 262355,
-      "summary_sha256": "3076bc2af95a678107d3318e765413bcfea4e2a07b860ae6ed8e924eddcf6fd7"
+      "summary_sha256": "3076bc2af95a678107d3318e765413bcfea4e2a07b860ae6ed8e924eddcf6fd7",
+      "summary_verified": true
     },
     {
       "key": "20b_v1_256",
@@ -83,11 +85,13 @@
       "full_file": "20b_v1_256.csv",
       "full_bytes": 639794,
       "full_sha256": "12b20fd95f3453f50891df46499f00a179063c54a854bdff1fa188152a47fa9f",
+      "full_verified": true,
       "summary_file": "20b_v1_256.csv",
       "summary_rows": 833,
       "summary_step_stride": 5,
       "summary_bytes": 128200,
-      "summary_sha256": "a5719a8e55c96f76a46df30558e0c1a7e0368f033f8386837e666070c53524b3"
+      "summary_sha256": "a5719a8e55c96f76a46df30558e0c1a7e0368f033f8386837e666070c53524b3",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_256",
@@ -132,11 +136,13 @@
       "full_file": "2b_v2_256.csv",
       "full_bytes": 16479385,
       "full_sha256": "719e3b9587aff140e5e7d9818f06de10a4c2da18c508f6b794a3d23b7360ac79",
+      "full_verified": true,
       "summary_file": "2b_v2_256.csv",
       "summary_rows": 2173,
       "summary_step_stride": 50,
       "summary_bytes": 344680,
-      "summary_sha256": "65337445f1d526794402a374853457f8cea2b079659d1be9c3b8bb00bc7251af"
+      "summary_sha256": "65337445f1d526794402a374853457f8cea2b079659d1be9c3b8bb00bc7251af",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_512",
@@ -173,11 +179,13 @@
       "full_file": "2b_v2_512.csv",
       "full_bytes": 8239119,
       "full_sha256": "fb57946987f8e6a1015006c6ed54925d2bf4d931c797189cb55462c6f5224278",
+      "full_verified": true,
       "summary_file": "2b_v2_512.csv",
       "summary_rows": 1858,
       "summary_step_stride": 25,
       "summary_bytes": 329702,
-      "summary_sha256": "0ba77a1c49a1b4f2904d2d04bca2932831b7b6c12c610819388c745f86775a3f"
+      "summary_sha256": "0ba77a1c49a1b4f2904d2d04bca2932831b7b6c12c610819388c745f86775a3f",
+      "summary_verified": true
     },
     {
       "key": "20b_v2_512",
@@ -186,11 +194,11 @@
       "cls": "live",
       "gbs": 12288,
       "seq_len": 8192,
-      "rows": 10234,
+      "rows": 11410,
       "step_min": 1,
-      "step_max": 11147,
-      "rows_from_wandb": 8773,
-      "rows_from_olog": 1461,
+      "step_max": 12075,
+      "rows_from_wandb": 9248,
+      "rows_from_olog": 2162,
       "wandb_run_ids": [
         "9tsyx5us",
         "ej3zy5cq",
@@ -225,42 +233,42 @@
         "kexpqgho",
         "g41htqbu",
         "k32a8o23",
-        "mqz0au4c"
+        "mqz0au4c",
+        "5g8u24y4",
+        "9gzw7mhy",
+        "4xyrivzo"
       ],
       "olog_fallbacks": {
-        "c8zwrlqw": "/lus/flare/projects/AuroraGPT/foremans/scratch/docs-refresh-20261117/logs/multi-autoretry-8744245/trainer-1-20b-n512.console.log",
+        "c8zwrlqw": "/lus/flare/projects/AuroraGPT/foremans/scratch/metrics-export-20261203/logs/multi-autoretry-8744245/trainer-1-20b-n512.console.log",
         "8vixdfg2": "/flare/AuroraGPT/foremans/runs/agpt-20b-v2/torchtitan-ezpz/agpt-20b-n512-v2-failover-sync-cont3.o8508214",
         "2lxurmes": "/flare/AuroraGPT/foremans/runs/agpt-20b-v2/torchtitan-ezpz/agpt-20b-n512-native-cont.o8731758",
         "g59v83go": "/flare/AuroraGPT/foremans/runs/agpt-20b-v2/torchtitan-ezpz/agpt-20b-n512-autoretry-cont2.o8647383",
         "jyq4w87d": "/flare/AuroraGPT/foremans/runs/agpt-20b-v2/torchtitan-ezpz/agpt-20b-n512chain-256Nprod.o8687862",
         "9d1g9zsw": "/flare/AuroraGPT/foremans/runs/agpt-20b-v2/torchtitan-ezpz/agpt-20b-n512-resume.o8696040",
-        "8o2xakm3": "/lus/flare/projects/AuroraGPT/foremans/scratch/docs-refresh-20261117/logs/multi-autoretry-8648363/trainer-1-20b-n512.console.log"
+        "8o2xakm3": "/lus/flare/projects/AuroraGPT/foremans/scratch/metrics-export-20261203/logs/multi-autoretry-8648363/trainer-1-20b-n512.console.log"
       },
       "gaps": [
-        {
-          "after_step": 5399,
-          "before_step": 6001,
-          "missing_steps": 601
-        },
-        {
-          "after_step": 8599,
-          "before_step": 8701,
-          "missing_steps": 101
-        },
         {
           "after_step": 10904,
           "before_step": 11101,
           "missing_steps": 196
+        },
+        {
+          "after_step": 11147,
+          "before_step": 11601,
+          "missing_steps": 453
         }
       ],
       "full_file": "20b_v2_512.csv",
-      "full_bytes": 1521988,
-      "full_sha256": "26fa674a13b11e5c9ce2f91b569e7d88972d4d1497127bb2500509374edebf4b",
+      "full_bytes": 1633755,
+      "full_sha256": "ba0829d531b0e58db748ad8fd5cce9878cfcf395260b057e667f0d7984f9998f",
+      "full_verified": true,
       "summary_file": "20b_v2_512.csv",
-      "summary_rows": 2336,
+      "summary_rows": 3084,
       "summary_step_stride": 10,
-      "summary_bytes": 212995,
-      "summary_sha256": "7636ccc0b21e9a27325fc0992d3bf0d2c29ae3df418622abd37ced546a19c845"
+      "summary_bytes": 253507,
+      "summary_sha256": "40969e4febf8ccead7b27a7432cb24db22ddb23a2728727de2bacc5a999c4e28",
+      "summary_verified": true
     },
     {
       "key": "20b_v2_256",
@@ -269,11 +277,11 @@
       "cls": "live",
       "gbs": 6144,
       "seq_len": 8192,
-      "rows": 14340,
+      "rows": 16857,
       "step_min": 1,
-      "step_max": 22107,
-      "rows_from_wandb": 13640,
-      "rows_from_olog": 700,
+      "step_max": 24393,
+      "rows_from_wandb": 14833,
+      "rows_from_olog": 2024,
       "wandb_run_ids": [
         "r1yyxbmt",
         "72airpph",
@@ -305,24 +313,15 @@
         "gvzni7as",
         "gg6841jm",
         "32hmonmk",
-        "l8rbmuhl"
+        "l8rbmuhl",
+        "jwvco32m"
       ],
       "olog_fallbacks": {
-        "6yr6ivh4": "/lus/flare/projects/AuroraGPT/foremans/scratch/docs-refresh-20261117/logs/multi-autoretry-8648363/trainer-3-20b-n256.console.log",
-        "uvgmafv9": "/lus/flare/projects/AuroraGPT/foremans/scratch/docs-refresh-20261117/logs/multi-autoretry-8663177/trainer-3-20b-n256.console.log",
+        "6yr6ivh4": "/lus/flare/projects/AuroraGPT/foremans/scratch/metrics-export-20261203/logs/multi-autoretry-8648363/trainer-3-20b-n256.console.log",
+        "uvgmafv9": "/lus/flare/projects/AuroraGPT/foremans/scratch/metrics-export-20261203/logs/multi-autoretry-8663177/trainer-3-20b-n256.console.log",
         "2ktrz29u": "/flare/AuroraGPT/foremans/runs/agpt-20b-n256/torchtitan-ezpz/agpt-20b-n256-resume-cont.o8698754"
       },
       "gaps": [
-        {
-          "after_step": 3602,
-          "before_step": 4201,
-          "missing_steps": 598
-        },
-        {
-          "after_step": 4374,
-          "before_step": 5101,
-          "missing_steps": 726
-        },
         {
           "after_step": 10380,
           "before_step": 13101,
@@ -337,16 +336,23 @@
           "after_step": 21142,
           "before_step": 21501,
           "missing_steps": 358
+        },
+        {
+          "after_step": 22107,
+          "before_step": 23201,
+          "missing_steps": 1093
         }
       ],
       "full_file": "20b_v2_256.csv",
-      "full_bytes": 2293549,
-      "full_sha256": "919141c25f52ba1dab825444432b34f53f95642934a7368ae13b0956822c67a1",
+      "full_bytes": 2555085,
+      "full_sha256": "bdae7218769a44e62b403c858ee232d0aeba830663026a9ee7020bde738db9a4",
+      "full_verified": true,
       "summary_file": "20b_v2_256.csv",
-      "summary_rows": 1382,
+      "summary_rows": 2765,
       "summary_step_stride": 20,
-      "summary_bytes": 145744,
-      "summary_sha256": "ce1fc9c31ea702b01cf3c796a6bb881ea6a7320b8d9100f89dd5dfdfd2ce8a65"
+      "summary_bytes": 217272,
+      "summary_sha256": "73217937a8e8048a108d65b73887e6c1c8960ce573ca0297e323dab490ed7dab",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_512_lr3.22e-5",
@@ -369,11 +375,13 @@
       "full_file": "2b_v2_512_lr3.22e-5.csv",
       "full_bytes": 34171,
       "full_sha256": "9ab83319571611e3c344b4f51638c74b578b259eed7ba3ecea27ecbdbbb7934b",
+      "full_verified": true,
       "summary_file": "2b_v2_512_lr3.22e-5.csv",
       "summary_rows": 200,
       "summary_step_stride": 1,
       "summary_bytes": 34171,
-      "summary_sha256": "9ab83319571611e3c344b4f51638c74b578b259eed7ba3ecea27ecbdbbb7934b"
+      "summary_sha256": "9ab83319571611e3c344b4f51638c74b578b259eed7ba3ecea27ecbdbbb7934b",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_512_stage2_dolmino",
@@ -400,11 +408,13 @@
       "full_file": "2b_v2_512_stage2_dolmino.csv",
       "full_bytes": 3714305,
       "full_sha256": "89d5a16ea8ebe3cd1cf34e7205d792a1314a10dc6db3493972d90032d78545d4",
+      "full_verified": true,
       "summary_file": "2b_v2_512_stage2_dolmino.csv",
       "summary_rows": 1117,
       "summary_step_stride": 20,
       "summary_bytes": 185877,
-      "summary_sha256": "dbe87384f1270be7758810a0fbd7a772b43d34ba526de4833768a6f3d9474f7c"
+      "summary_sha256": "dbe87384f1270be7758810a0fbd7a772b43d34ba526de4833768a6f3d9474f7c",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_256_stage2_dolmino",
@@ -432,11 +442,13 @@
       "full_file": "2b_v2_256_stage2_dolmino.csv",
       "full_bytes": 4661686,
       "full_sha256": "889ed4a799e4360526ee814f3cc265190eb9ba25bb5e883ff907877433daf66a",
+      "full_verified": true,
       "summary_file": "2b_v2_256_stage2_dolmino.csv",
       "summary_rows": 1402,
       "summary_step_stride": 20,
       "summary_bytes": 233170,
-      "summary_sha256": "3793159d6a69a31d8a33f290bfe7aab3d1f566a7074bfcb4bbf41523e790e4de"
+      "summary_sha256": "3793159d6a69a31d8a33f290bfe7aab3d1f566a7074bfcb4bbf41523e790e4de",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_512_constlr_from9200",
@@ -473,11 +485,13 @@
       "full_file": "2b_v2_512_constlr_from9200.csv",
       "full_bytes": 3279755,
       "full_sha256": "8cb3ee1bf6d8c77b01695a54d49adbdab45e21e69402ab7fb289b67dd8c1a6d9",
+      "full_verified": true,
       "summary_file": "2b_v2_512_constlr_from9200.csv",
       "summary_rows": 983,
       "summary_step_stride": 20,
       "summary_bytes": 164412,
-      "summary_sha256": "ad83d1257a1602c181b6c42f28e69503dae5908c610a7d368d303d46086e55bf"
+      "summary_sha256": "ad83d1257a1602c181b6c42f28e69503dae5908c610a7d368d303d46086e55bf",
+      "summary_verified": true
     },
     {
       "key": "2b_v2_512_constlr_real_fixedpos",
@@ -486,24 +500,39 @@
       "cls": "wandb_only",
       "gbs": 12288,
       "seq_len": 8192,
-      "rows": 352,
+      "rows": 3005,
       "step_min": 40501,
-      "step_max": 40852,
-      "rows_from_wandb": 352,
-      "rows_from_olog": 0,
+      "step_max": 45953,
+      "rows_from_wandb": 704,
+      "rows_from_olog": 2301,
       "wandb_run_ids": [
-        "vl3xaxrn"
+        "vl3xaxrn",
+        "frxoqrsl",
+        "lrzbyw6u",
+        "lii8l1yh"
       ],
-      "olog_fallbacks": {},
-      "gaps": [],
+      "olog_fallbacks": {
+        "frxoqrsl": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log",
+        "lrzbyw6u": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
+        "lii8l1yh": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log"
+      },
+      "gaps": [
+        {
+          "after_step": 40852,
+          "before_step": 43301,
+          "missing_steps": 2448
+        }
+      ],
       "full_file": "2b_v2_512_constlr_real_fixedpos.csv",
-      "full_bytes": 58896,
-      "full_sha256": "3c772eb79278c67271a1b0c2e26094708e817136e1fdee1cf1a9e000bfab8dd0",
+      "full_bytes": 226429,
+      "full_sha256": "5f2efd7bca1044d9e9cd20e3edda21f518671eb834e63fdbf2422cfe91fbb1c9",
+      "full_verified": true,
       "summary_file": "2b_v2_512_constlr_real_fixedpos.csv",
-      "summary_rows": 16,
+      "summary_rows": 2330,
       "summary_step_stride": 25,
-      "summary_bytes": 2820,
-      "summary_sha256": "dc5e6c2be5d24f3ed53ab7c361ebdc88329d1a0a503593250d2ef7b1b57c039c"
+      "summary_bytes": 113686,
+      "summary_sha256": "2f4cf93259d727932f5db6999d708e2115f13a4712a3c637dd32db9e1988c45c",
+      "summary_verified": true
     },
     {
       "key": "20b_polaris_128",
@@ -544,11 +573,13 @@
       "full_file": "20b_polaris_128.csv",
       "full_bytes": 1030551,
       "full_sha256": "2e950d1d21b8c61711ec73c726bc695e59acb20a6557bcf87ff17f17999feb47",
+      "full_verified": true,
       "summary_file": "20b_polaris_128.csv",
       "summary_rows": 1254,
       "summary_step_stride": 5,
       "summary_bytes": 206408,
-      "summary_sha256": "3c98cfcee36ce93d60ae304c056ec53176a480e38fd8bbcb29b620e1b3575ddc"
+      "summary_sha256": "3c98cfcee36ce93d60ae304c056ec53176a480e38fd8bbcb29b620e1b3575ddc",
+      "summary_verified": true
     },
     {
       "key": "4b_v2_512",
@@ -557,27 +588,38 @@
       "cls": "live",
       "gbs": 6144,
       "seq_len": 4096,
-      "rows": 12100,
+      "rows": 23222,
       "step_min": 1,
-      "step_max": 12100,
-      "rows_from_wandb": 12100,
+      "step_max": 43522,
+      "rows_from_wandb": 23222,
       "rows_from_olog": 0,
       "wandb_run_ids": [
         "uqrribs1",
         "rh5cn13o",
         "hj0uuv74",
-        "d2et3x1m"
+        "d2et3x1m",
+        "qvoynx28"
       ],
-      "olog_fallbacks": {},
-      "gaps": [],
+      "olog_fallbacks": {
+        "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log"
+      },
+      "gaps": [
+        {
+          "after_step": 20800,
+          "before_step": 41101,
+          "missing_steps": 20300
+        }
+      ],
       "full_file": "4b_v2_512.csv",
-      "full_bytes": 1973735,
-      "full_sha256": "3d03747da887ac8cf9602f9b72a6aa713944edea438d7f2c2a842773c73ca663",
+      "full_bytes": 3794032,
+      "full_sha256": "bf850d17f0d03f477aef8844e40018dfa839c41a6b8ff5866027e5e2d31c8a50",
+      "full_verified": true,
       "summary_file": "4b_v2_512.csv",
-      "summary_rows": 1211,
-      "summary_step_stride": 10,
-      "summary_bytes": 197699,
-      "summary_sha256": "8c21fa716227d58a1928044d96922f9968f5124aea8cfece3605f8e7d1f87901"
+      "summary_rows": 930,
+      "summary_step_stride": 25,
+      "summary_bytes": 152055,
+      "summary_sha256": "139a0c3c0671c3784acd68c0d239e48be2f1d9d1b86baae5e409c635469c4409",
+      "summary_verified": true
     },
     {
       "key": "10b_v2_512",
@@ -586,24 +628,35 @@
       "cls": "live",
       "gbs": 6144,
       "seq_len": 4096,
-      "rows": 5000,
+      "rows": 13973,
       "step_min": 1,
-      "step_max": 5000,
-      "rows_from_wandb": 5000,
+      "step_max": 27173,
+      "rows_from_wandb": 13973,
       "rows_from_olog": 0,
       "wandb_run_ids": [
-        "21detr4f"
+        "21detr4f",
+        "tygtm2rs"
       ],
-      "olog_fallbacks": {},
-      "gaps": [],
+      "olog_fallbacks": {
+        "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log"
+      },
+      "gaps": [
+        {
+          "after_step": 5000,
+          "before_step": 18201,
+          "missing_steps": 13200
+        }
+      ],
       "full_file": "10b_v2_512.csv",
-      "full_bytes": 827126,
-      "full_sha256": "aabfd485fc05af53e97a0f73d81f4121fcb10bc6a0b944ff7d5e8c20e1fbcac6",
+      "full_bytes": 2287298,
+      "full_sha256": "33d2fe18e12db6c93674b4052512310bc55d6a3d68509cf7f0f1845c6b14522c",
+      "full_verified": true,
       "summary_file": "10b_v2_512.csv",
-      "summary_rows": 1001,
-      "summary_step_stride": 5,
-      "summary_bytes": 165761,
-      "summary_sha256": "7a848774149979e5b79fc3385f2b86a98eb07d77fc37290458ebe0ff45a3c671"
+      "summary_rows": 700,
+      "summary_step_stride": 20,
+      "summary_bytes": 114754,
+      "summary_sha256": "ecf74d9cb74b9b3d11a456b259f3849102d0d45ea3a4a0e2eecda87c8ed57450",
+      "summary_verified": true
     },
     {
       "key": "4b_sirius_2",
@@ -630,11 +683,13 @@
       "full_file": "4b_sirius_2.csv",
       "full_bytes": 1473111,
       "full_sha256": "0db0a970c76cece99fcd89913f1450ca986a0300d6ea2231152ef05f91bdfb96",
+      "full_verified": true,
       "summary_file": "4b_sirius_2.csv",
       "summary_rows": 1841,
       "summary_step_stride": 5,
       "summary_bytes": 294827,
-      "summary_sha256": "be62b87394932543f2ff34120a6a54f87cc0014e0a3dbe66237c281120a28852"
+      "summary_sha256": "be62b87394932543f2ff34120a6a54f87cc0014e0a3dbe66237c281120a28852",
+      "summary_verified": true
     },
     {
       "key": "10b_sirius_8",
@@ -656,11 +711,13 @@
       "full_file": "10b_sirius_8.csv",
       "full_bytes": 32699,
       "full_sha256": "5b6836a7ad5a7a4b036942b430de162d53e5b742b49a3fd9c5bc6b594f84143d",
+      "full_verified": true,
       "summary_file": "10b_sirius_8.csv",
       "summary_rows": 200,
       "summary_step_stride": 1,
       "summary_bytes": 32699,
-      "summary_sha256": "5b6836a7ad5a7a4b036942b430de162d53e5b742b49a3fd9c5bc6b594f84143d"
+      "summary_sha256": "5b6836a7ad5a7a4b036942b430de162d53e5b742b49a3fd9c5bc6b594f84143d",
+      "summary_verified": true
     }
   ],
   "skipped": [

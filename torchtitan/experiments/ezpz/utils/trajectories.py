@@ -386,9 +386,17 @@ TRAJECTORIES: list[dict] = [
             "sx8vvz6c",  # umbrella 9107532 seat 0 (Nov 22-23), 256N: 10801-11470, step-11400
             "578tce9x",  # umbrella 9143762 seat 0 (Nov 30-), 256N: 11401-
             "6b6bu85m",  # umbrella 9144388
-            "5g8u24y4",  # umbrella 9146603
-            "9gzw7mhy",  # umbrella 9146603
+            "5g8u24y4",  # 9146603 t0 attempt 1, ~Nov-Dec: step 11846
+            "9gzw7mhy",  # 9146603 t0 relaunch (2026-12-02 10:27): step 12067
+            "4xyrivzo",  # 9146603 t0 relaunch (2026-12-02 20:37): step 12075
         ],
+        # 9146603 console logs live outside the repo; export passes the
+        # scratch tree as repo root (see scratch/metrics-export-20261203).
+        "olog_fallbacks": {
+            "5g8u24y4": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "9gzw7mhy": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "4xyrivzo": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+        },
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
         # 16 of 18 runs on this chain ended `crashed`, and a crashed run never
@@ -579,8 +587,11 @@ TRAJECTORIES: list[dict] = [
             # docs/guides/known-bugs/nan-not-reproduced-on-resume.md.
             "eusezsxm",  # umbrella 9143762 seat 1 (Nov 30-): 22701- from step-22700
             "366n4jbk",  # umbrella 9144388
-            "jwvco32m",  # umbrella 9146603
+            "jwvco32m",  # umbrella 9146603 seat 1 (Dec 1-3, walltime-killed): step 24393
         ],
+        "olog_fallbacks": {
+            "jwvco32m": "logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log",
+        },
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
         # W&B keeps history only to the last successful flush. The successor
@@ -905,8 +916,15 @@ TRAJECTORIES: list[dict] = [
             "lrj5t234",  # umbrella 9146603
             "ymlaltiw",  # umbrella 9146603
             "shby975a",  # umbrella 9146603
+            "frxoqrsl",  # 9146603 t2 attempt 1 (2026-12-02 23:21): step 45915
+            "lrzbyw6u",  # 9146603 t2 attempt 2 relaunch (2026-12-02 17:05): step 45602
+            "lii8l1yh",  # 9146603 t2 attempt 2 (2026-12-02 20:04): step 45952
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "frxoqrsl": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log",
+            "lrzbyw6u": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
+            "lii8l1yh": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
+        },
         "eval_subdir": None,
         "auto_fill_leaf": False,
         "auto_fill_rollups": False,
@@ -999,9 +1017,11 @@ TRAJECTORIES: list[dict] = [
             "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
             "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
             "pq9hf593",  # umbrella 9144388
-            "qvoynx28",  # umbrella 9146603
+            "qvoynx28",  # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI cxi0 I/O errors; attempts 2-4 crashed pre-train in torch.compile/DCP-load, no run-ids
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
+        },
         "eval_subdir": None,
         "cls": "live",
     },
@@ -1025,9 +1045,11 @@ TRAJECTORIES: list[dict] = [
             "r3a1xjec",  # umbrella 9107532 seat 4 (Nov 22-23): 4901-14200, step-14100
             "eg9rrerl",  # umbrella 9143762 seat 4 (Nov 30-): 14101-
             "r2x0jmmz",  # umbrella 9144388
-            "tygtm2rs",  # umbrella 9146603
+            "tygtm2rs",  # umbrella 9146603 seat 4 (Dec 1-3, walltime-killed): step 27173 (checkpoint quarantined)
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log",
+        },
         "eval_subdir": None,
         "cls": "live",
     },
