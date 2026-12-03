@@ -123,6 +123,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import math
 import importlib.util
 import json
 import os
@@ -494,7 +495,12 @@ def _values_match(a, b):
         return False
     if isinstance(a, str) or isinstance(b, str):
         return a == b
-    return float(a) == float(b)
+    fa, fb = float(a), float(b)
+    if math.isnan(fa) and math.isnan(fb):
+        return True
+    if math.isinf(fa) and math.isinf(fb):
+        return fa == fb
+    return fa == fb
 
 
 def verify_chain(path, records, columns, wf, traj_record, log, label=""):
