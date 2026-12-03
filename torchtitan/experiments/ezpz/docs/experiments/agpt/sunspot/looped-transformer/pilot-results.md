@@ -58,3 +58,9 @@ The last scheduled validation was step 9,162. Dense Books cross-entropy was 2.97
 [All optimizer steps and validation measurements](quality-1b.csv). The first two panels use nonoverlapping 100-step medians with a final partial window. The validation panel starts at the 100M-token evaluation. Raw logs on Sunspot are under the checkout's `outputs/loop-pilot/<full PBS job ID>/`. Reproduce with `launchers/loop-quality-1b.pbs`, setting `MODEL=agpt-2b` or `MODEL=agpt-2b-looped`.
 
 20B TP2 job `12486263` exited 1. Dense failed with a Level Zero resource error. Looped reached step 50 with training loss 60.38750 and gradient norm 1788.9564. This pair yields no matched throughput or quality estimate.
+
+## 100B-token FineWeb-Edu campaign
+
+Training starts from fresh weights at `6762bbf9b2faf047649fffcecf49c0228b60221c`. Sunspot jobs `12486382` (dense) and `12486383` (looped) each request two nodes. The target is 1,017,300 updates per arm at 98,304 tokens/update. Seed 42 fixes the manifest ordering and training seed. Both arms read the same 136 FineWeb-Edu parquet shards and evaluate on the same four reserved shards. The token target counts training tokens consumed, including any repeated passes. Each arm logs loss and gradient norm per update and requests eight validation batches every 10,173 updates, including the endpoint.
+
+The first segment requests 40 minutes and exercises validation and native checkpointing. Each successful segment checks for an advancing checkpoint with DCP metadata before submitting its successor. Subsequent segments request 24 hours. Each arm has its own checkpoint directory and per-job logs under `/lus/tegu/projects/datascience/foremans/agpt-fineweb-100b/<source SHA>/<config>/`. Submission confirms scheduling. Training and restart behavior on this corpus require compute-node logs.
