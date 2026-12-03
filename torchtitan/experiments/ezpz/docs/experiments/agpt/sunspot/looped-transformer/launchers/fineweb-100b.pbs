@@ -24,6 +24,12 @@ sort -u "$PBS_NODEFILE" > "$run/nodes"
 ranks=$((12 * $(wc -l < "$run/nodes")))
 test "$ranks" -eq 24
 tokenizer=gemma-7b
+latest_step() {
+    find "$root/checkpoints" -mindepth 2 -maxdepth 2 -name .metadata -printf '%h\n' |
+        sed -n 's|.*/step-\([0-9]*\)$|\1|p' | sort -n | tail -1
+}
+mkdir -p "$root/checkpoints"
+before=$(latest_step)
 git rev-parse HEAD
 "$v/bin/python" -c 'import torch, torchtitan; print(torch.__version__, torchtitan.__file__)'
 rc=0
@@ -36,4 +42,13 @@ for model in "$MODEL"; do
     echo "$status" > "$run/$model.exit"
     if ((status)); then rc=1; fi
 done
-exit "$rc"
+if ((rc)); then exit "$rc"; fi
+after=$(latest_step)
+if (( ${after:-0} <= ${before:-0} )); then
+    echo "No new complete checkpoint" >&2
+    exit 1
+fi
+if (( after < 1017300 )); then
+    /opt/pbs/bin/qsub -N "$PBS_JOBNAME" -l select=2 -v "MODEL=$MODEL,SOURCE_SHA=$SOURCE_SHA" \
+        torchtitan/experiments/ezpz/docs/experiments/agpt/sunspot/looped-transformer/launchers/fineweb-100b.pbs
+fi
