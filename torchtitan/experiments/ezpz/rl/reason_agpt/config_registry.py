@@ -7,7 +7,7 @@
 CoT plan, docs/production/rl/plans/cot.md).
 
 Thin ezpz overlay: imports the UPSTREAM ``torchtitan.rl`` engine and
-backs it with OUR ``ezpz.agpt`` model (``model_registry("2b-rl", converters=...)``).
+backs it with OUR ``ezpz.agpt`` model (``model_registry("2b-rl")``).
 Nothing in ``experiments/rl/`` or core is modified. Sibling of
 ``alphabet_sort_agpt/`` -- same structure and validated XPU knobs, but the task is
 GSM8K CoT: the model reasons inside ``<think></think>`` and answers inside

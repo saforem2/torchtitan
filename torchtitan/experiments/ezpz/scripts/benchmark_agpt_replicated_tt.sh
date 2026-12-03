@@ -77,6 +77,12 @@ case "${MICROBATCH}" in 1|2) ;; *) echo "BENCH_MICROBATCH must be 1 or 2" >&2; e
 GAS=$((SEQS_PER_RANK / MICROBATCH))
 GBS=$((NPROC * SEQS_PER_RANK))
 TOKENS=$((GBS * SEQ))
+# Upstream #5871 removed the --profiler.* flags; traces and memory snapshots
+# are set in the Python recipe (config.profiler.trace / .memory_snapshot).
+if [[ "${BENCH_PROFILE:-0}" == 1 || "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]]; then
+    echo "BENCH_PROFILE / BENCH_MEMORY_SNAPSHOT need recipe changes since #5871; no CLI flags exist" >&2
+    exit 2
+fi
 JOB="${PBS_JOBID%%.*}"
 # BENCH_TAG separates ablation variants of one ARM in one PBS job. When the
 # compile mode overrides the ARM-derived default, include it in the run path.
@@ -278,15 +284,6 @@ else
             export EZPZ_AGPT_COMPILE_BLOCKS="${EZPZ_AGPT_COMPILE_BLOCKS:-default}"
             ;;
     esac
-    PROFILE=()
-    if [[ "${BENCH_PROFILE:-1}" == 1 && "${STEPS}" -ge 21 ]]; then
-        PROFILE=(--profiler.enable-profiling --profiler.profile-freq=7
-            --profiler.profiler-warmup=3 --profiler.profiler-active=1
-            --profiler.profiler-repeat=1 --profiler.profiler-skip-first=5)
-    fi
-    # Per-step allocator snapshots; an OOM also forces a final dump.
-    [[ "${BENCH_MEMORY_SNAPSHOT:-0}" == 1 ]] && PROFILE+=(
-        --profiler.enable-memory-snapshot --profiler.memory-snapshot-freq=1)
     AC="${BENCH_AC:-none}"
     case "${AC}" in none|full) ;; *) echo "Unknown BENCH_AC=${AC}" >&2; exit 2;; esac
     echo "activation_checkpoint=${AC} memory_snapshot=${BENCH_MEMORY_SNAPSHOT:-0}"
@@ -338,7 +335,7 @@ else
         --metrics.enable-tensorboard --metrics.enable-wandb
         --dump-folder="${OUT}" --checkpointer.folder=checkpoints
         --checkpointer.interval=10000 --checkpointer.keep-latest-k=0
-        "${COMPILE[@]}" "${PROFILE[@]}" "activation-checkpoint:${AC}")
+        "${COMPILE[@]}" "activation-checkpoint:${AC}")
 fi
 printf '%q ' "${COMMAND[@]}" > "${OUT}/provenance/launch-command.sh"
 printf '\n' >> "${OUT}/provenance/launch-command.sh"

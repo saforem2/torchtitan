@@ -1265,26 +1265,18 @@ __all__ += [
 def model_registry(
     flavor: str,
     attn_backend: str = "sdpa",
-    converters: list | None = None,
 ) -> AgptModel.Config:
     from copy import deepcopy
 
-    # Upstream #4684 (post-sync-84) renamed validate_converter_order ->
-    # validate_converter_compatibility. Same one-arg contract: it takes the
-    # converter Config list and raises on an incompatible combination.
-    from torchtitan.config.transform.converter import validate_converter_compatibility
-
     # [ezpz] deepcopy: agpt_configs[flavor] is a shared prebuilt config object
-    # (unlike qwen3/llama3 which rebuild per call); converters mutate the tree,
-    # so copy first to avoid corrupting the cached registry entry.
+    # (unlike qwen3/llama3 which rebuild per call); callers and model config
+    # transforms mutate the tree, so copy first to avoid corrupting the cached
+    # registry entry. Quantization and the fp32 lm_head are applied afterwards
+    # with ``apply_transforms`` (upstream #6164).
     config = deepcopy(agpt_configs[flavor])
-    if converters is not None:
-        validate_converter_compatibility(converters)
-        for c in converters:
-            config = c.build().convert(config)
 
     # The direct model contract stores this value on Decoder.Config. Keep the
-    # validation here because the registry caches templates and converters may
+    # validation here because the registry caches templates and transforms may
     # replace attention subtrees before the config is returned.
     rope = config.layers[0].attention.rope
     if rope is None:
@@ -1315,7 +1307,6 @@ def build_model_config(
     parallelism,
     seq_len: int | None = None,
     attn_backend: str | None = None,
-    converters: list | None = None,
 ) -> AgptModel.Config:
     """Upstream-shaped entry point (``torchtitan.models.<name>.build_model_config``).
 
@@ -1327,7 +1318,7 @@ def build_model_config(
     the backend is a property of the flavor, not of the call.
     """
     del attn_backend
-    config = model_registry(flavor, converters=converters)
+    config = model_registry(flavor)
     if seq_len is not None:
         config.max_context_length = seq_len
         for layer in config.layers:
