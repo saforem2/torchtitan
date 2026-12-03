@@ -381,7 +381,19 @@ TRAJECTORIES: list[dict] = [
             "g41htqbu",
             "k32a8o23",
             "mqz0au4c",  # umbrella 9094039 seat 0 (Nov 16): 10801-10900 x2, save segfault
+            # umbrella 9146603 seat 0 (Dec 1-3, walltime-killed), re-run
+            # by umbrella 9155162; chronological.
+            "5g8u24y4",  # 9146603 t0 attempt 1, ~Nov-Dec: step 11846
+            "9gzw7mhy",  # 9146603 t0 relaunch (2026-12-02 10:27): step 12067
+            "4xyrivzo",  # 9146603 t0 relaunch (2026-12-02 20:37): step 12075
         ],
+        # 9146603 console logs live outside the repo; export passes the
+        # scratch tree as repo root (see scratch/metrics-export-20261203).
+        "olog_fallbacks": {
+            "5g8u24y4": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "9gzw7mhy": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "4xyrivzo": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+        },
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
         # 16 of 18 runs on this chain ended `crashed`, and a crashed run never
@@ -566,7 +578,11 @@ TRAJECTORIES: list[dict] = [
             "gg6841jm",  # Nov 11 umbrella 9053470, fixedpos: 20901-21143, step-21100
             "32hmonmk",  # 9076346 (Nov 14-15): 21101-21750, step-21700
             "l8rbmuhl",  # umbrella 9094039 seat 1 (Nov 16-): 21701-, step-22000+
+            "jwvco32m",  # umbrella 9146603 seat 1 (Dec 1-3, walltime-killed): step 24393
         ],
+        "olog_fallbacks": {
+            "jwvco32m": "logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log",
+        },
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
         # W&B keeps history only to the last successful flush. The successor
@@ -846,8 +862,17 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "vl3xaxrn",  # umbrella 9094039 seat 2 (Nov 16-): 39901-
+            # umbrella 9146603 seat 2 (Nov 30 - Dec 3): attempt 1 ran
+            # 6.2e4 s and was relaunched once by the watchdog.
+            "frxoqrsl",  # 9146603 t2 attempt 1 (2026-12-02 23:21): step 45915
+            "lrzbyw6u",  # 9146603 t2 attempt 2 relaunch (2026-12-02 17:05): step 45602
+            "lii8l1yh",  # 9146603 t2 attempt 2 (2026-12-02 20:04): step 45952
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "frxoqrsl": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log",
+            "lrzbyw6u": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
+            "lii8l1yh": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
+        },
         "eval_subdir": None,
         "auto_fill_leaf": False,
         "auto_fill_rollups": False,
@@ -937,8 +962,11 @@ TRAJECTORIES: list[dict] = [
             # finished loading step-8900; attempt 2 trained 8901-.
             "hj0uuv74",
             "d2et3x1m",
+            "qvoynx28",  # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI cxi0 I/O errors; attempts 2-4 crashed pre-train in torch.compile/DCP-load, no run-ids
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
+        },
         "eval_subdir": None,
         "cls": "live",
     },
@@ -959,8 +987,11 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "21detr4f",  # 9076371 (Nov 14-15): fresh 1-5000, step-4900
+            "tygtm2rs",  # umbrella 9146603 seat 4 (Dec 1-3, walltime-killed): step 27173 (checkpoint quarantined)
         ],
-        "olog_fallbacks": None,
+        "olog_fallbacks": {
+            "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log",
+        },
         "eval_subdir": None,
         "cls": "live",
     },
