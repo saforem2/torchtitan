@@ -121,8 +121,8 @@ def dist_sum(
     )
 
 
-def dist_mean(x: torch.Tensor, mesh: DeviceMesh) -> float:
-    """Average a scalar over the mesh.
+def dist_mean_tensor(x: torch.Tensor, mesh: DeviceMesh) -> torch.Tensor:
+    """Average a scalar over the mesh and keep the result on its device.
 
     Divides by the number of values the all-reduce summed, not by the mesh size.
     A fake process group's all-reduce changes nothing, so this returns the local
@@ -133,8 +133,19 @@ def dist_mean(x: torch.Tensor, mesh: DeviceMesh) -> float:
         reduceOp=c10d.ReduceOp.SUM.name,
         mesh=mesh,
         extra_pg=None,
-    ).tolist()
+    )
     return total / count
+
+
+def dist_max_tensor(
+    x: torch.Tensor,
+    mesh: DeviceMesh | None = None,
+    extra_pg: dist.ProcessGroup | None = None,
+) -> torch.Tensor:
+    """Max a tensor across process groups and keep the result on its device."""
+    return _dist_reduce_tensor(
+        x, reduceOp=c10d.ReduceOp.MAX.name, mesh=mesh, extra_pg=extra_pg
+    )
 
 
 def dist_sum_tensor(
@@ -433,8 +444,9 @@ def _init_real_pp_fake_spmd(
 
 
 def _warn_overwrite_env(name: str, value: str) -> None:
-    if name in os.environ:
-        logger.warning("%s=%s will be overridden to %s.", name, os.environ[name], value)
+    old = os.environ.get(name)
+    if old is not None and old != value:
+        logger.warning("%s=%s will be overridden to %s.", name, old, value)
     os.environ[name] = value
 
 
@@ -540,7 +552,12 @@ def init_distributed(
     # to get flight recorder dumps. See https://github.com/pytorch/pytorch/issues/121055
     # This could be done only when flight recorder is enabled, but its nice to be consistent to avoid subtle
     # behavior differences
-    _warn_overwrite_env(ASYNC_ERROR_HANDLING, SKIP_CLEANUP)
+    # torchrun sets TORCH_NCCL_ASYNC_ERROR_HANDLING=1 when it is unset, so "1"
+    # from any source is treated as that default and overridden silently.
+    if os.environ.get(ASYNC_ERROR_HANDLING) == "1":
+        os.environ[ASYNC_ERROR_HANDLING] = SKIP_CLEANUP
+    else:
+        _warn_overwrite_env(ASYNC_ERROR_HANDLING, SKIP_CLEANUP)
 
     # enable torch nccl flight recorder in the mode that would dump files if timeout is detected
     _warn_overwrite_env(TRACE_BUFFER_SIZE, str(comm_config.trace_buf_size))

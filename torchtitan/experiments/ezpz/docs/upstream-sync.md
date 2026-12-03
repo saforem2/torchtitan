@@ -1,5 +1,62 @@
 # Upstream Sync Log
 
+## 2026-12-02: upstream `2c4f6eed`, 15 commits
+
+Merge of `pytorch/torchtitan` `main` at `2c4f6eed2c` onto `sync/upstream-076f2e88b`
+(`6314d451f`, PR #125, still open), on branch `sync/upstream-2c4f6eed2`; merge commit
+`e8b01c02`. Merge base `6314d451f`. `git diff --shortstat 6314d451f..HEAD` (merge plus our replay
+commits): 111 files, +2,939/-825. `git diff --shortstat 2492504af..2c4f6eed2` (upstream
+range only): 108 files, +2,844/-785. The 15 commits are RL loss rework, the async metrics
+rewrite, MoE score routing (#5976), Dist-MoE dense-mesh fix (#6133), CI and model additions.
+
+No conflicts. Two ezpz call sites had to move; both are committed as `ae50d2c1` and
+`5e0592ec`.
+
+### What the 15 commits change for us
+
+| Upstream (PR) | Effect on ezpz |
+|---|---|
+| Train/metrics logging no longer waits on the device: `MetricsProcessor.log_async(...)` takes tensors and queues them; a new `MetricsProcessor.flush()` emits them; `Trainer.train` flushes after `forward_backward`, before each validation, and at exit (#6132, #6468, #6391) | **`metrics_processor.log(...)` no longer exists** and `time_last_log` is gone. ezpz called the old signature and read `time_last_log` for the FLOPs window. Replay below |
+| FLOP `sum`/`max` on the loss/token counts now return tensors (`dist_sum_tensor`/`dist_max_tensor` in `distributed/utils.py`); `dist_mean` renamed `dist_mean_tensor` and returns a tensor | ezpz conversions to float drop out; `float(...)` at the call sites is gone |
+| RL policy-gradient losses rewritten: `PolicyGradientLoss`, `DAPOLoss`, `GRPOLoss` (= DAPO clip_low == clip_high), `IcePopLoss`, `CISPOLoss`, `DPPOLoss`, `ScoreCentering`; `compute_topk_logprobs` in `components/loss.py`; `TrainingSampleBuilder` carries `generator_topk_*` (#6376, #6378) | `GRPOLoss(clip_eps=..., global_vocab_size=...)` still exists, so ezpz RL configs parse and the clip math is unchanged; the loss stack was rewritten upstream and ezpz RL has not been run on this tree. Score centering is opt-in (`score_centering=ScoreCentering.Config()`); ezpz does not enable it |
+| MoE router scores move with the tokens, not the combine op: `EPDispatchMetadata` merges the old `DeepEPDispatchMetadata`, HybridEP returns `scores_R` from `dispatch_tokens`, and `RoutedExperts`/`GroupedLinear(scores_R=...)` apply them before W2 (#5976) | `ezpz/moe/routed_experts.py` imported the removed `DeepEPDispatchMetadata` (import-time `ImportError`). Replay below |
+| Dist-MoE postprocess weights kept on the dense FSDP mesh (`dist_moe.py`, `fsdp.py`, `config/validation.py`) (#6133) | No ezpz call site changes; ezpz does not use the Dist-MoE flavor |
+| ChunkedLossWrapper no longer re-gathers the head group (`fsdp_lifecycle.py`) (#6454) | No ezpz call site changes |
+| Structured-logger writes move off the emitting thread; `log_trace_scalar` gains `step=`/`relative_step=` (#6391) | `log_async` uses it for `global_valid_tokens`; no ezpz call site changes |
+| CI Python dependency resolution in one pip install (#6490), ROCm 10.1 (#5660), torchft metrics (#6468), graph_trainer test removals (#6470), SP registered in async-linear numerics tests (#6472), `qwen3_8_flash_next` local_compile (#6397), silence spurious warnings (#6338) | Not used by ezpz |
+
+### Required replay
+
+`ae50d2c1` (`trainer.py`): `EzpzTrainingEngine` metrics path now matches upstream `Trainer`.
+`train_step` calls `flush()` after `forward_backward` so the previous step's values overlap
+the current step's device work; `flush()` before `validate()` and at the end of `train()`;
+the token-count `.to(device)` is non-blocking; `global_avg_loss`/`global_max_loss` stay
+tensors into `log_async`; the loss-mesh/ft_pg replica reduce uses `dist_sum_tensor`/`dist_max_tensor`;
+the FLOPs window is a plain per-instance counter reset with the metrics window
+(`step_last_log == num_completed_steps`), which is what upstream's `Trainer` does; the
+`time_last_log`-based helper is deleted. `global_valid_tokens` is newly emitted as
+a `trace_scalars` entry (it was not logged before).
+
+`5e0592ec` (`moe/routed_experts.py`): import `EPDispatchMetadata` instead of the deleted
+`DeepEPDispatchMetadata`. The score multiply now runs only once per row and stays on the
+expert output, matching upstream's post-W2 path; `recompute_needs_tensor(counts_e)` was
+dropped because dispatch returns `num_global_tokens_per_local_expert_e`, which the expert
+kernels read with bare ops. No arithmetic change.
+
+### Not run
+
+RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`), MoE MoE-EP smoke (`moe_debugmodel_ep`),
+and `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh`, which now fail fast with the
+`BENCH_PROFILE`/`BENCH_MEMORY_SNAPSHOT` guard added in 14b717ef7. Local checks: `pytest tests/unit_tests/cpu/observability`
+(153 passed), `tests/unit_tests/cpu/test_train_main.py` (2 passed), and a stubbed
+`MetricsProcessor.log_async`/`flush` round trip. `tests/unit_tests/cpu/test_trainer.py`
+cannot be collected on this machine: `torch.distributed.pipelining.PipelineStageInfo` is
+missing from the installed torch. `tests/unit_tests/cpu/test_upstream_sync_contracts.py`
+has one pre-existing failure (`ezpz ... import PrecisionConfig from torchtitan.config`)
+that is also failing on `sync/upstream-076f2e88b`; it wants a repo allowlist that has not
+been updated for the ezpz import style. `tests/unit_tests/cpu/config` does not collect
+for the same `PipelineStageInfo` reason.
+
 ## 2026-11-30: upstream `076f2e88`, 77 commits
 
 Merge of `pytorch/torchtitan` `main` at `076f2e88b2` into `ezpz` `af46f8a2` (#123), on
@@ -32,8 +89,7 @@ torch builds. A fourth, #6172, needs a newer `attn_gym` in the Aurora and Sirius
 | Attention FLOPs counted per query position: `Attention.Config.flops(positions)` replaces `flops_per_token(seq_len)`; the `Decoder` estimator reads `input_dict["positions"]` and `input_dict["padding_mask"]` (#6325, #6363, #6372) | **`KeyError` at step 1 for BlendCorpus**, which never yields `padding_mask`. Replay below. Reported MFU drops: a causal query at position `p` now counts `p+1` keys instead of `seq_len`, so the attention term is about half what it was |
 | MTP: shared `MTPDecoder` for DeepSeek-V3/V4 (#6289), remat policy on MTP layers (#6246), V3 double RMSNorm with MTP>1 (#6408) | None: the ezpz MoE is DeepSeek-V3 without MTP |
 | `ActivationRematConfig.apply(model_part, *, block_container_fqns=("layers",))` replaces `apply(module, *, module_fqn)`; activation offload (#6246) | `agpt/parallelize.py` calls `apply(model)`; agpt blocks live in `layers`, so the default covers it |
-| `Profiler.Config` split into per-tool configs `trace`, `memory_snapshot`, `kernel_spans` (#5871, #5792, #6390, #6395) | `trainer.py` builds the profiler with the same keyword arguments and uses `engine.step_profiler`/`close_profiler`: no change. `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` exit 2 with a clear message (`BENCH_PROFILE`/`BENCH_MEMORY_SNAPSHOT` unsupported since #5871; profiling set in the recipe), added in `14b717ef7` |
-| Checkpointer: fsspec storage (#6169), `model_key_location` keeps frozen base weights out of step checkpoints (#6058), purge skips directories at or past the saving step (#6373) | `GrainStreamingCheckpointManager._load_checkpoint` keeps its signature and its base hooks (`_flattened_model_states_sd`, `_parse_step`, `_ft_load`). #6058 is opt-in. #6373 changes resume-from-an-earlier-step: later `step-N` directories are no longer queued for deletion or counted toward `keep_latest_k` |
+| `Profiler.Config` split into per-tool configs `trace`, `memory_snapshot`, `kernel_spans` (#5871, #5792, #6390, #6395) | `trainer.py` builds the profiler with the same keyword arguments and uses `engine.step_profiler`/`close_profiler`: no change. `scripts/benchmark_agpt_replicated_tt{,_aurora}.sh` exit 2 with a clear message (`BENCH_PROFILE`/`BENCH_MEMORY_SNAPSHOT` unsupported since #5871; profiling set in the recipe), added in `14b717ef7` || Checkpointer: fsspec storage (#6169), `model_key_location` keeps frozen base weights out of step checkpoints (#6058), purge skips directories at or past the saving step (#6373) | `GrainStreamingCheckpointManager._load_checkpoint` keeps its signature and its base hooks (`_flattened_model_states_sd`, `_parse_step`, `_ft_load`). #6058 is opt-in. #6373 changes resume-from-an-earlier-step: later `step-N` directories are no longer queued for deletion or counted toward `keep_latest_k` |
 | `Trainer.Config.to_dict` moves to `Configurable.Config`; startup prints `format_config` (#6290, #6315) | `train.py` and `trainer.py` call `config.to_dict()`, now inherited: no change. Startup config log is compact |
 | Data: per-window microbatch balancing, `GlobalBalancer` over gloo (#5992, #6337); `dataloader.build(..., dp_ranks=)`; multimodal document cap (#6426) | `dp_ranks` defaults to `None`; balancing is opt-in. BlendCorpus unaffected |
 | Optim: Adam moments in pinned host memory (#5881); FSDP CPU-offload init without the DTensor RNG tracker (#6161) | Offload is opt-in and ezpz does not use it. But #5881 also wraps every optimizer load in `torch.optim.preserve_state_dtype_on_load()`, which our torch builds lack: **every resume fails**. Replay below |
@@ -162,7 +218,6 @@ canary only), and Sirius was not run.
 
 Sunspot resume 7/7 steps max_abs_diff=0, bit-identical to the `12485812` baseline
 except the 10B row (not run-to-run deterministic on XPU).
-
 ## 2026-11-20: upstream `078bdc6a`, 10 commits (merged as #123, `af46f8a2`)
 
 Merge of `pytorch/torchtitan` `main` at `078bdc6acb` into `ezpz` `6e786a7a` (#120), on

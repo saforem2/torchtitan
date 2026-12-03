@@ -147,7 +147,7 @@ def test_validator_runs_a_real_validation_pass(monkeypatch) -> None:
 
         def preprocess_inputs(self, batch, *, parallelism_context, parallelism):
             labels = batch.pop("labels")
-            return batch["input"], labels, {}
+            return batch["input"], labels, {}, {}
 
         def forward(self, inputs, **kwargs):
             return self.weight(inputs)
@@ -155,6 +155,9 @@ def test_validator_runs_a_real_validation_pass(monkeypatch) -> None:
     class _Metrics:
         ntokens_since_last_log = 0
         logged: list[tuple[float, int]] = []
+
+        def reset(self) -> None:
+            type(self).ntokens_since_last_log = 0
 
         def log_validation(self, loss, step):
             type(self).logged.append((float(loss), step))

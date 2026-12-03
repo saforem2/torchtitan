@@ -117,6 +117,9 @@ class EzpzValidator(Validator):
         model_parts: list[nn.Module],
         step: int,
     ) -> None:
+        # Mirror upstream components/validator.py: keep validation from
+        # inflating the training-window TPS/FLOPs counters.
+        self.metrics_processor.reset()
         for model in model_parts:
             model.eval()
 
