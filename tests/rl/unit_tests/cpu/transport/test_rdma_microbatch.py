@@ -29,14 +29,14 @@ from torchtitan.rl.actors.monarch.rdma_microbatch import (
 )
 from torchtitan.rl.rollout.types import RolloutTurnID
 from torchtitan.rl.trainer.batcher import Batcher, TrainingMicrobatch
-from torchtitan.rl.trainer.rdma_microbatch import (
-    _NUM_MICROBATCHES_READ_AHEAD,
-    RDMAMicrobatch,
-    RDMAMicrobatchPrefetcher,
-)
 from torchtitan.rl.trainer.training_sample_builder import (
     TrainingSample,
     TrainingSampleGroup,
+)
+from torchtitan.rl.transport.rdma_microbatch import (
+    _NUM_MICROBATCHES_READ_AHEAD,
+    RDMAMicrobatch,
+    RDMAMicrobatchPrefetcher,
 )
 
 
@@ -79,6 +79,11 @@ def _microbatch(num_tokens: int) -> TrainingMicrobatch:
         temperature=torch.ones(num_tokens),
         loss_mask=tokens % 2 == 0,
         advantages=tokens.float() / num_tokens,
+        # One top-k row per loss token (every other token).
+        generator_topk_token_ids=torch.arange(num_tokens * 2, dtype=torch.int32).view(
+            num_tokens // 2, 4
+        ),
+        generator_topk_logprobs=-torch.ones(num_tokens // 2, 4),
         model_kwargs={
             "routed_expert_ids": torch.arange(num_tokens * 4, dtype=torch.uint8).view(
                 num_tokens, 2, 2
@@ -146,12 +151,13 @@ def _build_batcher(rdma_min_tensor_bytes: int | None) -> Batcher:
         dp_degree=1,
         pad_id=0,
         temperature=1.0,
+        num_topk_logprobs=0,
         register_rdma_microbatch=MonarchRDMAMicrobatch.register,
     )
 
 
 def test_batcher_rejects_rdma_without_a_registration() -> None:
-    with pytest.raises(ValueError, match="no register_rdma_microbatch"):
+    with pytest.raises(ValueError, match="needs register_rdma_microbatch"):
         Batcher.Config(rdma_min_tensor_bytes=1024).build(
             num_tokens_per_microbatch_per_dp_rank=256,
             max_context_length=256,
@@ -159,6 +165,7 @@ def test_batcher_rejects_rdma_without_a_registration() -> None:
             dp_degree=1,
             pad_id=0,
             temperature=1.0,
+            num_topk_logprobs=0,
         )
 
 
@@ -341,11 +348,14 @@ def test_four_ranks_read_their_columns_exactly_across_released_batches(
         dp_degree=4,
         pad_id=0,
         temperature=1.0,
+        num_topk_logprobs=0,
     )
     rdma_batcher = Batcher.Config(rdma_min_tensor_bytes=256).build(
         **batcher_kwargs, register_rdma_microbatch=MonarchRDMAMicrobatch.register
     )
-    by_value_batcher = Batcher.Config().build(**batcher_kwargs)
+    by_value_batcher = Batcher.Config(rdma_min_tensor_bytes=None).build(
+        **batcher_kwargs
+    )
 
     async def run() -> None:
         mesh = this_host().spawn_procs(per_host={"procs": 4})

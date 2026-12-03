@@ -203,6 +203,48 @@ class _DictTrainingMicrobatch(TrainingMicrobatch):
         return {k: v for k, v in self._batch.items() if k != "num_valid_tokens"}
 
 
+def _with_dict_microbatch_defaults(estimator, *, row_len: int):
+    """Give the FLOPs estimator the keys ezpz dict microbatches may lack.
+
+    Upstream #6325 counts attention FLOPs per query position and reads
+    ``input_dict["positions"]`` and ``input_dict["padding_mask"]``. Core's
+    collator always emits both; BlendCorpus emits ``positions`` only when it can
+    derive document boundaries and never emits ``padding_mask``. Fill them for
+    counting only, so the model inputs (and numerics) are unchanged: no padding,
+    and each ``row_len``-token row as one causal document, which is how the
+    model attends when ``positions`` is absent. ``positions`` are synthesized
+    only for a single row (``tokens.numel() == row_len``) or when the trailing
+    dim equals ``row_len``; otherwise a ``ValueError`` is raised.
+    """
+
+    def estimate(input_dict):
+        if "positions" in input_dict and "padding_mask" in input_dict:
+            return estimator(input_dict)
+        tokens = input_dict["input"]
+        filled = dict(input_dict)
+        if "positions" not in filled:
+            if tokens.numel() == row_len:
+                filled["positions"] = torch.arange(tokens.numel()) % row_len
+            elif tokens.dim() >= 2 and tokens.shape[-1] == row_len:
+                # Unambiguous per-row length: one document per row.
+                filled["positions"] = (
+                    torch.arange(row_len)
+                    .unsqueeze(0)
+                    .expand(tokens.numel() // row_len, row_len)
+                    .reshape(-1)
+                )
+            else:
+                raise ValueError(
+                    f"Cannot synthesize positions for dict microbatch: tokens.shape={tuple(tokens.shape)}, "
+                    f"row_len={row_len}. Expected tokens.numel() == row_len, or a trailing "
+                    f"dimension equal to row_len."
+                )
+        filled.setdefault("padding_mask", torch.zeros(tokens.numel(), dtype=torch.bool))
+        return estimator(filled)
+
+    return estimate
+
+
 class EzpzTrainingEngine(TorchFTTrainingEngine):
     """TorchFT engine with ezpz runtime hooks and execution state."""
 
@@ -245,6 +287,9 @@ class EzpzTrainingEngine(TorchFTTrainingEngine):
         super()._initialize_model(
             hf_assets_path=hf_assets_path,
             create_seed_checkpoint=create_seed_checkpoint,
+        )
+        self.flops_estimator = _with_dict_microbatch_defaults(
+            self.flops_estimator, row_len=self.model_config.max_context_length
         )
         config = self.config
         if getattr(config.parallelism, "native_ddp_zero1", False) and not getattr(
@@ -879,9 +924,8 @@ class FaultTolerantTrainer(TorchFTTrainer):
         )
         # Logical FLOPs of the steps in the metrics window (#4819: the engine
         # counts them per microbatch; MetricsProcessor no longer multiplies a
-        # per-token constant). See ``_num_flops_in_window``.
+        # per-token constant). Reset with the window.
         self._local_num_flops_since_last_log = 0
-        self._flops_window_start: float | None = None
         color = self.metrics_processor.color
 
         engine.initialize(
@@ -1043,22 +1087,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
         gas = round(start + (full - start) * frac)
         return max(start, min(full, gas))
 
-    def _num_flops_in_window(self, step_num_flops: int) -> int:
-        """Add this step's FLOPs to the metrics window and return the window total.
-
-        The window is the one ``MetricsProcessor`` measures tokens and time
-        over: it restarts whenever ``MetricsProcessor.reset()`` moves
-        ``time_last_log`` (validators call it). The ezpz loop does not call
-        ``reset()`` after a log, so, as before #4819, throughput, TFLOPs and MFU
-        cover the steps since the start or the last validation.
-        """
-        window_start = self.metrics_processor.time_last_log
-        if window_start != self._flops_window_start:
-            self._flops_window_start = window_start
-            self._local_num_flops_since_last_log = 0
-        self._local_num_flops_since_last_log += step_num_flops
-        return self._local_num_flops_since_last_log
-
     def train_step(self, data_iterator: Iterator[TrainingMicrobatch]) -> float | None:
         original_gas = self.gradient_accumulation_steps
         self.gradient_accumulation_steps = self._effective_gas()
@@ -1071,6 +1099,12 @@ class FaultTolerantTrainer(TorchFTTrainer):
         engine = self.engine
         current_step = engine.num_completed_steps + 1
         should_log = self.metrics_processor.should_log(current_step)
+        # Start a new metrics window right after a log or a validation, so it
+        # leaves out the checkpoint or validation saved at that step. Upstream
+        # torchtitan does the same in Trainer.train_step.
+        if self.metrics_processor.step_last_log == engine.num_completed_steps:
+            self.metrics_processor.reset()
+            self._local_num_flops_since_last_log = 0
         parallelism_context = engine.parallelism_context
 
         microbatch_groups: list[list[TrainingMicrobatch]] = []
@@ -1103,7 +1137,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 local_loss_token_counts.reshape(-1),
                 local_routing_token_counts.reshape(-1),
             )
-        ).to(engine.device)
+        ).to(engine.device, non_blocking=True)
         local_valid_tokens_tensor = global_token_counts[:1].clone()
         if parallelism_context.dp_enabled:
             dp_mesh = parallelism_context.get_mesh("dp")
@@ -1123,11 +1157,21 @@ class FaultTolerantTrainer(TorchFTTrainer):
             global_loss_token_counts=global_loss_token_counts,
             global_routing_token_counts=global_routing_token_counts,
         )
+        # Emit the previous logged step after this step is queued, so waiting
+        # for its values overlaps with this step on the device.
+        # Placement mirrors upstream Trainer.train_step (flush after
+        # forward_backward). torchft's trainer flushes before forward_backward
+        # to avoid FT-replica collectives racing zero_grad; ezpz replays
+        # upstream deliberately, so this divergence from the FT sibling is
+        # intentional for this sync. Revisit if ezpz adopts async-quorum FT.
+        self.metrics_processor.flush()
         accumulated_loss = forward_backward_result.loss
 
         lr_metrics = engine.optim.lr_schedulers.get_metrics() if should_log else {}
         grad_norm = engine.optim_step()
-        mean_num_flops = self._num_flops_in_window(forward_backward_result.num_flops)
+        self._local_num_flops_since_last_log += forward_backward_result.num_flops
+
+        mean_num_flops = self._local_num_flops_since_last_log
 
         if not should_log:
             return float(accumulated_loss.detach().item())
@@ -1139,13 +1183,11 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 accumulated_loss * global_valid_tokens / local_valid_tokens_tensor
             )
             global_avg_loss, global_max_loss, global_ntokens_seen = (
-                dist_utils.dist_sum(accumulated_loss, loss_mesh, ft_pg),
-                dist_utils.dist_max(local_avg_loss, loss_mesh, ft_pg),
-                dist_utils.dist_sum(
-                    torch.tensor(
-                        engine.ntokens_seen,
-                        dtype=torch.int64,
-                        device=engine.device,
+                dist_utils.dist_sum_tensor(accumulated_loss, loss_mesh, ft_pg),
+                dist_utils.dist_max_tensor(local_avg_loss, loss_mesh, ft_pg),
+                dist_utils.dist_sum_tensor(
+                    torch.tensor(engine.ntokens_seen, dtype=torch.int64).to(
+                        engine.device, non_blocking=True
                     ),
                     loss_mesh,
                     ft_pg,
@@ -1153,9 +1195,9 @@ class FaultTolerantTrainer(TorchFTTrainer):
             )
             dp_mesh = parallelism_context.get_optional_mesh("dp")
             if dp_mesh is not None or ft_pg is not None:
-                mean_num_flops = dist_utils.dist_sum(
-                    torch.tensor(
-                        mean_num_flops, dtype=torch.float64, device=engine.device
+                mean_num_flops = dist_utils.dist_sum_tensor(
+                    torch.tensor(mean_num_flops, dtype=torch.float64).to(
+                        engine.device, non_blocking=True
                     ),
                     dp_mesh,
                     ft_pg,
@@ -1166,7 +1208,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 global_avg_loss /= ft_pg.size()
                 mean_num_flops /= ft_pg.size()
         else:
-            global_avg_loss = global_max_loss = float(accumulated_loss.item())
+            global_avg_loss = global_max_loss = accumulated_loss
             global_ntokens_seen = engine.ntokens_seen
 
         extra_metrics = {
@@ -1184,13 +1226,14 @@ class FaultTolerantTrainer(TorchFTTrainer):
             extra_metrics["lr"] = engine.optim.lr_schedulers.schedulers[
                 0
             ].get_last_lr()[0]
-        self.metrics_processor.log(
+        self.metrics_processor.log_async(
             engine.num_completed_steps,
             global_avg_loss,
             global_max_loss,
-            float(grad_norm.item()),
+            grad_norm,
             extra_metrics=extra_metrics,
             num_flops=mean_num_flops,
+            trace_scalars={"global_valid_tokens": global_valid_tokens},
         )
 
         if isinstance(global_avg_loss, torch.Tensor):
@@ -1327,6 +1370,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
                                 engine.num_completed_steps
                             )
                         ):
+                            self.metrics_processor.flush()
                             self.validator.validate(
                                 engine.model_parts, engine.num_completed_steps
                             )
@@ -1351,6 +1395,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
             engine.close_profiler(e)
             raise
         else:
+            self.metrics_processor.flush()
             engine.close_profiler()
 
         if torch.distributed.get_rank() == 0:

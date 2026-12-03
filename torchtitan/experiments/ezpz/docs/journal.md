@@ -1,5 +1,33 @@
 # Development Journal
 
+## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke green on Sunspot and CP2/2B, not on Aurora 4B/10B resume
+
+### Upstream syncs merged (`ezpz`)
+- #125 (`71be5f9f4`) and #126 (`39474cff7`) merged 2026-12-03. #126 moved from base `sync/upstream-076f2e88b` to `ezpz` before merge. Branch lint was green; the PR-head smoke was run on Sunspot at `b830fc453` (plus test-only follow-up `09c1caea0`).
+- `ezpz` now carries upstream `2492504af` + `2c4f6eed2` on top of the prior sync. No model numerics changed by the sync itself; resume is still exact.
+
+### Umbrella `9146603` (2346N, `large`, 24h) -- finished at walltime
+| Seat | Chain | Ended at | Last saved step |
+|---|---|---|---|
+| 0 | 20B-512 `constlr-from9000` fixedpos | walltime | `step-12000` |
+| 1 | 20B 256N GBS 6144 fixedpos | walltime | `step-24300` |
+| 2 | 2B `REAL` fixedpos | walltime | `step-45900` |
+| 3 | 4B v2 512N | 4 attempts, died on CXI `cxi0` I/O errors (`OFI poll failed`, `rank ... died from signal 15`) | `step-43500` (`step-43522` empty, quarantined) |
+| 4 | 10B v2 512N | walltime | `step-27100` (`step-27173` empty, quarantined) |
+| 5 | 20B fork `step-3000` fixedpos | walltime | `step-4000` |
+
+Resume position for a relaunch reads `consumed_samples` from each checkpoint (the `RESUME_SAMPLES_*` constants in `umbrella-20261130.pbs` are fallback-only and stale; the loader logs `Ignoring resume_consumed_samples=...` when the checkpoint already stores one). Empty `step-43522` / `step-27173` have no `.metadata` and were moved to `outputs/checkpoints-quarantine-20261203/`. Relaunch queued as `9155162` (2346N, `large`).
+
+### Smoke (sync PRs, tree `b830fc453`)
+- Sunspot 2N `12486354`: all six rows ok (`tp2`, `cp2`, `moeep`, `2b`, `4b`, `10b`), `max_abs_diff=0`, resume bit-exact. 20B 8N `12486357` also ok, resume bit-exact (exit 0).
+- Aurora `9155212` (2b/tp2/moeep): 2b `VERDICT: ok`; tp2 and moeep exited `rc=137` after training had completed, resume comparison still bit-exact.
+- Aurora `9155226` (4b/10b/cp2): **4b** exited `rc=137`; the resume leg died in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank 9 sigkilled), so resume was never checked. **10b** resumed and ran, but is **not** bit-exact (`max_abs_diff=0.21546`, `RESUME_MISMATCH`; cont loss `10.54936` vs r2 `10.33390`) -- logged as unresolved, not as pass. CP2 ok.
+- Polaris `7911685` (2b, `debug` queue): `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). Polaris TP2 `7911713` (`debug-scaling`) also finished `VERDICT: ok`, resume bit-exact. CP2 `7911714` / MoE-EP `7911715` / 4B `7911951` (all `preemptable`) were still queued at last check; `queue_tags` resource exhausted and the 10B row is blocked outright. Sirius unreachable from mbph / Aurora / Sunspot / Polaris.
+
+### Docs
+`production/README.md` banner updated 2026-12-03: the per-chain tables are explicitly a 2026-11-19 snapshot and are stale for December; a metrics re-export is required before they can be treated as current.
+
+
 ## 2026-11-30: umbrella `9107532` results; 512N load passes; #123 merged
 
 ### Umbrella `9107532` (2346N, `large`, 2026-11-22 09:13 -> 11-23 09:13)
@@ -5198,7 +5226,7 @@ is exactly what TRL's `vllm_mode="server"` needs.
 Sam's pushback on the no-op workaround was correct — the proper fix
 exists and we just needed to find the right env knobs.
 
-Full writeup: [`docs/rl/grpo-on-xpu-status.md`](rl/grpo-on-xpu-status.md).
+Full writeup: [`production/rl/trl.md`](production/rl/trl.md) (moved in `41fbd924b`, renamed in `a20404e0d`).
 
 ---
 

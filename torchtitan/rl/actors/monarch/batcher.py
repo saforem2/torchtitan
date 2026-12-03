@@ -31,6 +31,7 @@ class _BatcherActorEndpoints:
         num_pp_microbatches: int = 1,
         pad_id: int,
         temperature: float,
+        num_topk_logprobs: int,
         output_dir: str,
         enable_structured_logging: bool,
         vision_processor: VisionProcessor.Config | None = None,
@@ -51,6 +52,7 @@ class _BatcherActorEndpoints:
             num_pp_microbatches=num_pp_microbatches,
             pad_id=pad_id,
             temperature=temperature,
+            num_topk_logprobs=num_topk_logprobs,
             register_rdma_microbatch=MonarchRDMAMicrobatch.register,
             vision_processor=vision_processor,
         )
@@ -84,7 +86,7 @@ class BatcherActor(Actor, _BatcherActorEndpoints, Batcher):
         batcher = this_host().spawn_procs(per_host={"cpus": 1}).spawn(
             "batcher",
             BatcherActor,
-            Batcher.Config(rdma_min_tensor_bytes=1024),
+            Batcher.Config(),
             num_prompts_per_train_step=2,
             **other_init_kwargs,  # see `_BatcherActorEndpoints.__init__`
         )

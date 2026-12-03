@@ -14,11 +14,14 @@ metrics that ride with it), the SamplingParams contract, and the vLLM metric tim
 
 import asyncio
 import concurrent.futures
+import json
+import os
 from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, Mock, patch
 
+import numpy as np
 import pytest
 import torch
 
@@ -29,7 +32,8 @@ from torchstore import RankRole
 from torchtitan.components.optim import AdamW
 from torchtitan.config import DebugConfig, PrecisionConfig
 from torchtitan.distributed.activation_remat import FullActivationRematConfig
-from torchtitan.models.common.attention import VarlenInnerAttention
+from torchtitan.models.common.attention import FlexInnerAttention, VarlenInnerAttention
+from torchtitan.models.common.attention.gdn import GDN
 from torchtitan.rl.generator.dispatcher import (
     _prepare_generation_request_metrics,
     _RejectedRequests,
@@ -39,15 +43,23 @@ from torchtitan.rl.generator.dispatcher import (
 from torchtitan.rl.generator.generator import Generator
 from torchtitan.rl.generator.parallelism import InferenceParallelismConfig
 from torchtitan.rl.generator.types import EngineRequest, SamplingConfig
-from torchtitan.rl.generator.vllm.config import VLLMCudaGraphConfig
+from torchtitan.rl.generator.vllm.config import (
+    MooncakeStoreKVOffloadConfig,
+    SimpleCPUKVOffloadConfig,
+    VLLMCudaGraphConfig,
+)
 from torchtitan.rl.generator.vllm.engine import (
     _build_sampling_params,
     _extract_request_metrics_inputs,
     _finished_request,
+    _validate_platform,
     add_extra_vllm_engine_args,
     VLLMEngine,
 )
 from torchtitan.rl.generator.vllm.session_kv_holder import VLLMSessionKVHolder
+from torchtitan.rl.generator.vllm.simple_cpu_offload_connector import (
+    SimpleCPUOffloadConnector,
+)
 from torchtitan.rl.generator.vllm.worker import (
     TorchTitanCudagraphDispatcher,
     TorchTitanGPUModelRunner,
@@ -65,6 +77,7 @@ from vllm.config import (
     SchedulerConfig,
     VllmConfig,
 )
+from vllm.distributed.kv_transfer.kv_connector.factory import KVConnectorFactory
 from vllm.exceptions import VLLMValidationError
 from vllm.logprobs import FlatLogprobs, Logprob
 from vllm.sampling_params import RequestOutputKind
@@ -144,6 +157,8 @@ def _vllm_engine(*, reset_kv_cache_on_model_state_dict_load=False, model=None):
     """A `VLLMEngine` around a fake `LLMEngine` (no engine build)."""
     engine = VLLMEngine.__new__(VLLMEngine)
     engine._engine = _FakeLLMEngine()
+    engine._uses_kv_offload = False
+    engine._coordinate_kv_offload = False
     engine._reset_kv_cache_on_model_state_dict_load = (
         reset_kv_cache_on_model_state_dict_load
     )
@@ -262,6 +277,7 @@ def test_process_finished_requests_resolves_reply_with_completion():
         assert completion.request_id == "r0"
         assert completion.token_ids == [10, 11]
         assert completion.token_logprobs == [-0.1, -0.1]
+        assert completion.topk_token_ids is None
         assert completion.finish_reason == "length"
         assert completion.min_policy_version == 7  # min = version it was admitted under
         assert completion.max_policy_version == 8  # max = live version at finish
@@ -273,6 +289,42 @@ def test_process_finished_requests_resolves_reply_with_completion():
                 "generator/inflight_requests_at_completion/max"
             ]
             == 1
+        )
+
+    asyncio.run(main())
+
+
+def test_process_finished_requests_splits_topk_logprobs():
+    async def main():
+        dispatcher = _dispatcher()
+        reply = concurrent.futures.Future()
+        reply.set_running_or_notify_cancel()
+        generation = OutstandingGeneration(reply=reply)
+        generation.min_policy_version = 7
+        dispatcher._rank0_outstanding_generations = {"r0": generation}
+        # vLLM's layout with logprobs=2: each position holds [sampled, top-1, top-2], and
+        # the sampled token repeats when it is also in the top-k.
+        logprobs = FlatLogprobs()
+        logprobs.append_fast(
+            [10, 10, 3], [-0.1, -0.1, -2.5], iter([1, 1, 2]), [None] * 3
+        )
+        logprobs.append_fast(
+            [11, 4, 11], [-0.7, -0.5, -0.7], iter([2, 1, 2]), [None] * 3
+        )
+        sample = SimpleNamespace(
+            token_ids=[10, 11], logprobs=logprobs, finish_reason="stop"
+        )
+
+        dispatcher.process_finished_requests(
+            [_finished_request(_request_output(outputs=[sample]))], policy_version=7
+        )
+
+        completion = await asyncio.wrap_future(reply)
+        assert completion.token_logprobs == [-0.1, -0.7]
+        assert completion.topk_token_ids.dtype == np.int32
+        assert completion.topk_token_ids.tolist() == [[10, 3], [4, 11]]
+        np.testing.assert_allclose(
+            completion.topk_logprobs, [[-0.1, -2.5], [-0.5, -0.7]], rtol=1e-6
         )
 
     asyncio.run(main())
@@ -371,9 +423,11 @@ def _image_prompt() -> Prompt:
     )
 
 
-def test_admission_passes_group_id_as_priority_and_arrival_time():
+@pytest.mark.parametrize("coordinate_kv_offload", [False, True])
+def test_admission_preserves_priority_arrival_time_and_shared_id(coordinate_kv_offload):
     # Priority is the group id (3), not the pinned version (6); every validation id shares -1.
     engine = _vllm_engine()
+    engine._coordinate_kv_offload = coordinate_kv_offload
     engine.add_requests(
         [
             _engine_request("train", min_policy_version=6, group_id=3),
@@ -386,6 +440,14 @@ def test_admission_passes_group_id_as_priority_and_arrival_time():
     added_kwargs = [kwargs for _, kwargs in llm_engine.add_requests]
     assert [kwargs["priority"] for kwargs in added_kwargs] == [3, -1, -1]
     assert [kwargs["arrival_time"] for kwargs in added_kwargs] == [1.5] * 3
+    for kwargs in added_kwargs:
+        extra = kwargs["params"].extra_args
+        if coordinate_kv_offload:
+            assert (
+                extra["kv_transfer_params"]["shared_request_id"] == kwargs["request_id"]
+            )
+        else:
+            assert extra is None
 
 
 def test_session_kv_holder_tracks_admitted_requests_and_releases_sessions():
@@ -686,6 +748,23 @@ _PARALLELISM = InferenceParallelismConfig()
 _MODEL_CONFIG = SimpleNamespace(
     first_full_attention=SimpleNamespace(inner_attention=VarlenInnerAttention.Config()),
     max_context_length=1024,
+    vocab_size=1024,
+)
+
+
+_FLEX_MODEL_CONFIG = SimpleNamespace(
+    first_full_attention=SimpleNamespace(inner_attention=FlexInnerAttention.Config()),
+    max_context_length=1024,
+    vocab_size=1024,
+)
+
+
+# A flex model with a GDN layer; the check reads only the layer's type.
+_GDN_MODEL_CONFIG = SimpleNamespace(
+    first_full_attention=_FLEX_MODEL_CONFIG.first_full_attention,
+    layers=[SimpleNamespace(attention=GDN.Config.__new__(GDN.Config))],
+    max_context_length=1024,
+    vocab_size=1024,
 )
 
 
@@ -710,6 +789,43 @@ def test_generator_dp_can_supply_expert_parallelism():
             expert_parallel_degree=4,
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("model", "engine_config", "batch_invariant", "match"),
+    [
+        (
+            _MODEL_CONFIG,
+            VLLMEngine.Config(cuda_graph=VLLMCudaGraphConfig(mode="NONE")),
+            False,
+            "Only flex attention",
+        ),
+        (
+            _FLEX_MODEL_CONFIG,
+            VLLMEngine.Config(cuda_graph=VLLMCudaGraphConfig(mode="FULL")),
+            False,
+            "cuda_graph.mode='NONE'",
+        ),
+        (
+            _FLEX_MODEL_CONFIG,
+            VLLMEngine.Config(cuda_graph=VLLMCudaGraphConfig(mode="NONE")),
+            True,
+            "batch_invariant",
+        ),
+        (
+            _GDN_MODEL_CONFIG,
+            VLLMEngine.Config(cuda_graph=VLLMCudaGraphConfig(mode="NONE")),
+            False,
+            "GDN/KDA",
+        ),
+    ],
+)
+def test_cuda_only_features_rejected_off_cuda(
+    monkeypatch, model, engine_config, batch_invariant, match
+):
+    monkeypatch.setattr("torchtitan.rl.generator.vllm.engine.device_type", "xpu")
+    with pytest.raises(ValueError, match=match):
+        _validate_platform(engine_config, model, batch_invariant=batch_invariant)
 
 
 def test_batch_invariant_requires_kv_cache_reset():
@@ -767,7 +883,14 @@ def test_qwen36_27b_perf_config():
 # --- vLLM engine kwargs (what VLLMEngine passes to EngineArgs) ---
 
 
-def _build_engine_kwargs(monkeypatch, tmp_path, config: Generator.Config) -> dict:
+def _build_engine_kwargs(
+    monkeypatch,
+    tmp_path,
+    config: Generator.Config,
+    *,
+    generator_name="generator",
+    mooncake_master_address=None,
+) -> dict:
     """Build ``config.engine`` as the generator does, with vLLM's ``EngineArgs``,
     ``LLMEngine`` and model registration mocked; return the ``EngineArgs`` kwargs."""
     engine_args = Mock()
@@ -789,9 +912,9 @@ def _build_engine_kwargs(monkeypatch, tmp_path, config: Generator.Config) -> dic
         reset_kv_cache_on_model_state_dict_load=False,
         model_state_dict_load_mode="cpu_prefetch",
         vision_processor=None,
-        mooncake_master_address=None,
+        mooncake_master_address=mooncake_master_address,
         rank=0,
-        generator_name="generator",
+        generator_name=generator_name,
         output_dir=str(tmp_path),
     )
     return engine_args.call_args.kwargs
@@ -814,6 +937,111 @@ def test_engine_config_reaches_engine_args(monkeypatch, tmp_path):
     assert engine_kwargs["scheduling_policy"] == "priority"
 
 
+def test_mooncake_engine_args(monkeypatch, tmp_path):
+    store_config = tmp_path / "store.json"
+    store_config.write_text(json.dumps({"protocol": "tcp"}))
+    monkeypatch.setenv("MOONCAKE_CONFIG_PATH", str(store_config))
+    holder_build = Mock()
+    monkeypatch.setattr(VLLMSessionKVHolder.Config, "build", holder_build)
+    config = Generator.Config(
+        model=_MODEL_CONFIG,
+        engine=VLLMEngine.Config(
+            kv_offload=MooncakeStoreKVOffloadConfig(
+                cache_prefix="run-1", save_decode_cache=True
+            ),
+            session_kv_holder=VLLMSessionKVHolder.Config(),
+        ),
+    )
+    assert config.engine.uses_mooncake_store
+    first = _build_engine_kwargs(
+        monkeypatch,
+        tmp_path,
+        config,
+        generator_name="first",
+        mooncake_master_address="controller:1234",
+    )
+    # vLLM reads the controller's master from a copy of the Store config.
+    with open(os.environ["MOONCAKE_CONFIG_PATH"]) as f:
+        assert json.load(f) == {
+            "protocol": "tcp",
+            "master_server_address": "controller:1234",
+        }
+    # Mooncake has no CPU release hints: the session holder gets no connector.
+    scheduler = (
+        vllm_engine_module.LLMEngine.from_engine_args.return_value.engine_core.engine_core.scheduler
+    )
+    holder_build.assert_called_once_with(scheduler=scheduler, offload_connector=None)
+    second = _build_engine_kwargs(
+        monkeypatch, tmp_path, config, generator_name="second"
+    )
+    resolved = first["kv_transfer_config"]
+    assert resolved.kv_connector_module_path == "torchtitan.rl.generator.vllm.mooncake"
+    # Generators on one host must not share a lookup IPC socket.
+    first_port = resolved.kv_connector_extra_config.pop("lookup_rpc_port")
+    second_port = second["kv_transfer_config"].kv_connector_extra_config[
+        "lookup_rpc_port"
+    ]
+    assert first_port != second_port
+    assert resolved.kv_connector_extra_config == {
+        "cache_prefix": "run-1",
+        "save_decode_cache": True,
+    }
+
+
+@pytest.mark.parametrize("hold_sessions", [False, True])
+def test_simple_cpu_offload_uses_shared_coordination_without_store_settings(
+    monkeypatch, tmp_path, hold_sessions
+):
+    holder_build = Mock()
+    monkeypatch.setattr(VLLMSessionKVHolder.Config, "build", holder_build)
+    kwargs = _build_engine_kwargs(
+        monkeypatch,
+        tmp_path,
+        Generator.Config(
+            model=_MODEL_CONFIG,
+            parallelism=InferenceParallelismConfig(tensor_parallel_degree=2),
+            engine=VLLMEngine.Config(
+                kv_offload=SimpleCPUKVOffloadConfig(cpu_bytes_per_rank=1 << 30),
+                session_kv_holder=(
+                    VLLMSessionKVHolder.Config() if hold_sessions else None
+                ),
+            ),
+        ),
+    )
+    resolved = kwargs["kv_transfer_config"]
+    assert KVConnectorFactory.get_connector_class(resolved) is SimpleCPUOffloadConnector
+    assert kwargs["scheduler_cls"].endswith(
+        "kv_offload_scheduler.create_kv_offload_scheduler"
+    )
+    assert resolved.kv_role == "kv_both"
+    assert resolved.kv_connector_extra_config == {
+        "cpu_bytes_to_use_per_rank": 1 << 30,
+        "lazy_offload": True,
+    }
+    if hold_sessions:
+        scheduler = (
+            vllm_engine_module.LLMEngine.from_engine_args.return_value.engine_core.engine_core.scheduler
+        )
+        holder_build.assert_called_once_with(
+            scheduler=scheduler, offload_connector=scheduler.connector
+        )
+    else:
+        holder_build.assert_not_called()
+
+
+def test_mooncake_store_requires_cache_prefix():
+    with pytest.raises(ValueError, match="non-empty cache_prefix"):
+        MooncakeStoreKVOffloadConfig(cache_prefix="")
+
+
+def test_kv_offload_without_prefix_caching_rejected_before_engine_creation():
+    with pytest.raises(ValueError, match="requires prefix caching"):
+        VLLMEngine.Config(
+            kv_offload=SimpleCPUKVOffloadConfig(cpu_bytes_per_rank=1 << 30),
+            extra_engine_args={"enable_prefix_caching": False},
+        )
+
+
 @pytest.mark.parametrize(
     "key, match",
     [
@@ -826,6 +1054,7 @@ def test_engine_config_reaches_engine_args(monkeypatch, tmp_path):
         ),
         ("seed", r"use Generator\.Config\.debug\.seed"),
         ("watermark", r"use VLLMEngine\.Config\.watermark"),
+        ("kv_transfer_config", r"use VLLMEngine\.Config\.kv_offload"),
     ],
 )
 def test_extra_engine_args_rejects_torchtitan_owned_keys(key, match):

@@ -247,13 +247,14 @@ def _global_token_index(trainer: Trainer, layout: str) -> torch.Tensor:
 
 
 def _batcher() -> Batcher:
-    return Batcher.Config(build_mrope_positions=True).build(
+    return Batcher.Config(build_mrope_positions=True, rdma_min_tensor_bytes=None).build(
         num_tokens_per_microbatch_per_dp_rank=SEQ_LEN,
         max_context_length=SEQ_LEN,
         num_prompts_per_train_step=1,
         dp_degree=1,
         pad_id=EOS,
         temperature=1.0,
+        num_topk_logprobs=0,
         vision_processor=VISION_PROCESSOR,
     )
 
