@@ -22,7 +22,7 @@ Resume position for a relaunch reads `consumed_samples` from each checkpoint (th
 - Sunspot 2N `12486354`: all six rows ok (`tp2`, `cp2`, `moeep`, `2b`, `4b`, `10b`), `max_abs_diff=0`, resume bit-exact. 20B 8N `12486357` also ok, resume bit-exact (exit 0).
 - Aurora `9155212` (2b/tp2/moeep): 2b `VERDICT: ok`; tp2 and moeep exited `rc=137` after training had completed, resume comparison still bit-exact.
 - Aurora `9155226` (4b/10b/cp2): **4b** exited `rc=137`; the resume leg died in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank 9 sigkilled), so resume was never checked. **10b** resumed and ran, but is **not** bit-exact (`max_abs_diff=0.21546`, `RESUME_MISMATCH`; cont loss `10.54936` vs r2 `10.33390`) -- logged as unresolved, not as pass. CP2 ok.
-- Polaris `7911685` (2b, `debug` queue): `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). The other Polaris rows (`7911713` tp2 in `debug-scaling`, `7911714` cp2 / `7911715` moeep / `7911951` 4b in `preemptable`) were still queued at last check; per-project `preemptable` cap blocks the 10B row outright. Sirius unreachable from mbph / Aurora / Sunspot / Polaris.
+- Polaris `7911685` (2b, `debug` queue): `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). Polaris TP2 `7911713` (`debug-scaling`) also finished `VERDICT: ok`, resume bit-exact. CP2 `7911714` / MoE-EP `7911715` / 4B `7911951` (all `preemptable`) were still queued at last check; `queue_tags` resource exhausted and the 10B row is blocked outright. Sirius unreachable from mbph / Aurora / Sunspot / Polaris.
 
 ### Docs
 `production/README.md` banner updated 2026-12-03: the per-chain tables are explicitly a 2026-11-19 snapshot and are stale for December; a metrics re-export is required before they can be treated as current.
