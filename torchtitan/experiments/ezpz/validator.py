@@ -21,6 +21,7 @@ from typing import cast
 import torch
 import torch.nn as nn
 
+from torchtitan.components.data.types import TrainingMicrobatch
 from torchtitan.components.loss import IGNORE_INDEX
 from torchtitan.components.validator import Validator
 from torchtitan.distributed import utils as dist_utils
@@ -128,21 +129,20 @@ class EzpzValidator(Validator):
 
         validation_dataloader = self._get_validation_dataloader()
 
-        # #4572 merged labels into the batch dict, so the loader yields ONE
-        # dict now. #4398 added num_valid_tokens; pop it like core does
-        # (components/validate.py:184) so the batch reaching the model holds
-        # only model kwargs. The count is recomputed below either way, so the
-        # pop is about not leaking a non-tensor into the forward.
-        for input_dict in validation_dataloader:
+        for batch in validation_dataloader:
             if self.config.steps != -1 and num_steps >= self.config.steps:
                 break
 
-            input_dict.pop("num_valid_tokens", None)
-            labels = input_dict.pop("labels")
+            if isinstance(batch, TrainingMicrobatch):
+                input_dict = batch.to_input_dict(device_type)
+            else:
+                # BlendCorpus still yields a mapping with a token-count field.
+                input_dict = {
+                    k: v.to(device_type) for k, v in batch.items()
+                    if k != "num_valid_tokens"
+                }
+            labels = input_dict["labels"]
             self.metrics_processor.ntokens_since_last_log += labels.numel()
-            for k, v in input_dict.items():
-                input_dict[k] = v.to(device_type)
-            labels = labels.to(device_type)
 
             # Upstream #4116 deleted Trainer.post_dataloading_process and moved
             # the work onto the model as preprocess_inputs, which takes the
@@ -157,7 +157,7 @@ class EzpzValidator(Validator):
                 inputs, labels, extra_kwargs, _ = cast(
                     BaseModel, model_parts[0]
                 ).preprocess_inputs(
-                    {**input_dict, "labels": labels},
+                    input_dict,
                     parallelism_context=self.parallelism_context,
                     parallelism=self.parallelism,
                 )
