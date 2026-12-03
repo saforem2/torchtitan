@@ -2269,7 +2269,7 @@ AVG->SUM FSDP patch rebound the wrong `from`-import name so it never ran. Both
 fixed. Root cause + all-rank stack evidence:
 [`2026-07-06_multinode-grpo-root-cause`](../production/rl/2026-07-06_multinode-grpo-root-cause.md);
 status flipped to works in
-[`grpo-on-xpu-status`](../production/rl/grpo-on-xpu-status.md).
+[`trl.md`](../production/rl/trl.md).
 
 ### 5. First SFT on the completed v2 2B base (new)
 

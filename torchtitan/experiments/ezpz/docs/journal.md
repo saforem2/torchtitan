@@ -5226,7 +5226,7 @@ is exactly what TRL's `vllm_mode="server"` needs.
 Sam's pushback on the no-op workaround was correct — the proper fix
 exists and we just needed to find the right env knobs.
 
-Full writeup: [`docs/rl/grpo-on-xpu-status.md`](rl/grpo-on-xpu-status.md).
+Full writeup: [`production/rl/trl.md`](production/rl/trl.md) (moved in `41fbd924b`, renamed in `a20404e0d`).
 
 ---
 
