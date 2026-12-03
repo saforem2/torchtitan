@@ -4,7 +4,16 @@
 > Run `scripts/refresh_all.sh` to regenerate the tables/charts below from
 > disk + W&B.
 >
-> Last updated: 2026-11-19 (per-chain jobs after umbrella `9094039`; historical generated metrics remain labeled below)
+> Last updated: 2026-12-03 (status note below). The tables below this line are a **2026-11-19 snapshot** and are not current for the December umbrella; see the note.
+
+> [!IMPORTANT]
+> **2026-12-03 status, verified against logs and `qstat` that day:**
+> - `ezpz` merged upstream sync PRs #125 (`71be5f9f4`) and #126 (`39474cff7`) on 2026-12-03.
+> - Umbrella `9146603` (2346N, `large`, 24h) finished at walltime. Latest valid steps: 20B-512 `12000`, 20B-256 `24300`, 2B `45900`, 20B step-3000 fork `4000`, 4B `43500`, 10B `27100`. Losses were in the 2.38-2.68 band. The 4B seat died repeatedly on CXI/`cxi0` I/O errors (`OFI poll failed` / rank aborts), not a training divergence; its last valid checkpoint is `step-43500`.
+> - Two cut-off checkpoint dirs were quarantined, not resumed: 4B `step-43522` and 10B `step-27173` (both empty, no `.metadata`).
+> - Umbrella relaunch `9155162` (2346N, `large`) is queued behind the `large` queue; resume position is taken from each checkpoint's stored `consumed_samples`, not the stale `RESUME_SAMPLES_*` constants.
+> - Smoke at the merged tree `b830fc453`/`09c1caea0`: Sunspot 2N matrix `12486354` all six rows `VERDICT: ok` with `max_abs_diff=0` and resume bit-exact, plus 8N 20B `12486357` (exit 0). Aurora `9155212` (2B ok; TP2/MoE-EP rows ended `rc=137` after training completed; resume comparison still bit-exact) and `9155226` (4B/10B/CP2) was queued/running. Sirius was unreachable from Aurora, Sunspot, and mbph; Polaris was used as the CUDA stand-in but was queue-blocked and had not finished.
+> - The tables below are therefore **historical**. Per-chain step counts, losses, charts, and "Active Runs" rosters have **not** been regenerated from the December checkpoints; do not quote them as current. A metrics re-export (`utils/export_ground_truth.py` on Aurora) is required before this page can be treated as current again.
 
 > **Polaris (A100) production** is tracked separately (different hardware,
 > `dolma` dataset, `72xxxxx` job IDs): see
