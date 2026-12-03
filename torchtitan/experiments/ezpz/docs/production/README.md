@@ -25,8 +25,10 @@
 > [**production/metrics/**](metrics/README.md). Committed summaries (all
 > `.o`-recovered rows plus a ~2,000-point backbone per chain) read offline with
 > no W&B credentials; the full-fidelity store lives on flare outside git.
-> Regenerate with `utils/export_ground_truth.py` **on Aurora** -- the `.o`-log
-> fallbacks exist only there.
+> Regenerated 2026-12-03 (`exported_at` 2026-12-03T14:51Z): 16 chains, 16,857
+rows for 20B-256 (tip 24,393), 11,410 for 20B-512 (tip 12,075). Regenerate with
+`utils/export_ground_truth.py` **on Aurora** -- the `.o`-log fallbacks exist
+only there.
 
 > [!NOTE]
 > **Post-training (SFT + RL) for the 2B model has its own status page:**
