@@ -64,3 +64,9 @@ The last scheduled validation was step 9,162. Dense Books cross-entropy was 2.97
 Training starts from fresh weights at `6762bbf9b2faf047649fffcecf49c0228b60221c`. Sunspot jobs `12486382` (dense) and `12486383` (looped) each request two nodes. The target is 1,017,300 updates per arm at 98,304 tokens/update. Seed 42 fixes the manifest ordering and training seed. Both arms read the same 136 FineWeb-Edu parquet shards and evaluate on the same four reserved shards. The token target counts training tokens consumed, including any repeated passes. Each arm logs loss and gradient norm per update and requests eight validation batches every 10,173 updates, including the endpoint.
 
 The first segment requests 40 minutes and exercises validation and native checkpointing. Each successful segment checks for an advancing checkpoint with DCP metadata before submitting its successor. Subsequent segments request 24 hours. Each arm has its own checkpoint directory and per-job logs under `/lus/tegu/projects/datascience/foremans/agpt-fineweb-100b/<source SHA>/<config>/`. Submission confirms scheduling. Training and restart behavior on this corpus require compute-node logs.
+
+### FineWeb validation recovery
+
+Jobs `12486382` and `12486383` each logged optimizer step 1, then exited 1 when validation called `pop` on a Grain `TokenizedTrainingMicrobatch`. No successor was submitted. Commit `ed43637bcb` sends typed microbatches through their native device-transfer method and preserves the BlendCorpus mapping path.
+
+The two-node retries, dense `12486393` and looped `12486394`, completed step-1 held-out validation at 12.9161 and 12.8944 cross-entropy respectively. Both subsequently logged optimizer step 25, with training loss 8.91399 dense and 8.83954 looped. These early values verify the training and validation paths. The first scheduled comparison after startup is step 10,173 (1,000,046,592 training tokens per arm).
