@@ -1935,6 +1935,27 @@ def _use_hf_streaming(
     return cfg
 
 
+def _agpt_2b_fineweb_100b(cfg):
+    manifests = Path(__file__).resolve().parents[1] / "docs/experiments/agpt/sunspot/looped-transformer"
+    train, valid = [
+        (manifests / f"fineweb-{split}.txt").read_text().splitlines()
+        for split in ("train", "valid")
+    ]
+    if not train or not valid or set(train).intersection(valid):
+        raise ValueError("Expected nonempty, disjoint FineWeb manifests")
+    _use_hf_streaming(cfg, path="parquet", load_dataset_kwargs={"data_files": valid})
+    cfg.validator.dataloader = cfg.dataloader
+    return _use_hf_streaming(cfg, path="parquet", load_dataset_kwargs={"data_files": train})
+
+
+def agpt_2b_fineweb_100b():
+    return _agpt_2b_fineweb_100b(agpt_2b())
+
+
+def agpt_2b_looped_fineweb_100b():
+    return _agpt_2b_fineweb_100b(agpt_2b_looped())
+
+
 def agpt_2b_real_stream_c4() -> FaultTolerantTrainer.Config:
     """agpt_2b_real reading streamed C4 -- an integration smoke config.
 

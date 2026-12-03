@@ -1,0 +1,4 @@
+/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT/006_00002.parquet
+/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT/007_00000.parquet
+/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT/000_00006.parquet
+/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT/002_00008.parquet

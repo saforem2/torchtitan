@@ -1,0 +1,39 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -q workq
+#PBS -l filesystems=tegu:home
+#PBS -l walltime=24:00:00
+#PBS -j oe
+set -eo pipefail
+base=/lus/tegu/projects/datascience/foremans
+repo=$PBS_O_WORKDIR
+cd "$repo"
+test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+v=$base/venvs/xpu-torch216-sync-5a7a622f16
+source "$repo/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh"
+load_pinned_ezpz_utils
+ezpz_setup_job
+ezpz_load_modules
+export PATH="$v/bin:/opt/pbs/bin:$PATH" LD_LIBRARY_PATH="$HOME/torchtitan/.cache/xpu-ld-first/xpu-torch216-sync-5a7a622f16:${LD_LIBRARY_PATH:-}"
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT CCL_OP_SYNC=1 CCL_ATL_SYNC_COLL=1 WANDB_MODE=offline HF_HUB_OFFLINE=1
+export PYTHONPATH="$repo" PYTHONUNBUFFERED=1
+root=$base/agpt-fineweb-100b/$SOURCE_SHA/$MODEL
+run=$root/jobs/$PBS_JOBID
+mkdir -p "$run"
+sort -u "$PBS_NODEFILE" > "$run/nodes"
+ranks=$((12 * $(wc -l < "$run/nodes")))
+test "$ranks" -eq 24
+tokenizer=gemma-7b
+git rev-parse HEAD
+"$v/bin/python" -c 'import torch, torchtitan; print(torch.__version__, torchtitan.__file__)'
+rc=0
+for model in "$MODEL"; do
+    args=(--module ezpz.agpt --config "$model" --dump-folder "$run/$model" --hf-assets-path "$base/projects/saforem2/torchtitan/assets/hf/$tokenizer" --training.steps 1017300 --walltime-seconds "${SEGMENT_SECONDS:-84000}" --walltime-checkpoint-margin-seconds 600 --training.max-context-length 4096 --training.num-tokens-per-microbatch-per-dp-rank 4096 --debug.seed 42 --checkpoint.enable --checkpoint.folder "$root/checkpoints" --checkpoint.interval 1018 --checkpoint.keep-latest-k 2 --checkpoint.no-last-save-model-only --checkpoint.async-mode disabled --validator.enable --validator.freq 10173 --validator.steps 8 --compile.no-enable)
+    cmd=("$v/bin/python" -c 'from ezpz.cli import main; main()' launch --np "$ranks" -ppn 12 -- "$v/bin/python" -m torchtitan.experiments.ezpz.train "${args[@]}")
+    printf '%q ' "${cmd[@]}" > "$run/$model.cmd"
+    status=0
+    "${cmd[@]}" > "$run/$model.log" 2>&1 || status=$?
+    echo "$status" > "$run/$model.exit"
+    if ((status)); then rc=1; fi
+done
+exit "$rc"
