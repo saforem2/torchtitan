@@ -102,7 +102,7 @@ if [ -n "$J" ] && [ -f "$J" ]; then
     *"bash --login"*|*"bash -l"*) ok "job script shebang has --login ($J)";;
     *) bad "job script shebang lacks --login ($J) -- PBS has no module without it";;
   esac
-  if grep -Eq '^[[:space:]]*set[[:space:]]+-[a-z]*u' "$J"; then
+  if grep -Eq '^set[[:space:]]+(-[a-z]*u|-o[[:space:]]+nounset)' "$J"; then
     bad "$J contains set -u -- breaks Lmod (/etc/profile, ZSH_EVAL_CONTEXT); use set -o pipefail"
   fi
   case "${M}" in

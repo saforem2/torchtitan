@@ -68,12 +68,25 @@ reproduced the same five omissions repeatedly.
 the `--login`, `set -u` and tmpfs gates run on the script itself. To check a
 script without submitting: `preflight.sh <worktree> <venv> <machine> <job.sh>`.
 
-Scripts in this repo that currently FAIL the job-script gates (2026-12-04):
-`set -u` in `scripts/eval/{convert_and_eval,eval_cpt_fwe_commonsense_sweep,eval_cpt_fwe_mmlu_sunspot,eval_mmlu_aurora_cpt67k,hf_batch_convert_cpt_fwe,hf_ladder_p0p3_generator}.sh`
-and `submit/aurora/{submit_agpt_dense_moe_256n_50k,submit_agpt_moe_full_sonic_2n_1100}.pbs`;
-no `--login` in `scripts/eval/{consolidate_and_eval_cot,convert_and_eval,hf_ladder_p0p3_generator,merge_and_eval_cot_lora}.sh`.
-Some are run inside an existing job rather than submitted directly; fix one
-before submitting it as a PBS script.
+The `set -u` gate matches only unindented `set -...u` / `set -o nounset`
+lines: indented `bash -c` bodies run per rank under `mpiexec` and never call
+`module`. Every tracked job script (a file with `#PBS` on line 2 or 3) passes
+both job-script gates as of 2026-12-04. Re-check the whole repo with:
+
+```bash
+for f in $(git ls-files '*.sh' '*.pbs' '*.bash'); do
+  sed -n 2,3p "$f" | grep -q '^#PBS' || continue
+  head -1 "$f" | grep -Eq -- '--login|bash -l' || echo "NOLOGIN $f"
+  grep -Eq '^set[[:space:]]+(-[a-z]*u|-o[[:space:]]+nounset)' "$f" && echo "SETU $f"
+done
+```
+
+Submitters that run on the login node and write a job script from a heredoc
+(`scripts/submit_*scaling*.sh`, `scripts/eval/hf_ladder_p0p3_generator.sh`)
+are not job scripts; the scripts they write carry `--login` and no `set -u`.
+Helpers called as `bash helper.sh` from inside a job
+(`scripts/eval/convert_and_eval.sh`) ignore their shebang and never call
+`module`, so neither gate applies to them.
 
 `preflight.sh` exits non-zero, but that only helps if something acts on it.
 Running `bash preflight.sh ...; qsub job.sh` in one chain ignores the exit
