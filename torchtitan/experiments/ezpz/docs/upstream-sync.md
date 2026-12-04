@@ -16,9 +16,14 @@ One conflict, a fork patch outside `experiments/ezpz/`:
 |---|---|---|---|
 | `rl/generator/vllm/worker.py` | `TorchTitanGPUWorker` subclasses vLLM's `XPUWorker` on XPU (`current_platform.is_xpu()`), skips the CUDA runner swap and CuMem pool there | rewritten for vLLM's V2 model runner (#5956): `TorchTitanCudaGraphManager`, runner built by `_make_model_runner()`; `init_device`/`_maybe_get_memory_pool_context` overrides gone | upstream's file, plus the `VLLMWorker` alias and an XPU early return in `_make_model_runner` that keeps `XPUWorker`'s own runner |
 
-The XPU branch of the resolved worker is unexercised: no ezpz RL job has run on vLLM
-0.33+, and whether `XPUWorker` exposes `_make_model_runner` on that vLLM is not
-checked.
+The XPU branch of the resolved worker is unreachable. Since upstream #5402
+(`a75b09a7d`, in an earlier sync), `rl/generator/vllm/registry.py` sets
+`TORCHTITAN_WORKER_CLS = "auto"` on XPU, so vLLM builds its own `XPUWorker` and
+`TorchTitanGPUWorker` is never instantiated there; `engine.py::_validate_platform`
+also rejects CUDA graphs off CUDA. The API itself matches: in vLLM v0.33.0 and v0.34.0
+`XPUWorker(Worker)` defines `_make_model_runner` (returns `XPUModelRunner`, a V2
+`GPUModelRunner` subclass). Dropping the fork hunk (taking upstream's file verbatim)
+is open.
 
 Two upstream changes need ezpz edits (`be02987c`, `ca804438`); one more is a comment.
 
@@ -26,12 +31,12 @@ Two upstream changes need ezpz edits (`be02987c`, `ca804438`); one more is a com
 
 | Upstream (PR) | Effect on ezpz |
 |---|---|
-| `Batcher` -> `TrainingBatchBuilder`, `TrainerStepBatch` -> `TrainingBatch`, `rl/trainer/batcher.py` -> `training_batch_builder.py`, `async_loop.batcher` -> `async_loop.training_batch_builder`, `MonarchActorSystem._batcher_mesh` -> `_training_batch_builder_mesh` (#6423) | **`rl/reason_agpt` failed to import**; `rl/train_upstream.py` provisioned the old mesh attribute, so spawning the builder would assert; 11 GRPO launchers passed `--async-loop.batcher.*`. Replay below |
+| `Batcher` -> `TrainingBatchBuilder`, `TrainerStepBatch` -> `TrainingBatch`, `rl/trainer/batcher.py` -> `training_batch_builder.py`, `async_loop.batcher` -> `async_loop.training_batch_builder`, `MonarchActorSystem._batcher_mesh` -> `_training_batch_builder_mesh` (#6423) | **`rl/reason_agpt` failed to import**; `rl/train_upstream.py` provisioned the old mesh attribute, so spawning the builder would assert; 10 GRPO launchers passed `--async-loop.batcher.*`. Replay below |
 | Shared microbatch assembly: `pack_microbatch_fields` in `components/data/padding.py`; `TextCollator` calls it; `get_mtp_token_counts` returns a scalar loss count without MTP (#6427) | See "First-fetch sync" below. No ezpz call site: BlendCorpus has its own collate, and ezpz builds `_DictTrainingMicrobatch` counts itself (scalar loss count, `[1]` routing count, as before) |
 | M-RoPE positions from the model: `build_mrope_positions` on `GrainDataLoader`, `DatasetBuildContext`, `Validator` (#6429) | Defaults to `False`; agpt/moe are not multimodal, so ezpz's `_build_dataloader` and validator build do not pass it. BlendCorpus takes `**kwargs` |
 | `global_max_loss` is the max of DP-local average losses: sum over CP, max over the dp mesh (#6497) | `EzpzTrainingEngine` reduced over the loss mesh. Replay below |
 | Checkpointer: HF save index trim removed (`BaseStateDictAdapter.fqn_to_index_mapping_for_save` deleted; needs torch `>= 2.16.0.dev20261111`) (#6534); `torch_checkpointing` loads/saves quantized FSDP weights and runs under a fake PG (#6179, #6446) | `CheckpointManager._load_checkpoint` and `_native_storage_reader` did not change, so the `replica_aware_load.py` copy still matches (re-diffed, below). ezpz never called `fqn_to_index_mapping_for_save`. Our XPU torch is `2.16.0.dev20261015`, older than #6534's floor: an HF export (`last_save_in_hf`) with a non-trivial index map may write the `{"shape": [], "dtype": ""}` headers again. No ezpz recipe saves in HF format during training; `eval/convert_to_hf.py` passes `fqn_to_index_mapping` itself, unchanged |
-| RL: vLLM 0.33 then 0.34 V2 model runner (#5498, #5967, #5956, #5972, #5971, #6511), Verifiers 0.4.1 and in-worker env (#6118, #6119, env server deleted), top-k/top-p replay and score centering (#6380, #6385, #6406, #6507, #6379), Flash-Next generation (#6202, #6203, #6308, #6443) | `rl/` imports resolve after the replay; RL not run. The XPU worker patch is untested on the new runner (above) |
+| RL: vLLM 0.33 then 0.34 V2 model runner (#5498, #5967, #5956, #5972, #5971, #6511), Verifiers 0.4.1 and in-worker env (#6118, #6119, env server deleted), top-k/top-p replay and score centering (#6380, #6385, #6406, #6507, #6379), Flash-Next generation (#6202, #6203, #6308, #6443) | `rl/` imports resolve after the replay; RL not run. The XPU worker patch is unreachable on XPU (above) |
 | nvfp4 gradients (#6319), varlen vision attention (#6360), SDC sparse grads (#6412), CI goldens, scripts (#6505, #6540), skills (#6538), EMA tests (#6510) | Not used by ezpz |
 
 ### Required replays
@@ -39,7 +44,7 @@ Two upstream changes need ezpz edits (`be02987c`, `ca804438`); one more is a com
 `be02987c` (#6423): `reason_agpt/config_registry.py` imports
 `TrainingBatchBuilder` and sets `training_batch_builder=`; `train_upstream.py`'s
 `EzpzMonarchActorSystem.provision` sets `_training_batch_builder_mesh`; GRPO launchers
-(`rl/scripts/grpo/*.{sh,pbs}`, `scripts/rl_grpo_b2_2n.sh`) and two docstrings pass
+(`rl/scripts/grpo/*.{sh,pbs}`, `scripts/rl_grpo_b2_2n.sh`) and three docstrings pass
 `--async-loop.training-batch-builder.*`. `rl/scripts/legacy/` is left alone.
 
 `ca804438` (#6497): `EzpzTrainingEngine.train_step` takes `global_max_loss` as upstream
