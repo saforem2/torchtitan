@@ -91,3 +91,13 @@ Script `scripts/eval/export_sft_fsdp_ckpt_hf.sh` at `e2f088be00` (pinned clone `
 - B2 scored 46/200 on the first 200 under this harness (July harness: 41/200), but 18.04% on the full set. The first 200 items are easier than the full test set for this model, so 200-item numbers overstate full-set accuracy.
 
 **Verdict (math):** alpha65 is the GSM8K deliverable. On one harness it beats B2 by 147 net items out of 1,319.
+
+### `checkpoint-900` export, attempt 1: `12486540` -- failed (`Exit_status=21`)
+
+`accelerate merge-weights` succeeded (7,944,229,288-byte `model.safetensors` in `$RR/ckpt900-export/july-interface`), then `repair_agpt_hf_artifact.py` died importing transformers: `ImportError: huggingface-hub>=1.5.0,<2.0 is required ... found huggingface-hub==2.2.0`. The overlay venv `torchtitan-aurora_frameworks-2026.1.0` carries transformers `5.15.1` plus hub `2.2.0`, so it cannot import transformers at all. Bare `frameworks/2026.1.0` (transformers `5.14.1`, hub `1.16.1`, accelerate `1.14.0`, lm-eval `0.4.12`) imports transformers, the repaired tokenizer, `HFLM`, and the ifeval utils on the login node. The IFEval script defaulted to the same venv and would have failed the same way.
+
+Fix `7433996982` (`fix(ezpz)`): both scripts default to bare `frameworks/2026.1.0`, and `VENV` is opt-in. `$RR/ckpt900-export` is left as is.
+
+### `checkpoint-900` export, attempt 2: `12486542`
+
+Same arguments, pinned clone `projects/saforem2/torchtitan-deciding-evals-7433996982`, `OUT=$RR/ckpt900-export-v2`. Preflight against bare frameworks BADs only `ezpz`/`blendcorpus` imports, which this job does not use. Submitted through `submit.sh` with the overlay venv as the preflight venv: same interpreter, adds those two packages; PASS.
