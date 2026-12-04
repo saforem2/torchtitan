@@ -152,4 +152,26 @@ cache). `VERDICT: failed (resume=0/0)`. Per-step `loss / grad_norm`:
 
 ## PR #127 merge-gate smoke
 
-Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). Pending.
+Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
+10 steps, ckpt at 5, resume compare 6-10. `N` = the `replica-aware load: N
+tensors replicated over dp_replicate` line in `resume-r2.log`.
+
+| row | Sunspot `12486536` | Aurora `9160754` / `9160755` | `N` |
+|---|---|---|---|
+| 2b (`agpt_2b_real`) | ok, diff 0 | ok, diff 0 | 0 |
+| tp2 | **not run**: my mid-job edit of `prod_smoke.sh` broke bash parsing (`unexpected EOF`, line 111); harness error, not a test result | **infra**: phase-2 `rc=127`, `start failed on x4113c7s1b0n0: No reply from shepherd after 108s` (PALS launch); its resume leg ran and is bit-exact (diff 0) | -- |
+| cp2 | ok, diff 0 | ok, diff 0 | -- |
+| moeep | ok, diff 0 | ok, diff 0 | -- |
+| 4b, 2-file wiki (Sunspot) | ok, diff 0 | -- | 0 |
+| 4b, 96-file (Aurora; Sunspot `12486537` `4b-dp24`) | ok, diff 0 | ok, diff 0 (the 9155226 compile `EBADF` did not recur) | 0 |
+| 10b, 2-file wiki (Sunspot) | ok, diff 0 | -- | 0 |
+| 10b, 96-file (Aurora; Sunspot `12486537` `10b-dp24`) | **mismatch** (run-to-run noise, see above) | **mismatch**, same signature: `A`/`B`/`cont` step 1 `12.00499`/`12.00498`/`12.00498`, step 10 `11.30823`/`10.17020`/`10.72699`; r2 step 6 = cont step 6 to 5 digits (`12.42950`) | 0 |
+| 10b-r2 (`dp_replicate=2`, `dp_shard=12`) | ok, diff 0 | pending | **873** (9.64 GB read on rank 0, broadcast) |
+| 4b-r2 (`dp_replicate=2`) | ok, diff 0 | pending | **729** (4.74 GB) |
+
+Verdict so far: #118's replica-aware path was exercised (N=873 / 729 on the
+`dp_replicate=2` rows) and resumes bit-exact on Sunspot. No row fails because
+of #118. The only failing rows are the 10B on the 96-file manifest, where
+identical uninterrupted runs already differ at step 1 on both machines, i.e.
+pre-existing run-to-run nondeterminism, independent of resume and of #118.
+Open: Sunspot tp2 rerun; Aurora 10b-r2/4b-r2 still running.
