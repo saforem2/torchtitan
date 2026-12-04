@@ -55,12 +55,12 @@ W&B off. Per-step `loss` / `grad_norm`:
 
 | | hypothesis | cheapest test that disproves it | status |
 |---|---|---|---|
-| a | Aurora run-to-run nondeterminism, independent of resume | two identical uninterrupted ckpt-on runs (`A`, `B`) in one job; if `A == B == cont` bit-exact through step 10, (a) is dead | pending job 1 |
+| a | run-to-run nondeterminism, independent of resume | two identical uninterrupted ckpt-on runs (`A`, `B`) in one job; if `A == B == cont` bit-exact through step 10, (a) is dead | **holds** for the 96-file manifest (Sunspot `12486537`: step 1 `12.00501` vs `12.00499`); Aurora `9160755` pending |
 | b | compile (loss-region compile, autotune / cold cache, the 4B `EBADF`) | if (a) holds, rerun with compile off; `A` (cold) vs `B` (warm) also separates cold/warm cache | pending |
 | c | Grain / HF-streaming data-loader state does not resume exactly in the file-per-rank mode (96-file manifest, 4 files per rank), regardless of machine | if `A == B` but `r2 != cont`, compare data with a batch fingerprint, or resume with the blendcorpus loader on the same 10B model | pending |
 | d | optimizer / RNG state not round-tripped | same discriminator as (c); Sunspot passing with the same code argues against it | pending |
 | e | replica-aware load vs plain DCP load | rows `10b-r2` / `4b-r2`: `dp_replicate=2` (`dp_shard=12`, the production HSDP shape) | pending |
-| c-x | (c), cross-machine form | Sunspot row `10b-dp24`: the same 96 relative paths as Aurora's manifest (all present in Sunspot's HF cache). If Sunspot fails there, (c) holds and Aurora is not special | pending |
+| c-x | (c), cross-machine form | Sunspot row `10b-dp24`: the same 96 relative paths as Aurora's manifest (all present in Sunspot's HF cache). If Sunspot fails there, Aurora is not special | **Sunspot fails too** (`12486537`); identical runs differ at step 1, so (a) holds with the 96-file data on both machines |
 
 ## Setup
 
@@ -114,6 +114,41 @@ saves it through `GrainStreamingCheckpointManager` / replica-aware load), which
 the jobs still cover. (Shutdown printed a harmless `AttributeError: 'NoneType'
 object has no attribute 'DatasetIterator'` from Grain's atexit after all
 results.)
+
+### Sunspot `12486537` row `10b-dp24`: the failure follows the data layout, not Aurora
+
+Sunspot, tree `48b3a0552b`, `agpt_v2_10b_4k_olmo_mix`, 2N/24 ranks,
+`dp_shard=24`, Aurora's 96-file manifest (same relative paths, Sunspot HF
+cache). `VERDICT: failed (resume=0/0)`. Per-step `loss / grad_norm`:
+
+| run | step 1 | step 2 | step 5 | step 6 | step 7 | step 10 |
+|---|---|---|---|---|---|---|
+| `[1]` ckpt off | 12.00500 / 2.3045 | 10.80842 | 16.11694 | 12.43359 | 18.70656 / 178.21 | 10.47252 |
+| `A` ckpt on | 12.00501 / 2.3045 | 10.80834 | 16.12379 | 12.42062 | 19.70207 / 117.91 | 10.66525 |
+| `B` ckpt on (identical to `A`) | 12.00499 / 2.3045 | 10.80837 | 16.11804 | 12.41751 | 19.73516 / 112.98 | 10.69337 |
+| `cont` ckpt on (identical to `A`) | 12.00501 / 2.3045 | 10.80832 | 16.11739 | 12.42412 | 18.88889 / 213.64 | 10.57127 |
+| `r2` resumed from `cont` step 5 | -- | -- | -- | 12.42409 | 18.89104 / 209.51 | 10.54058 |
+
+- `A`, `B` and `cont` are the same command and already differ at **step 1**
+  (`12.00501` / `12.00499` / `12.00501`), before any optimizer step or any
+  checkpoint load. Hypothesis (a) holds: these runs are not run-to-run
+  deterministic, and the resume compare only measures that noise amplified by
+  the unstable 10-step trajectory (grad_norm 4.5 -> 213).
+- The same job on the 2-file wiki manifest (Sunspot `12486536` row `10b`) is
+  `VERDICT: ok`, `max_abs_diff=0`, and its step-1 loss `11.99998` equals the
+  `[1]` value from `12486354` (2026-12-03). So the nondeterminism appears with
+  the 96-file manifest on **both** machines. Aurora is not special: the
+  2026-12-03 Aurora/Sunspot split was the manifest split.
+- `replica-aware load: 0 tensors replicated over dp_replicate` in `r2`:
+  `dp_replicate=1`, so #118 did not filter anything here.
+- The CPU loader probe above shows the loader's output is identical across
+  processes (rank 0 and 7 hashes reproduced in a second process). So either
+  the loader behaves differently on compute nodes / under 24 concurrent
+  readers, or the model is nondeterministic only on this data. Next: Sunspot
+  `12486548` logs a SHA-256 of every training microbatch per rank
+  (`tt-item2-work/hook/sitecustomize.py`, PYTHONPATH-only debug hook), rows
+  `h96` (96 files) and `hw2` (wiki2 control), each with `[1]`, `A`, `B`,
+  `cont`, `r2`.
 
 ## PR #127 merge-gate smoke
 
