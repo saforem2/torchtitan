@@ -38,7 +38,7 @@
 #
 # When submitted via PBS, pass args with `-v`:
 #   qsub -v CKPT=/flare/.../step-11100,RESUME_N=15000000,CKPT_DIR=checkpoints/smoke-position \
-#        torchtitan/experiments/ezpz/scripts/smoke_position_fix.sh
+#        torchtitan/experiments/ezpz/scripts/legacy/20b-restart-2026-10/smoke_position_fix.sh
 #
 #   or as positional args on the qsub line (consumed from PBS_O_WORKDIR context).
 #

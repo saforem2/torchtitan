@@ -444,7 +444,7 @@ The pinned run was killed by `x1922c7s2b0n0` -- `state = free`, **no comment**,
 found, it exits 127, and mpiexec tears down all 768 ranks. **No `pbsnodes`
 query finds these.** Six now known, across both racks.
 
-Fix: `scripts/cluster/survey_nodes.sh` stats a repo path from each candidate
+Fix: `scripts/legacy/20b-restart-2026-10/survey_nodes.sh` stats a repo path from each candidate
 node and keeps the ones that answer. It rediscovered the killer node
 independently. 68 nodes verified. Survey in SMALL batches -- a 70-node survey
 requeues on the same lottery it exists to map.

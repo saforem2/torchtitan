@@ -18,7 +18,7 @@ cd "$REPO" || exit 1
 export PATH=/opt/pbs/bin:$PATH
 
 echo "== surveying free nodes for real tegu access =="
-bash torchtitan/experiments/ezpz/scripts/cluster/survey_nodes.sh || exit 1
+bash torchtitan/experiments/ezpz/scripts/legacy/20b-restart-2026-10/survey_nodes.sh || exit 1
 
 GOOD="$REPO/.cache/patches/verified_good.txt"
 [ -s "$GOOD" ] || { echo "no verified nodes; aborting"; exit 1; }
