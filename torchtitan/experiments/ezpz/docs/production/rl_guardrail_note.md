@@ -21,7 +21,9 @@ Ground truth numbers from `POST-TRAINING-2B.md`:
 
 **Decision (W2 ordering):** B2 at 0.205 clears the numeric gate, but RL stays
 **gated behind W2 verification** — broad-CoT (`distill_cot_mix`:
-50% OpenThoughts-114k-decontam + 50% gsm8k-r1cot via pretokenized
+50% OpenThoughts-114k + 50% OpenR1-Math-220k per `rl/datasets_sft.py`
+L1262-1294 (correction 2026-12-04: earlier text said "+ gsm8k-r1cot"; see
+[POST-TRAINING-2B.md](POST-TRAINING-2B.md)) via pretokenized
 `/tegu/datasets/datasets/agpt2b-distill-cot-mix-len8192`) and the B3
 `tulu_math_uc_mix` re-verification on CPT-FWE HF. Rationale per plan: Phase 2
 levers are independent and must be scored first; RL has never moved agpt-2B

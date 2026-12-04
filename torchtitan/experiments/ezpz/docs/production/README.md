@@ -4,7 +4,7 @@
 > Run `scripts/refresh_all.sh` to regenerate the tables/charts below from
 > disk + W&B.
 >
-> Last updated: 2026-12-03. Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
+> Last updated: 2026-12-04 (consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
 
 > [!IMPORTANT]
 > **2026-12-03 status, verified against logs and `qstat` that day:**
@@ -12,7 +12,8 @@
 > - Umbrella `9146603` (2346N, `large`, 24h) finished at walltime. Latest valid steps: 20B-512 `12000`, 20B-256 `24300`, 2B `45900`, 20B step-3000 fork `4000`, 4B `43500`, 10B `27100`. Losses were in the 2.38-2.68 band. The 4B seat died repeatedly on CXI/`cxi0` I/O errors (`OFI poll failed` / rank aborts), not a training divergence; its last valid checkpoint is `step-43500`.
 > - Two cut-off checkpoint dirs were quarantined, not resumed: 4B `step-43522` and 10B `step-27173` (both empty, no `.metadata`).
 > - Umbrella relaunch `9155162` (2346N, `large`) is queued behind the `large` queue; resume position is taken from each checkpoint's stored `consumed_samples`, not the stale `RESUME_SAMPLES_*` constants.
-> - Smoke at the merged tree `b830fc453`/`09c1caea0`: **Sunspot** 2N matrix `12486354` all six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; 8N 20B `12486357` also `VERDICT: ok` (exit 0). **Polaris** `7911685` (2B, `debug` queue) `VERDICT: ok`, resume bit-exact. Polaris CP2 `7911714` and MoE-EP `7911715` finished 2026-12-04 with `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). **Aurora** `9155212`: 2B ok, TP2/MoE-EP exited `rc=137` after training completed (resume comparison still bit-exact). **Aurora** `9155226`: 4B resume leg crashed in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank killed), 10B resume is **not bit-exact** (`max_abs_diff=0.21546`, `RESUME_MISMATCH`) though losses are close (`10.33390` vs `10.54936`); CP2 ok. Treat the 4B/10B rows as unproven on Aurora, not as passing. Polaris TP2 `7911713` (`debug-scaling`) finished `VERDICT: ok` (`max_abs_diff=0`); Polaris CP2 `7911714`, MoE-EP `7911715`, 4B `7911951` and the 10B row remain queued/blocked (`preemptable` capacity; `debug-scaling` admits one queued job per user). Sirius remained unreachable from Aurora, Sunspot, and mbph.
+> - Code the production seats depend on is now on this branch (`ezpz-state-reconcile`), not yet on `origin/ezpz`: the umbrella scripts `submit/aurora/umbrella-20261120.pbs` / `umbrella-20261130.pbs` (PR #119, merge `0d0ad90f74`) and the replica-aware DCP load `replica_aware_load.py` (PR #118, merge `924b3b80f7`; #114). The 4B/10B seats run that load as the backport pin `e106d3aac` ([dcp-load-stall guide](../guides/known-bugs/dcp-load-stall-6144-ranks.md)).
+> - Smoke at the merged tree `b830fc453`/`09c1caea0`: **Sunspot** 2N matrix `12486354` all six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; 8N 20B `12486357` also `VERDICT: ok` (exit 0). **Polaris** `7911685` (2B, `debug` queue) `VERDICT: ok`, resume bit-exact. Polaris CP2 `7911714` and MoE-EP `7911715` finished 2026-12-04 with `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). **Aurora** `9155212`: 2B ok, TP2/MoE-EP exited `rc=137` after training completed (resume comparison still bit-exact). **Aurora** `9155226`: 4B resume leg crashed in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank killed), 10B resume is **not bit-exact** (`max_abs_diff=0.21546`, `RESUME_MISMATCH`) though losses are close (`10.33390` vs `10.54936`); CP2 ok. Treat the 4B/10B rows as unproven on Aurora, not as passing. Polaris TP2 `7911713` (`debug-scaling`) finished `VERDICT: ok` (`max_abs_diff=0`); Polaris 4B `7911951` and the 10B row remain queued/blocked (`preemptable` capacity; `debug-scaling` admits one queued job per user) ([journal](../journal.md) 2026-12-03). Sirius remained unreachable from Aurora, Sunspot, and mbph.
 > - The metrics store was re-exported 2026-12-03T14:51Z (`manifest.json` `exported_at`): 16 chains, 331,509 rows. The tables and rosters below were re-derived from that export and Aurora checkpoint heads on 2026-12-03. The charts were regenerated the same day by `refresh_all.sh` on Aurora (2026-12-03 ~15:11 UTC): all `production_*`, `tokens_vs_time_*`, `training_diagnostics_*` and `all_production_training.*` figures now reflect the re-exported store. Four plotters had no local source and were left at their committed figures: SFT/MDS loss curves, 20B eval overview, and GRPO ceiling (they need cluster-side data).
 
 > **Polaris (A100) production** is tracked separately (different hardware,
@@ -38,6 +39,7 @@ only there.
 > rebuild); GRPO perfects format but moved accuracy only 0.205 -> 0.215 (noise).
 
 **Jump to:** [Umbrella 9146603 (Dec 2026)](#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime) ·
+[Umbrella chronology (Nov-Dec 2026)](#umbrella-chronology-nov-dec-2026) ·
 [Status at a glance](#status-at-a-glance) · [Active runs](#active-runs) · [Known issues](#known-issues) ·
 [Overview](#overview)
 
@@ -55,22 +57,50 @@ last checkpoint dir containing `.metadata`, never from a partially-written one
 | 2 | 2B `REAL-fixedpos` | walltime | `step-45900` | 2.683 (step 45,953) |
 | 3 | 4B v2 512N | seat died (CXI/OFI `cxi0` I/O errors, rank 6132 aborted; retries 2-4 crashed in `torch.compile`/DCP load) | `step-43500` | 2.496 (step 43,500, per W&B; `step-43522` is an empty quarantined dir) |
 | 4 | 10B v2 512N | walltime | `step-27100` | 2.455 (step 27,173) |
-| 5 | 20B `from3000` fork | walltime | (fork seed) | n/a |
+| 5 | 20B `from3000` fork | walltime | `step-4000` | not recorded |
 
-The 4B seat's deaths were node/interconnect failures, not numerics; the seat was
-restarted 3 times and never got past startup. The 2B/4B/10B losses above are
-the last W&B-logged steps, not necessarily the checkpoint head.
+Resume points (heads left by [`9144388`](2026-12-01-umbrella-9144388.md#state-at-the-end)):
+20B-512 `step-11600`, 20B-256 `step-23200`, 2B `step-43300`, 4B `step-41100`,
+10B `step-18200`, fork `step-3600`. Script `submit/aurora/umbrella-20261130.pbs`;
+pins `dc6c150` (seats 0, 5), `151f305` (1, 2), `e106d3aac` (3, 4).
+Seat 5 head from [journal](../journal.md) 2026-12-03; its loss is not in the
+metrics store.
+
+The 4B seat's deaths were node/interconnect failures, not numerics. Its first
+attempt trained 41,101 -> 43,522 (saved `step-43500`); the 3 relaunches never
+got past startup. The 2B/4B/10B losses above are the last W&B-logged steps, not
+necessarily the checkpoint head.
 
 Relaunch as umbrella `9155162` (2346N, `large`) was submitted 2026-12-03T05:25Z
 and is **queued** behind the `large` queue (`Not enough free nodes available` as of
 2026-12-03 ~14:00Z). Resume order per seat is from each dir's `.metadata`, not the
 stale `RESUME_SAMPLES_*` constants in the pbs script.
 
+## Umbrella chronology (Nov-Dec 2026)
+
+All 2346N on `large` (`9144388` on `prod`), 24h requested, six seats from
+`9107532` on. Heads are the newest `step-*` with `.metadata` at the end of
+each job.
+
+| Job | Dates (UTC) | Script | End | 20B-512 | 20B-256 | 2B `-REAL-fixedpos` | 4B v2 | 10B v2 | 20B fork | Write-up |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `9094039` | 11-16 18:12 -> 11-17 18:15 | `umbrella-20261116.pbs` | walltime (`-29`) | `step-10800` (512N; save segfault) | `step-22700` | `step-42200` | `step-20700` | `step-4900` (stopped) | -- | [9094039](2026-11-16-umbrella-9094039.md) |
+| per-chain `9091877`/`88`, `9092662`, `9093715`, `9101108` | 11-18/19 | per-chain | see table below | `step-10800` | `step-22800` (NaN, later quarantined) | `step-42800` (`9101108`; inferred: `9107532` resumed from it) | `step-20700` | `step-4900` | -- | below |
+| `9107532` | 11-22 -> 11-23 15:13 | `umbrella-20261120.pbs` | walltime | `step-11400` (256N) | `step-22800` NaN seat stopped | `step-43000` (NaN at 43071, stopped) | `step-34500` | `step-14100` | `step-3400` | [9107532](2026-11-22-umbrella-9107532.md) |
+| `9143762` | 11-30 14:14 -> 16:58 | `umbrella-20261130.pbs` | `-14` (node down), 2h42m | `step-11400` | `step-22800` (finite) | `step-43300` | `step-35600` | `step-14800` | `step-3400` | [9143762](2026-11-30-umbrella-9143762.md) |
+| `9144388` | 11-30 19:52 -> 12-01 05:06 | same | `-14` (node power), 9h12m | `step-11600` | `step-23200` | `step-43300` (NaN-stopped) | `step-41100` | `step-18200` | `step-3600` | [9144388](2026-12-01-umbrella-9144388.md) |
+| `9146603` | 12-01 -> 12-03 | same, `-r y -W tolerate_node_failures=all` | walltime | `step-12000` | `step-24300` | `step-45900` | `step-43500` (CXI errors) | `step-27100` | `step-4000` | section above; [journal](../journal.md) 2026-12-03 |
+| `9155162` | queued 12-03 05:25 | same | -- | -- | -- | -- | -- | -- | -- | [journal](../journal.md) 2026-12-03 |
+
+Per-chain job results: table below. Seat details and pins: each write-up.
+The 20B-512 seat runs on 256N from `9107532` on; that, not the `fixedpos` fork,
+is what lets it save ([save-segfault guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)).
+
 ## Prior — per-chain jobs after umbrella `9094039` (2026-11-19)
 
 Umbrella `9094039` hit its 24h walltime on 2026-11-17 18:15 UTC. The per-chain
 512N/256N continuations started 2026-11-18 20:10-20:37 UTC; three ran to the
-12h walltime, the 10B ended after 3h32m, and the 2B is still queued. They moved
+12h walltime, the 10B ended after 3h32m, and the 2B was still queued (as of 2026-11-19). They moved
 the chains very little:
 
 | Chain | Job | Exit | Head (`.metadata`) | What happened |
@@ -79,7 +109,7 @@ the chains very little:
 | 20B 512N | `9093715` | walltime (`-29`) | `step-10800` | 5 attempts, each `signal 11` in `dcp_save` writing `step-10810` |
 | 4B v2 512N | `9091877` | walltime (`-29`) | `step-20700` | 10 attempts, no training step logged: all stalled loading `step-20700`; 6 hit the idle watchdog (`rc=124`, ~5000 s), 3 ended `rc=143` (~2600 s), the 10th was cut by walltime |
 | 10B v2 512N | `9091888` | `-14` after 3h32m | `step-4900` | 5 attempts, no training step: hung loading `step-4900` (`rc=124`/`127`/`143`) |
-| 2B 512N fork | `9101108` | queued | `step-42200` | `-REAL-fixedpos` chain; validator off |
+| 2B 512N fork | `9101108` | queued (as of 11-19) | `step-42200` | `-REAL-fixedpos` chain; validator off. Later ran: resumed `step-42200`, trained to ~42.8k ([journal](../journal.md) 2026-11-19); `9107532` resumed this chain from `step-42800` |
 
 The 4B and 10B reload stall now reproduces with the chain running alone, so
 it is not only contention between concurrent 6144-rank loads. Logs:
@@ -152,27 +182,29 @@ per-seat jobs (2026-11-14) and umbrella `9094039` (2026-11-16) ran after it. See
 
 ### Pre-training
 
-One row per trajectory; `% target` is against the 4.67T olmo-mix budget.
-Heads are the metrics-store tip as of the 2026-12-03 re-export; disk heads
-match (checkpoint saves persist `.metadata`). All loss values are the
-store's last sampled `loss_metrics/global_avg_loss`; `4b_v2_512`'s 4b step
-43522 row is a logged 0.000276 (the 945 steps 41,101-43,522 came from the
-9146603 console-log fallback) and should be read as a resuming-leg artifact,
-not a converged model.
+One row per trajectory. **Persisted step** is the newest checkpoint dir with
+`.metadata` on Aurora (audited 2026-12-03, [^head]); **logged tip** and
+**Loss** are the last row of the 2026-12-03 metrics re-export
+([metrics/](metrics/README.md)). `% target` = persisted step x GBS x seq len
+over the 4.674T olmo-mix budget (stage-2: over its 2.39T budget,
+[dispatch log](dispatch-log.md) 2026-08-16). The store's last `4b_v2_512` row
+(step 43,522) is a W&B row with loss `0.000276` and `n_tokens_seen`
+178,266,112 (~7 steps' worth, so a per-attempt counter from a relaunch, not the
+chain total); it is an artifact, so the 4B loss shown is the 43,500 row.
 
-| Trajectory | State | Persisted step | Loss | % target | Notes |
-|------------|-------|---------------:|-----:|---------:|-------|
-| [**2B 256N**](agpt/2b/n256/README.md) async | **COMPLETE** ✅ | **92,859** | 2.652 | **100.0%** | Finished 2026-06-29 (umbrella 8558531). Chain done; stage-2 continues below. |
-| [2B 512N](agpt/2b/n512/README.md) sync | **COMPLETE** | 46,429 | **2.687** | **100.0%** | Finished 2026-08-13 19:11 UTC (umbrella 8744247 t0). Full 4.674T budget. |
-| [20B 256N](agpt/20b/n256/README.md) | **idle** (walltime 9146603) | **24,400** (ckpt `step-24300`) | 2.388 | 26.3% (1.228T) | Umbrella 9094039 seat 1 spent 2026-11; 9146603 reached 24,393 (loss 2.388). Queued-not-running since 12-03. |
-| [20B 512N](agpt/20b/n512/README.md) | **idle** (walltime 9146603) | **12,075** (ckpt `step-12000`) | 2.418 | 26.0% (1.216T) | `fixedpos` fork. `step-10900` DCP-save segfault is worked around by the fork (resume from `step-10800`); `9146603` ended at 12,075 (loss 2.418). |
-| [2B 512N `-REAL-fixedpos` fork](agpt/2b/n512/README.md) | **idle** (walltime 9146603) | **45,953** | 2.683 | n/a (fork) | Branched from step-39,900 after the `-REAL` NaN; 45,953 reached under `9146603` seat 2. |
-| [2B 512N `from9200` fork](agpt/2b/n512/README.md) | **idle** | **38,363** | 2.693 | n/a (fork) | Constant-LR branch at LR 2.28e-5. |
-| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (9146603 seat 3) | **43,522** (ckpt `step-43500`) | see note | 23.5% (1.095T) | `9146603` wrote `step-43522` (empty, quarantined); loader resumed from `step-43500`. Resume row's logged loss 0.000276 is not meaningful. |
-| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle** (walltime 9146603) | **27,173** (ckpt `step-27100`) | 2.455 | 14.6% (0.684T) | `step-27173` empty dir quarantined; resumes from `step-27100`. |
-| [**80B**](agpt/80b/README.md) | **blocked** (dp wall) | — | nan | — | 🔴 optimizer-independent grad-path overflow at dp>~186; not a SophiaG bug |
-| [2B 512N stage-2 dolmino](cpt/README.md) | **idle** since 08-26 | **22,384**[^head] | 2.481 | 94.3% of 2.39T stage-2 | Seeded from 2B-512 `step-46429`. |
-| [2B 256N stage-2 dolmino](cpt/README.md) | **idle** since 08-26 | **28,032** | 2.469 | n/a | Seeded from 2B-256 `step-92859`. |
+| Trajectory | State | Persisted step | Logged tip | Loss | % target | Notes |
+|------------|-------|---------------:|-----------:|-----:|---------:|-------|
+| [**2B 256N**](agpt/2b/n256/README.md) async | **COMPLETE** ✅ | **92,859** | 92,859 | 2.652 | **100.0%** | Finished 2026-06-29 (umbrella 8558531). Chain done; stage-2 continues below. |
+| [2B 512N](agpt/2b/n512/README.md) sync | **COMPLETE** | 46,429 | 46,429 | **2.687** | **100.0%** | Finished 2026-08-13 19:11 UTC (umbrella 8744247 t0). Full 4.674T budget. |
+| [20B 256N](agpt/20b/n256/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **24,300** | 24,393 | 2.388 | 26.2% (1.223T) | GBS 6144 x 8192. |
+| [20B 512N](agpt/20b/n512/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **12,000** | 12,075 | 2.418 | 25.8% (1.208T) | `fixedpos` fork, GBS 12288 x 8192, run on 256N since `9107532`. The 6144-rank save segfault (#115) is avoided by the 256N move, not by the fork ([guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)). |
+| [2B 512N `-REAL-fixedpos` fork](agpt/2b/n512/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **45,900** | 45,953 | 2.683 | n/a (fork; 4.620T at head) | Branched from step-39,900 after the `-REAL` NaN. |
+| [2B 512N `from9200` fork](agpt/2b/n512/README.md) | **idle** | **38,300** | 38,363 | 2.693 | n/a (fork) | Constant-LR branch at LR 2.28e-5. |
+| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (`9146603` seat 3 died on CXI errors); in relaunch `9155162` | **43,500** | 43,522 | 2.496 (step 43,500) | 23.4% (1.095T) | GBS 6144 x 4096. Empty `step-43522` quarantined. |
+| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **27,100** | 27,173 | 2.455 | 14.6% (0.682T) | GBS 6144 x 4096. Empty `step-27173` quarantined. |
+| [**80B**](agpt/80b/README.md) | **blocked** (high-dp NaN) | — | — | nan | — | 🔴 NaN at dp >~186, optimizer-independent, **not** an overflow; root cause unknown ([what we know](../guides/known-bugs/80b-nan-what-we-know.md)) |
+| [2B 512N stage-2 dolmino](cpt/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
+| [2B 256N stage-2 dolmino](cpt/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29) | **41,300** | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); tail eval `8880873` exit 0. The store stops at 28,032; it lacks the `8870515` leg. |
 
 ### Post-training stages (CPT / SFT / RL)
 
@@ -180,18 +212,25 @@ Continued-pretraining, supervised fine-tuning, and RL-GRPO runs that build ON
 a pre-trained base. No `% target` (they don't consume the 4.67T budget); each
 has its own token/step goal in the linked page.
 
+> **Two 2B post-training lineages (2026-12-04).** **A** = MDS `global_step138650`, TRL SFT, Jun-Nov 2026 (B-series). **B** = MDS `global_step154391`, native Grain SFT, Sep 2026. Their GSM8K numbers come from different harness versions and are not directly comparable. Recommended 2B math model: **`agpt2b-stage4-metamath-alpha65`** (B). No general-instruct model is recommended until IFEval is re-run. Side-by-side table, caveats and deciding experiments: [POST-TRAINING-2B.md "Two post-training lineages"](POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+
 | Stage | Model | Data / recipe | Status | Progress | Notes |
 |-------|-------|---------------|--------|----------|-------|
-| CPT | 2b-256n (plateaued) | [olmo×dolmino sweep](cpt/README.md) | **pilot complete** ✅ | step 5,960, loss **2.49** | 🟢 dolmino CPT beats olmo plateau (2.49 vs 2.80); more dolmino = lower loss |
-| SFT | [2b-mds](sft/agpt/2b-mds/tulu_math_uc_mix/README.md) | tulu_math_uc_mix (metamathqa-swap, ~4.5B tok) | **complete** ✅ | 729 steps, loss **0.77** | 🏁 the reused SFT deliverable (checkpoint-729-hf); input to GRPO |
-| SFT | [2b-mds](sft/agpt/2b-mds/tulu_math_uc_mix_full/README.md) | tulu_math_uc_mix_full (FULL OpenMathInstruct-2, ~54B tok) | **complete** ✅ | **deliverable=ckpt-900** (8672 overfit) | 🏁 8672 reached epoch 1.0 but forgot (base-LM->chance, IFEval flat); ckpt-900 = IFEval 0.253 >= metamathqa + base-LM intact + GRPO 0.31->0.74 |
-| SFT | **2b-mds B2v2** | [ckpt-900 → gsm8k-r1cot 3/6ep](sft/README.md) ([POST-TRAINING-2B](POST-TRAINING-2B.md#b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04), [journal](../journal.md)) | **complete, eval 0.09/0.105 vs B2 0.205 — worse** | 6/12 steps, loss 0.8069, acc 0.8198 | 🔴 2N Sunspot 12482423/12482485 Exit 0; eval 12482572/73 (frameworks 2026.1.0 vLLM 0.26 XPU) 0.09 (0.86/416) / 0.105 (0.91/378) — more narrow epochs hurt, same as B3/B4 |
-| CPT | 2b-mds (`gs138650/step-0`) | 60% FineWeb-Edu / 40% open-web-math, `cpt_fineweb_edu_4n.sh` (`agpt_2b_mds_mix_owm_edu_6040`, Grain, `PPN=8 GBS=64 seq=8192`) | **running** (`12484193`, Sunspot 4N, 12h chain) | step **143,200** / 190,734 (75.1% of 100B), 2026-11-17 03:45 UTC | MFU 15.8%, tps 4,625 ([POST-TRAINING-2B](POST-TRAINING-2B.md)). The MMLU kind-shift lever: SmolLM2 reached 33.6% at 38B tokens; olmo-mix is 94.8% DCLM |
-| SFT | 2b-mds distill mix | 50% OpenThoughts-114k-decontam + 50% gsm8k-r1cot, `_pretokenize_distill_cot_mix_1n.sh` | **pretokenized** (`12483443`) | 91,481 rows -> 36,934 packed seqs @8192 (3.4G) | Feeds `sft_distill_cot_4n.sh`; broad SFT waits for the CPT 50k checkpoint |
-| RL | B2 ckpt-93 (0.205) | `rl_grpo_b2_2n.sh`: GRPO, `gs=8 lr=5e-6`, 100 steps, Monarch + TorchStore + XPU vLLM ([monarch.md](rl/monarch.md)) | **launched 2026-11-11** (`12483252`, 3 nodes) | no result recorded | Same pattern as the validated `12479177` (40/40, exit 0) |
-| SFT | [2b-v2-256n](sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) | tulu_math_uc_mix | **blocked** | — | 🔴 v2-base 384-rank oneCCL scale crash at 32N |
-| RL | B2 ckpt-93 (0.205) | Monarch+XPU GRPO — [monarch.md](rl/monarch.md), [journal](../journal.md) | **Sunspot validated** ✅ | 40/40 v0-3, 4 pushes/pulls, 3 finite grads | 🟢 job 12479177 auto→Gloo Exit 0 (Sunspot 2-host); Aurora `prod` gate still required |
-| RL | 2b-mds-sft-729 | [sum_digits arithmetic (GRPO)](rl/grpo/aurora2b/sft_arithmetic/README.md) | **complete** ✅ | 1000 steps, acc **0.76** | 🏁 8N GRPO on the SFT'd model; 8× over baseline |
+| CPT | 2b-256n (plateaued) | [olmo x dolmino sweep](cpt/README.md) | **pilot complete** | step 5,960, loss **2.49** | Lower loss came with worse benchmarks (HellaSwag -7.4pp, ARC-Easy -10.4pp; eval `8647850`) |
+| CPT | 2b-mds (`gs138650/step-0`) | 40% open-web-math / 60% FineWeb-Edu, `cpt_fineweb_edu_4n.sh` (`agpt_2b_mds_mix_owm_edu_6040`, Grain, `PPN=8 GBS=64 seq=8192`) | **complete** | step **190,734** / 190,734 (100B), final save `12485861` 2026-12-01 08:25 UTC | Locked MMLU vs parent: letters +1.74 pts, per-token answer text +0.16 pts (CI spans 0); five-task panel no gain ([2026-11-30 doc](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)). Mix departs from the July owm75/edu25 pick ([kind-shift note](sft/fineweb-edu-60-40-kind-shift.md)) |
+| SFT (A) | [2b-mds](sft/agpt/2b-mds/tulu_math_uc_mix/README.md) | tulu_math_uc_mix (metamathqa-swap, ~4.5B tok) | **complete** | 729 steps, loss **0.77** | `checkpoint-729-hf`; input to sum_digits GRPO. IFEval 0.1645 -> 0.2440 |
+| SFT (A) | [2b-mds](sft/agpt/2b-mds/tulu_math_uc_mix_full/README.md) | tulu_math_uc_mix_full (full OpenMathInstruct-2, ~54B tok) | **complete**; ckpt-900 picked (8672 forgot) | IFEval 0.253 at ckpt-900 | `checkpoint-900-hf` gone from disk since 2026-08-30 ([sft/README.md](sft/README.md)); HF interface rejected Sep 2026 ([torch214-reproduction.md](rl/grpo/torch214-reproduction.md#executive-conclusion)) |
+| SFT (A) | 2b-mds **B2** | ckpt-900 -> `gsm8k-r1cot` 93 steps | **complete** | GSM8K-CoT **0.205** (200 items, July harness), format 0.985 | Best lineage-A math model. A 0.165 re-score has no job ID ([POST-TRAINING-2B.md](POST-TRAINING-2B.md) 2026-11-12 note) |
+| SFT (A) | 2b-mds B2v2 | [ckpt-900 -> gsm8k-r1cot 3/6ep](sft/README.md) | **complete, worse** | 0.09 / 0.105 vs B2 0.205 | Train `12482423`/`12482485`, eval `12482572`/`73`; more narrow epochs hurt |
+| SFT (A) | 2b-mds distill mix | 50% OpenThoughts-114k-decontam + 50% **OpenR1-Math-220k**-decontam (`rl/datasets_sft.py` L1262-1294), `_pretokenize_distill_cot_mix_1n.sh` | **pretokenized, never trained** (`12483443`) | 91,481 rows -> 36,934 packed @8192 (3.4G) | Earlier docs said "+ gsm8k-r1cot": wrong. Default base `checkpoint-900-hf` missing |
+| SFT (B) | MDS `154391` broad stage-1 | tulu/OpenMath/UltraChat 65/15/20, Grain, 900 steps (`12478590`) | **complete** | step 600 picked: GSM8K 52/200 (no envelope) | [journal 2026-09-24](../journal.md) |
+| SFT (B) | stage-2 (B2 recipe) | step 600 -> `gsm8k-r1cot` 93 steps (`12478614`) | **complete** | 43/200 (21.5%), format 98.5%; full 269/1,319 | Reproduces B2 within 2 items on the same 200 problems ([stage-4 doc](../experiments/2026-09-26-agpt2b-stage4-metamath.md#starting-point)) |
+| SFT (B) | stage-3 STaR | 4,294 self-sampled traces, 100 steps (`12478715`) | **rejected** | 37/200 vs 43/200 | [stage-3 doc](../experiments/2026-09-25-mds154391-stage3-star.md) |
+| SFT (B) | **`agpt2b-stage4-metamath-alpha65`** | MetaMath GSM distill (`12478743`) + interpolation alpha 0.65 with stage-1 step 600 | **accepted** | GSM8K **385/1,319 = 29.19%**; broad sanity 8/8 bounded | Recommended 2B math model. No IFEval yet ([stage-4 doc](../experiments/2026-09-26-agpt2b-stage4-metamath.md)) |
+| SFT | [2b-v2-256n](sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) | tulu_math_uc_mix | **blocked** | -- | v2-base oneCCL scale crash at 32N (`12470254/258/262`); never retried at 8N |
+| RL (A) | B2 ckpt-93 | `rl_grpo_b2_2n.sh`: GRPO, `gs=8 lr=5e-6`, 100 steps, Monarch + TorchStore + XPU vLLM | **launched 2026-11-11** (`12483252`) | no result recorded | Earlier gated GRPO on B2: 0.205 -> 0.215 (noise) |
+| RL | Monarch two-host stack | [monarch.md](rl/monarch.md) | **Sunspot validated**; **Aurora two-host smoke passed** | Sunspot `12478711`/`12479177`; Aurora `9089138`, `9092336` (3 steps, exit 0) | Aurora formal `prod` gate still open: explicit Gloo, rollout artifacts, queue not recorded ([monarch.md](rl/monarch.md) 2026-12-04 note) |
+| RL (A) | 2b-mds-sft-729 | [sum_digits arithmetic (GRPO)](rl/grpo/aurora2b/sft_arithmetic/README.md) | **complete** | 1000 steps, acc **0.76** (last-10 raw mean) | The "~0.4 -> ~0.9" in the run README is the EWMA curve, same run (W&B `7ktk55uz`) |
 > Full SFT index: [production/sft/README.md](sft/README.md) · GRPO index:
 > [production/rl/grpo/README.md](rl/grpo/README.md) · CPT: [production/cpt/README.md](cpt/README.md).
 
@@ -200,6 +239,11 @@ has its own token/step goal in the linked page.
     2B-512-REAL-fixedpos `step-45900`, fork `from9200` is at `step-38300` on
     disk but its logged tip is 38,363, 4B `step-43500` (`step-43522` empty,
     quarantined), 10B `step-27100` (`step-27173` empty, quarantined). The
+    stage-2 heads were not re-audited 2026-12-03; they are the 2026-09-29/30
+    disk audit (512N `step-23746`, 256N `step-41300`, [2B page](agpt/2b/README.md),
+    [dispatch log](dispatch-log.md) `8870515`) and nothing has run on them
+    since. The metrics store's stage-2 tips (22,384 / 28,032) predate those
+    legs. The
     metrics store was re-exported 2026-12-03 14:51 UTC (16 chains, 331,509
     rows). Earlier exports: 2026-08-17 (store stopped at 10,380/9,694),
     2026-11-17 04:11 UTC (14 chains).
@@ -242,8 +286,11 @@ has its own token/step goal in the linked page.
 
 > [!WARNING]
 > This block predates the current reading. The 80B blocker is now understood as
-> an **optimizer-independent grad-path overflow at `dp > ~186`**, not a SophiaG
-> Hessian bug -- see the `80B` row in the glance table. The "TEAM DECISION OPEN:
+> an **optimizer-independent NaN at `dp > ~186`**, not a SophiaG Hessian bug and
+> **not an overflow**; its root cause is unknown
+> ([80b-nan-what-we-know.md](../guides/known-bugs/80b-nan-what-we-know.md)) --
+> see the `80B` row in the glance table. (Corrected 2026-12-04: this note used
+> to call it a "grad-path overflow".) The "TEAM DECISION OPEN:
 > SophiaG vs mano" below is therefore answered differently than it poses: the
 > choice of optimizer is not what unblocks 80B. The LR-finder numbers and the
 > job history remain accurate.
@@ -286,7 +333,7 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 
 > **Nothing is running right now.** Umbrella `9146603` (2346N) hit its 24h walltime on 2026-12-03. Its relaunch, `9155162`, is queued behind the `large` queue (`Not enough free nodes available` as of 2026-12-03 14:00 UTC). `2b` and all 20B/4b/10b seats resume from their last persisted `step-*` dirs via `consumed_samples`.
 >
-> Aurora jobs `9156526` (2b) and `9156527` (4b) are eval runs in the `capacity` queue, not training.
+> Aurora eval jobs on `capacity` (not training), per [journal](../journal.md) 2026-12-03: `9156526` (2b), `9156527` (4b), `9156528` (10b), `9156529` (20b-512) done; `9156530` (20b-256) and `9157499` (20b `step-3000` fork) running as of 2026-12-04. 20B MMLU-5 OOMs (`UR_RESULT_ERROR_OUT_OF_RESOURCES`) on every step.
 >
 > Polaris (`preemptable`): `7911714` (CP2, XPU 2-node) and `7911715` (MoE-EP) ran and finished `VERDICT: ok` (resume bit-exact, `max_abs_diff=0`) on 2026-12-04; logs at `/eagle/AuroraGPT/foremans/scratch/prod-smoke-20261203/s02-cp2.out` and `s02-moeep.out`. `7911951` (4B) and evals `7910536`/`7910537` are still queued (preemptable: `7911951` shows `Not Running: Job would conflict with reservation or top job`; the evals are waiting on exclusive nodes). Polaris 2B (`7911685`) and TP2 (`7911713`) smokes finished OK earlier.
 >
@@ -299,7 +346,7 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 | Model | Nodes | Persisted step | Loss | Tokens | Latest job | Status |
 |-------|------:|---------------:|-----:|-------:|-----------|--------|
 | 2B  | 512 | **46,429** (FINAL) | **2.687** | **4.67T** (100.0%) | — chain complete | ✅ **COMPLETE 2026-08-13.** Post-training and stage-2 seed from step-46429. |
-| 20B | 512 | **12,075** | **2.418** | **1.216T** (26.0%) | `9146603` t0; `9155162` queued | ⏸️ walltime; `step-12000` on disk. |
+| 20B | 512 (on 256N since `9107532`) | **12,000** (logged 12,075) | **2.418** | **1.208T** (25.8%) | `9146603` t0; `9155162` queued | ⏸️ walltime; `step-12000` on disk. |
 | 80B | 512 | — (NaN'd) | nan | — | [`8574385`](agpt/80b/README.md) F | **SophiaG production config NaN'd 2026-07-03.** 512N head diverged at step-14; not a SophiaG bug. |
 
 ### 256N / forks
@@ -307,18 +354,18 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 | Model | Nodes | Persisted step | Loss | Tokens | Latest job | Status |
 |-------|------:|---------------:|-----:|-------:|-----------|--------|
 | 2B  | 256 | **92,859** (persisted) | **2.652** | **4.674T** (**100.0%**) | [`8558531`](agpt/2b/n256/README.md) (cont12) | **COMPLETE.** |
-| 20B | 256 | **24,393** (ckpt `step-24300`) | 2.388 | **1.228T** (26.3%) | `9146603` t1; `9155162` queued | ⏸️ walltime. |
-| 20B | 3000-fork | 4,000 (per `9146603` t5) | n/a | — | `9146603` t5 | New seat from the `-from3000` fork (step-3000); see `journal.md` 2026-12-03. |
-| 2B stage-2 | 256 | **28,032** | 2.469 | — | umbrella 8756070/8756957 (Aug) | Idle. |
-| 2B stage-2 | 512 | **22,384** | 2.481 | 2.253T (94.3% of 2.39T) | umbrella 8756070/8756957 (Aug) | Idle. |
-| 2B constlr | 512 | **38,363** (`from9200`) / **45,953** (`-REAL`) | 2.693 / 2.683 | 3.86T / 4.63T | `9146603` t2 | Idle (walltime). |
+| 20B | 256 | **24,300** (logged 24,393) | 2.388 | **1.223T** (26.2%) | `9146603` t1; `9155162` queued | ⏸️ walltime. |
+| 20B | 3000-fork (256N, GBS 12288) | `step-4000` | not recorded | 0.403T at head | `9146603` t5; `9155162` queued | Seat added in `9107532`, forked from 20B-512 `step-3000` ([write-up](2026-11-22-umbrella-9107532.md#seat-5-20b-fork-from-step-3000)). |
+| 2B stage-2 | 256 | **41,300** (store tip 28,032) | 2.448 (step 41,385) | 2.079T | umbrella `8870515` (09-29) | Complete per journal 2026-09-30. |
+| 2B stage-2 | 512 | **23,746** (store tip 22,384) | 2.481 (step 22,384) | 2.390T (100.0% of 2.39T) | per [2B page](agpt/2b/README.md), audited 2026-09-30 | Complete per journal 2026-09-30. |
+| 2B constlr | 512 | **38,300** / **45,900** (logged 38,363 / 45,953) | 2.693 / 2.683 | 3.855T / 4.620T | `from9200`: idle; `-REAL`: `9146603` t2, `9155162` queued | Idle (walltime). |
 
 ### v2 (OLMo-mix-1124, 4K seq, OLMo-3 tokenizer)
 
 | Model | Nodes | Persisted step | Loss | Tokens | Latest job | Status |
 |-------|------:|---------------:|-----:|-------:|-----------|--------|
-| 4B | 512 | **43,522** (ckpt `step-43500`) | 2.496 (step 43,500) | 1.095T (23.5%) | `9146603` t3 | ⏸️ walltime. Empty `step-43522` quarantined; resume from 43,500. |
-| 10B | 512 | **27,173** (ckpt `step-27100`) | 2.455 | 0.684T (14.6%) | `9146603` t4 | ⏸️ walltime. Empty `step-27173` quarantined; resume from 27,100. |
+| 4B | 512 | **43,500** (logged 43,522) | 2.496 (step 43,500) | 1.095T (23.4%) | `9146603` t3; `9155162` queued | ⏸️ seat died on CXI errors. Empty `step-43522` quarantined; resume from 43,500. |
+| 10B | 512 | **27,100** (logged 27,173) | 2.455 | 0.682T (14.6%) | `9146603` t4; `9155162` queued | ⏸️ walltime. Empty `step-27173` quarantined; resume from 27,100. |
 
 ### Every dispatch (individual + umbrella)
 
@@ -400,8 +447,17 @@ Carried step-1,100 -> 3,100 via the relocated `agpt-20b-n256/` clone chain
    ~5K → ~30 in the final few hundred steps before kill. Single bad
    node taking down the whole job. Mitigation: keep_latest_k=0 (keep
    all ckpts) so `step-N00` snapshots survive the failure.
-3. **torch.compile OOM at 512N** — 2B OOMs on GPU, 80B OOMs on CPU.
-   Use `--compile.no-enable` for 512+ node jobs.
+3. **torch.compile OOM at 512N (historical, torch 2.10 / April 2026)** — 2B
+   OOMed on GPU, 80B on CPU, so the advice was `--compile.no-enable` for 512+
+   node jobs. **Superseded 2026-12-04 for the current seats:** production runs
+   compiled at 512N. `submit/aurora/umbrella-20261130.pbs` passes no
+   `--compile.*` flag to any seat (`launch_v2_trainer`, `launch_trainer`), and
+   at the pins the configs keep `agpt()`'s `compile: bool = True` default:
+   `agpt_v2_{4b,10b}_4k_olmo_mix` at `e106d3aac`, `agpt_20b_real` at `dc6c150`
+   (`git show <pin>:torchtitan/experiments/ezpz/agpt/config_registry.py`).
+   The `151f305` pin (20B-256, 2B) is not in the local object store and was not
+   checked. The 80B family still needs `compile=OFF` on torch 2.13 for a
+   different reason (TP AOT-autograd assertion, see the 80B page).
 4. **Muon is broken at 80B** — bf16 overflow in Newton-Schulz at dim=9216
    (NaN from step 7 at any LR). SophiaG is NOT broken at 80B in general: it
    NaN'd at GBS=192 but runs clean at the production GBS=6144, where larger
