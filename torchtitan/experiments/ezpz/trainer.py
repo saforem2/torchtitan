@@ -1067,6 +1067,9 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 # load_checkpoint (2/2). With this sync, 4/4 runs are
                 # bit-identical at step 10 and match the uninterrupted run at
                 # printed precision (loss 5 dp, grad_norm 4 dp) on steps 6-10.
+                # Verified as committed (no hook, Aurora 9163078 + 9163398):
+                # 3 resumed runs and 2 fresh runs have identical float32 loss
+                # and grad_norm (TensorBoard) on steps 6-10.
                 # TODO: the producer runs between the pre-loop sync and the
                 # end of the first next(): dataloader iterator creation and
                 # state restore, the first collate into pinned host buffers
