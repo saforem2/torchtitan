@@ -2,17 +2,28 @@
 # convert_and_eval.sh — Convert DCP checkpoint to HF and run lm-eval
 #
 # Usage:
-#   bash convert_and_eval.sh --model 2b --step 5000
-#   bash convert_and_eval.sh --model 20b --step 1000 --tasks "hellaswag,mmlu"
-#   bash convert_and_eval.sh --model 2b --step 5000 --convert-only
-#   bash convert_and_eval.sh --model 2b --step 5000 --eval-only
+#   bash convert_and_eval.sh --model 2b --flavor 2b_real --step 5000
+#   bash convert_and_eval.sh --model 20b --flavor 20b --step 1000 --tasks "hellaswag,mmlu"
+#   bash convert_and_eval.sh --model 2b --flavor 2b_real --step 5000 --convert-only
+#   bash convert_and_eval.sh --model 2b --flavor 2b_real --step 5000 --eval-only
 #   bash convert_and_eval.sh --model 12b2a --step 27000 \
 #     --dcp-dir /path/to/step-27000 --tokenizer-dir /path/to/tokenizer
+
+# --flavor is REQUIRED for 2b/20b. It picks the RoPE convention at convert
+# time (2b/20b = complex, 2b_real/20b_real = cos_sin), and the checkpoint does
+# not record which one it was trained with. Three of four v2 chains switched
+# mid-flight (5ffb850a1), so the right flavor depends on the STEP; a wrong one
+# exports silently-permuted Q/K that only shows up as degraded evals. Resolve:
+#   python3 torchtitan/experiments/ezpz/scripts/eval/rope_flavor_for_step.py --chain <chain> --step <N>
+# or the registry in docs/guides/known-bugs/rope-flavor-mismatch.md. For the v2
+# production chains prefer scripts/eval/eval-2b-v2.sh / eval-20b-v2.sh, which
+# carry the same requirement plus the PBS/venv recipe.
 
 set -euo pipefail
 
 # ---- Defaults ----
 MODEL=""
+FLAVOR=""
 STEP=""
 TASKS="${TASKS:-hellaswag,arc_easy,arc_challenge,winogrande,piqa,openbookqa,boolq}"
 CONVERT_ONLY=false
@@ -43,6 +54,7 @@ OUTPUT_ROOT_OVERRIDE=""
 while [[ $# -gt 0 ]]; do
     case $1 in
         --model) MODEL="$2"; shift 2 ;;
+        --flavor) FLAVOR="$2"; shift 2 ;;
         --step) STEP="$2"; shift 2 ;;
         --tasks) TASKS="$2"; shift 2 ;;
         --convert-only) CONVERT_ONLY=true; shift ;;
@@ -65,7 +77,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$MODEL" || -z "$STEP" ]]; then
-    echo "Usage: $0 --model {2b|20b|2b_50k|12b2a} --step STEP [--dcp-dir DIR] [--tokenizer-dir DIR]"
+    echo "Usage: $0 --model {2b|20b|2b_50k|12b2a} --step STEP [--flavor FLAVOR] [--dcp-dir DIR] [--tokenizer-dir DIR]"
+    exit 1
+fi
+if [[ ("$MODEL" == "2b" || "$MODEL" == "20b") && -z "$FLAVOR" ]]; then
+    echo "ERROR: --flavor is required for --model ${MODEL} (${MODEL} = complex RoPE, ${MODEL}_real = cos_sin)."
+    echo "  Resolve it for this step with scripts/eval/rope_flavor_for_step.py; see"
+    echo "  docs/guides/known-bugs/rope-flavor-mismatch.md"
     exit 1
 fi
 
@@ -91,7 +109,7 @@ RESULTS_DIR="${OUTPUT_ROOT}/results"
 # HF config for this model size
 # The data-matched dense and MoE models share the HF evaluation backend.
 MODEL_NAME="experiments.ezpz.agpt"
-MODEL_FLAVOR="${MODEL}"
+MODEL_FLAVOR="${FLAVOR:-${MODEL}}"
 HF_CONFIG="${EVAL_DIR}/configs/agpt_${MODEL}_config.json"
 EVAL_BACKEND="vllm"
 if [[ "$MODEL" == "2b" ]]; then
@@ -118,7 +136,7 @@ fi
 echo "============================================"
 echo "AGPT Evaluation Pipeline"
 echo "============================================"
-echo "Model:        agpt_${MODEL}"
+echo "Model:        agpt_${MODEL} (flavor ${MODEL_FLAVOR})"
 echo "Step:         ${STEP}"
 echo "DCP dir:      ${DCP_DIR}"
 echo "HF output:    ${HF_DIR}"
