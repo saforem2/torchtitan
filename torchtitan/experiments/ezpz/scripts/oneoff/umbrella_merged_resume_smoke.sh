@@ -31,6 +31,10 @@ export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
 VENV="${VENV:-/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
 NSTEPS="${NSTEPS:-5}"
 ARM_MAX="${ARM_MAX:-1500}"
+# PG timeout through load + step 1. 300 s (the default) killed the 20B-256 load
+# in 9165204: under the replica-aware load only dp_replicate rank 0 reads, the
+# other replicas wait in DCP's all_gather_object for the whole read.
+INIT_TIMEOUT="${INIT_TIMEOUT:-3600}"
 C=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints
 SS=/flare/AuroraGPT/foremans/scratch/umbrella-smoke-20261116
 OLMO_ASSETS=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac/assets/hf/OLMo-2-1124-7B
@@ -130,6 +134,7 @@ for SEAT in $SEATS; do
     --optim.lr-scheduler.warmup-steps="$LRS_WARMUP" --optim.lr-scheduler.decay-ratio=0.0 --optim.lr-scheduler.min-lr-factor=1.0 \
     --checkpoint.enable --checkpoint.load-only --checkpoint.folder="$CK" --checkpoint.interval=100000 \
     --checkpoint.keep-latest-k=0 --checkpoint.async-mode=disabled "${XTRA[@]}" \
+    --comm.init-timeout-seconds="$INIT_TIMEOUT" \
     --dump-folder="$OUT/dump-$SEAT" --metrics.enable-wandb \
     > "$LOG" 2>&1 &
   pid=$!

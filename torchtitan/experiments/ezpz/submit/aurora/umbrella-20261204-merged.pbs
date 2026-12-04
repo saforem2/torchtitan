@@ -233,6 +233,11 @@ NNODES_V2_10B="${NNODES_V2_10B:-512}"; GBS_V2_10B="${GBS_V2_10B:-6144}"
 # (flare scratch/umbrella-20261130/, checked 2026-12-04). Check the last job's
 # "Finished loading the checkpoint in N seconds" before submitting.
 IDLE_TIMEOUT="${IDLE_TIMEOUT:-3600}"
+# Process-group timeout through checkpoint load + step 1 (torchtitan default
+# 300 s). Under the replica-aware load only dp_replicate rank 0 reads; the other
+# replicas wait in DCP's all_gather_object for the whole read, which outlived
+# 300 s for 20B in smoke 9165204. Keep it <= IDLE_TIMEOUT.
+PG_INIT_TIMEOUT="${PG_INIT_TIMEOUT:-3600}"
 CKPT_INTERVAL="${CKPT_INTERVAL:-100}"
 
 # Spare nodes per seat, sized roughly by active node count (42 total for the
@@ -718,6 +723,7 @@ launch_v2_trainer() {
       --checkpoint.interval="$CKPT_INTERVAL" \
       --checkpoint.keep-latest-k=0 \
       --checkpoint.async-mode=disabled \
+      --comm.init-timeout-seconds="$PG_INIT_TIMEOUT" \
       --validator.no-enable
   ) > "$console" 2>&1 &
   TRAINER_PID=$!; TRAINER_CONSOLE="$console"
@@ -812,6 +818,7 @@ launch_trainer() {
       --checkpoint.keep-latest-k=0 \
       --checkpoint.no-last-save-model-only \
       --checkpoint.async-mode=disabled \
+      --comm.init-timeout-seconds="$PG_INIT_TIMEOUT" \
       --dataloader.dataset=blendcorpus \
       --dataloader.dataset-path="$dfl" \
       --dataloader.data-cache-path="$data_cache" \
