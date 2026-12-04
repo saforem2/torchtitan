@@ -1070,7 +1070,9 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 # TODO: the producer runs between the pre-loop sync and the
                 # end of the first next(): dataloader iterator creation and
                 # state restore, the first collate into pinned host buffers
-                # (components/data/collators.py), and the train_step prologue.
+                # (BlendCorpus: torch DataLoader pin_memory, blendcorpus/;
+                # Grain: TextCollator -> pack_microbatch_fields in
+                # components/data/padding.py), and the train_step prologue.
                 # Narrow it and fix it there.
                 # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
                 torch.accelerator.synchronize()
@@ -1197,12 +1199,19 @@ class FaultTolerantTrainer(TorchFTTrainer):
         if parallelism_context.dp_cp_enabled:
             loss_mesh = parallelism_context.get_optional_mesh("loss")
             ft_pg = engine.ft_manager.loss_sync_pg
-            local_avg_loss = (
-                accumulated_loss * global_valid_tokens / local_valid_tokens_tensor
+            # global_max_loss is the max of the DP-local average losses, as in
+            # upstream Trainer (#6497): local_valid_tokens counts the whole CP
+            # group's tokens, so the DP-local loss sum also sums over CP.
+            dp_local_loss = dist_utils.dist_sum_tensor(
+                accumulated_loss, parallelism_context.get_optional_mesh("cp")
             )
+            dp_local_avg_loss = (
+                dp_local_loss * global_valid_tokens / local_valid_tokens_tensor
+            )
+            dp_mesh = parallelism_context.get_optional_mesh("dp")
             global_avg_loss, global_max_loss, global_ntokens_seen = (
                 dist_utils.dist_sum_tensor(accumulated_loss, loss_mesh, ft_pg),
-                dist_utils.dist_max_tensor(local_avg_loss, loss_mesh, ft_pg),
+                dist_utils.dist_max_tensor(dp_local_avg_loss, dp_mesh, ft_pg),
                 dist_utils.dist_sum_tensor(
                     torch.tensor(engine.ntokens_seen, dtype=torch.int64).to(
                         engine.device, non_blocking=True
@@ -1211,7 +1220,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
                     ft_pg,
                 ),
             )
-            dp_mesh = parallelism_context.get_optional_mesh("dp")
             if dp_mesh is not None or ft_pg is not None:
                 mean_num_flops = dist_utils.dist_sum_tensor(
                     torch.tensor(mean_num_flops, dtype=torch.float64).to(
