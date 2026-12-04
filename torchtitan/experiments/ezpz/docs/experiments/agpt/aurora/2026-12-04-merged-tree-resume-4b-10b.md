@@ -1,6 +1,6 @@
 # Merged-tree resume on Aurora, 4B / 10B v2 (2026-12-04)
 
-## Current verdict (2026-12-04 ~18:40Z)
+## Current verdict (2026-12-04 ~19:40Z)
 
 1. **Not Aurora, not #118, not data, not checkpoint contents.** The 10B
    `RESUME_MISMATCH` reproduces on Sunspot with Aurora's 96-file olmo-mix
@@ -32,14 +32,28 @@
    step (`12486561`, `12486570`), one run each. The sync point
    `269f12d37` uses (before the loop) is earlier than that, so some device
    work enqueued after the checkpoint load, or on the first-fetch path, is
-   still in flight. This is open.
+   still in flight.
+5. **A second sync after the first microbatch fetch makes resume exact.**
+   Resume-path bisect, Aurora `9162564` (tree `269f12d37`, hook5): every run
+   loads the same `9161703` step-5 checkpoint read-only and trains steps 6-10.
+   Sync after the first fetch (rows c, d): 4/4 runs bit-identical at step 10
+   (`10.903814315795898 / 23.798015594482422`) and equal to the
+   uninterrupted `cont` on steps 6-10 at printed precision. Without it (row a)
+   or with only a sync after `load_checkpoint` (row b), the two repeats differ
+   from `cont` and from each other. The fix is `29fadfb0f` (sync once after
+   the first `next()` in `microbatch_generator`, keeping the pre-loop sync).
+   The producer is between the pre-loop sync and the end of the first fetch.
+   `29fadfb0f` itself has not run yet; it differs from the hook only in
+   host-side bookkeeping order.
 
 Production impact: the pinned 4B/10B worktrees also take a fresh first step on
 every resume, so their resumes are not bit-exact either. The difference
 is a few 1e-5 in loss at the first step. That is harmless to convergence at
 production scale, but "resume bit-exact" was never true for these configs on
-XPU. Bit-exact resume is the wrong gate for moving production off the pinned
-worktrees until item 4 is fixed. Every other gate row passes.
+XPU. With `29fadfb0f` the 10B 96-file resume is exact in the bisect (item 5);
+a resume check of `29fadfb0f` itself is still needed before bit-exact resume
+is used as the gate for moving production off the pinned worktrees. Every
+other gate row passes.
 
 ## Starting evidence (read from existing logs, no new jobs)
 
@@ -129,6 +143,7 @@ PASS on both machines; login-node config parse OK for `dp_replicate` 1 and 2:
 | `9160755` | Aurora `debug-scaling` | 10b (`PS_DET=1`), 4b, 10b-r2, 4b-r2; 96-file manifest (`aurora-gate-b.txt`) | #127 gate + (a) + (e) | queued |
 | `12486536` | Sunspot `workq` | 10b, 4b, 10b-r2, 4b-r2 (wiki2 manifest, as `12486354`), 2b, tp2, cp2, moeep (`sunspot-gate.txt`) | #127 gate baseline | submitted |
 | `12486537` | Sunspot `workq` | 10b-dp24 (`PS_DET=1`), 4b-dp24; Aurora's 96 files (`sunspot-dp24.txt`) | (c-x) | submitted |
+| `9162564` | Aurora `debug` | 10b 96-file, load `9161703` step-5 read-only, rows a/b/c/d x 2 (`rbisect.sh`, hook5) | resume-path bisect | done, 8/8 rc=0 |
 
 ### Login-node data-loader probe (no job), 2026-12-04 ~16:30Z
 
@@ -305,6 +320,51 @@ Lesson for this harness: a 10B row with `PS_DET=1` writes four full checkpoints
 `max_abs_diff=0.24128`, `VERDICT: failed (resume=0/0)`. Fresh starts are
 fixed. Resume is not.
 
+### Resume-path bisect, Aurora `9162564` (tree `269f12d37`, hook5)
+
+`debug`, 2N, 24 ranks. Script `tt-item2-work/rbisect.sh` (copied from
+`gate.sh`, wraps `scripts/sync_smoke_alcf.sh`), PREFLIGHT PASS. Every run
+loads `tt-item2-resume/logs/ezpz-sync-smoke-aurora-9161703-fix96/resume-cont/checkpoint/step-5`
+(written by `269f12d37`) read-only via `--checkpoint.enable
+--checkpoint.load-only --checkpoint.initial-load-path=<step-5>
+--checkpoint.no-initial-load-model-only` (login-node parse:
+`load_only=True`, full state), `SMOKE_RESUME=0`. No checkpoint was written:
+each run dir is 2.6 MB. Every run logs `Loading the checkpoint from
+.../step-5` and `Training starts at step 6`. `hook5` (`PYTHONPATH`
+`sitecustomize.py`): `ITEM2_SYNC_LOAD=1` adds a sync after
+`EzpzTrainingEngine.load_checkpoint`, `ITEM2_SYNC_FETCH=1` a sync after the
+first microbatch is fetched. Each patch logged its line on all 24 ranks in
+the rows that set it and on none elsewhere.
+
+Reference: uninterrupted `9161703` `cont`, steps 6-10, loss / grad_norm.
+
+| row | sync | run | 6 | 7 | 8 | 9 | 10 | step 10 full precision |
+|---|---|---|---|---|---|---|---|---|
+| ref | -- | `cont` | `12.41403 / 25.8498` | `19.41948 / 125.1824` | `11.95488 / 4.9790` | `11.71483 / 45.0776` | `10.90381 / 23.7980` | (not logged) |
+| a | pre-loop only (`9161703` baseline) | 1 | `12.41400 / 25.8502` | `19.41927 / 124.6322` | `11.95703 / 5.5939` | `11.57179 / 44.6377` | `10.94772 / 31.5583` | `10.947721481323242 / 31.558311462402344` |
+| a | | 2 | `12.41393 / 25.8501` | `19.42135 / 124.5237` | `11.95471 / 5.6064` | `11.65911 / 43.5493` | `10.91895 / 29.7100` | `10.918952941894531 / 29.710039138793945` |
+| b | + after `load_checkpoint` | 1 | `12.41419 / 25.8551` | `19.42052 / 125.5503` | `11.95281 / 5.6935` | `11.62717 / 43.3336` | `10.85525 / 36.6955` | `10.855245590209961 / 36.69553756713867` |
+| b | | 2 | `12.41404 / 25.8491` | `19.41769 / 125.1458` | `11.95134 / 9.5525` | `11.52596 / 39.6344` | `10.70992 / 15.4718` | `10.709915161132812 / 15.471789360046387` |
+| c | + after first fetch | 1 | `12.41403 / 25.8498` | `19.41948 / 125.1824` | `11.95488 / 4.9790` | `11.71483 / 45.0776` | `10.90381 / 23.7980` | `10.903814315795898 / 23.798015594482422` |
+| c | | 2 | same as c1 | | | | | same as c1 |
+| d | + both | 1 | same as c1 | | | | | same as c1 |
+| d | | 2 | same as c1 | | | | | same as c1 |
+
+Step-10 full precision is `wandb-summary.json` from each run. `9161703`
+`cont` wrote no W&B or TensorBoard files, so the comparison against it is at
+printed precision (loss 5 dp, grad_norm 4 dp, 5 steps); among rows c/d it is
+bit-exact at step 10.
+
+Reading: a sync after `load_checkpoint` changes nothing (b looks like a), so
+the work still in flight at step 6 is not left over from the load. A sync
+after the first fetch fixes it, so the producer is enqueued between the
+pre-loop sync and the end of the first `next()`: dataloader iterator
+creation and state restore, the first collate into pinned host buffers
+(`components/data/collators.py`, `pin_memory=HAS_PIN_MEMORY`), and the
+`train_step` prologue. The first fetch itself is host-side code; why a device
+sync there matters is not established (**unverified inference**: a pinned host
+allocation or reuse ordering on XPU). Fix committed as `29fadfb0f`.
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
@@ -345,16 +405,16 @@ load ran (N=873 / 729) on both machines and resumed bit-exact.
 
 ## What remains
 
-- Find what is still in flight at the first step after a checkpoint load. Next
-  bisect, Sunspot only once the quota recovers, each row saving exactly one
-  checkpoint (resume point only): sync right after `load_checkpoint`; sync
-  after the first `next()` of the data iterator; the fix plus a sync after the
-  first fetch. Then name the producer in the `trainer.py` TODO.
+- Verify `29fadfb0f` itself (no hook): load the same step-5 read-only, 2+
+  repeats, compare steps 6-10 with `cont`; and one fresh pair to confirm the
+  fresh-start result holds.
+- Narrow the resume producer inside the first-fetch window (iterator
+  creation / state restore, pinned collate, `train_step` prologue) and fix it
+  there instead of syncing.
 - Bracket the fresh-start producer inside `_initialize_model` (build,
   `fully_shard`, `init_weights`) with more than one pair.
-- Aurora deletion of my smoke checkpoints (`tt-item2-resume/logs`, 1.6T, all
-  regenerable; logs to keep) awaits user approval. The AuroraGPT project is over
-  its soft quota (1.968P / 1.953P, 4d grace).
+- Aurora cleanup was done with user approval. The one checkpoint kept is the
+  `9161703` `resume-cont/checkpoint/step-5` (108G) used by the bisect.
 
 ## Journal entry (proposed)
 
@@ -371,8 +431,12 @@ load ran (N=873 / 729) on both machines and resumed bit-exact.
 - `269f12d37` (+ TODO `c12066a6a`): one `torch.accelerator.synchronize()`
   before the loop. Fresh starts are now bit-identical (4 runs each, Sunspot
   `12486573`, Aurora `9161703`). Resume still differs on Aurora `9161703`
-  (step 6 `12.41395` vs `12.41403`). A sync after the first microbatch fetch
-  gave an exact resume once (Sunspot `12486570`). Open.
+  (step 6 `12.41395` vs `12.41403`).
+- Resume-path bisect, Aurora `9162564`, 4 rows x 2 repeats, all loading one
+  read-only step-5: a sync after the first microbatch fetch gives 4/4 runs
+  bit-identical at step 10 and equal to the uninterrupted run on steps 6-10;
+  pre-loop sync alone or plus a sync after `load_checkpoint` drift run to run.
+  Fix `29fadfb0f` (second sync after the first fetch); not yet run on its own.
 - PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`),
   cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot.
   Replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
