@@ -810,3 +810,34 @@ All nine FIX rows have a commit. Nothing was submitted, moved or deleted. Every 
 Docs (`763615012`): `guides/aurora-quickstart-tarball.md` has a queue-history entry for the retirement. `production/rl/README.md`, `trl.md`, `2026-07-06_multinode-grpo-root-cause.md` and the six `history/` banners say `next-eval` is retired and that 2N runs go to `capacity`. In `monarch.md`, only the status row, the 2026-12-04 update's queue words, and the contract's `queue:`/`#PBS -q` lines changed, plus a warning box.
 
 TODO (`docs/production/rl/monarch.md`, "Aurora runtime contract"): the section still prescribes `module load oneapi/release/2026.1.0`, the `.venv.next-eval` archive, and a whole-`lib/` `LD_LIBRARY_PATH` prepend. All three were validated only on the retired `next-eval` TEST image. Making it correct for `capacity` means picking and validating a runtime on the production image (for example `xpu-torch216-sync-5a7a622f16` with UR/SYCL LD-first, as the sync smokes use), then rewriting the block and its preflight. That is a contract rewrite and was out of scope here.
+
+## Deletion status (2026-12-04)
+
+Paths below are relative to `torchtitan/experiments/ezpz/`. Each batch's references were re-checked with `git grep -l -F <basename>` (and the extension-less stem) over the whole repo, excluding this doc, immediately before its commit. After all four commits, no tracked file outside this doc names a deleted basename.
+
+| Batch | Pre-deletion SHA | Commit | Deleted | Skipped |
+|---|---|---|---:|---|
+| D1 archived root PBS | `08f865307` | `b709702ae` | 32 | none |
+| D2 eval / training one-offs | `2cb203b6a` | `f6528da59` | 38 | 2 |
+| D3 superseded launchers / smokes | `f6528da59` | `09bb50eac` | 12 | 1 |
+| D4 RL / SFT one-offs | `09bb50eac` | `8fb9da837` | 10 | none |
+
+Skipped, still present:
+
+- `scripts/eval/eval-20b-current-tail.pbs` (D2): `tests/test_eval_tail_runtime.sh` L6 pins this path. The audit's ref count did not scan `tests/`.
+- `scripts/oneoff/2b-scaling-failover/n256-failover-verify.sh` (D2): another agent had an uncommitted edit to it (repointing the B-batch failover move) at commit time. Still a delete candidate once that edit lands.
+- `scripts/plot_2b_100step.py` (D3): the docstring of `scripts/legacy/scaling-2026-04/plot_2b_100step_prod.py` L9 names it ("Companion to plot_2b_100step.py"). Prose mention only; delete it together with that line if wanted.
+
+Notes on references that did not block a delete:
+
+- `scripts/submit_perf_probe_sirius.sh` is read by `scripts/preflight_perf_probe.sh`; both are D3 and were deleted in the same commit.
+- `nanguard` and `ndimsmoke` (D1) match as words in `docs/journal.md` L3212/L3220 and in the comment of `ndimsmoke.pbs`; those name PBS jobs, not the script files.
+- Several D files appear in the ARCHIVE table's inbound-refs column because they mention an ARCHIVE file. That dependency points the other way and does not block the delete.
+
+Restore one file from its batch's pre-deletion SHA:
+
+```bash
+git checkout <pre-sha> -- torchtitan/experiments/ezpz/<path>
+# e.g.
+git checkout 08f865307 -- torchtitan/experiments/ezpz/scripts/legacy/root-pbs/30b_cont.pbs
+```
