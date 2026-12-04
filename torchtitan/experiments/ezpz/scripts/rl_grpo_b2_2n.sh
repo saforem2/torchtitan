@@ -245,7 +245,7 @@ set +e
   --async-loop.num-samples-per-prompt="${GROUP_SIZE}" \
   --async-loop.target-offpolicy-steps=0 \
   --async-loop.validation.steps=20 \
-  --async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups \
+  --async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups \
   --generator.sampling.max-tokens=700 \
   --generator.parallelism.data-parallel-degree=1 \
   --generator.parallelism.tensor-parallel-degree=1 \

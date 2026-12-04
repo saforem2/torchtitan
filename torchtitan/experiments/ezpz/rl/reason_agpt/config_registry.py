@@ -47,7 +47,7 @@ classified as truncated with zero reward. ``enable_thinking`` remains off (the
 gemma/"auto" renderer has no reasoning channel -- reasoning is prompt-driven
 and regex-scored, per the CoT plan).
 
-Also pass ``--async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups``
+Also pass ``--async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups``
 on the CLI so all-zero-reward cold-start groups still assemble a batch.
 """
 
@@ -96,7 +96,7 @@ from torchtitan.rl.rollout.advantage import AdvantageEstimator
 from torchtitan.rl.rollout.data import IterableRolloutDataLoader
 from torchtitan.rl.rollout.rubric import Rubric
 from torchtitan.rl.rollout.token_env import TokenEnv
-from torchtitan.rl.trainer.batcher import Batcher
+from torchtitan.rl.trainer.training_batch_builder import TrainingBatchBuilder
 from torchtitan.rl.trainer.losses import GRPOLoss
 from torchtitan.rl.trainer.trainer import Trainer
 from torchtitan.rl.trainer.training_sample_builder import TrainingSampleBuilder
@@ -176,8 +176,8 @@ def _agpt_grpo_config(
             # Validate before and after training, as before the upstream sync
             # (validate_after_training now defaults to False).
             validation=ValidationConfig(steps=20, validate_after_training=True),
-            # Moved under async_loop.batcher upstream.
-            batcher=Batcher.Config(
+            # Moved under async_loop.training_batch_builder upstream.
+            training_batch_builder=TrainingBatchBuilder.Config(
                 training_sample_builder=TrainingSampleBuilder.Config(
                     drop_zero_std_reward_groups=False
                 ),
@@ -247,7 +247,7 @@ def _agpt_grpo_config(
 def rl_grpo_lora_agpt_2b_gsm8k() -> Controller.Config:
     """Default agpt-2b GSM8K CoT GRPO+LoRA smoke (short run, full difficulty).
 
-    Also pass ``--async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups``
+    Also pass ``--async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups``
     on the CLI so all-zero-reward cold-start groups still assemble a batch.
     """
     return _agpt_grpo_config(

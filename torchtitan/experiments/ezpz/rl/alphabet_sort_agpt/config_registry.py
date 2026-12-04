@@ -220,7 +220,7 @@ def _agpt_grpo_config(
 def rl_grpo_lora_agpt_2b() -> Controller.Config:
     """Default agpt-2b GRPO+LoRA smoke (stock task difficulty, short run).
 
-    Also pass ``--async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups``
+    Also pass ``--async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups``
     on the CLI so all-zero-reward cold-start groups still assemble a batch.
     """
     return _agpt_grpo_config(
