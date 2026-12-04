@@ -167,7 +167,7 @@ The section drafts each found these on their own.
 > | 11 | `96ee077f35` |
 > | 13 | `08bd81fb06` |
 >
-> Rows 12, 14 and 15 are fixed in the scripts commits that follow. Row 9 is a
+> Row 12 is fixed in `be43809ded` (the budget is 185,719 steps for both 4B and 10B), row 14 in `dffc44439d`, and row 15 in `84e0d07ebd` (scripts no longer default to `agpt_debugmodel_local`; the config itself still raises). Row 9 is a
 > real open question, not a stale doc; see 8.1. This page's body is still the
 > 2026-12-04 pre-fix snapshot, so where it disagrees with a primary doc, trust
 > the primary doc.
@@ -1884,7 +1884,7 @@ For tensor-semantics reproductions only: no torchtitan env, no corpora, checkpoi
 NGPU=32 COMM_BACKEND=fake ./torchtitan/experiments/ezpz/run_train.sh
 ```
 
-(`COMM_BACKEND=fake` runs one process with `--comm.backend=fake --training.steps 1` -- [../run_train.sh](../run_train.sh). Note `run_train.sh` still sources ezpz utils over the network first.)
+(`COMM_BACKEND=fake` runs one process with `--comm.backend=fake --training.steps 1` -- [../run_train.sh](../run_train.sh). Note `run_train.sh` still sources ezpz utils over the network first.; on macOS it also fails in ezpz `setup_torch` without `mpi4py` installed, so it was not confirmed working on 2026-12-04.)
 
 #### HF datasets at scale
 
@@ -2388,10 +2388,11 @@ qsub -A AuroraGPT -q prod -l filesystems=flare:home -l select=5 -v NHOSTS_TRAIN=
 
 ([scripts/cpt_olmo25_dolmino75_4n.sh](../scripts/cpt_olmo25_dolmino75_4n.sh) header). Data list `data-lists/aurora/olmo25-dolmino75.txt` (blendcorpus `.bin/.idx` on `/flare`), built by [utils/build_cpt_mixes.py](../utils/build_cpt_mixes.py). If the first `.bin` is missing (always on Sunspot), it falls back to `--dataloader.dataset=fineweb_edu_local`. Uses `ezpz launch --auto-retry --spare-nodes auto --timeout 1800`.
 
-Read the script before trusting its header:
+Fixed 2026-12-04 (`25c0b8c126`): the script header now describes what the script does.
 
-- It launches `--config=agpt_2b_mds_mix_edu`, which forks the **MDS** base via `_agpt_2b_mds_mix_base`, not step-92859. `BASE_CKPT` (step-92859) is assigned but never used, and `MDS_ANNEAL_BASE` is not exported, so the relative default applies (from [scripts/cpt_olmo25_dolmino75_4n.sh](../scripts/cpt_olmo25_dolmino75_4n.sh) and [agpt/config_registry.py](../agpt/config_registry.py) `agpt_2b_mds_mix_edu`). To fork step-92859, pass `EXTRA_ARGS="--checkpoint.initial-load-path=<step-92859> --checkpoint.initial-load-model-only"` (header line 37) and verify the flavor matches (complex RoPE, vocab 256128).
-- Body sets `PPN="${NGPU_PER_HOST:-12}"`, `LBS=2` -> 48 ranks / GBS 96 at 4N. With the 2b-mds flavor (`hidden_dim=11008`) that breaks the divisibility rule (11008 % 48 != 0) that made the FWE lane drop to PPN=8 (inference: not observed in a log; pass `-v NGPU_PER_HOST=8` to match the FWE lane).
+- It runs `--config=agpt_2b_mds_mix_edu`, which forks the **MDS** gs138650 step-0 base, not step-92859. It uses AdamW at a constant 2e-6 with 20 warmup steps ([scripts/cpt_olmo25_dolmino75_4n.sh](../scripts/cpt_olmo25_dolmino75_4n.sh) header).
+- The unused `BASE_CKPT` is gone. The script now exports `MDS_ANNEAL_BASE`, which the config needs at build time. `PPN` defaults to 8 (`CPT_PPN`), because 11008 % 48 != 0 for the 2b-mds flavor. GBS is 64, and checkpoints go to `checkpoints/` (the old `outputs/checkpoints/` value nested as `outputs/outputs/`).
+- Do **not** fork step-92859 through `EXTRA_ARGS`. Its vocab is 256128; the 2b-mds flavor's is 256000.
 - Prior dolmino CPT (re-warm LR 2.28e-5) cost HellaSwag -7.4pp and ARC-E -10.4pp at step 5960 ([run-ledger/12-cpt-grain-curriculum.md](./run-ledger/12-cpt-grain-curriculum.md) dolmino row). The Grain curriculum explicitly does not use dolmino (same section).
 
 ---

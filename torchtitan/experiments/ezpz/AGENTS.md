@@ -167,7 +167,14 @@
 - **Current production path (umbrella):** `submit/aurora/umbrella-*.pbs`, one
   multi-seat PBS job on `frameworks/2026.1.0` overlays with pinned worktrees
   (see "Production Training Status" below).
-- **Single-chain native auto-retry:** `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`, which use
+- **Single-chain native auto-retry:** `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`.
+  As of 2026-12-04 (`dffc44439d`) they pass HEAD's token-unit batch flags and
+  `--optim.lr-scheduler.*`, so they need a torch >= 2.16 venv; the Aurora
+  `.venv` is 2.13. 2B/20B on HEAD also need
+  `EXTRA_ARGS=--parallelism.data-parallel-replicate-degree=3` (padded
+  `Shard(0)` OOM, journal 2026-11-16). To run one v2 seat on its own, use the
+  umbrella with `-v MULTI_ONLY=3` (4B) or `=4` (10B); see `submit/README.md`.
+  The scripts use
   `ezpz launch --auto-retry` (ezpz >= 0.17.1, PR #170) -- ezpz owns the
   split + scrape + swap + retry loop. The scripts yeet the venv to the
   whole (un-split) nodefile themselves (auto-retry does NOT broadcast)

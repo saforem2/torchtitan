@@ -956,7 +956,10 @@ qsub -A <account> -q debug -l select=2 -l walltime=01:00:00 \
   -l filesystems=<fs> torchtitan/experiments/ezpz/scripts/sync_smoke_sunspot.sh
 ```
 
-It picks the venv and tokenizer per machine, probes `import torch` under
+It picks the venv and tokenizer per machine (2026-12-04, `f4b561bda5`: the
+`sync_smoke_{aurora,sunspot,polaris}.sh` wrappers set `SMOKE_VENV` per machine.
+Run alone, the generic script defaults to the checkout `.venv` (`4fdbb2b43`),
+which cannot import post-sync HEAD on those machines), probes `import torch` under
 `mpiexec` before training, runs each config under `SMOKE_CONFIG_TIMEOUT`
 (default `900` s), and runs an exact resume check: `6` steps with a checkpoint
 at `3`, resume a copy, compare steps `4`-`6` (`SMOKE_RESUME_TOL`, default
