@@ -2,16 +2,23 @@
 # alcf-job-preflight: run this BEFORE qsub/sbatch. Exits non-zero if anything
 # the job needs is missing, so a bad submission never reaches the queue.
 #
-#   usage: preflight.sh <worktree> <venv> [machine]
+#   usage: preflight.sh <worktree> <venv> [machine] [job-script]
+#
+# Kept in sync with upstream ezpz's /ezpz:preflight
+# (https://github.com/saforem2/ezpz/blob/main/.agent/skills/ezpz/preflight/preflight.sh):
+# the job-script gates (--login shebang, set -u) and /dev/shm + $TMPDIR checks
+# are ported from there. torchtitan-specific gates (tokenizer, data-list,
+# blendcorpus, torch floor, pinned-SHA source guard) are local additions.
 #
 # Catches the failure classes that cost nine jobs in one session: node-local
 # /tmp, missing ZE_FLAT_DEVICE_HIERARCHY, stale worktree, absent tokenizer or
 # data-list, and API signatures that changed under us.
 set -o pipefail
 SOURCE_GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check_source.sh"
-W="${1:?usage: preflight.sh <worktree> <venv> [machine]}"
-V="${2:?usage: preflight.sh <worktree> <venv> [machine]}"
+W="${1:?usage: preflight.sh <worktree> <venv> [machine] [job-script]}"
+V="${2:?usage: preflight.sh <worktree> <venv> [machine] [job-script]}"
 M="${3:-$(hostname -s | sed 's/[0-9-].*//')}"
+J="${4:-}"
 fail=0
 ok()   { printf "  OK    %s\n" "$1"; }
 bad()  { printf "  BAD   %s\n" "$1"; fail=1; }
@@ -47,6 +54,11 @@ fi
 for m in torch mpi4py ezpz blendcorpus; do
   "$V/bin/python" -c "import $m" 2>/dev/null && ok "py:$m" || bad "py:$m not importable in $V"
 done
+# API resolves (catches a stale venv that predates ezpz.distributed). This does
+# NOT test the job's kwargs -- bind them with inspect.signature (see SKILL.md).
+"$V/bin/python" -c "import inspect, ezpz.distributed; inspect.signature(ezpz.distributed.setup_torch)" 2>/dev/null \
+  && ok "API: ezpz.distributed.setup_torch resolvable" \
+  || bad "API: ezpz.distributed not importable in $V -- wrong venv or stale install"
 
 # --- torch floor: the symbol HEAD actually imports, by SYMBOL not prose ---
 #
@@ -84,9 +96,30 @@ case "$M" in
     else bad "ZE_FLAT_DEVICE_HIERARCHY=${ZE_FLAT_DEVICE_HIERARCHY:-unset} -- need FLAT for 12 ranks/node"; fi;;
 esac
 
+# --- job script: PBS has no `module` without a login shell; set -u breaks Lmod ---
+if [ -n "$J" ] && [ -f "$J" ]; then
+  case "$(head -1 "$J")" in
+    *"bash --login"*|*"bash -l"*) ok "job script shebang has --login ($J)";;
+    *) bad "job script shebang lacks --login ($J) -- PBS has no module without it";;
+  esac
+  if grep -Eq '^[[:space:]]*set[[:space:]]+-[a-z]*u' "$J"; then
+    bad "$J contains set -u -- breaks Lmod (/etc/profile, ZSH_EVAL_CONTEXT); use set -o pipefail"
+  fi
+  case "${M}" in
+    aurora*|sunspot*|x[0-9]*)
+      grep -q 'CCL_OP_SYNC' "$J" || note "$J does not set CCL_OP_SYNC -- FSDP+TP>1 on oneCCL 2022.x hangs ~90% without CCL_OP_SYNC=1 (ezpz #252)";;
+  esac
+elif [ -n "$J" ]; then
+  bad "job script $J not found"
+fi
+
 # --- nothing the job reads may live on node-local tmpfs ---
-for p in "$@"; do
-  case "$p" in /tmp/*) bad "$p is on node-local tmpfs -- invisible to compute nodes";; esac
+_tmp="${TMPDIR:-/tmp}"
+for p in "$W" "$V" "$J"; do
+  [ -z "$p" ] && continue
+  if [[ "$p" == /tmp/* || "$p" == /dev/shm/* || ( "$_tmp" != "/tmp" && "$p" == "$_tmp"/* ) ]]; then
+    bad "$p is on node-local tmpfs -- stage to shared FS (tegu/flare/eagle/pscratch)"
+  fi
 done
 
 [ $fail -eq 0 ] && echo "  ---> PREFLIGHT PASS" || echo "  ---> PREFLIGHT FAIL, do not submit"
