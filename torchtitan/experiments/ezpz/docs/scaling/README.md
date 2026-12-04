@@ -9,7 +9,7 @@ workarounds live on the per-model pages.
 | Model | Best TPS/GPU | Peak MFU | Validated Max N | Latest run |
 |-------|-------------|----------|-----------------|------------|
 | agpt_2b | 7,344 (4N) | 27.55% | 256 (clean), 128N just refilled 2026-06-06 | [agpt-2b.md](agpt-2b.md) |
-| agpt_20b | 453 (64N) | 22.58% | 128 (2026-06-06) | [agpt-20b.md](agpt-20b.md) |
+| agpt_20b | 511 (64N, LBS=2) | 25.48% | 128 (2026-06-06) | [agpt-20b.md](agpt-20b.md) |
 | agpt_80b | 100 (8N) | 18.3% | 32 | [agpt-80b.md](agpt-80b.md) |
 | moe_2b | 7,121 (1N) | 11.9% | 64 | [moe.md](moe.md) |
 | moe_7b | 1,841 (1N) | 8.4% | 16 | [moe.md](moe.md) |
