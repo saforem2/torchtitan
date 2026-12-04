@@ -13,7 +13,8 @@
 # Uses convert_and_eval.sh — skips convert if HF exists, runs lm-eval via vLLM.
 # SHOTS_SPEC enforces mmlu 5-shot + arc_challenge 25-shot (flat NUM_FEWSHOT=0 would 0-shot mmlu).
 
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 REPO=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan
 [[ -d "$REPO" ]] || REPO=/home/foremans/torchtitan
 cd "${PBS_O_WORKDIR:-$REPO}" || exit 9

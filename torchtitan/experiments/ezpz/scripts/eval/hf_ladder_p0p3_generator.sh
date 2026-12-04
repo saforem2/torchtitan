@@ -2,7 +2,7 @@
 # hf_ladder_p0p3_generator.sh — emits PBS qsub scripts for CPT-FWE P0-P3 HF conversion
 #
 # Usage:
-#   bash hf_ladder_p0p3_generator.sh P0   # writes /tmp/hf_ladder_p0.sh (then: qsub /tmp/hf_ladder_p0.sh)
+#   bash hf_ladder_p0p3_generator.sh P0   # writes .cache/hf_ladder/hf_ladder_p0.sh (then: qsub it)
 #   bash hf_ladder_p0p3_generator.sh P1
 #   bash hf_ladder_p0p3_generator.sh P2
 #   bash hf_ladder_p0p3_generator.sh P3   # steps not yet on disk -> SKIP no-op, still safe to qsub
@@ -24,7 +24,8 @@ P3_STEPS="150000 160000 175000 190734"
 
 emit() {
   local tag="$1" steps="$2"
-  local out="/tmp/hf_ladder_${tag,,}.sh"
+  local out="${HF_LADDER_OUT_DIR:-${REPO_ROOT}/.cache/hf_ladder}/hf_ladder_${tag,,}.sh"
+  mkdir -p "$(dirname "$out")"
   cat > "$out" <<'EOS'
 #!/bin/bash --login
 #PBS -N hf-batch-cpt-fwe-__TAG__
@@ -35,7 +36,8 @@ emit() {
 #PBS -A datascience
 #PBS -j oe
 
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 cd /home/foremans/torchtitan
 VENV=/lus/tegu/projects/datascience/foremans/venvs/xpu-torch216-sync-5a7a622f16

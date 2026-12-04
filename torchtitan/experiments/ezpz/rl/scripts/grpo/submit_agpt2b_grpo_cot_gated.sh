@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash --login
 #PBS -A datascience
 #PBS -l walltime=01:00:00
 #PBS -l select=1

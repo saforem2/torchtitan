@@ -64,7 +64,7 @@ export no_proxy="${no_proxy:-localhost,127.0.0.1,*.alcf.anl.gov,*.aurora.alcf.an
 
 set +u
 source <(curl -fsSL https://bit.ly/ezpz-utils) && ezpz_setup_job
-set -u
+# no set -u: Lmod's module function references unset variables
 
 source .venv/bin/activate
 ezpz yeet --src .venv.tar.gz || exit 1

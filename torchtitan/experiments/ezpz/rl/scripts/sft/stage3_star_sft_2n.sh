@@ -14,7 +14,7 @@
 # The corpus comes from stage3_star_generate.py; this script refuses to train
 # unless that artifact exists, reports zero test collisions, and carries at
 # least STAGE3_MIN_ACCEPTED accepted problems.
-set -u
+# no set -u: Lmod's module function references unset variables
 set -o pipefail
 
 SUBMIT_DIR="${PBS_O_WORKDIR:-$(pwd)}"

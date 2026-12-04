@@ -17,7 +17,7 @@
 # Usage: qsub torchtitan/experiments/ezpz/rl/scripts/sft/aurora2b_gsm8k_r1cot_sft.sh
 # Do not use `set -e`: module load may return nonzero under Lmod.  The launch
 # pipeline is checked explicitly below so training failures cannot be hidden.
-set -u
+# no set -u: Lmod's module function references unset variables
 set -o pipefail
 
 module load oneapi/release/2025.3.1 hdf5 pti-gpu

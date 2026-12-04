@@ -24,7 +24,8 @@
 # Do NOT run via local bash -n only; this job is intended for Sunspot workq.
 # Local syntax check:  bash -n torchtitan/experiments/ezpz/scripts/preflight_sft_b3.sh
 #
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 REPO="${PBS_O_WORKDIR:-$(pwd)}"
 # Sunspot HOME repo (per skill §1); allow override via REPO env if submitted elsewhere.
