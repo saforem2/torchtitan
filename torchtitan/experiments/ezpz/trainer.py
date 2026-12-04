@@ -1051,12 +1051,30 @@ class FaultTolerantTrainer(TorchFTTrainer):
         self, data_iterable: Iterable[TrainingMicrobatch | dict[str, Any]]
     ) -> Iterator[TrainingMicrobatch]:
         data_iterator = iter(data_iterable)
+        first_fetch = True
         while True:
             data_load_start = time.perf_counter()
             try:
                 microbatch = next(data_iterator)
             except StopIteration as ex:
                 raise DataloaderExhaustedError() from ex
+            if first_fetch:
+                # Drain device work once more after the first fetch. The sync
+                # before the training loop makes fresh starts exact but not
+                # resume: loading the same step-5 checkpoint (10B v2, 96-file
+                # olmo-mix, Aurora 9162564) gives steps 6-10 that differ run
+                # to run without this sync (2/2) and with only a sync after
+                # load_checkpoint (2/2). With this sync, 4/4 runs are
+                # bit-identical at step 10 and match the uninterrupted run at
+                # printed precision (loss 5 dp, grad_norm 4 dp) on steps 6-10.
+                # TODO: the producer runs between the pre-loop sync and the
+                # end of the first next(): dataloader iterator creation and
+                # state restore, the first collate into pinned host buffers
+                # (components/data/collators.py), and the train_step prologue.
+                # Narrow it and fix it there.
+                # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
+                torch.accelerator.synchronize()
+                first_fetch = False
             ntokens_microbatch = (
                 self.config.training.num_tokens_per_microbatch_per_dp_rank
             )
@@ -1321,13 +1339,12 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 # is not reproducible on XPU (10B v2, 96-file olmo-mix: fresh
                 # runs differ at step 1). With it, 4 fresh runs are
                 # bit-identical on Sunspot 12486573 and Aurora 9161703.
+                # This sync alone does not make resume exact; see the second
+                # sync in microbatch_generator.
                 # TODO: find the unsynchronized producer and fix it there. A
                 # sync right after EzpzTrainingEngine._initialize_model is
                 # enough for fresh runs (Sunspot 12486574, one pair), so it is
-                # inside model build / fully_shard / init_weights. This sync
-                # does NOT make resume exact: Aurora 9161703 resumed run still
-                # differs from step 6 (12.41395 vs 12.41403); a sync after the
-                # first microbatch fetch did (Sunspot 12486570, one run).
+                # inside model build / fully_shard / init_weights.
                 # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
                 torch.accelerator.synchronize()
                 data_iterator = self.microbatch_generator(self.dataloader)
