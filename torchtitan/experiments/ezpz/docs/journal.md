@@ -7500,7 +7500,7 @@ success and today's 50B_wide failure: node count (2N → 4N) AND torch
 version (`aurora_frameworks-2025.3.1` torch 2.10 → torch 2.13 venv).
 
 To pin the variable I submitted job 12465962 (2N + torch 2.13,
-[`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)).
+[`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)).
 Result: same assertion, 57 s. **torch 2.13 alone is the trigger;
 node count is a non-factor.**
 
@@ -7520,8 +7520,8 @@ This means:
   2026-05-05 correction beneath the original 2026-05-03 finding so
   the meeting can show both.
 - The new `agpt_70b_wide` config and the
-  [`submit_80b_bisect.sh`](../scripts/submit_80b_bisect.sh) +
-  [`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)
+  [`submit_80b_bisect.sh`](../scripts/legacy/80b-2026-05/submit_80b_bisect.sh) +
+  [`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)
   scripts are now part of the bisect-tooling.
 
 ### Validator small-batch + global-state bug
@@ -7594,7 +7594,7 @@ compiling — though that'll change once `compile=ON` works again
 upstream and the inductor optimizations actually kick in.
 
 Submit script:
-[`scripts/submit_80b_no_compile_t213.sh`](../scripts/submit_80b_no_compile_t213.sh).
+[`scripts/submit_80b_no_compile_t213.sh`](../scripts/legacy/80b-2026-05/submit_80b_no_compile_t213.sh).
 Per-step log:
 `logs/agpt-80b-no-compile-t213-12466025/run.log`.
 
