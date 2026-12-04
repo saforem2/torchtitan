@@ -1,5 +1,134 @@
 # Upstream Sync Log
 
+## 2026-12-04: upstream `11d5e404`, 32 commits
+
+Merge of `pytorch/torchtitan` `main` at `11d5e404e` onto `ezpz-followups-20261204`
+`065e67cb7` (draft PR #128; includes the item-2 first-fetch sync `29fadfb0f`), on
+branch `ezpz-upstream-sync-20261204`; merge commit `9402fd4a`. Merge base `2c4f6eed2`:
+the head of the last sync. `git diff --shortstat 2c4f6eed2..11d5e404e`: 221 files,
++8,518/-3,893. Most of it is RL (vLLM 0.33/0.34 and its V2 model runner, Verifiers
+0.4.1, score centering, Flash-Next generation) and new attention kernels ezpz does not
+use.
+
+One conflict, a fork patch outside `experiments/ezpz/`:
+
+| File | Fork side | Upstream side | Resolution |
+|---|---|---|---|
+| `rl/generator/vllm/worker.py` | `TorchTitanGPUWorker` subclasses vLLM's `XPUWorker` on XPU (`current_platform.is_xpu()`), skips the CUDA runner swap and CuMem pool there | rewritten for vLLM's V2 model runner (#5956): `TorchTitanCudaGraphManager`, runner built by `_make_model_runner()`; `init_device`/`_maybe_get_memory_pool_context` overrides gone | upstream's file, plus the `VLLMWorker` alias and an XPU early return in `_make_model_runner` that keeps `XPUWorker`'s own runner |
+
+The XPU branch of the resolved worker is unexercised: no ezpz RL job has run on vLLM
+0.33+, and whether `XPUWorker` exposes `_make_model_runner` on that vLLM is not
+checked.
+
+Two upstream changes need ezpz edits (`be02987c`, `ca804438`); one more is a comment.
+
+### What the 32 commits change for us
+
+| Upstream (PR) | Effect on ezpz |
+|---|---|
+| `Batcher` -> `TrainingBatchBuilder`, `TrainerStepBatch` -> `TrainingBatch`, `rl/trainer/batcher.py` -> `training_batch_builder.py`, `async_loop.batcher` -> `async_loop.training_batch_builder`, `MonarchActorSystem._batcher_mesh` -> `_training_batch_builder_mesh` (#6423) | **`rl/reason_agpt` failed to import**; `rl/train_upstream.py` provisioned the old mesh attribute, so spawning the builder would assert; 11 GRPO launchers passed `--async-loop.batcher.*`. Replay below |
+| Shared microbatch assembly: `pack_microbatch_fields` in `components/data/padding.py`; `TextCollator` calls it; `get_mtp_token_counts` returns a scalar loss count without MTP (#6427) | See "First-fetch sync" below. No ezpz call site: BlendCorpus has its own collate, and ezpz builds `_DictTrainingMicrobatch` counts itself (scalar loss count, `[1]` routing count, as before) |
+| M-RoPE positions from the model: `build_mrope_positions` on `GrainDataLoader`, `DatasetBuildContext`, `Validator` (#6429) | Defaults to `False`; agpt/moe are not multimodal, so ezpz's `_build_dataloader` and validator build do not pass it. BlendCorpus takes `**kwargs` |
+| `global_max_loss` is the max of DP-local average losses: sum over CP, max over the dp mesh (#6497) | `EzpzTrainingEngine` reduced over the loss mesh. Replay below |
+| Checkpointer: HF save index trim removed (`BaseStateDictAdapter.fqn_to_index_mapping_for_save` deleted; needs torch `>= 2.16.0.dev20261111`) (#6534); `torch_checkpointing` loads/saves quantized FSDP weights and runs under a fake PG (#6179, #6446) | `CheckpointManager._load_checkpoint` and `_native_storage_reader` did not change, so the `replica_aware_load.py` copy still matches (re-diffed, below). ezpz never called `fqn_to_index_mapping_for_save`. Our XPU torch is `2.16.0.dev20261015`, older than #6534's floor: an HF export (`last_save_in_hf`) with a non-trivial index map may write the `{"shape": [], "dtype": ""}` headers again. No ezpz recipe saves in HF format during training; `eval/convert_to_hf.py` passes `fqn_to_index_mapping` itself, unchanged |
+| RL: vLLM 0.33 then 0.34 V2 model runner (#5498, #5967, #5956, #5972, #5971, #6511), Verifiers 0.4.1 and in-worker env (#6118, #6119, env server deleted), top-k/top-p replay and score centering (#6380, #6385, #6406, #6507, #6379), Flash-Next generation (#6202, #6203, #6308, #6443) | `rl/` imports resolve after the replay; RL not run. The XPU worker patch is untested on the new runner (above) |
+| nvfp4 gradients (#6319), varlen vision attention (#6360), SDC sparse grads (#6412), CI goldens, scripts (#6505, #6540), skills (#6538), EMA tests (#6510) | Not used by ezpz |
+
+### Required replays
+
+`be02987c` (#6423): `reason_agpt/config_registry.py` imports
+`TrainingBatchBuilder` and sets `training_batch_builder=`; `train_upstream.py`'s
+`EzpzMonarchActorSystem.provision` sets `_training_batch_builder_mesh`; GRPO launchers
+(`rl/scripts/grpo/*.{sh,pbs}`, `scripts/rl_grpo_b2_2n.sh`) and two docstrings pass
+`--async-loop.training-batch-builder.*`. `rl/scripts/legacy/` is left alone.
+
+`ca804438` (#6497): `EzpzTrainingEngine.train_step` takes `global_max_loss` as upstream
+and the torchft sibling do: `dist_sum_tensor(accumulated_loss, cp mesh)` times
+`global_valid_tokens / local_valid_tokens`, max over the dp mesh plus the FT replica
+group. Without CP the cp sum is a no-op and dp equals the loss mesh, so every non-CP
+run logs the same `global_max_loss` as before. Under CP the old value
+used one CP rank's partial loss.
+
+### `replica_aware_load.py` re-diff
+
+`ReplicaAwareCheckpointManager._load_checkpoint` copies the non-HF branch of core
+`CheckpointManager._load_checkpoint`, and `_storage_reader` copies
+`_native_storage_reader`. Neither core function changed in `2c4f6eed2..11d5e404e` (the
+only `dcp.py` hunk is in `_save`'s HF post-processing). The copy is unchanged;
+`tests/test_replica_aware_load.py` passes (7 passed with `test_grain_checkpoint.py`).
+
+### First-fetch sync after #6427
+
+`29fadfb0f` syncs once after the first `next()` in
+`FaultTolerantTrainer.microbatch_generator`; the merge did not touch that file, and the
+sync still sits between the first fetch and the first `train_step`. #6427 changed the
+Grain `TextCollator`: it used to allocate four pinned buffers and `torch.cat(...,
+out=...)` into them, then build the target mask; it now calls `pack_microbatch_fields`,
+which allocates each pinned buffer with `torch.full(fill_value)` (was
+`torch.zeros`/`torch.ones`/`torch.full`) and concatenates into it once. Upstream reports
+bitwise-equal loss before/after on CUDA. Still pinned host memory written by the CPU;
+no device work. The 10B v2 olmo-mix configs use this collator; BlendCorpus (2B, 20B)
+pins through torch's `DataLoader(pin_memory=...)` and does not. The TODO in
+`trainer.py` now names both paths.
+
+### Static checks
+
+AST check of every `from torchtitan.X import name` under `experiments/ezpz/` and
+`tests/unit_tests/ezpz/` against the tree: 17 unresolved after the merge, 16 after the
+replay, the same 16 as on `065e67cb7` (pre-existing, e.g. `RouterGateLinear`,
+`torchtitan.models.utils`). A second pass lists every top-level def/method deleted in
+the upstream range; the only ezpz hits were the `Batcher` names above.
+
+Laptop venv (torch `2.14.1`, no `torchstore`/`monarch`): 93 non-script ezpz
+modules import, the same 6 failures as on `065e67cb7` (missing `torchstore`/`monarch`,
+`torchtitan.models.utils`). `pytest tests/unit_tests/ezpz torchtitan/experiments/ezpz/tests`:
+459 passed, 20 failed, 10 collection errors on the merged tree vs 458 / 21 / 10 on
+`065e67cb7`. Every failure and error is in both runs (cluster checkpoint paths,
+`torchtitan.models.utils`, MoE configs); the one fewer failure is
+`test_non_moe_non_rl_ezpz_python_has_no_model_spec_references`, which now passes.
+
+### Smoke results
+
+Tree `ca804438f`, pinned clean clone
+`/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-upstream-sync-20261204`,
+Aurora `debug-scaling`, 2N/24 ranks, venv `xpu-torch216-sync-5a7a622f16` (torch
+`2.16.0.dev20261015+xpu`). Harness: `smoke_matrix.sh` + `prod_smoke.sh` copied unchanged
+from `tt-item2-work/` into `tt-sync-20261204-work/`, which run `scripts/sync_smoke_alcf.sh`
+per row: 10 seeded deterministic steps, checkpoint at 5, resume compare on steps 6-10,
+W&B on. 10B uses Aurora's 96-file olmo-mix manifest (`olmo-mix-dp24.txt`), the
+configuration that failed resume before `29fadfb0f`. Submitted through
+`alcf-job-preflight/submit.sh` (PREFLIGHT PASS).
+
+| Row | Job | Steps 1 / 10 loss | Resume | W&B |
+|---|---|---|---|---|
+| `agpt_2b_real` | `9163893` | `12.88247` / `12.45318` | ok, `max_abs_diff=0`, 5/5 | `t45qd3r6`, `8dqvvea0`, `y1o3rh6e` |
+| `agpt_debugmodel` TP=2 | `9163437` | `10.86006` / `9.02420` | ok, `max_abs_diff=0`, 5/5 | `45y7z5i6`, `4ss2560m`, `cfvxncxs` |
+| `agpt_v2_10b_4k_olmo_mix` (96 files) | `9163893` | `12.00498` / `10.90381` | **ok, `max_abs_diff=0`, 5/5** | `4hllwms6`, `kmbcyzye`, `nr8c6klf` |
+| same, two uninterrupted ckpt-on runs A/B (run-to-run probe) | `9163437` | `12.00498` / `10.90381`, both | n/a; A == B at every printed step | `2u0cgueo`, `rnqqvgb0` |
+
+Steps 1 and 10 match earlier trees: 2B prints `12.88247 -> 12.45318`, the value
+of cc020983, 078bdc6a and the `attn_gym`-stub run `9144065`, and 10B matches the `269f12d37` fresh runs in
+`9161703` and `9163078` step for step. The 10B row is the first harness resume of
+`29fadfb0f` itself: the item-2 bisect (`9162564`) used an env-gated hook, and
+`9163078` (rverify) ran fresh rows only. With the first-fetch sync, the 96-file 10B
+resume is bit-exact; `9161703` (pre-loop sync only) gave `max_abs_diff=0.24128`.
+
+The first attempt, `9163437`, also ran 2b and 10b and lost both resume legs to
+infrastructure: 2b `cont` exited 127 on `start failed on x4316c5s3b0n0: No reply from
+shepherd after 108s` (PALS launch); 10b `[1]` and `cont` exited 137 when inductor's
+`torch_key()` hit `OSError: [Errno 9] Bad file descriptor` opening a torch source file
+in the Lustre venv (the same error that killed the 4B row in `9155226`). Neither run
+reached a training step. `9163893` reran those two rows with no changes.
+
+Checkpoint directories from both jobs were deleted after these results were recorded;
+logs are kept under `logs/ezpz-sync-smoke-aurora-916{3437,3893}-*` in the clone.
+
+### Not run
+
+RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`), so the vLLM worker conflict resolution
+and the #6423 replay are import-checked only. CP=2, MoE-EP, 4B and 20B rows: not in this
+gate. Sunspot, Polaris, Sirius: not run.
+
 ## 2026-12-02: upstream `2c4f6eed`, 15 commits
 
 Merge of `pytorch/torchtitan` `main` at `2c4f6eed2c` onto `sync/upstream-076f2e88b`
