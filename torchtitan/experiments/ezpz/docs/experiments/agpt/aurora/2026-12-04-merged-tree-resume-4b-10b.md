@@ -1,5 +1,32 @@
 # Merged-tree resume on Aurora, 4B / 10B v2 (2026-12-04)
 
+## Current verdict (2026-12-04 ~17:30Z)
+
+The 10B `RESUME_MISMATCH` is not caused by resume, by Aurora, or by PR #118.
+It is run-to-run nondeterminism in the 10B config on the 96-file olmo-mix
+manifest, present on both Aurora and Sunspot. Three identical uninterrupted
+runs (checkpointing on, no load) already differ at step 1, before any
+optimizer step or checkpoint read:
+
+| machine, job | run `A` step 1 | run `B` step 1 | `cont` step 1 | `A` / `B` / `cont` step 10 |
+|---|---|---|---|---|
+| Sunspot `12486537` (96 files) | 12.00501 | 12.00499 | 12.00501 | 10.66525 / 10.69337 / 10.57127 |
+| Aurora `9160755` (96 files) | 12.00499 | 12.00498 | 12.00498 | 11.30823 / 10.17020 / 10.72699 |
+| Sunspot `12486536` (2 wiki files) | -- | -- | 11.99998 (= `[1]` and = 2026-12-03 `12486354`) | resume diff 0 |
+
+The 10-step trajectory is unstable (grad_norm 4.5 -> 238 between steps), so a
+`1e-5` step-1 difference grows to `0.2`-`1.1` by step 10. The resume compare
+(`cont` vs `r2`) measures that noise: on both machines `r2` step 6 matches
+`cont` step 6 to 4-5 digits (Aurora `12.42950` vs `12.42950`, Sunspot
+`12.42412` vs `12.42409`), then they drift. On 2026-12-03 Aurora used the
+96-file manifest and Sunspot the 2-file one, which is why it looked like an
+Aurora-only failure. 4B (96 files and wiki), 2B, CP2, MoE-EP, and the
+`dp_replicate=2` rows (Sunspot: replica-aware N=873 for 10B, N=729 for 4B)
+resume bit-exact. A CPU probe shows the loader's microbatches and its state
+round-trip are deterministic. Still open: whether the step-1 difference comes
+from the data reaching the model (compute-node/concurrent-read behaviour) or
+from compute (Sunspot `12486548`, per-microbatch hashes).
+
 Question: why does the merged tree not resume bit-exactly on Aurora for the v2
 4B/10B configs, when the same rows pass on Sunspot and Polaris?
 
