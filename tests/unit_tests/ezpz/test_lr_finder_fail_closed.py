@@ -88,9 +88,9 @@ def test_olmo_submitter_preserves_caller_timeout():
         / "torchtitan/experiments/ezpz/scripts/submit_lr_finder_olmo2tok_aurora.sh"
     )
     text = script.read_text()
-    assert 'export LRF_TIMEOUT="${LRF_TIMEOUT:-6000}"' in text
+    assert 'export LRF_TIMEOUT="${LRF_TIMEOUT:-24000}"' in text
     assert 'export LRF_IDLE_TIMEOUT="${LRF_IDLE_TIMEOUT:-1800}"' in text
-    assert "export LRF_TIMEOUT=6000" not in text
+    assert "export LRF_TIMEOUT=24000" not in text
     assert "export LRF_IDLE_TIMEOUT=1800" not in text
 
 
