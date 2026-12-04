@@ -113,12 +113,14 @@ source explains the gap.
 2. **Production runs from umbrella PBS jobs, not the autoretry scripts.** One
    multi-seat job runs each seat from its own pinned worktree on
    `frameworks/2026.1.0` plus a uv overlay. The newest umbrella scripts
-   (`umbrella-20261130.pbs`, `422adebb36`) live on branch
-   `origin/ezpz-umbrella-20261120`, **not** on `ezpz`. See 4.0 and 2.10.
-3. **The production v2 seats depend on code that is not on `ezpz`.** The
-   replica-aware checkpoint-load fix for the 6144-rank reload stall
-   (`replica_aware_load.py`) is only on `e106d3aac`, through PR #118. See 2.5
-   and 8.2.
+   (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) came in through PR #119
+   (merge `0d0ad90f74` on branch `ezpz-state-reconcile`). See 4.0 and 2.10.
+3. **The replica-aware checkpoint load is merged, but production runs a
+   backport of it.** The fix for the 6144-rank reload stall
+   (`replica_aware_load.py`) came in through PR #118 (merge `924b3b80f7`);
+   on HEAD the 2B/20B/4B/10B configs build with `ReplicaAwareCheckpointManager`.
+   The production v2 seats run the backport on pin `e106d3aac`. See 2.5 and
+   8.2.
 4. **Never use async checkpointing at scale, and never use `keep-latest-k>0`.**
    Async saves killed 20B 512N+ runs and lost weeks of progress
    ([guides/known-issues.md](./guides/known-issues.md)). The scripts hard-code
@@ -150,13 +152,30 @@ source explains the gap.
 
 ### 0.3 Cross-cutting contradictions and stale pointers
 
-The section drafts each found these on their own. Fix them in the primary docs
-before relying on them.
+The section drafts each found these on their own.
+
+> **Resolution status, 2026-12-04, branch `ezpz-state-reconcile`.** Rows 1-8,
+> 10, 11 and 13 are fixed in the primary docs:
+>
+> | Rows | Commit |
+> |---|---|
+> | 1, 3 | `57df6c2345`, `740895af60` |
+> | 2 | `89daad60af` |
+> | 4, 5, 6 | `06e28ea598` |
+> | 7, 8 | `20b9b665a2` |
+> | 10 | `0b3cea6267` |
+> | 11 | `96ee077f35` |
+> | 13 | `08bd81fb06` |
+>
+> Rows 12, 14 and 15 are fixed in the scripts commits that follow. Row 9 is a
+> real open question, not a stale doc; see 8.1. This page's body is still the
+> 2026-12-04 pre-fix snapshot, so where it disagrees with a primary doc, trust
+> the primary doc.
 
 | # | Conflict | Newer / better-supported reading | Where |
 |---|---|---|---|
 | 1 | [production/README.md](./production/README.md) calls the 80B failure a "grad-path overflow" | [guides/known-bugs/80b-nan-what-we-know.md](./guides/known-bugs/80b-nan-what-we-know.md) says it is **not** an overflow; the cause is unknown | 1.7, 8.7 |
-| 2 | `dcp-load-stall-6144-ranks.md` says "fix in testing" | Production runs the fix (614 s load at 512N), but the fix is not on `ezpz` | 2.5, 7.8, 8.7 |
+| 2 | `dcp-load-stall-6144-ranks.md` says "fix in testing" | Production runs the fix (614 s load at 512N); merged via PR #118 (`924b3b80f7`) | 2.5, 7.8, 8.7 |
 | 3 | The 4B/10B READMEs show heads `step-20700` / `step-4900` | [production/README.md](./production/README.md): `step-43500` / `step-27100` | 2.1, 7.1 |
 | 4 | `production/README.md` says the 2B CPT-FWE run is still running at 143,200 | The 2026-12-02 repo-root handoff says it finished at 190,734 (`12485861`) | 3.7, 8.7 |
 | 5 | "60/40" CPT mix label and folder `owm60-edu40` | The code runs 60% FineWeb-Edu / 40% open-web-math, the reverse | 3.8, 5.1 |
@@ -1253,7 +1272,7 @@ Umbrella lineage for the v2 seats:
 | `9053470` (Nov 9-11) | [../submit/aurora/umbrella-2088n-20261109.pbs](../submit/aurora/umbrella-2088n-20261109.pbs) via `launch-umbrella-in-placeholder.sh` | 2088 | 4B 512N, 10B 768N |
 | per-seat `9076330/46/58/71` (Nov 14-15) | [../submit/aurora/seat-autoretry-20261111.pbs](../submit/aurora/seat-autoretry-20261111.pbs) + [submit-seats-20261111.sh](../submit/aurora/submit-seats-20261111.sh) (dry-run, `SUBMIT=1`, 300 s apart) | 520-522 each | 4B, 10B (512N) |
 | `9094039` (Nov 16-17) | [../submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs) | 2346 | 5 seats |
-| `9107532` (Nov 22-23) | `umbrella-20261120.pbs` (commit `6440648685`, branch `ezpz-umbrella-20261120`, not on `ezpz`) | 2346 | 6 seats incl. 20B `from3000` fork |
+| `9107532` (Nov 22-23) | `umbrella-20261120.pbs` (commit `6440648685`, merged via PR #119 `0d0ad90f74`) | 2346 | 6 seats incl. 20B `from3000` fork |
 | `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (queued) | `umbrella-20261130.pbs` (commit `422adebb36`, same branch) | 2346 | 6 seats |
 
 The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, not in the `ezpz` tree
@@ -1300,7 +1319,7 @@ Polaris charts are not wired into the catch-all; regenerate with `plot_polaris_2
 1. 4B/10B LRs are explicitly unverified; 10B was never fixed-LR tested (umbrella L155-L158).
 2. Constant LR with no decay is configured for a 4.67T budget; when/whether to decay is undecided (trainer table `decay=0.0`; no doc found).
 3. Sorted-manifest curriculum: code arrives only in the last quarter of files (2.2.2).
-4. Replica-aware load lives only on `e106d3aac`; merged `ezpz` lacks it; Aurora 4B resume crashes and 10B resume is not bit-exact on the merged tree (2.5, 2.6).
+4. Replica-aware load: production runs the `e106d3aac` backport; HEAD has it since PR #118 (`924b3b80f7`); Aurora 4B resume crashes and 10B resume is not bit-exact on the merged tree (2.5, 2.6).
 5. What job trained 4B 34,501-41,100 / 10B 14,101-~18,200 is undocumented (2.4).
 6. Sirius 4B non-convergence: LR-vs-GBS mismatch or wiki-only data (2.7); Sirius 10B step-200 async-save death.
 7. Polaris 20B needs a working env (`torch_remat` module) before any re-arm; evals 4,400 steps stale (2.8).
@@ -1680,16 +1699,12 @@ the production page and journal show production moved to umbrella PBS jobs
 ([production/README.md](./production/README.md), [journal.md](./journal.md)
 2026-11-20 / 2026-11-30 / 2026-12-03). Treat the umbrella as current.
 
-**The latest umbrella scripts are not on `ezpz`.** `umbrella-20261116.pbs` is on
-`ezpz` ([../submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs),
-added `1e0ec42d50`). `umbrella-20261120.pbs` / `umbrella-20261130.pbs` (the ones
-`9107532`, `9143762`, `9146603` ran, per [journal.md](./journal.md)) live on branch
-`origin/ezpz-umbrella-20261120`; `umbrella-20261130.pbs` is commit `422adebb36`,
-which is not an ancestor of `ezpz` HEAD `0548cdd830`. Read it with:
-
-```bash
-git show 422adebb36:torchtitan/experiments/ezpz/submit/aurora/umbrella-20261130.pbs | less
-```
+**The latest umbrella scripts are now in the tree.** Jobs `9107532`, `9143762`,
+`9144388` and `9146603` ran `umbrella-20261120.pbs` and
+`umbrella-20261130.pbs` ([journal.md](./journal.md)). Both came in through
+PR #119 (merge `0d0ad90f74`, 2026-12-04):
+[../submit/aurora/umbrella-20261130.pbs](../submit/aurora/umbrella-20261130.pbs).
+`umbrella-20261116.pbs` (`1e0ec42d50`) is the previous generation.
 
 ---
 
@@ -3455,7 +3470,7 @@ Read them for the gate logic, not for current state.
 
 | Item | Status 2026-12-04 | Pointer |
 |---|---|---|
-| **Replica-aware DCP load (#114 fix)** | Root cause found (HSDP read amplification: 512 replicas each read 12-chunk tensors, ~29 TB per 4B load). Fix `replica_aware_load.py` lives on branches `ezpz-dcp-gloo-planning` (PR #118, open) and `ezpz-replica-aware-load-6ad208b` (`e106d3aac`, the production pin). **Not on `ezpz`.** Load ladder 147 s (64N) -> 614 s (512N). Doc status line still says "fix in testing". | [guides/known-bugs/dcp-load-stall-6144-ranks.md](./guides/known-bugs/dcp-load-stall-6144-ranks.md); [journal.md](./journal.md) L212-227, L83-87; [../../../../HANDOFF-2026-12-02-omp.md](../../../../HANDOFF-2026-12-02-omp.md) §2 |
+| **Replica-aware DCP load (#114 fix)** | Root cause found (HSDP read amplification: 512 replicas each read 12-chunk tensors, ~29 TB per 4B load). Fix `replica_aware_load.py` merged via PR #118 (`924b3b80f7`, 2026-12-04); the production pin runs the `e106d3aac` backport. **Done** (pending a merged-tree smoke on Aurora). Load ladder 147 s (64N) -> 614 s (512N). Doc status line still says "fix in testing". | [guides/known-bugs/dcp-load-stall-6144-ranks.md](./guides/known-bugs/dcp-load-stall-6144-ranks.md); [journal.md](./journal.md) L212-227, L83-87; [../../../../HANDOFF-2026-12-02-omp.md](../../../../HANDOFF-2026-12-02-omp.md) §2 |
 | **20B-512 `dcp_save` segfault (#115)** | Open. Plan-exchange benchmarks: size alone does not explain it (Sept stack saved ~2.6 GB plans at 6144 ranks). "No fix designed yet." Worked around by moving the seat to 256N and the `-fixedpos` fork. | [guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md); [journal.md](./journal.md) L131-133, L110 |
 | Move production off pinned clones onto `origin/ezpz` | Blocked on: torch 2.13 venv cannot import post-sync `ezpz` (`torch.distributed.set_timeout`); 2B/20B padded `Shard(0)` OOM on fused `w13` (needs `dp_replicate=3` or a non-padding fallback); `ur-shim`; node-local torch 2.16 runtime. Pins: `151f305` (20B), `dc6c150` (4B/10B), `e106d3aac`. Tree renamed `--lr-scheduler.*` -> `--optim.lr-scheduler.*`; umbrella script still uses the old name. | [journal.md](./journal.md) L331-373, L414; [../../../../HANDOFF-2026-12-02-omp.md](../../../../HANDOFF-2026-12-02-omp.md) §1, §4 |
 | Umbrella relaunch `9155162` | Queued on `large` as of 2026-12-03. | [journal.md](./journal.md) L19; [production/README.md](./production/README.md) 2026-12-03 status |
