@@ -1,8 +1,8 @@
 #!/bin/bash --login
 #PBS -A AuroraGPT
-#PBS -q next-eval
+#PBS -q capacity
 #PBS -l select=1
-#PBS -l walltime=06:00:00
+#PBS -l walltime=12:00:00
 #PBS -l filesystems=home:flare
 #PBS -N mmlu5-tiles
 #PBS -j oe
@@ -82,6 +82,8 @@ convert () {  # $1=step $2=conversion slot; writes $HF_ROOT/step-$1
   exec 9>"$HF_ROOT/.conv-$2.lock"; flock 9
   local free_gb; free_gb=$(df -BG --output=avail /tmp | tail -1 | tr -dc 0-9)
   (( free_gb >= 60 )) || { echo "[FAIL] step-$step: /tmp has ${free_gb}G free"; return 1; }
+  # /tmp is tmpfs: exports and conversion share host RAM. Wait for headroom.
+  while (( $(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo) < 200 )); do sleep 60; done
   echo "[convert] step-$step start $(date +%T)"
   ( cd "$SRC" && PYTHONPATH=".:$PYTHONPATH" python torchtitan/experiments/ezpz/eval/convert_to_hf.py \
       "$CKPT_ROOT/$CKPT_NAME/step-$step" "$hf.partial" --model_name experiments.ezpz.agpt \
