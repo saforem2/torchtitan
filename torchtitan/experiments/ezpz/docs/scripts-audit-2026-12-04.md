@@ -841,3 +841,32 @@ git checkout <pre-sha> -- torchtitan/experiments/ezpz/<path>
 # e.g.
 git checkout 08f865307 -- torchtitan/experiments/ezpz/scripts/legacy/root-pbs/30b_cont.pbs
 ```
+
+## B1+B2 status (2026-12-04)
+
+Done in `b654d39b9` (move + reference updates), `9a55aec6f` (the two legacy READMEs) and `cf7697bec` (guide rewrites).
+
+Moved (8 files):
+
+- B1 -> `scripts/legacy/umbrella-2026-08-10/`: `submit_agpt_multi_autoretry.sh`, `smoke_multi_autoretry.sh`, `submit_agpt_multi_aurora_venv_failover.sh`, `submit_agpt_20b_512_256_ezpz0292.pbs`, `submit_agpt_successor_3seat_ezpz0292.pbs`.
+- B2 -> `scripts/legacy/failover-bash-2026-06/`: `submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh`.
+
+Path fixes inside the moved files:
+
+- `submit_agpt_multi_aurora_venv_failover.sh` L195 now execs `$workdir/.../scripts/legacy/failover-bash-2026-06/submit_agpt_${child_model}_aurora_venv_failover.sh`.
+- B2 scripts source `failover_lib.sh` via `$PBS_O_WORKDIR/torchtitan/experiments/ezpz/scripts/`; it stays there, so no change.
+- The two `*_ezpz0292.pbs` keep `SCRIPT=$W/.../scripts/submit_agpt_multi_autoretry.sh`: `$W` is the pinned clone `torchtitan-umbrella-ezpz0292`, and the wrapper checks that script's SHA.
+- Usage comments in all 8 files point at the new paths.
+
+References updated: the 22 `scripts/oneoff/{80b-scaling,2b-scaling-failover}/` wrappers; `AGENTS.md` (L109, L194 block, L706 block; `.claude/CLAUDE.md` is a symlink to it); `README.md`; `scripts/FAILOVER.md` (rows removed, archive note added); `docs/AURORAGPT_STATE.md`; `docs/guides/bad-node-failover.md`; `docs/guides/training/agpt_80b.md` (submit section now shows `submit_agpt_80b_autoretry.sh`); the per-chain production READMEs (20B n256/n512, 2B n256/n512, 80B, 80B n512); `docs/production/followup-umbrella-boost-20261020.md`; `docs/upstream-issues/checkpoint_async_gloo_on_xpu.md`; five dated experiment docs (link targets only); `utils/trajectories.py` comment.
+
+`tests/test_launcher_contracts.sh`: the assertions on the three archived umbrella launchers were dropped, not repointed. They pinned the behavior of scripts that are no longer maintained.
+
+Left as is: bare-basename mentions in comments (`submit/aurora/umbrella-*.pbs` "Config names follow ...", `submit_agpt_{2b,20b}_autoretry.sh` headers, `scripts/legacy/root-pbs/*`) and in historical prose (`docs/journal.md` L4392/L6065/L6445, summaries, meeting notes, `docs/production/cpt/README.md`).
+
+Verification:
+
+- `bash -n`: all 8 moved files, the 22 oneoff wrappers, `tests/test_launcher_contracts.sh`: clean.
+- `bash tests/test_launcher_contracts.sh`: PASS. `bash tests/failover/run_tests.sh`: 9/9 PASS.
+- `scripts/check_doc_links.sh`: exit 1 before and after (1341 dangling both times, all pre-existing or from other batches); no new entries from B1+B2, and every new link to `scripts/legacy/{umbrella-2026-08-10,failover-bash-2026-06}/` resolves.
+- `git grep` for `scripts/<old basename>`: only the journal lines and the two pinned `SCRIPT=` lines above remain.
