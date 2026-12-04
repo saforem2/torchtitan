@@ -18,7 +18,7 @@
 # headroom (50B_wide on 2N TP=2 was already at 96% memory).
 #
 # Submit:
-#   qsub -l select=4 torchtitan/experiments/ezpz/scripts/submit_80b_bisect.sh
+#   qsub -l select=4 torchtitan/experiments/ezpz/scripts/legacy/80b-2026-05/submit_80b_bisect.sh
 
 set -o pipefail
 

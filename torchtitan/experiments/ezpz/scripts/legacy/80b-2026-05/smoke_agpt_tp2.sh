@@ -25,7 +25,7 @@
 #
 # Usage from a login node:
 #   qsub -l select=2 -v MODEL=2b,STEPS=3 \
-#       torchtitan/experiments/ezpz/scripts/smoke_agpt_tp2.sh
+#       torchtitan/experiments/ezpz/scripts/legacy/80b-2026-05/smoke_agpt_tp2.sh
 #
 # Env knobs:
 #   MODEL    default `2b` — picks `agpt_${MODEL}_chunkedce`

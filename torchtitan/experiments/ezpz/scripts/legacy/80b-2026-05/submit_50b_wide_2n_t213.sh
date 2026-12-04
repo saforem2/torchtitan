@@ -27,7 +27,7 @@
 #             would need its own re-test on 4N + torch 2.10
 #
 # Submit:
-#   qsub -l select=2 torchtitan/experiments/ezpz/scripts/submit_50b_wide_2n_t213.sh
+#   qsub -l select=2 torchtitan/experiments/ezpz/scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh
 
 set -o pipefail
 

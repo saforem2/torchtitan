@@ -27,7 +27,7 @@
 # activations and grad accumulation.
 #
 # Submit:
-#   qsub -l select=4 torchtitan/experiments/ezpz/scripts/submit_80b_no_compile_t213.sh
+#   qsub -l select=4 torchtitan/experiments/ezpz/scripts/legacy/80b-2026-05/submit_80b_no_compile_t213.sh
 
 set -o pipefail
 
