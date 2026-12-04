@@ -38,7 +38,7 @@ date: 2026-12-04
   - [0.3 Cross-cutting contradictions and stale pointers](#03-cross-cutting-contradictions-and-stale-pointers)
   - [0.4 Reading order for onboarding](#04-reading-order-for-onboarding)
   - [0.5 Glossary](#05-glossary)
-- [1. Pre-training, first generation: 2B / 20B / 80B](#1-pre-training-first-generation-2b-20b-80b-rip-and-how-v2-differs)
+- [1. Pre-training, first generation: 2B / 20B / 80B](#1-pre-training-first-generation-2b-20b-80b-rip)
 - [2. Pre-training, second generation: agpt-v2 4B / 10B, Polaris, 30B](#2-pre-training-second-generation-agpt-v2-4b--10b-olmo-3-tokenizer-4k-other-dense-trajectories-polaris)
 - [3. Post-training: CPT, SFT, RL results](#3-post-training-cpt-sft-rl----what-ran-outcomes-what-was-never-tried)
 - [4. Running: environment, submission, pre-training runbook](#4-running-environment-setup-remote-submission-pre-training-launch-runbook)
@@ -107,10 +107,9 @@ source explains the gap.
 
 ### 0.2 Ten things a newcomer must know
 
-1. **"v2" means two things.** It means (a) the fp32-master restart of 2B/20B on
-   2026-04-30 (`a52adf709`), which every live 2B/20B chain uses, and (b) the
-   new `agpt_v2_*` 4B/10B model generation with the OLMo tokenizer and 4K
-   sequence length. See 1.0 and 2.0.
+1. **"agpt-v2" is the 4B/10B generation:** OLMo tokenizer, 4K sequence
+   length, AdamW, Grain streaming (`agpt_v2_*` configs). The `v2` in 2B/20B
+   identifiers (`2b_v2_512`, `runs/agpt-2b-v2`) is only part of the name. See 2.0.
 2. **Production runs from umbrella PBS jobs, not the autoretry scripts.** One
    multi-seat job runs each seat from its own pinned worktree on
    `frameworks/2026.1.0` plus a uv overlay. The newest umbrella scripts
@@ -196,7 +195,7 @@ The section drafts each found these on their own.
 
 | Day | Read | Why |
 |---|---|---|
-| 1 | This page, sections 0, 1.0, 2.0 and 4.0 | Vocabulary and what production actually runs |
+| 1 | This page, sections 0, 2.0 and 4.0 | Vocabulary and what production actually runs |
 | 1 | [production/README.md](./production/README.md) | Live heads and jobs |
 | 1 | [guides/known-issues.md](./guides/known-issues.md) and [guides/known-bugs/](./guides/known-bugs/) | The traps that cost weeks |
 | 2 | Section 4 here, then [guides/aurora-quickstart-frameworks-rc.md](./guides/aurora-quickstart-frameworks-rc.md) | Get a 2N smoke running |
@@ -215,7 +214,6 @@ The section drafts each found these on their own.
 | umbrella / seat | One large PBS job that runs several chains ("seats") on disjoint node subsets | 2.10, [production/2026-11-16-umbrella-9094039.md](./production/2026-11-16-umbrella-9094039.md) |
 | `fixedpos` | Forks that restore the correct BlendCorpus data position on resume (PR #66) | 1.5.2, [guides/blendcorpus-resume-position.md](./guides/blendcorpus-resume-position.md) |
 | `-REAL` | 2B 512N fork suffix; never defined in docs, probably the cos_sin RoPE flavor (inference) | 1.7 |
-| bf16-v1 / fp32-v2 | Pre- and post-2026-04-30 master-weight dtype; bf16 froze the RMSNorm weights | [guides/training-dtype-bf16-norm-freeze.md](./guides/training-dtype-bf16-norm-freeze.md) |
 | agpt-v2 | The 4B/10B generation: OLMo tokenizer, 4K seq, AdamW, Grain | 2.2 |
 | 2B-MDS | Megatron-DeepSpeed 2B reference model, the base for most post-training | 1.3.4, [production/agpt/2b-mds/](./production/agpt/2b-mds/README.md) |
 | lineage A / B | Two separate 2B-MDS post-training lines (TRL SFT on `gs138650`; Grain SFT on `gs154391`) | 3.0 |
@@ -232,34 +230,18 @@ The section drafts each found these on their own.
 
 ---
 
-## 1. Pre-training, first generation: 2B, 20B, 80B (RIP), and how "v2" differs
+## 1. Pre-training, first generation: 2B, 20B, 80B (RIP)
 
 > Scope: the dense AuroraGPT 2B / 20B / 80B models trained with the `ezpz`
 > torchtitan fork on Aurora (Intel Max 1550, 12 tiles/node), plus the
 > Megatron-DeepSpeed 2B reference. The OLMo-3-tokenizer 4B/10B models are
-> covered elsewhere; they appear here only in the v1-vs-v2 comparison.
+> covered in section 2; they appear here only in the comparison in 1.4.
 >
 > Link convention: doc links are relative to `torchtitan/experiments/ezpz/docs/`
 > (so `./production/README.md` = `docs/production/README.md`); code links use
 > `../` from `docs/`. Status is as of `production/README.md` "Last updated:
 > 2026-12-03" plus `journal.md` 2026-12-03 entry. Anything marked
 > **(inference)** was derived, not read.
-
-### 1.0 Naming: "v1" and "v2" mean two different things
-
-Read this first. The repo uses "v2" for two unrelated generations, and this
-master doc's section title ("v1 generation: 2B/20B/80B") uses a third framing.
-
-| Label | Where used | Means | Pointer |
-|---|---|---|---|
-| **v1** (dtype sense) | `production/agpt/historical/v1-bf16/`, per-model READMEs, `evals/` | Pre-2026-04-30 runs with `training.dtype=bfloat16` master weights; RMSNorm weights frozen at 1.0. **Tainted, frozen, never continue.** | [production/agpt/historical/v1-bf16/README.md](./production/agpt/historical/v1-bf16/README.md) "Why v1 was killed" |
-| **v2** (dtype sense) | every 2B/20B/80B page ("v2 -- 2B @ 512N -- SophiaG LR=2.28e-5 (fp32 master)"), clone names `runs/agpt-2b-v2`, `runs/agpt-20b-v2`, chain keys `2b_v2_512`, `20b_v2_256` | The **fp32-master restart from scratch on 2026-04-30**, same gemma tokenizer / olmo-mix / 8K seq / SophiaG. **All live 2B/20B chains are "v2" in this sense.** | [production/README.md](./production/README.md) "Overview" ("Restarted on 2026-04-30 (v2)"); commit `a52adf709` |
-| **v2** (generation sense) / "agpt-v2" | `production/README.md` table "v2 (OLMo-mix-1124, 4K seq, OLMo-3 tokenizer)", configs `agpt_v2_{4b,10b}_4k_olmo_mix`, ckpt dirs `agpt-v2-4b-4k-...` | New **4B/10B model generation**: OLMo-3 tokenizer (vocab 100,352), 4K seq, AdamW, Grain streaming. Started 2026-11-09/11. | [production/README.md](./production/README.md) "v2 (OLMo-mix-1124, 4K seq, OLMo-3 tokenizer)"; [agpt/config_registry.py](../agpt/config_registry.py) `_agpt_v2_4k_olmo_mix` |
-
-So "the v1 generation" in this section = **the gemma-tokenizer 2B/20B/80B
-family**, whose live chains are themselves labelled "v2" (fp32) in their own
-docs. Below: "bf16-v1" and "fp32-v2" for the dtype sense, "agpt-v2" for the
-4B/10B generation.
 
 ---
 
@@ -300,7 +282,7 @@ strict 0.0106 ([journal.md](./journal.md) 2026-12-03 "Docs and metrics store").
 
 ---
 
-### 1.2 Configuration (fp32-v2 2B / 20B / 80B)
+### 1.2 Configuration (2B / 20B / 80B)
 
 #### 1.2.1 Architecture
 
@@ -326,7 +308,7 @@ All three are Llama-style decoders (SwiGLU, RMSNorm pre-norm, GQA, untied
 gives 14,336. **Contradiction -- trust the code.** dense.md also says 20B
 "Local batch size 1", which contradicts the 20B pages (LBS=2) and the umbrella
 (`LBS=2; GAS=1`, [umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs) L110).
-LBS=1 matches the bf16-v1 runs ([historical/v1-bf16](./production/agpt/historical/v1-bf16/README.md), "GBS 3,072 (LBS=1)"), so dense.md is partly a v1 leftover **(inference)**.
+So dense.md is partly stale **(inference)**.
 
 #### 1.2.2 Tokenizer and data
 
@@ -409,8 +391,7 @@ DECAY_RATIO=0.0 MIN_LR_FACTOR=1.0`, `--lr-scheduler.warmup-steps=20`,
 
 | Era | Script | Notes | Pointer |
 |---|---|---|---|
-| bf16-v1 (Apr 2026) | `submit/aurora/submit_agpt_{2b,20b}.sh`, `_n512.sh`, `_n1024.sh` | torch 2.10 conda; kept only to reproduce v1 numbers | [configs/dense.md](./configs/dense.md); [historical/v1-bf16](./production/agpt/historical/v1-bf16/README.md) |
-| fp32-v2, May-Jun 2026 | `scripts/legacy/failover-bash-2026-06/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` | torch 2.13 `.venv` + yeet-env tarball; bash `failover_lib.sh` preflight + spare swap; LBS=2. Legacy, retained | [2b/n512 README](./production/agpt/2b/n512/README.md) "Field" table + NOTE |
+| May-Jun 2026 | `scripts/legacy/failover-bash-2026-06/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` | torch 2.13 `.venv` + yeet-env tarball; bash `failover_lib.sh` preflight + spare swap; LBS=2. Legacy, retained | [2b/n512 README](./production/agpt/2b/n512/README.md) "Field" table + NOTE |
 | Jun-Aug 2026 | `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` | `ezpz launch --auto-retry` (added `8c5856f2d`, 2026-06-24); GBS computed from active ranks; `CHECKPOINT_ASYNC_MODE` default `disabled` | [scripts/submit_agpt_2b_autoretry.sh](../scripts/submit_agpt_2b_autoretry.sh) L137-186, L260 |
 | Aug 2026 -> now | `submit/aurora/umbrella-*.pbs` (multi-seat, ~2,098-2,346N, `large`) | one PBS job, 5-6 seats, pinned worktrees, `frameworks/2026.1.0` overlays; supervisor relaunches dead seats; only `umbrella-20261116.pbs` (`9094039`) is committed -- `umbrella-20261120.pbs` / `umbrella-20261130.pbs` are named in the journal but not in git **(verified with `git ls-files`)** | [submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs); [journal.md](./journal.md) 2026-11-20, 2026-11-30 |
 
@@ -543,9 +524,8 @@ bf16 at dim 9216); SophiaG NaN'd at GBS=192 but runs at 6,144
 
 | Date | Event | Pointer |
 |---|---|---|
-| Apr 2026 | bf16-v1 80B: 256N/GBS 1,536 and 512N/GBS 3,072, TP=2, AdamW 1.1e-5 then 1e-6; deepest ckpts `step-800` / `step-400`, tainted | [historical/v1-bf16](./production/agpt/historical/v1-bf16/README.md) "v1 -- 80B history" |
-| 2026-05-05 | fp32-v2 4N smoke `12466025`: TP=2, AC full, compile off, AdamW 1e-6, loss 12.98 -> 10.46 in 20 steps, ~17.8% MFU | [meeting-notes/agpt-sync.md](./meeting-notes/agpt-sync.md) L2466 |
-| 2026-06-28 | first fp32-v2 production submissions (SophiaG, constant LR, 512/1024/2048N brackets); 2048N SIGSEGV in `set_determinism` at 24,864 ranks; 1024N (`8574386`) never got nodes | [production/README.md](./production/README.md) superseded 80B block; [production/agpt/80b/README.md](./production/agpt/80b/README.md) Wall 2 |
+| 2026-05-05 | 4N smoke `12466025`: TP=2, AC full, compile off, AdamW 1e-6, loss 12.98 -> 10.46 in 20 steps, ~17.8% MFU | [meeting-notes/agpt-sync.md](./meeting-notes/agpt-sync.md) L2466 |
+| 2026-06-28 | first production submissions (SophiaG, constant LR, 512/1024/2048N brackets); 2048N SIGSEGV in `set_determinism` at 24,864 ranks; 1024N (`8574386`) never got nodes | [production/README.md](./production/README.md) superseded 80B block; [production/agpt/80b/README.md](./production/agpt/80b/README.md) Wall 2 |
 | 2026-07-03 | `8574385` (510N, TP=4, LBS=1, GAS=4, GBS 6,120, SophiaG 1e-6, warmup 4,650, compile off) NaN at step 14-18; ~6,100 node-hours burned | `agpt_80b_sophiag` docstring; [production/README.md](./production/README.md) L251-257 |
 | 2026-07 | mano `8661293` at 62N (dp~186) NaN step 17 -> **optimizer-independent** | [guides/known-bugs/80b-nan-what-we-know.md](./guides/known-bugs/80b-nan-what-we-know.md) "What is established" |
 | 2026-07-14 | diagnosed as "bf16 residual-stream overflow" (based on `8537349`, n32) -- **later refuted** | [production/agpt/80b/README.md](./production/agpt/80b/README.md) Wall 1 |
@@ -614,36 +594,9 @@ would mismatch the embedding/head shape (256,000 vs 256,128 rows)
 
 ---
 
-### 1.4 v1 vs v2 comparison
+### 1.4 First generation (2B/20B/80B) vs the agpt-v2 generation (4B/10B)
 
-#### 1.4.1 bf16-v1 -> fp32-v2 (the 2026-04-30 restart)
-
-The bug: bf16 master weights; bf16 ULP at 1.0 is 2^-7 ~ 7.8e-3; SophiaG
-updates to RMSNorm.weight are ~1.6e-5; every update rounds to zero, so all 25
-norm weights in the 2B stayed exactly 1.0 from step 100 to 17,400
-([guides/training-dtype-bf16-norm-freeze.md](./guides/training-dtype-bf16-norm-freeze.md) "Summary").
-Fixed by `a52adf709` (default `training.dtype=float32`). The `agpt()`
-signature carries the warning comment
-([agpt/config_registry.py](../agpt/config_registry.py) `agpt`). The same guide
-flags its "why other parameters update fine" section as incomplete about
-`tok_embeddings` (guide, "INCOMPLETE -- see the correction below").
-
-| | bf16-v1 (Apr 2026) | fp32-v2 (2026-04-30 ->) | Pointer |
-|---|---|---|---|
-| master dtype | bf16 | fp32 (bf16 compute, fp32 reduce) | guide; [production/README.md](./production/README.md) Overview |
-| stack | torch 2.10 conda, `submit/aurora/*.sh` | torch 2.13 `.venv` + yeet tarball, later `frameworks/2026.1.0` overlays | [production/README.md](./production/README.md) Overview; umbrella header |
-| 2B 256N | GBS 3,072 (LBS 1), 185,718 steps target; reached `step-17400` (441B tok) | GBS 6,144 (LBS 2), 92,859 steps; complete | [historical/v1-bf16](./production/agpt/historical/v1-bf16/README.md) |
-| 2B 512N | GBS 6,144 (LBS 1) | GBS 12,288 (LBS 2); complete | same |
-| 20B 256N | GBS 3,072, reached `step-2500` (64.5B) | GBS 6,144 | same |
-| 20B 512N | GBS 6,144, reached `step-400` (23.1B) | GBS 12,288 | same |
-| 80B | TP=2, AdamW 1.1e-5 / 1e-6, GBS 1,536/3,072 | never trained at scale | same |
-| everything else | gemma tokenizer, olmo-mix-1124 blendcorpus, 8K seq, SophiaG 2.28e-5 | unchanged | dense.md; per-chain tables |
-| evals | 2B ARC-E ~0.272 flat over 450B tokens; 20B ARC-E ~0.27 flat | 2B ARC-E 0.429 at 100B; 20B 0.271 -> 0.444 over steps 100-800 | experiment `.claude/CLAUDE.md` "Recent Findings" summarizing the guide |
-| norm weights | variance exactly 0 | 2B step-5000: mean var 1.2e-4, range [0.926, 1.102] | same |
-
-#### 1.4.2 First generation (2B/20B/80B) -> agpt-v2 generation (4B/10B)
-
-| | 2B / 20B (fp32-v2 chains) | agpt-v2 4B / 10B | Pointer |
+| | 2B / 20B | agpt-v2 4B / 10B | Pointer |
 |---|---|---|---|
 | config | `agpt_2b(_real)`, `agpt_20b(_real)` | `agpt_v2_4b_4k_olmo_mix`, `agpt_v2_10b_4k_olmo_mix` | [agpt/config_registry.py](../agpt/config_registry.py) |
 | geometry | 2048x12 / 5120x64, GQA 16/4, 40/8 | 4B: `5B_olmo2tok_dp12` dim 3072, 40L, 24/8 heads, FFN 8448 (4.64B); 10B: `10B_olmo2tok_dp12` dim 4096, 48L, 32/8, FFN 11520 (9.48B) | [agpt/__init__.py](../agpt/__init__.py); `agpt_v2_4b_4k` docstring |
@@ -834,15 +787,13 @@ See 3.3. `agpt()` shares `lr=8e-4` across sizes; two 80B jobs ran at it on
 > All link targets below are relative to `torchtitan/experiments/ezpz/docs/` (the master
 > document's location), not to `_master_drafts/`.
 
-### 2.0 Naming trap: there are two different "v2"s
+### 2.0 Naming
 
-| Term | Meaning | Source |
-|---|---|---|
-| **v1 / v2 (2B, 20B, 80B)** | v1 = runs before 2026-04-30 with `training.dtype=bfloat16` master weights (RMSNorm weights frozen at 1.0). v2 = the same models restarted from scratch on 2026-04-30 with fp32 master weights. | [production/agpt/historical/v1-bf16/README.md](./production/agpt/historical/v1-bf16/README.md), [production/README.md#overview](./production/README.md#overview), [guides/training-dtype-bf16-norm-freeze.md](./guides/training-dtype-bf16-norm-freeze.md) |
-| **agpt-v2 (4B, 10B, 30B-4k)** | A new model family: OLMo-2/OLMo-3 vocab (100,352), 4096-token sequences, raw olmo-mix-1124 text tokenized on the fly by Grain. Config names `agpt_v2_*`. | [../agpt/config_registry.py](../agpt/config_registry.py) block comment above `_agpt_v2_4k` and `_agpt_v2_4k_olmo_mix`; [production/README.md](./production/README.md) table "v2 (OLMo-mix-1124, 4K seq, OLMo-3 tokenizer)" |
-
-Metrics-store chain keys reuse "v2" for both: `2b_v2_512`, `20b_v2_256` (fp32-master
-2B/20B) and `4b_v2_512`, `10b_v2_512` (agpt-v2) ([production/metrics/README.md](./production/metrics/README.md)).
+"agpt-v2" (configs `agpt_v2_*`) is a model family: OLMo-2/OLMo-3 vocab (100,352),
+4096-token sequences, raw olmo-mix-1124 text tokenized on the fly by Grain
+([../agpt/config_registry.py](../agpt/config_registry.py) block comment above `_agpt_v2_4k`).
+Metrics-store keys `4b_v2_512` and `10b_v2_512` are agpt-v2; `2b_v2_512` and `20b_v2_256` are
+the 2B/20B chains ([production/metrics/README.md](./production/metrics/README.md)).
 The 4B is also called "5B" in some places: `5b_olmo2tok` is its geometry name, and
 [production/agpt/5b/README.md](./production/agpt/5b/README.md) is only a redirect to the 4B page.
 
@@ -1010,7 +961,7 @@ world-size compatible ([../scripts/preflight_lrf_gbs.sh](../scripts/preflight_lr
 Compared against the 2B/20B seats in the same umbrella ([../submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs)
 `launch_trainer`, L109-L116, L680-L700) and flavors `"2B"` / `"20B"` in [../agpt/__init__.py](../agpt/__init__.py):
 
-| Axis | 2B / 20B (fp32-master "v2") | 4B / 10B (agpt-v2) |
+| Axis | 2B / 20B | 4B / 10B (agpt-v2) |
 |---|---|---|
 | Vocab / tokenizer | 256,128, gemma-7b (`assets/hf/gemma-7b`) | 100,352, OLMo-2-1124-7B == OLMo-3 |
 | Data path | BlendCorpus over pre-tokenized (gemma) olmo-mix-1124 data list `data-lists/aurora/olmo-mix-1124.txt` | raw olmo-mix-1124 JSON, Grain + HF streaming, tokenized on the fly |
@@ -1352,9 +1303,9 @@ There are **two separate 2B post-training lineages**. The 2026-12-04 deciding ev
 
 ### 3.1 Continued pre-training (CPT)
 
-#### 3.1.1 olmo x dolmino ratio sweep on the v2 2B-256N base (Aurora, Jul 2026)
+#### 3.1.1 olmo x dolmino ratio sweep on the 2B-256N base (Aurora, Jul 2026)
 
-Base: v2 2B-256N `step-92859` (4.674T tokens), which had plateaued at HellaSwag 0.560 / ARC-Easy 0.651 / val loss ~2.80 ([production/cpt/README.md#motivation](./production/cpt/README.md)). Fork was model-only, with a fresh optimizer, re-warm to peak LR 2.28e-5, GBS 6144, and ~300B tokens (5,960 steps) per arm ([production/cpt/README.md#method](./production/cpt/README.md)).
+Base: 2B-256N `step-92859` (4.674T tokens), which had plateaued at HellaSwag 0.560 / ARC-Easy 0.651 / val loss ~2.80 ([production/cpt/README.md#motivation](./production/cpt/README.md)). Fork was model-only, with a fresh optimizer, re-warm to peak LR 2.28e-5, GBS 6144, and ~300B tokens (5,960 steps) per arm ([production/cpt/README.md#method](./production/cpt/README.md)).
 
 | Arm | Jobs | Final val loss | HellaSwag | ARC-Easy | PIQA |
 |---|---|---:|---:|---:|---:|
@@ -1450,7 +1401,7 @@ Source: [run-ledger/12-cot-136800-eval.md](./run-ledger/12-cot-136800-eval.md), 
 | B2v2 ep3 / ep6 | ckpt-900 -> gsm8k-r1cot, GBS 384 | 2N, 6/12 steps, W&B `xakno7kg`/`ur6pqqhp`; train `12482423`/`12482485`, eval `12482572`/`73` | **0.09 / 0.105** | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) 2026-11-04; [journal.md#L695](./journal.md) |
 | Narrow SFT on CPT-FWE 17k | gsm8k-r1cot, LR 2e-5, 3 ep | 2N | **0.015** (format collapse) | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) 2026-11-12 |
 | `cpt34k-gsm8k-3ep` / `cpt34k-distill-broad-4n` | narrow / broad on CPT-34k | 1N / 4N | 0.025 acc, 0.505 fmt / **0.000** | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) 2026-11-14 |
-| v2-256n `tulu_math_uc_mix` | tulu 0.65 / metamathqa 0.15 / ultrachat 0.20 on v2 `step92859` | 2N smoke green (2.08 -> 1.7, `12470086`); 32N `12470254/258/262` deterministic oneCCL GPU fault | **NOT DELIVERED**, zero checkpoints | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
+| 2B-256N `tulu_math_uc_mix` | tulu 0.65 / metamathqa 0.15 / ultrachat 0.20 on 2B-256N `step92859` | 2N smoke green (2.08 -> 1.7, `12470086`); 32N `12470254/258/262` deterministic oneCCL GPU fault | **NOT DELIVERED**, zero checkpoints | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
 
 Notes:
 
@@ -1500,9 +1451,9 @@ Notes:
 - **Lineage B's finding contradicts lineage A's headline.** The focused stage-2 "taught the answer envelope but did not improve the broad checkpoint's 26.0% exact-answer accuracy" ([journal.md#L2036](./journal.md)). Lineage A credits two-stage structure for the accuracy ("Structure beats mix", [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)). Lineage B says stage-2 bought format, not accuracy, and that new augmented data (MetaMath) plus weight interpolation was what moved accuracy.
 - Lineage B also confirms that stage-1 must stop early: it is capped at 900 steps because 8,672 was destructive ([production/rl/grpo/torch214-reproduction.md](./production/rl/grpo/torch214-reproduction.md) "Next full-weight SFT campaign").
 
-#### 3.2.3 v2-base SFT oneCCL crash
+#### 3.2.3 2B-256N-base SFT oneCCL crash
 
-- 32N SFT on the v2 base hits a deterministic, scale-only oneCCL GPU fault (`12470254/258/262`). 2N is green ([production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md)). Nothing has been queued since July (re-checked 2026-08-30).
+- 32N SFT on the 2B-256N base hits a deterministic, scale-only oneCCL GPU fault (`12470254/258/262`). 2N is green ([production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md)). Nothing has been queued since July (re-checked 2026-08-30).
 - The later scale bisect found **2/4/8 nodes stable, 12/16/32 failing** ([production/rl/grpo/torch214-reproduction.md](./production/rl/grpo/torch214-reproduction.md) "Next full-weight SFT campaign"). (inference) The v2-256n recipe was never retried at the 8N cap that worked for lineages A and B.
 
 #### 3.2.4 LoRA SFT
@@ -1562,7 +1513,7 @@ Notes:
 | tulu-3-sft-mixture | `allenai/tulu-3-sft-mixture` | -- | SFT stage-1 (A, B), B3 | via mix cache `EZPZ_SFT_MIX_CACHE_DIR=/tegu/datasets/datasets/ezpz_sft_mixes` ([production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md)) |
 | OpenMathInstruct-2 | `nvidia/OpenMathInstruct-2` | ~14M rows ([../rl/datasets_sft.py](../rl/datasets_sft.py) L863) | `tulu_math_uc_mix_full` | 53,276,203 seqs @1024. Original packed set gone; the 1.12 TB source mix survives on `/tegu`; MDS154391 rebuild `/tegu/datasets/datasets/agpt2b-mds154391-tulu-math-uc-mix-len1024` abandoned and quarantined ([production/rl/grpo/torch214-reproduction.md](./production/rl/grpo/torch214-reproduction.md)) |
 | ultrachat_200k | `HuggingFaceH4/ultrachat_200k` | ~208k ([../rl/datasets_sft.py](../rl/datasets_sft.py) L903) | stage-1 | mix cache |
-| MetaMathQA | `meta-math/MetaMathQA` | ~400k ([../rl/datasets_sft.py](../rl/datasets_sft.py) L589) | ckpt-729 mix, v2-256n mix | mix cache |
+| MetaMathQA | `meta-math/MetaMathQA` | ~400k ([../rl/datasets_sft.py](../rl/datasets_sft.py) L589) | ckpt-729 mix, 2B-256N mix | mix cache |
 | MetaMath GSM subsets (`metamath-gsm-distill`) | `GSM_AnsAug` + `GSM_Rephrased` | 160k rows -> 17,844 packed @2048 | lineage-B stage-4 | job `12478740` ([experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md)) |
 | gsm8k-r1cot | `openai/gsm8k` reformatted to `<think>/<answer>\boxed{}` | 7,473 train ([experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md)) | B2, B2v2, B4, stage-2 (B) | built on the fly ([../rl/datasets_sft.py](../rl/datasets_sft.py) L401) |
 | OpenR1-Math-220k (-decontam) | `open-r1/OpenR1-Math-220k` | 220k | B3 (0.25), distill mix, MCQ probe | inside `agpt2b-distill-cot-mix-len8192` |
@@ -1611,8 +1562,8 @@ Notes:
 | Technique / axis | Status | Evidence |
 |---|---|---|
 | Full-weight SFT, 2B MDS (gs138650 and 154391) | **Tried** extensively | §3.2 |
-| SFT on v2 2B base (`step92859`) | **Tried, blocked** at 32N; never retried at 8N | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
-| SFT on v2 4B / 10B / 20B bases | **Not tried.** No SFT recipe dir exists outside `2b-mds`/`2b-v2-256n` ([production/sft/README.md](./production/sft/README.md) index). Those chains are still pre-training (4B at 43,522, 10B at 27,173, 20B at 24,400/12,075; [production/README.md](./production/README.md)) | grep `sft.*(4b|10b|20b)` |
+| SFT on 2B-256N base (`step92859`) | **Tried, blocked** at 32N; never retried at 8N | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
+| SFT on 4B / 10B / 20B bases | **Not tried.** No SFT recipe dir exists outside `2b-mds`/`2b-v2-256n` ([production/sft/README.md](./production/sft/README.md) index). Those chains are still pre-training (4B at 43,522, 10B at 27,173, 20B at 24,400/12,075; [production/README.md](./production/README.md)) | grep `sft.*(4b|10b|20b)` |
 | SFT on CPT-FWE checkpoints | **Tried, small probes only**: 17k -> 0.015, 34k -> 0.025/0.000 | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) |
 | LoRA SFT | **No evidence** | grep `lora|peft` in `rl/train_sft.py`, `rl/scripts/sft/` |
 | Self-distillation / STaR | **Tried, rejected** (37/200 vs 43/200) | [experiments/2026-09-25-mds154391-stage3-star.md](./experiments/2026-09-25-mds154391-stage3-star.md) |
@@ -1652,7 +1603,7 @@ Notes:
 | MCQ template probe on CPT-136800 | `agpt_2b_mds_sft_mcq_template_probe_streaming` | random-init smoke passed (`12484923`); real-base probe not run | 2026-11-19 | same |
 | Aurora `prod` RL gate | `rl/xpu_trial/` `xpu-smoke-*` | queued | 2026-12-03 | [production/rl/README.md](./production/rl/README.md) |
 | RL launches in general | -- | **GATED** pending broad-CoT eval | 2026-11-15 | [production/rl_guardrail_note.md](./production/rl_guardrail_note.md) |
-| v2-256n SFT | -- | blocked, nothing queued | 2026-08-30 | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
+| 2B-256N SFT | -- | blocked, nothing queued | 2026-08-30 | [production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
 | Stage-2 dolmino chains (Aurora) | -- | idle since 08-26 | 2026-12-03 audit | [production/README.md](./production/README.md) |
 | `ezpz-cpt111k-eval-sft` branch | Sirius checkout | "20+ commits not on `ezpz`"; "commits need a PR" | 2026-11-30 | [journal.md#L104](./journal.md) |
 
@@ -1695,7 +1646,7 @@ Recent journal entries (11-19 .. 12-03) cover pre-training umbrellas and evals o
 | `submit/aurora/umbrella-*.pbs` -- one multi-seat PBS job, each seat on `frameworks/2026.1.0` + a uv overlay venv, each seat from its own pinned worktree, `ezpz launch --auto-retry` per seat | **current production** (last ran `9146603`; relaunch `9155162` queued 2026-12-03) | [production/README.md](./production/README.md), [journal.md](./journal.md) 2026-12-03 |
 | `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` -- single chain, native `ezpz launch --auto-retry`, yeets `.venv.tar.gz` | works; used for Polaris chains and CPT forks; not what Aurora production runs | [guides/bad-node-failover.md](./guides/bad-node-failover.md), [production/polaris/README.md](./production/polaris/README.md) |
 | `scripts/legacy/failover-bash-2026-06/submit_agpt_*_aurora_venv_failover.sh` + `scripts/failover_lib.sh` | archived 2026-12-04 (bash failover wrappers; `failover_lib.sh` stays in `scripts/` for `tests/failover/`) | [guides/bad-node-failover.md](./guides/bad-node-failover.md), [../scripts/FAILOVER.md](../scripts/FAILOVER.md) |
-| `submit/{aurora,sunspot}/*.sh` | legacy v1 (torch 2.10 conda, bf16-master era) -- do not use | [../submit/README.md](../submit/README.md) |
+| `submit/{aurora,sunspot}/*.sh` | legacy (torch 2.10 conda) -- do not use | [../submit/README.md](../submit/README.md) |
 
 **Contradiction to know about:** [guides/bad-node-failover.md](./guides/bad-node-failover.md)
 (status line dated 2026-06-26) says "new runs should use" the autoretry scripts;
@@ -2132,7 +2083,7 @@ Source: [guides/bad-node-failover.md](./guides/bad-node-failover.md), script hea
 | 2B 256N async (COMPLETE step 92,859) | umbrella seat (`8558531`) | [production/README.md](./production/README.md), [production/agpt/2b/n256/README.md](./production/agpt/2b/n256/README.md) |
 | 2B 512N (COMPLETE step 46,429, 4.674T) | umbrella `8744247` t0 | [production/agpt/2b/n512/README.md](./production/agpt/2b/n512/README.md) |
 | 2B 512N `from9200` const-LR fork (idle, 38,363) | umbrella seat | [production/agpt/2b/n512/README.md](./production/agpt/2b/n512/README.md) |
-| 20B 256N / 512N v2 pre-umbrella | `scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh` (legacy) | [production/agpt/20b/n256/README.md](./production/agpt/20b/n256/README.md) |
+| 20B 256N / 512N pre-umbrella | `scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh` (legacy) | [production/agpt/20b/n256/README.md](./production/agpt/20b/n256/README.md) |
 | 80B | blocked (dp wall at dp > ~186) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
 #### 4.4.4 Stage-2 dolmino (2B 256N / 512N, idle since 08-26)
@@ -2693,7 +2644,7 @@ cp assets/hf/gemma-7b/tokenizer.* "$HF/"
 8. **`ezpz_get_job_env` clobbers `VIRTUAL_ENV`** to a stale venv without `trl`. Pin `VENV`, put `$VENV/bin` first, assert `command -v python`, and import-probe `trl` ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) B2v2 env fixes; [scripts/sft_distill_cot_4n.sh](../scripts/sft_distill_cot_4n.sh)).
 9. **Healthy training metrics do not mean a better model.** B2v2 loss 0.8069 / acc 0.82 halved eval accuracy; GRPO reward rose while accuracy fell. Gate on the 4-tuple CoT eval and paired held-out sets ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)).
 10. **fp32 everywhere vLLM touches AGPT** (RL generation and CoT eval); bf16 gives gibberish ([run-ledger/03-eval-harness.md](./run-ledger/03-eval-harness.md); 5.3.6).
-11. **v2-256n SFT is blocked** by a deterministic 32N oneCCL GPU fault (2N fine; jobs `12470254/258/262`); stage-1 full mix ran at 8N because 32N page-faulted ([production/sft/README.md](./production/sft/README.md)).
+11. **2B-256N SFT is blocked** by a deterministic 32N oneCCL GPU fault (2N fine; jobs `12470254/258/262`); stage-1 full mix ran at 8N because 32N page-faulted ([production/sft/README.md](./production/sft/README.md)).
 12. **Stale doc snippets.** [production/rl/monarch.md](./production/rl/monarch.md) "Sunspot: validated two-host reference" lists the broken `rl-monarch-torch214` venv and forced Gloo; [production/rl/trl.md](./production/rl/trl.md) environment is torch 2.12 / oneAPI 2025.3. Copy env setup from the committed launchers, not from prose.
 
 
@@ -2726,21 +2677,19 @@ Metric conventions: HellaSwag/ARC-C/PIQA/OBQA use `acc_norm,none`, and ARC-E/Win
 
 | Checkpoint lineage | Steps evaluated | Tasks run | Headline (last evaluated step) | Source |
 |---|---|---|---|---|
-| **2B v2 256N** (`n256-gbs6144`, COMPLETE step 92,859 = 4.674T) | 200-2,000; 14k-25.1k; 36k-92,859 (gaps 2.2k-13.8k, 25.2k-35.9k: DCP destroyed by `CKPT_KEEP_LATEST_K=10`) | 7-task; MMLU at ~8 steps + GSM8K (no shot metadata) | HS 0.5610, ARC-E 0.6511, ARC-C 0.3362, Wino 0.5430, PIQA 0.7329, OBQA 0.3380, BoolQ 0.5728 | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md), `./evals/agpt/2b/figures/eval_overview.svg` |
-| **2B v2 512N** (`n512-gbs12288`, COMPLETE step 46,429 = 4.674T) | 1k-16k, 21k-30k in the canonical 7-task table; terminus step 46,429 scored separately (ropefix) | 7-task; MMLU at ~14 steps; MMLU-5 at 46,429 | 7-task @30k: HS 0.5319, ARC-E 0.6406, ARC-C 0.2995. MMLU @46,429 = **0.2579** (group key, +/-0.0037) | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md); [evals/mmlu-letter-prior-at-chance.md](./evals/mmlu-letter-prior-at-chance.md); results path in header comment of [eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) |
+| **2B 256N** (`n256-gbs6144`, COMPLETE step 92,859 = 4.674T) | 200-2,000; 14k-25.1k; 36k-92,859 (gaps 2.2k-13.8k, 25.2k-35.9k: DCP destroyed by `CKPT_KEEP_LATEST_K=10`) | 7-task; MMLU at ~8 steps + GSM8K (no shot metadata) | HS 0.5610, ARC-E 0.6511, ARC-C 0.3362, Wino 0.5430, PIQA 0.7329, OBQA 0.3380, BoolQ 0.5728 | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md), `./evals/agpt/2b/figures/eval_overview.svg` |
+| **2B 512N** (`n512-gbs12288`, COMPLETE step 46,429 = 4.674T) | 1k-16k, 21k-30k in the canonical 7-task table; terminus step 46,429 scored separately (ropefix) | 7-task; MMLU at ~14 steps; MMLU-5 at 46,429 | 7-task @30k: HS 0.5319, ARC-E 0.6406, ARC-C 0.2995. MMLU @46,429 = **0.2579** (group key, +/-0.0037) | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md); [evals/mmlu-letter-prior-at-chance.md](./evals/mmlu-letter-prior-at-chance.md); results path in header comment of [eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) |
 | **2B `REAL` fixedpos** (512N const-LR fork, head step 45,900) | 41,000-45,900 (6 steps), job `9156526`, done 2026-12-03 | 7-task + MMLU-5 + GSM8K-5 @45,900 | HS 0.550 (flat 0.545-0.550), ARC-C 0.352, ARC-E 0.576; MMLU-5 0.2457; GSM8K strict 0.0106 / flex 0.0167. MMLU **missing at 43,000** (HF-hub `RemoteProtocolError`) | [journal.md](./journal.md) 2026-12-03; `9b08e85a0a` |
-| **2B v2 512N LR=3.22e-5 fork** | none | -- | Reached only step 200, 0 ckpts on disk. sqrt(2)-LR question **unanswered** | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) "OUTCOME 2026-08-31" |
-| **2B v1** (bf16-master, frozen RMSNorm) | 1k-18k | 4-task | Near random (the bf16 norm-freeze bug) | [evals/agpt/2b-mds/README.md](./evals/agpt/2b-mds/README.md) "Observations"; [guides/training-dtype-bf16-norm-freeze.md](./guides/training-dtype-bf16-norm-freeze.md) |
+| **2B 512N LR=3.22e-5 fork** | none | -- | Reached only step 200, 0 ckpts on disk. sqrt(2)-LR question **unanswered** | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) "OUTCOME 2026-08-31" |
 | **2B-MDS reference** (Megatron-DeepSpeed SophiaG, ~7.77T) | global_step 5k-140k (28 steps x 3 replicates) | 4-task | step 140k: HS 0.5924, ARC-E 0.6658, ARC-C 0.3712, Wino 0.5806. Peaks: ARC-E 0.6985 @120k, ARC-C 0.3914 @115k | [evals/agpt/2b-mds/README.md](./evals/agpt/2b-mds/README.md), `./evals/agpt/2b-mds/figures/eval_2b-mds.png` |
 | MDS endpoints (eval-matrix) | dolmino 7.06T; stage3-mix 154,391; stage3 math/code 154,391 | MMLU-5 MCF, HS, ARC-E, GSM8K | MMLU 0.2413 / 0.2463 / 0.2591; HS 0.49 / 0.587 / 0.42; GSM8K -- / 0.0167 / 0.0303 | [evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md) section 1 |
 | **4B v2 512N** (head step 43,500) | 5k-35k (7 steps), job `9156527` DONE | 7-task + MMLU-5 + GSM8K-5 @35k | @35k: HS 0.661, ARC-C 0.445, ARC-E 0.679, Wino 0.643, PIQA 0.760, OBQA 0.388. MMLU-5 0.2594/0.2484/0.2460/0.2522/0.2531/**0.2745**/0.2522. GSM8K strict 0.0258 / flex 0.0311 | [journal.md](./journal.md) 2026-12-03 (corrected in `9b08e85a0a`) |
 | **10B v2 512N** (head step 27,100) | 5k-25k (5 steps), job `9156528` DONE | 7-task + MMLU-5 + GSM8K-5 @25k | @25k: HS 0.686, ARC-C 0.488, ARC-E 0.724, Wino 0.653, PIQA 0.784, OBQA 0.394. MMLU-5 0.268/0.258/0.248/0.254/0.254. GSM8K strict 0.0265 / flex 0.0425 | [journal.md](./journal.md) 2026-12-03 |
-| **20B v2 512N** sync -> const-LR (`constlr-from9000`) | 100-~11,100 (historic), re-eval sweep of post-switch steps; tail 10,900 (`8846649`), 11,100 (`8880564`) | 7-task + ARC-C-25; MMLU-5 ladder 6,550-7,600 (14 ckpts); GSM8K-5 at 2 ckpts | @11,100: HS 0.6875, ARC-E 0.7050 (acc), ARC-C-25 0.4437, Wino 0.5983, PIQA 0.7682, OBQA 0.3740, BoolQ 0.6303. MMLU-5 0.2655 (0.71T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md) "Production-tail backfills"; [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) coverage audit; [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md) |
+| **20B 512N** sync -> const-LR (`constlr-from9000`) | 100-~11,100 (historic), re-eval sweep of post-switch steps; tail 10,900 (`8846649`), 11,100 (`8880564`) | 7-task + ARC-C-25; MMLU-5 ladder 6,550-7,600 (14 ckpts); GSM8K-5 at 2 ckpts | @11,100: HS 0.6875, ARC-E 0.7050 (acc), ARC-C-25 0.4437, Wino 0.5983, PIQA 0.7682, OBQA 0.3740, BoolQ 0.6303. MMLU-5 0.2655 (0.71T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md) "Production-tail backfills"; [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) coverage audit; [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md) |
 | **20B-512 fixedpos** (head step 12,000) | 11,000-12,000 (6 steps), job `9156529` DONE 2026-12-04 | 7-task + GSM8K-5 @12k; **MMLU-5 crashed every step** | @12k: HS 0.691, ARC-C 0.463, ARC-E 0.710, PIQA 0.779, OBQA 0.380, BoolQ 0.655; GSM8K strict 0.0220 / flex 0.0235 | [journal.md](./journal.md) 2026-12-03; `9b08e85a0a` |
-| **20B v2 256N** (`gbs6144`) | 100-~17,500 historic; tail 16,000 (`8846651`), 17,500 (`8880658`) | 7-task + ARC-C-25; MMLU-5 ladder 6,900-8,300 (15 ckpts); GSM8K-5 at 2 ckpts | @17,500: HS 0.6786, ARC-C-25 0.4505, Wino 0.5699, PIQA 0.7671, BoolQ 0.6199. MMLU-5 0.2599 (0.39T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md); [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
+| **20B 256N** (`gbs6144`) | 100-~17,500 historic; tail 16,000 (`8846651`), 17,500 (`8880658`) | 7-task + ARC-C-25; MMLU-5 ladder 6,900-8,300 (15 ckpts); GSM8K-5 at 2 ckpts | @17,500: HS 0.6786, ARC-C-25 0.4505, Wino 0.5699, PIQA 0.7671, BoolQ 0.6199. MMLU-5 0.2599 (0.39T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md); [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
 | **20B-256 fixedpos** (head step 24,300) | 21,200-23,600 done; job `9156530` RUNNING at 24,000 | 7-task; GSM8K-5 only at final step; **MMLU-5 crashes** | @23,600: HS 0.708, ARC-C 0.481, ARC-E 0.722, Wino 0.635, PIQA 0.787, OBQA 0.410, BoolQ 0.655 | [journal.md](./journal.md) 2026-12-03 |
 | **20B fork from step-3000** (256N fixedpos, head step 4,000) | 3,200, 3,400 done; job `9157499` RUNNING at ~3,600 | 7-task; **MMLU-5 crashes** | @3,400: HS 0.578, ARC-C 0.373, ARC-E 0.631, Wino 0.553, PIQA 0.739, OBQA 0.338, BoolQ 0.525 | [journal.md](./journal.md) 2026-12-03 |
-| **20B v1** (bf16-master 256N) | 100-2,500 | 4-task | Within ~1pp of random (frozen RMSNorm) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md) "Setup" note |
 | **Polaris 20B** dolma (`n128-gbs1024`, Llama2-tokenized data) | 100, 500, 1k, 1.5k, 2k, 2.4k (job `7274538`); chain was at 6,800 | 7-task, vLLM TP=4, **Llama2 tokenizer** | @2,400: ARC-E 0.487, HS 0.397, PIQA 0.665, BoolQ 0.564; ARC-C/OBQA/Wino near chance | [production/polaris/README.md](./production/polaris/README.md) "Evaluation"; `./production/polaris/figures/evals_20b_polaris_128n_llama2tok.png` |
 | Polaris evals `7910536` / `7910537` | -- | -- | Still queued (preemptable) as of 2026-12-03 | [journal.md](./journal.md) 2026-12-03 |
 | AGPT MoE (12B total / 2B active) | per guide | via HF backend | -- | [guides/agpt-moe-hf-eval.md](./guides/agpt-moe-hf-eval.md); `--model 12b2a` in [convert_and_eval.sh](../scripts/eval/convert_and_eval.sh) |
@@ -2831,7 +2780,7 @@ Key comparative findings (with caveats):
 4. **Tokenizer and vocab mismatches.**
    - Polaris 20B trained on Llama2-tokenized dolma but was exported and evaluated with gemma. That produced chance scores and "fluent-subword salad". Evaluate with the Llama2 tokenizer (`bos=1`, `eos=2`). Ignore `results/`; use `results-llama2tok/` ([guides/known-bugs/polaris-20b-tokenizer-mismatch.md](./guides/known-bugs/polaris-20b-tokenizer-mismatch.md)).
    - MDS bases use vocab 256000 and olmo-mix bases use 256128. MDS must use `MODEL_FLAVOR=2b-mds EVAL_CONFIG_JSON=agpt_2b_mds_config.json`, or the output is gibberish ([eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) comments, [eval/configs/](../eval/configs/)).
-5. **Shot-count silence.** lm-eval defaults `mmlu`, `arc_challenge` and `hellaswag` to 0-shot and exits 0 anyway. Older 2B-v2 MMLU artifacts lack `n-shot` metadata. `agpt-30b-olmo2tok` MMLU ran at 0-shot. The 2B/20B drivers now abort unless `SHOTS_SPEC` matches convention, and they namespace keys `task@Nshot` ([eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) `_FEWSHOT_CONVENTION`; [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) coverage audit).
+5. **Shot-count silence.** lm-eval defaults `mmlu`, `arc_challenge` and `hellaswag` to 0-shot and exits 0 anyway. Older 2B MMLU artifacts lack `n-shot` metadata. `agpt-30b-olmo2tok` MMLU ran at 0-shot. The 2B/20B drivers now abort unless `SHOTS_SPEC` matches convention, and they namespace keys `task@Nshot` ([eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) `_FEWSHOT_CONVENTION`; [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) coverage audit).
 6. **Empty or stale charts.** `outputs/evals` is gitignored and lives on the cluster. [refresh_all.sh](../scripts/refresh_all.sh) / [update_all_charts.sh](../scripts/update_all_charts.sh) once auto-committed eval SVGs rendered from **0 loaded steps** (2B went from 5 series to 2, 20B from 6 to 3; commit `e8dc11890b`). The plotters now refuse only when *every* series is empty, so partial data still writes a degraded figure with exit 0 ([summaries/2026-08-29.md](./summaries/2026-08-29.md) section 10). Detect it by distinct-colour count (`grep -oE '#[0-9a-fA-F]{6}' fig.svg | sort -u | wc -l`), not by exit code. The 2026-12-03 refresh left the **20B eval overview** at its committed figure because it had no local source ([production/README.md](./production/README.md) banner). The prod-dash eval scores resolved to `{}` until `c102006c45`.
 7. **Polaris plotter hardcodes steps.** `plot_polaris_20b_evals.py:174` defaults `--steps` to a literal list, so new steps won't plot without an edit ([production/polaris/README.md](./production/polaris/README.md)).
 8. **Silent-success converters.** 20B tail job `8878144` recorded `Exit_status=0` with no result because `spmd_types` was missing in bare `frameworks/2025.3.1`. Historical checkpoints also lack `qkv_linear.wqkv` (fused-QKV) keys, which needs [convert_to_hf_legacy.py](../eval/convert_to_hf_legacy.py) / `USE_LEGACY_CONVERTER=1`. Don't accept an eval without a fresh non-empty `results.json` ([evals/agpt/20b/README.md](./evals/agpt/20b/README.md) WARNING block).
@@ -2853,7 +2802,7 @@ HF (SFT/RL)     -> scripts/eval/eval_cot_gsm8k.py (vLLM fp32)          -> per-ex
 
 Source: [evals/README.md](./evals/README.md) "Pipelines".
 
-#### 6.4.2 Step 0: resolve the RoPE flavor (DCP from any v2 chain)
+#### 6.4.2 Step 0: resolve the RoPE flavor (DCP from any 2B/20B chain)
 
 ```bash
 python3 torchtitan/experiments/ezpz/scripts/eval/rope_flavor_for_step.py --chain 20b_v2_512 --step 11100
@@ -2909,8 +2858,8 @@ torchtitan/experiments/ezpz/scripts/eval/eval-20b-v2.sh
 
 Caveats verified in source:
 - For `2b`/`20b`, the backend is **vLLM** (`tensor_parallel_size` 1/12, `gpu_memory_utilization=0.8`). Only `2b_50k`/`12b2a` use HF. This **contradicts** the README's "HF backend" pipeline.
-- `--model_flavor` is set to `${MODEL}` (i.e. `2b`/`20b`, the complex RoPE), which is **wrong for post-switch steps**. Prefer the v2 drivers.
-- The default ckpt name is the v1 layout `n256-gbs3072`, so v2 callers must pass `--ckpt-name`.
+- `--model_flavor` is set to `${MODEL}` (i.e. `2b`/`20b`, the complex RoPE), which is **wrong for post-switch steps**. Prefer `eval-2b-v2.sh` / `eval-20b-v2.sh`.
+- The default ckpt name is the old layout `n256-gbs3072`, so callers must pass `--ckpt-name`.
 
 ```bash
 bash torchtitan/experiments/ezpz/scripts/eval/convert_and_eval.sh \
@@ -2975,7 +2924,7 @@ python3 torchtitan/experiments/ezpz/scripts/eval/mmlu_letter_baseline.py path/to
 | 3 | 2B REAL fixedpos MMLU at step 43,000 | HF-hub disconnect; one-step re-run (cache tasks / `HF_DATASETS_OFFLINE`) | same |
 | 4 | "20B beats 2B per token" not re-derived on corrected exports | Headline still cites corrupted data | [evals/README.md](./evals/README.md) RoPE note |
 | 5 | 2B-512 canonical 7-task table stops at step 30,000 (chain ended at 46,429); 2B-256 gaps 2.2k-13.8k and 25.2k-35.9k are unrecoverable | Incomplete trajectory | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) |
-| 6 | 2B-v2 MMLU artifacts lack shot metadata | Can't merge into 5-shot curves; needs re-eval | [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
+| 6 | 2B MMLU artifacts lack shot metadata | Can't merge into 5-shot curves; needs re-eval | [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
 | 7 | GSM8K endpoint-sparse everywhere; no dense curve | Math signal underpowered at 2B (use held-out math val loss) | same; [held_out_math_valloss.py](../scripts/eval/held_out_math_valloss.py) |
 | 8 | Eval matrix never populated: MDS stage-wise, TT-256/512 stage-wise, post-SFT on TT bases, CPT-FWE P3 (150k-190,734) | Answers the CPT/SFT/RL delta questions | [evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md) section 2 |
 | 9 | TT-512N step-46,429 DCP path "UNKNOWN pending Aurora verify" in inventory | Blocks matrix row | [evals/eval-matrix/checkpoints-inventory-2026-11-16.csv](./evals/eval-matrix/checkpoints-inventory-2026-11-16.csv) |
@@ -2994,7 +2943,7 @@ python3 torchtitan/experiments/ezpz/scripts/eval/mmlu_letter_baseline.py path/to
 - **2B GBS**: the [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) "Setup" table says 256N GBS=3,072 with tokens = N x 3,072 x 8,192. The canonical table and step-92,859 = 4.674T both imply **GBS 6,144**. Setup is stale.
 - **Eval-matrix 2B row**: it labels "2B-256 COMPLETE TT step-46429 4.67T, MMLU 0.2437". 46,429 is the **512N** terminus (256N ends at 92,859), and the letter-prior docs give 512N step-46,429 MMLU **0.2579**. The inventory also lists TT-512N 46,429 as "~2.43T", but 46,429 x 12,288 x 8,192 = 4.67T ([evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md) vs [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md)).
 - **MMLU "Aurora-only (Sunspot OOM)"** vs CPT-FWE MMLU run on Sunspot (item 2 of 6.3).
-- **Backend**: [evals/README.md](./evals/README.md) says the HF backend, but [convert_and_eval.sh](../scripts/eval/convert_and_eval.sh) uses vLLM for 2b/20b. The v2 drivers use HF.
+- **Backend**: [evals/README.md](./evals/README.md) says the HF backend, but [convert_and_eval.sh](../scripts/eval/convert_and_eval.sh) uses vLLM for 2b/20b. `eval-2b-v2.sh` / `eval-20b-v2.sh` use HF.
 - **CF vs MCF naming**: [eval_cpt_fwe_mmlu_aurora.sh](../scripts/eval/eval_cpt_fwe_mmlu_aurora.sh) header comment says `mmlu = CF`. Its own later comment, and the letter-prior docs, say `mmlu` scores letters (MCF) and `mmlu_continuation` is CF.
 - **CPT-FWE MMLU trend**: earlier ledgers reported 0.302->0.317. That is retracted; 0.2532->0.2702 is verified from `results_mmlu_*.json` ([run-ledger/13-eval-harness-closeout.md](./run-ledger/13-eval-harness-closeout.md)).
 - **20B-256 step 17,500 ARC-E**: the README banner gives `acc_norm=0.6646`, and the table (labelled `acc`) gives 0.6814. 0.6814 is the 512N step-11,100 banner `acc_norm`, so a copy error is possible ([evals/agpt/20b/README.md](./evals/agpt/20b/README.md) L60-75 vs L292/L311).
@@ -3510,7 +3459,7 @@ Read them for the gate logic, not for current state.
 | Unified instruct model (IFEval + MMLU + GSM8K) | Plan only. Phase 1 audit/re-score, Phase 2 broad CoT distill, Phase 3 RL gated on CoT > 0.15. Deliverables today: `checkpoint-900` (IFEval 0.253) and B2 `checkpoint-93` (0.205 GSM8K-CoT). | [production/POST-TRAINING-PLAN.md](./production/POST-TRAINING-PLAN.md) |
 | Broad-distill SFT (`distill_cot_mix`, 36.9k seqs @8192) | Pretokenized (`12483443`); training "waits for the CPT 50k checkpoint". No training result found. | [production/README.md](./production/README.md) post-training table; [run-ledger/08-sft-broad-distill-unpark.md](./run-ledger/08-sft-broad-distill-unpark.md) |
 | SFT A/B (MDS parent vs CPT `step-190734`) | **Invalid as run**: TRL + FSDP2 full-shard fp32 corrupted embeddings/lm_head in training (drift 0.44/1.5). 4N-vs-2N drift job `12486082` "result not observed yet". | `HANDOFF-2026-12-02-omp.md` (untracked) §5 |
-| SFT above 8N | v2-256n-base SFT blocked by deterministic 384-rank oneCCL / GPU page fault at 32N. Team decision ("file ticket or accept 8N") never recorded. | [production/README.md](./production/README.md) post-training table; [experiments/agpt/sunspot/2026-07-10-sft-2b-gs138650-big-mix-32n.md](./experiments/agpt/sunspot/2026-07-10-sft-2b-gs138650-big-mix-32n.md); [meeting-notes/agpt-sync.md](./meeting-notes/agpt-sync.md) decision 3 |
+| SFT above 8N | 2B-256N-base SFT blocked by deterministic 384-rank oneCCL / GPU page fault at 32N. Team decision ("file ticket or accept 8N") never recorded. | [production/README.md](./production/README.md) post-training table; [experiments/agpt/sunspot/2026-07-10-sft-2b-gs138650-big-mix-32n.md](./experiments/agpt/sunspot/2026-07-10-sft-2b-gs138650-big-mix-32n.md); [meeting-notes/agpt-sync.md](./meeting-notes/agpt-sync.md) decision 3 |
 | GRPO on B2 at Aurora `prod` | Sunspot 2-host gate passed (`12479177`, Gloo); "Aurora `prod` gate still required". | [production/README.md](./production/README.md) RL rows; [production/rl/README.md](./production/rl/README.md) |
 
 #### 8.2.4 Meeting-note action items still unchecked
