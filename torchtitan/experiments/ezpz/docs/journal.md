@@ -1,5 +1,13 @@
 # Development Journal
 
+## 2026-12-04: 2B post-training deliverable decided: lineage B
+
+- GSM8K full (stage-4 harness `65b7e175e5`, stop IDs [1,107], fp32 vLLM): B2 `checkpoint-93-hf` 238/1,319 (18.04%, `12486538`); alpha65 control reproduced 385/1,319 exactly (`12486539`, 1,305/1,319 generations byte-identical to Sep). Paired: 229 vs 82, p=3e-17.
+- `checkpoint-900` re-exported from its 96 DCP shards (`12486542`): SHA `001cccc6...`, the same as the 2026-11-04 `checkpoint-900-hf` (which still exists). Coherent and bounded under the AGPT template.
+- IFEval (`12486545`, lm-eval 0.4.12 HF backend, July args + fp32): controls base 0.170 and `checkpoint-900` 0.255 reproduce July's 0.179/0.253. `checkpoint-900` 0.274 vs lineage-B step 600 0.268 with the template (p=0.85); alpha65 0.203, B2 0.159.
+- Deliverables: alpha65 (math), lineage-B step 600 (general instruct). Doc: [experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md](experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)
+- Env: every core.py was purged from venvs/rl-monarch-torch214, xpu-torch214 and the frameworks-2025.3.1 venv, apparently on 2026-09-27 per directory mtimes (torch import fails); the tegu frameworks-2026.1.0 overlay venv cannot import transformers (hub 2.2.0).
+
 ## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke green on Sunspot and CP2/2B, not on Aurora 4B/10B resume
 
 ### Upstream syncs merged (`ezpz`)
