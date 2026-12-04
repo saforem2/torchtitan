@@ -74,3 +74,11 @@ The two-node retries, dense `12486393` and looped `12486394`, completed step-1 h
 ### First automatic continuation
 
 Both short segments exited 0. Dense job `12486393` saved step 114 and submitted `12486395`, which loaded that checkpoint and logged step 115. Looped job `12486394` saved step 121 and submitted `12486396`, which loaded step 121 and logged step 122. Both successor allocations have 24-hour walltimes and two nodes each. The December 3 check found dense at step 312 and looped at step 335. The next matched validation is step 10,173.
+
+### Five billion FineWeb training tokens per arm · December 4
+
+Dense had lower held-out cross-entropy at all five matched evaluations from 1B through 5B tokens. At step 50,865 the losses were 3.4127 dense and 3.4681 looped. Across the 1B–5B interval, dense took 17h05m48s and looped took 15h57m49s between logged validations. Both used 24 tiles. This is one seed with eight validation batches per evaluation.
+
+![FineWeb training loss, gradient norm and held-out perplexity through 5B tokens](figures/fineweb-5b.png)
+
+[Plotted measurements](fineweb-5b.csv). Training panels use medians in consecutive 500-step windows with a final partial window. Each arm contributed all 50,865 steps. Validation perplexity is the exponential of the logged four-decimal loss. The live jobs at the check were dense `12486395` and looped `12486396`, both running.
