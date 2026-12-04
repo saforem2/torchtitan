@@ -173,7 +173,8 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
     (``torchtitan/components/checkpointer/dcp.py``). Upstream changes to that
     branch do not reach this copy; re-diff it on every upstream sync. The real
     fix is a DCP load option that reads replicated shards once and broadcasts
-    them (no upstream issue filed yet).
+    them. Upstream issue drafted, not yet filed:
+    docs/upstream-issues/dcp_replicated_read_amplification.md (#114).
     """
 
     @dataclass(kw_only=True, slots=True)
