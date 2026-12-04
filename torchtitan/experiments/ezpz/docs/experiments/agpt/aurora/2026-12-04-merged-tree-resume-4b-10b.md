@@ -234,5 +234,11 @@ Aurora `9160755` finished 10:51 CST, all four rows reported. Note: the Aurora
 bit-exact (`max_abs_diff=0`). One pass is not proof of determinism, but it is
 a lead: the same data with HSDP (12 x 2) instead of FSDP-24 did not drift.
 tp2 reruns: Sunspot `12486550` `VERDICT: ok`, `max_abs_diff=0` (step 1
-`10.86006`, step 10 `9.02420`, same as Aurora `9155212`). Aurora `9160837`
-queued.
+`10.86006`, step 10 `9.02420`, same as Aurora `9155212`). Aurora `9160837` `VERDICT: ok`, `max_abs_diff=0`,
+identical losses (the `9160754` rc=127 was the PALS launch).
+
+**Gate verdict for #127 at `48b3a0552b`: pass.** Every row is `VERDICT: ok` with
+`max_abs_diff=0` on both machines, except the 10B row on the 96-file manifest,
+whose failure is pre-existing run-to-run nondeterminism (identical runs differ
+at step 1, data bit-identical), not a #118 regression. #118's replica-aware
+load ran (N=873 / 729) on both machines and resumed bit-exact.
