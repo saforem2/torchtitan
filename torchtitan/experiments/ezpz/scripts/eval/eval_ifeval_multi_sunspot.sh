@@ -18,6 +18,12 @@
 # Usage (from the pinned checkout):
 #   qsub -v MODELS='base=/path/a;sft=/path/b',OUT=<new dir>,EXPECTED_COMMIT=<sha>,PYOVERLAY=<dir>,NLTK_DATA=<dir> \
 #     torchtitan/experiments/ezpz/scripts/eval/eval_ifeval_multi_sunspot.sh
+# A label ending in "@chat" (e.g. 'alpha65@chat=/path') adds
+# --apply_chat_template and stops on <end_of_turn> (id 107): AGPT SFT models
+# end turns with 107, while lm-eval's HF backend only stops on tokenizer.eos
+# (<eos>, id 1). Without the suffix the July config is unchanged.
+# dtype=float32 for every model: identical to July's dtype=auto for fp32
+# checkpoints, and keeps bf16 exports (lineage-B step 600) comparable.
 # PYOVERLAY holds langdetect + immutabledict (pip install --target ... --no-deps),
 # which frameworks/2026.1.0 lacks; NLTK_DATA holds punkt_tab.
 
@@ -66,11 +72,16 @@ for e in "${entries[@]}"; do
     label="${e%%=*}"
     path="${e#*=}"
     [[ -f "$path/config.json" ]] || { echo "FATAL $label: no config.json in $path"; exit 19; }
+    extra=()
+    if [[ "$label" == *@chat ]]; then
+        extra=(--apply_chat_template --gen_kwargs "until=<end_of_turn>")
+    fi
     mkdir -p "$OUT/$label"
-    echo "IFEVAL_LAUNCH label=$label tile=$tile path=$path"
+    echo "IFEVAL_LAUNCH label=$label tile=$tile path=$path extra=${extra[*]}"
     ZE_AFFINITY_MASK=$tile python -m lm_eval \
         --model hf \
-        --model_args "pretrained=$path" \
+        --model_args "pretrained=$path,dtype=float32" \
+        "${extra[@]}" \
         --tasks ifeval \
         --batch_size 4 \
         --num_fewshot 0 \
