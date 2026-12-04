@@ -75,19 +75,19 @@ ulimit -c 0
 #   # Production (real 1576-node submit, 1536 train + 4*10 spare):
 #   qsub -q prod -A AuroraGPT -l select=1576 -l walltime=12:00:00 \
 #     -l filesystems=home:flare -N agpt-multi-autoretry -j oe \
-#     torchtitan/experiments/ezpz/scripts/submit_agpt_multi_autoretry.sh
+#     torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh
 #
 #   # Dry-run on a login node (no allocation, zero cost) -- slice + print plan:
 #   DRY_RUN=1 PBS_JOBID=9999999 PBS_O_WORKDIR=$PWD \
 #     PBS_NODEFILE=/path/to/fixture-1576-hosts.txt \
-#     bash torchtitan/experiments/ezpz/scripts/submit_agpt_multi_autoretry.sh
+#     bash torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh
 #
 #   # Tiny real concurrency (debug-scaling, <=256 nodes) -- 4x 2B on throwaway
 #   # ckpt dirs, tiny steps:
 #   qsub -q debug-scaling -A AuroraGPT -l select=8 -l walltime=01:00:00 \
 #     -l filesystems=home:flare -N agpt-multi-autoretry-smoke -j oe \
 #     -v MULTI_PROFILE=tiny \
-#     torchtitan/experiments/ezpz/scripts/submit_agpt_multi_autoretry.sh
+#     torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh
 #
 # Env knobs
 # ---------

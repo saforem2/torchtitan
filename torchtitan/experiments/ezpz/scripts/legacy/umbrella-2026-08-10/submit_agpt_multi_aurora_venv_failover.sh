@@ -66,18 +66,18 @@
 #   # Production (real 1576-node submit):
 #   qsub -q prod -A AuroraGPT -l select=1576 -l walltime=12:00:00 \
 #     -l filesystems=home:flare -N agpt-multi-failover -j oe \
-#     torchtitan/experiments/ezpz/scripts/submit_agpt_multi_aurora_venv_failover.sh
+#     torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_aurora_venv_failover.sh
 #
 #   # Layer 1 -- pure dry-run on a login node (no allocation, zero cost):
 #   DRY_RUN=1 PBS_JOBID=9999999 PBS_O_WORKDIR=$PWD \
 #     PBS_NODEFILE=/path/to/fixture-1576-hosts.txt \
-#     bash torchtitan/experiments/ezpz/scripts/submit_agpt_multi_aurora_venv_failover.sh
+#     bash torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_aurora_venv_failover.sh
 #
 #   # Layer 2 -- tiny real concurrency (debug-scaling, <=256 nodes):
 #   qsub -q debug-scaling -A AuroraGPT -l select=8 -l walltime=01:00:00 \
 #     -l filesystems=home:flare -N agpt-multi-smoke -j oe \
 #     -v MULTI_PROFILE=tiny \
-#     torchtitan/experiments/ezpz/scripts/submit_agpt_multi_aurora_venv_failover.sh
+#     torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_aurora_venv_failover.sh
 #
 # Env knobs
 # ---------
@@ -192,7 +192,7 @@ for idx in "${!TRAINERS[@]}"; do
     master_addr=$(head -n 1 "$slice_file")
     offset=$(( offset + slice_count ))
 
-    child="$workdir/torchtitan/experiments/ezpz/scripts/submit_agpt_${child_model}_aurora_venv_failover.sh"
+    child="$workdir/torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_${child_model}_aurora_venv_failover.sh"
 
     T_MODEL[$idx]="$model"
     T_NNODES[$idx]="$nnodes"

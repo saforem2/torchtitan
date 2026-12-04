@@ -35,7 +35,7 @@
 #
 # Submit (debug-scaling, <=256 nodes, 1h):
 #   qsub -l select=<NT*(NN+SP)> -v NUM_TRAINERS=2,TRAINER_NNODES=2,TRAINER_SPARES=1 \
-#     torchtitan/experiments/ezpz/scripts/smoke_multi_autoretry.sh
+#     torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/smoke_multi_autoretry.sh
 #   e.g. 2 trainers x (2 active + 1 spare) = select=6.
 
 set -o pipefail

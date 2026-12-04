@@ -1,28 +1,34 @@
 #!/bin/bash --login
 #PBS -A AuroraGPT
-#PBS -N agpt-20b-failover
+#PBS -N agpt-80b-failover
 #PBS -l walltime=12:00:00
 #PBS -l filesystems=home:flare
 # select= overridden via qsub -l select=N (e.g. 522 = 512 train + 10 spare)
 #PBS -q prod
 #PBS -j oe
 
-# Bad-node failover variant of submit_agpt_20b_aurora_venv.sh.
+# Bad-node failover variant for 80B v2 production training.
 #
 # Submit with:
 #   qsub -l select=522 -l walltime=12:00:00 \
-#     -v NHOSTS_TRAIN=512,FAILOVER_MAX_RETRIES=3 \
-#     scripts/submit_agpt_20b_aurora_venv_failover.sh
+#       -v NHOSTS_TRAIN=512,FAILOVER_MAX_RETRIES=2 \
+#       scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh
 #
-# The job requests 522 nodes from PBS, splits the nodelist into 512
-# active + 10 spare, runs training on the active subset, and on a
-# bad-node crash swaps the offending node out for a spare and
-# retries. Up to FAILOVER_MAX_RETRIES retries (default 3).
+# Working-config provenance (see AGENTS.md "v2 — 80B"):
+# - 80B v2 path identified 2026-05-05 in 4N smoke (job 12466025):
+#   AdamW LR=1e-6, TP=2, AC=full, compile=OFF, fp32-master.
+#   Loss descended cleanly 12.98 -> 10.46 over 20 steps.
+# - User confirmed working on Sunspot 8N with the same config plus
+#   --validator.enable --validator.freq=5 --dataloader.num-workers=2
+#   on 2026-05-11.
+# - compile=ON crashes for the entire 80B family on torch 2.13 with
+#   the DeviceMesh-in-saved-tensors AOT autograd assertion. Don't
+#   re-enable compile until upstream fixes that.
 #
-# Required: NHOSTS_TRAIN env var (number of nodes to actually train on).
-# Optional: FAILOVER_MAX_RETRIES (default 3).
-# All other vars (LBS, GAS, OPTIMIZER, LR, CKPT_DIR, etc.) match the
-# baseline submit_agpt_20b_aurora_venv.sh.
+# Required env: NHOSTS_TRAIN
+# Recommended override: FAILOVER_MAX_RETRIES=2 (default 3) — each
+# retry pays the 80B model-build + dataloader-init cost (~5-15 min),
+# so don't spend too much walltime on retries.
 
 if [[ -z "${NHOSTS_TRAIN:-}" ]]; then
     echo "ERROR: NHOSTS_TRAIN env var required (use qsub -v NHOSTS_TRAIN=N)"
@@ -43,9 +49,9 @@ export no_proxy="${no_proxy:-localhost,127.0.0.1,*.alcf.anl.gov,*.aurora.alcf.an
 
 # Source ezpz-utils + failover lib
 # NOTE: PBS copies the submit script into /var/spool/pbs/mom_priv/jobs/, so
-# `$(dirname "$(realpath "$0")")` is NOT the original scripts dir. The only
-# reliable way to find sibling files is via $PBS_O_WORKDIR (the dir from
-# which qsub was run) + the canonical relative path under the repo.
+# `$(dirname "$(realpath "$0")")` is NOT the original scripts dir. Use
+# $PBS_O_WORKDIR (the dir from which qsub was run) + the canonical relative
+# path under the repo to find sibling files.
 SCRIPTS_DIR="${PBS_O_WORKDIR:-$PWD}/torchtitan/experiments/ezpz/scripts"
 EZPZ_UTILS="${PBS_O_WORKDIR:-$PWD}/.ezpz-utils-cache/ezpz-utils.sh"
 if [[ -f "$EZPZ_UTILS" ]]; then
@@ -54,7 +60,6 @@ else
     source <(curl -fsSL --max-time 30 https://bit.ly/ezpz-utils)
 fi
 
-# Source failover lib (sets up failover_init / failover_yeet_all / failover_run).
 FAILOVER_LIB="$SCRIPTS_DIR/failover_lib.sh"
 [[ -f "$FAILOVER_LIB" ]] || { echo "ERROR: failover_lib.sh not found at $FAILOVER_LIB (PBS_O_WORKDIR=$PBS_O_WORKDIR, PWD=$PWD)"; exit 1; }
 source "$FAILOVER_LIB"
@@ -62,7 +67,6 @@ source "$FAILOVER_LIB"
 cd "${PBS_O_WORKDIR:-$(pwd)}"
 
 # Split PBS_NODEFILE into active (NHOSTS_TRAIN nodes) + spare (rest).
-# This MUST happen before ezpz_setup_job so NHOSTS auto-derives correctly.
 failover_init "$NHOSTS_TRAIN" || exit 1
 
 # Now ezpz_setup_job sees the active subset only.
@@ -70,17 +74,9 @@ ezpz_setup_job
 
 source .venv/bin/activate
 # yeet to ALL nodes (active + spare) so any spare can swap in instantly.
-# SKIP_YEET=1 lets an outer orchestrator (the multi-chain umbrella) pre-stage
-# the venv itself and skip this per-job broadcast -- needed when several jobs
-# share ONE PBS allocation, since ezpz yeet's local-copy always lands on the
-# shared mom node's /tmp and concurrent broadcasts would corrupt each other.
-# VENV_DST is where the (pre-staged or just-yeeted) venv lives on each node;
-# defaults to /tmp/.venv so standalone behavior is unchanged.
-if [[ "${SKIP_YEET:-0}" != "1" ]]; then
-    failover_yeet_all || exit 1
-fi
+failover_yeet_all || exit 1
 deactivate
-source "${VENV_DST:-/tmp/.venv}/bin/activate"
+source /tmp/.venv/bin/activate
 
 # Kill stale palsd processes from previous runs.
 _my_pids=$(ps -o pid= --ppid $$ 2>/dev/null | tr '\n' '|')
@@ -91,22 +87,39 @@ if [[ -n "$_stale_palsd" ]]; then
 fi
 unset _my_pids _stale_palsd
 
-# ---- Configuration (matches baseline submit_agpt_20b_aurora_venv.sh) ----
-MODEL="20b"
+# ---- Configuration ----
+# Defaults match the proven 2026-05-05 working config (AdamW LR=1e-6,
+# TP=2, AC=full, compile=OFF, fp32-master).
+MODEL="80b"
 NNODES="${NHOSTS:-$(wc -l < "${PBS_NODEFILE}")}"
 SEQ_LEN="${SEQ_LEN:-8192}"
-TP="${TP:-1}"
+TP="${TP:-2}"
 PP="${PP:-1}"
 CP="${CP:-1}"
-LBS="${LBS:-2}"
+LBS="${LBS:-1}"
 GAS="${GAS:-1}"
 GBS=$(( NGPUS * LBS * GAS / (TP * PP * CP) ))
 
 TRAIN_TOKENS="${TRAIN_TOKENS:-4673780159710}"
 TRAINING_STEPS="${TRAINING_STEPS:-$(( TRAIN_TOKENS / (GBS * SEQ_LEN) ))}"
 
-OPTIMIZER="${OPTIMIZER:-sophiag}"
-LR="${LR:-2.28e-5}"
+# 80B uses AdamW LR=1e-6 — SophiaG/Muon are known broken at dim=9216
+# (bf16 overflow in Hessian/Newton-Schulz). LR=1.1e-5 NaNs at
+# production GBS; LR=1e-6 was stable in the 12466025 smoke.
+OPTIMIZER="${OPTIMIZER:-adamw}"
+LR="${LR:-1e-6}"
+
+# Activation checkpoint is required at 80B to fit in tile memory.
+# 57th sync (PR #3674): AC is now a tyro subcommand union. Map the
+# ACKPT_MODE knob to its `activation-checkpoint:<policy>` token, which
+# is positional and must be passed LAST (after every --flag and "$@").
+ACKPT_MODE="${ACKPT_MODE:-full}"
+case "${ACKPT_MODE}" in
+    none)      ACKPT_SUBCOMMAND="activation-checkpoint:none" ;;
+    full)      ACKPT_SUBCOMMAND="activation-checkpoint:full" ;;
+    selective) ACKPT_SUBCOMMAND="activation-checkpoint:selective" ;;
+    *) echo "Unknown ACKPT_MODE: ${ACKPT_MODE}" >&2; exit 1 ;;
+esac
 
 DFL_PARENT="torchtitan/experiments/ezpz/data-lists/$(ezpz_get_machine_name)"
 DFL_NAME="${DFL_NAME:-olmo-mix-1124}"
@@ -114,12 +127,11 @@ DFL="${DFL_PARENT}/${DFL_NAME}.txt"
 
 # DATASET selects the dataloader path. Two shapes:
 #   blendcorpus (default)                  → uses BlendCorpus with $DFL data-list
-#   <hf-org>/<repo> e.g. allenai/olmo-mix-1124 → uses HuggingFace streaming
+#   <hf-org>/<repo> e.g. eliplutchok/...    → uses HuggingFace streaming
 # blendcorpus is the production default (deterministic mix per data-list).
 # HF streaming is useful for ad-hoc runs that don't need a curated mix
-# (e.g. moving the working 20B config to a machine without the canonical
-# olmo-mix-1124 data list — Sunspot lacks it, so HF streaming is the
-# only option there).
+# (e.g. moving the working 80B config to a machine without the canonical
+# olmo-mix-1124 data list, or smoke-testing before that list is built).
 DATASET="${DATASET:-blendcorpus}"
 
 # CKPT_KEEP_LATEST_K is HARDCODED to 0 (= keep all). DO NOT change.
@@ -148,7 +160,7 @@ CKPT_DIR="${CKPT_DIR:-checkpoints/agpt-${MODEL}-${OPTIMIZER}-${_CKPT_DATASET_SLU
 DATA_CACHE_PATH="${CKPT_DIR}/.cache/${DFL_NAME}/index-cache"
 
 log_message INFO "==========================================="
-log_message INFO "Training ${MODEL} (failover wrapper, ${NNODES} active nodes)"
+log_message INFO "Training ${MODEL} v2 (failover wrapper, ${NNODES} active nodes)"
 log_message INFO "-------------------------------------------"
 log_message INFO "PBS allocation: $(wc -l < "$FAILOVER_PBS_NODEFILE_ORIG") nodes total"
 log_message INFO "  active: $(wc -l < "$FAILOVER_ACTIVE")  spare: $(wc -l < "$FAILOVER_SPARE")"
@@ -157,10 +169,19 @@ log_message INFO "TRAINING_STEPS: ${TRAINING_STEPS}"
 log_message INFO "PBS_JOBID: ${PBS_JOBID}"
 log_message INFO "OPTIMIZER: ${OPTIMIZER}"
 log_message INFO "LR: ${LR}"
+log_message INFO "TP: ${TP}, AC: ${ACKPT_MODE}, compile: OFF"
 log_message INFO "GBS: ${GBS}"
 log_message INFO "DATASET: ${DATASET}"
 log_message INFO "Checkpoint directory: ${CKPT_DIR}"
 log_message INFO "==========================================="
+
+# ---- Launch with failover ----
+# The launch line below mirrors the user's validated Sunspot
+# command + the 12466025 smoke config. Key differences from 2B/20B:
+#   --parallelism.tensor-parallel-degree=2 (TP must be > 1 for 80B)
+#   activation-checkpoint:full             (required to fit in memory; positional tyro subcommand, passed last)
+#   --compile.no-enable                    (compile crashes on torch 2.13)
+#   --parallelism.expert-parallel-degree=1 (dense, no MoE)
 
 # Build dataloader flag set based on DATASET shape (see DATASET= comment
 # above). BlendCorpus needs the data-list path + index cache; HF streaming
@@ -188,7 +209,8 @@ fi
 # at scale. 8505298 (8N) needed ~120s; 8506215 (512N) tripped 120s watchdog
 # during DDP init at 6144 ranks. 600s (10 min) leaves plenty of headroom
 # for 1024N+ while still catching genuine hangs quickly.
-# Requires ezpz >= 0.16.0 for --timeout.
+# Requires ezpz >= 0.16.0 for --timeout. Especially important for 80B where
+# every wasted init costs ~30 min of compile + memory allocation.
 # --train-iters 5: enough to verify all-reduce works without burning hours of
 # walltime at large N. Each iter at 6144 ranks (512N) is ~4-5 min, so 5 iters
 # ≈ 25-30 min including DDP init. Without this, the test defaults to 200 iters
@@ -199,24 +221,6 @@ FAILOVER_IDLE_TIMEOUT="${PREFLIGHT_IDLE_TIMEOUT:-600}" FAILOVER_MAX_RETRIES=2 \
     || { log_message ERROR "preflight smoke failed after retries; bailing"; exit 1; }
 log_message INFO "preflight smoke OK — proceeding to main training launch"
 
-# ---- Walltime-aware checkpointing ----
-# Force a checkpoint before the PBS walltime runs out (a short job can otherwise
-# save nothing). Export an ABSOLUTE deadline (job_start + walltime) as
-# WALLTIME_DEADLINE_EPOCH -- it survives failover relaunches, so the backstop
-# still fires after a mid-job bad-node swap (the relative WALLTIME_SECONDS reset
-# on retry and the job was SIGTERM'd mid-save, 2026-06-27). Also export the
-# relative remaining as a fallback. config_registry reads both; mpiexec --envall
-# propagates them to all ranks. Override either in the environment (0 to disable).
-if [[ -z "${WALLTIME_DEADLINE_EPOCH:-}" ]]; then
-    WALLTIME_DEADLINE_EPOCH=$(failover_deadline_epoch)
-fi
-if [[ -z "${WALLTIME_SECONDS:-}" ]]; then
-    WALLTIME_SECONDS=$(failover_remaining_walltime)
-fi
-export WALLTIME_DEADLINE_EPOCH WALLTIME_SECONDS
-log_message INFO "WALLTIME_DEADLINE_EPOCH: ${WALLTIME_DEADLINE_EPOCH} (remaining ~${WALLTIME_SECONDS}s)"
-
-# ---- Launch with failover ----
 failover_run ezpz launch python3 -m torchtitan.experiments.ezpz.train \
     --module=ezpz.agpt \
     --config="agpt_${MODEL}${CONFIG_SUFFIX:-}" \
@@ -230,8 +234,14 @@ failover_run ezpz launch python3 -m torchtitan.experiments.ezpz.train \
     --debug.print-config \
     --optimizer="${OPTIMIZER}" \
     --optimizer.lr="${LR}" \
+    --parallelism.tensor-parallel-degree="${TP}" \
+    --parallelism.expert-parallel-degree=1 \
+    --parallelism.data-parallel-replicate-degree=1 \
+    --parallelism.data-parallel-shard-degree=-1 \
+    --compile.no-enable \
     --training.local-batch-size="${LBS}" \
     --training.global-batch-size="${GBS}" \
     --training.seq-len="${SEQ_LEN}" \
     --training.steps="${TRAINING_STEPS}" \
-    "$@"
+    "$@" \
+    "${ACKPT_SUBCOMMAND}"

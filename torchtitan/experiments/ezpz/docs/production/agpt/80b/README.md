@@ -405,7 +405,7 @@ follow-up. See [n4/README.md](n4/README.md) for the 4N smokes.
 **Working config**: AdamW LR=1e-6, TP=2, AC=full, compile=OFF,
 fp32-master, sync checkpoint mode (`CHECKPOINT_ASYNC_MODE=disabled`).
 Submit script:
-[`scripts/submit_agpt_80b_aurora_venv_failover.sh`](../../../../scripts/submit_agpt_80b_aurora_venv_failover.sh).
+[`scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh`](../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh).
 Production clone: `/flare/AuroraGPT/foremans/runs/agpt-80b-v2/torchtitan-ezpz/`.
 
 ## Per-trajectory detail

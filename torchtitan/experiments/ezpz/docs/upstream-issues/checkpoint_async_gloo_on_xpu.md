@@ -25,7 +25,7 @@ so training never starts.
 
 **Workaround:** pass `--checkpoint.async-mode=disabled` (or set
 `CHECKPOINT_ASYNC_MODE=disabled` if launching through
-[`scripts/submit_agpt_80b_aurora_venv_failover.sh`](../../scripts/submit_agpt_80b_aurora_venv_failover.sh)).
+[`scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh`](../../scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh)).
 Sync checkpoint mode skips the gloo subgroup creation entirely.
 
 ## Repro
@@ -36,7 +36,7 @@ qsub -A datascience -q workq -l filesystems=tegu:home \
      -v NHOSTS_TRAIN=4,FAILOVER_MAX_RETRIES=0,\
         DATASET=eliplutchok/fineweb-small-sample,\
         CHECKPOINT_ASYNC_MODE=async \
-     torchtitan/experiments/ezpz/scripts/submit_agpt_80b_aurora_venv_failover.sh
+     torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh
 ```
 
 `CHECKPOINT_ASYNC_MODE=async` is the script's default; the bug bites on

@@ -408,7 +408,7 @@ DECAY_RATIO=0.0 MIN_LR_FACTOR=1.0`, `--lr-scheduler.warmup-steps=20`,
 | Era | Script | Notes | Pointer |
 |---|---|---|---|
 | bf16-v1 (Apr 2026) | `submit/aurora/submit_agpt_{2b,20b}.sh`, `_n512.sh`, `_n1024.sh` | torch 2.10 conda; kept only to reproduce v1 numbers | [configs/dense.md](./configs/dense.md); [historical/v1-bf16](./production/agpt/historical/v1-bf16/README.md) |
-| fp32-v2, May-Jun 2026 | `scripts/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` | torch 2.13 `.venv` + yeet-env tarball; bash `failover_lib.sh` preflight + spare swap; LBS=2. Legacy, retained | [2b/n512 README](./production/agpt/2b/n512/README.md) "Field" table + NOTE |
+| fp32-v2, May-Jun 2026 | `scripts/legacy/failover-bash-2026-06/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` | torch 2.13 `.venv` + yeet-env tarball; bash `failover_lib.sh` preflight + spare swap; LBS=2. Legacy, retained | [2b/n512 README](./production/agpt/2b/n512/README.md) "Field" table + NOTE |
 | Jun-Aug 2026 | `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` | `ezpz launch --auto-retry` (added `8c5856f2d`, 2026-06-24); GBS computed from active ranks; `CHECKPOINT_ASYNC_MODE` default `disabled` | [scripts/submit_agpt_2b_autoretry.sh](../scripts/submit_agpt_2b_autoretry.sh) L137-186, L260 |
 | Aug 2026 -> now | `submit/aurora/umbrella-*.pbs` (multi-seat, ~2,098-2,346N, `large`) | one PBS job, 5-6 seats, pinned worktrees, `frameworks/2026.1.0` overlays; supervisor relaunches dead seats; only `umbrella-20261116.pbs` (`9094039`) is committed -- `umbrella-20261120.pbs` / `umbrella-20261130.pbs` are named in the journal but not in git **(verified with `git ls-files`)** | [submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs); [journal.md](./journal.md) 2026-11-20, 2026-11-30 |
 
@@ -1281,7 +1281,7 @@ The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, n
 
 Single-chain path (not what production runs): `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` (native `--auto-retry`;
 `NHOSTS_TRAIN` + `select=active+spare`, `--spare-nodes auto`). The bash `failover_lib.sh` /
-`*_aurora_venv_failover.sh` wrappers are legacy, kept for reproducing old runs and the failure taxonomy
+`*_aurora_venv_failover.sh` wrappers are archived in `scripts/legacy/failover-bash-2026-06/` (2026-12-04), kept for reproducing old runs; `failover_lib.sh` stays as the failure-taxonomy reference
 ([guides/bad-node-failover.md](./guides/bad-node-failover.md) status box; [../scripts/FAILOVER.md](../scripts/FAILOVER.md)).
 First real silent-hang recovery: `8505298` (2026-05-23) ([production/README.md](./production/README.md) "Active Runs").
 
@@ -1690,7 +1690,7 @@ Recent journal entries (11-19 .. 12-03) cover pre-training umbrellas and evals o
 |---|---|---|
 | `submit/aurora/umbrella-*.pbs` -- one multi-seat PBS job, each seat on `frameworks/2026.1.0` + a uv overlay venv, each seat from its own pinned worktree, `ezpz launch --auto-retry` per seat | **current production** (last ran `9146603`; relaunch `9155162` queued 2026-12-03) | [production/README.md](./production/README.md), [journal.md](./journal.md) 2026-12-03 |
 | `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` -- single chain, native `ezpz launch --auto-retry`, yeets `.venv.tar.gz` | works; used for Polaris chains and CPT forks; not what Aurora production runs | [guides/bad-node-failover.md](./guides/bad-node-failover.md), [production/polaris/README.md](./production/polaris/README.md) |
-| `scripts/submit_agpt_*_aurora_venv_failover.sh` + `scripts/failover_lib.sh` | legacy (bash failover wrapper), retained for reproduction | [guides/bad-node-failover.md](./guides/bad-node-failover.md), [../scripts/FAILOVER.md](../scripts/FAILOVER.md) |
+| `scripts/legacy/failover-bash-2026-06/submit_agpt_*_aurora_venv_failover.sh` + `scripts/failover_lib.sh` | archived 2026-12-04 (bash failover wrappers; `failover_lib.sh` stays in `scripts/` for `tests/failover/`) | [guides/bad-node-failover.md](./guides/bad-node-failover.md), [../scripts/FAILOVER.md](../scripts/FAILOVER.md) |
 | `submit/{aurora,sunspot}/*.sh` | legacy v1 (torch 2.10 conda, bf16-master era) -- do not use | [../submit/README.md](../submit/README.md) |
 
 **Contradiction to know about:** [guides/bad-node-failover.md](./guides/bad-node-failover.md)
@@ -2128,12 +2128,12 @@ Source: [guides/bad-node-failover.md](./guides/bad-node-failover.md), script hea
 | 2B 256N async (COMPLETE step 92,859) | umbrella seat (`8558531`) | [production/README.md](./production/README.md), [production/agpt/2b/n256/README.md](./production/agpt/2b/n256/README.md) |
 | 2B 512N (COMPLETE step 46,429, 4.674T) | umbrella `8744247` t0 | [production/agpt/2b/n512/README.md](./production/agpt/2b/n512/README.md) |
 | 2B 512N `from9200` const-LR fork (idle, 38,363) | umbrella seat | [production/agpt/2b/n512/README.md](./production/agpt/2b/n512/README.md) |
-| 20B 256N / 512N v2 pre-umbrella | `scripts/submit_agpt_20b_aurora_venv_failover.sh` (legacy) | [production/agpt/20b/n256/README.md](./production/agpt/20b/n256/README.md) |
+| 20B 256N / 512N v2 pre-umbrella | `scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh` (legacy) | [production/agpt/20b/n256/README.md](./production/agpt/20b/n256/README.md) |
 | 80B | blocked (dp wall at dp > ~186) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
 #### 4.4.4 Stage-2 dolmino (2B 256N / 512N, idle since 08-26)
 
-Model-only fork from the stage-1 head with fresh optimizer/LR, run in a reclaimed umbrella slot via per-trainer overrides in `submit_agpt_multi_autoretry.sh` (`dfl_name|lr|initial_load_path|decay_ratio|min_lr_factor|train_tokens`) ([production/cpt/README.md](./production/cpt/README.md)). Pilot recipe on the single-chain script:
+Model-only fork from the stage-1 head with fresh optimizer/LR, run in a reclaimed umbrella slot via per-trainer overrides in `scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh` (`dfl_name|lr|initial_load_path|decay_ratio|min_lr_factor|train_tokens`) ([production/cpt/README.md](./production/cpt/README.md)). Pilot recipe on the single-chain script:
 
 ```bash
 qsub -l select=266 -l walltime=12:00:00 \
