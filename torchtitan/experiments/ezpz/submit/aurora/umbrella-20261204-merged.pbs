@@ -169,8 +169,10 @@ CKPT_2B_NEW="${CKPT_2B_NEW:-${CKPT_2B_SRC}-fixedpos}"
 
 # ---- One merged-tree source for every seat ----
 # MERGED_SHA = the tree the 2026-12-04 load-and-continue smokes ran
-# (ezpz-followups-20261204, contains 269f12d37). One worktree per seat.
-MERGED_SHA="${MERGED_SHA:-60b5fcb9cb271988cb36b72b8eb4b59893a83e81}"
+# (ezpz-followups-20261204, contains 269f12d37 and 6ca38fcef, which lets the
+# ezpz optimizer wrappers accept parallelism_context; without it every SophiaG
+# seat dies in _initialize_optim). One worktree per seat.
+MERGED_SHA="${MERGED_SHA:-6ca38fcefbe4fa7b1851d3e59a15a873b2c646ab}"
 V2_ROOT=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2
 MERGED_WT="${MERGED_WT:-$V2_ROOT/torchtitan-merged-${MERGED_SHA:0:9}}"
 WORKDIR_20B512="${WORKDIR_20B512:-${MERGED_WT}-seat0}"

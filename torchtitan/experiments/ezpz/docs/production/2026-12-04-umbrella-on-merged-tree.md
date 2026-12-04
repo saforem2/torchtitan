@@ -84,3 +84,90 @@ argv of the runs that wrote the steps:
   RoPE-switch recovery, not a clean continuation of `step-3000`.
 - Seats 3, 4: `agpt_v2_*_4k_olmo_mix` use the builder default `complex`; no
   flavor variant exists.
+
+## 3. Per-seat compatibility with the merged tree
+
+What the merged tree (`6ca38fcef`, branch `ezpz-followups-20261204`, contains
+`269f12d37`) needs to resume each head. Sources: section 2 metadata, the code
+paths named, and the smokes in section 4.
+
+| seat | head | writer tree | key renames | optimizer format | RoPE / config | dataloader state | DP layout on HEAD | other |
+|---|---|---|---|---|---|---|---|---|
+| 0 20B-512 | `step-12000` | `dc6c150` | none (already `lm_head`, nested `qkv_linear`) | old layout, unfused `w1/w3`; loaded by `prepare_legacy_native_load` | `agpt_20b_real` | blendcorpus `consumed_samples`, global; restored, must divide by `LBS x dp`; no exclude needed | padded `Shard(0)` on 14336-row fused `w13` unless the shard degree is a power of 2: `replicate 3 x shard 1024` at 256N | needs `6ca38fcef` (SophiaG kwarg) |
+| 1 20B-256 | `step-24300` | `151f305` | none | same as seat 0 | `agpt_20b_real` | same | same | same |
+| 2 2B | `step-45900` | `151f305` | none | old layout, 1,110 keys; same loader | `agpt_2b_real` | same | 11008 = 2^8 x 43 rows: `replicate 24 x shard 256` at 512N | same |
+| 3 4B v2 | `step-43500` | `e106d3aac` | none | current (`.fused`/`.foreach`), loads directly | `agpt_v2_4b_4k_olmo_mix` (complex) | Grain per-rank state at dp 6144; same DP on HEAD loads it, a different DP must pass `--checkpoint.exclude-from-loading dataloader` | HSDP `shard 12 x replicate nnodes` as before | bare `--optimizer adamw`; `--optimizer=adamw` is rejected by HEAD's `train.py` |
+| 4 10B v2 | `step-27100` | `e106d3aac` | none | current | `agpt_v2_10b_4k_olmo_mix` (complex) | same as seat 3 | same | same |
+| 5 20B fork | `step-4000` | `dc6c150` | none | same as seat 0 | `agpt_20b_real` (cos_sin since its first leg, section 2) | blendcorpus, global | same as seat 0 | needs `6ca38fcef` |
+
+Common to every seat:
+
+- Token-unit batch flags (`--training.num-tokens-per-microbatch-per-dp-rank`,
+  `--training.num-tokens-per-train-step`, `--training.max-context-length`)
+  and `--optim.lr-scheduler.*`. The `lr_scheduler` state (6 keys for 2B/20B,
+  1 for v2) restores `last_epoch`, so warmup does not restart.
+- torch >= 2.16. Production has no node-local 2.16 runtime; the draft umbrella
+  yeets `xpu-torch216-sync-5a7a622f16.tar.gz` to `/tmp` (section 5).
+- On torch `2.16.0.dev20261015` there is no
+  `torch.optim.preserve_state_dtype_on_load`; HEAD logs that optimizer state is
+  cast to the parameter dtype. Parameters are fp32 on every seat, so the
+  cast is a no-op here.
+
+## 4. Load-and-continue smokes (Aurora, merged tree, read-only)
+
+Driver: `scripts/oneoff/umbrella_merged_resume_smoke.sh`, submitted through the
+`alcf-job-preflight` `submit.sh` gate (PREFLIGHT PASS each time). Venv
+`xpu-torch216-sync-5a7a622f16` (torch `2.16.0.dev20261015+xpu`) from Lustre.
+Each seat gets a scratch `checkpoint.folder` holding one symlink to the
+production `step-N`, with `--checkpoint.load-only`; after every run the scratch
+dir holds only that symlink, so nothing was written next to the production
+checkpoints. W&B on. Each run is killed a few steps after the resumed step.
+
+Small batch on purpose: 2B/20B run GBS 48 (`replicate 3 x shard NPROC/3`),
+v2 runs GBS = NPROC (24) with `--checkpoint.exclude-from-loading dataloader`
+(the Grain state is per rank at dp 6144). Step-1 loss is the forward pass on
+the loaded weights before any update, so it is the number to compare.
+Later steps run production LR on a batch 256-512x smaller and are noisier.
+
+| seat | job | tree | ranks | load time | step-1 loss (smoke) | production loss at that step (`9146603`) | grad_norm step 1 smoke / prod | peak mem | verdict |
+|---|---|---|---:|---:|---|---|---|---|---|
+| 2 2B `step-45900` | `9162218` | `60b5fcb9c` | 24 | -- | -- | 2.68401 | -- | -- | FAIL: `TypeError: SophiaGOptimizer.__init__() got an unexpected keyword argument 'parallelism_context'` |
+| 0 20B-512 `step-12000` | `9162222` | `60b5fcb9c` | 48 | -- | -- | 2.42427 | -- | -- | FAIL: same `TypeError` |
+| 1 20B-256 `step-24300` | `9162222` | `60b5fcb9c` | 48 | -- | -- | 2.38707 | -- | -- | FAIL: same `TypeError` |
+| 3 4B `step-43500` | `9162218` | `60b5fcb9c` | 24 | 165.78 s | **1.75902** (step 43501) | 2.49484 | 0.8748 / 0.1666 | 29.58 GiB (46%) | PASS (loads, trained weights; data differs, see below) |
+| 4 10B `step-27100` | `9162218` | `60b5fcb9c` | 24 | 236.94 s | **1.72269** (step 27101) | 2.45116 | 1.1173 / 0.1699 | 50.10 GiB (78%) | PASS (same caveat) |
+| 2 2B `step-45900` | `9162694` | `6ca38fcef` | 24 | 539.54 s | **2.67957** (step 45901) | 2.68401 | 0.6756 / 0.4191 | 52.84 GiB (83%) | PASS |
+| 1 20B-256 `step-24300` | `9162715` | `6ca38fcef` | 48 | > 1,290 s, not finished | -- | 2.38707 | -- | -- | INCONCLUSIVE: still in DCP load at the 1,500 s cap |
+| 0 20B-512 `step-12000` | `9162715` | `6ca38fcef` | 48 | > 1,290 s, not finished | -- | 2.42427 | -- | -- | INCONCLUSIVE: same |
+
+Reading the rows:
+
+- The `TypeError` is a merged-tree bug, not a checkpoint problem. Core
+  `OptimizersContainer.__init__` (`components/optim/optimizer.py`) calls
+  `optimizer_config.build(params=..., parallelism_context=...)` since
+  `6def70fd6`; the seven wrappers in `ezpz/optimizer/containers.py` took only
+  `params`. `origin/ezpz` (`cbb1cd664`) has the same code, so every
+  SophiaG/Mano/Muon/SPAM/ADOPT run on the merged tree dies in
+  `_initialize_optim`. Fixed in `6ca38fcef` (accept and drop the argument);
+  a login-node build of `SophiaGOptimizer` with `parallelism_context=None`
+  passes on the pinned checkout.
+- 2B: step-1 loss 2.67957 vs 2.68401 in production (-0.0044). Steps
+  45902-45907 stay in 2.64-2.77 and grad_norm in 0.55-0.60, so the SophiaG
+  `exp_avg`/`hessian` state loaded through `prepare_legacy_native_load` is
+  usable (a zeroed Hessian would blow the first update up). No
+  `Traceback`. The log does not print the restored `consumed_samples`; the
+  matching step-1 loss is the evidence that the data position carried over
+  (**unverified inference**). `--dataloader.resume-consumed-samples` was null,
+  so any restored position came from the checkpoint.
+- 4B/10B: step-1 losses are 0.73 below production. The dataloader was
+  excluded (dp 24 vs 6144), so these batches are the start of the
+  `olmo-mix-dp24` manifest, not the production position; a 1.7 loss on fresh
+  init would be ~10.8. The rise to ~2.0 by step 3-5 with grad_norm 4-8 is
+  production LR (`1e-4`, `7e-5`, past warmup because `last_epoch` restored)
+  on a 24-sample batch. These rows show the weights and the AdamW state
+  load; they do not test Grain dataloader restore at dp 6144.
+- 20B: model build and `replica-aware load: 1737 tensors replicated over
+  dp_replicate` print ~30 s after `Loading the checkpoint`, then nothing until
+  the cap. 239 GB at the 2B load rate (24 GB / 540 s on 24 ranks) is ~45 min on
+  48 ranks, so the cap was too short, not evidence of a hang. Rerun with a
+  6,600 s cap: below.
