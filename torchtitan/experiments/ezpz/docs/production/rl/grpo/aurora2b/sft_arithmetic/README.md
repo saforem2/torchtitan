@@ -17,7 +17,7 @@
 | Trainer | TRL `GRPOTrainer` |
 | Hyperparameters | LR 1e-6 (constant), bf16, per_device_batch=1, max_steps=1000, beta=0.0 |
 | Scale | 8 nodes x 12 ranks = 96 ranks, FSDP `full_shard` |
-| Submit script | [`rl/scripts/grpo/aurora2b_sft_arithmetic_8n.sh`](../../../../../../rl/scripts/grpo/aurora2b_sft_arithmetic_8n.sh) |
+| Submit script | [`rl/scripts/legacy/bringup-2026-06/aurora2b_sft_arithmetic_8n.sh`](../../../../../../rl/scripts/legacy/bringup-2026-06/aurora2b_sft_arithmetic_8n.sh) |
 | W&B run | https://wandb.ai/aurora_gpt/torchtitan.ezpz.rl/runs/7ktk55uz |
 
 ## Training curves

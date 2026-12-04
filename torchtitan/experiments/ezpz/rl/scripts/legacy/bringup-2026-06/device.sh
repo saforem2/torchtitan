@@ -7,7 +7,7 @@
 #PBS -j oe
 #
 # 1-node Sunspot smoke for the FSDP device-mismatch diagnostic.
-# Runs scripts/diag/device_mismatch.py + train_grpo with --fsdp full_shard
+# Runs rl/scripts/legacy/bringup-2026-06/device_mismatch.py + train_grpo with --fsdp full_shard
 # and captures per-rank diagnostic output for analysis.
 
 set -o pipefail
@@ -35,7 +35,7 @@ LOG_DIR="logs/diag-fsdp-device-${PBS_JOBID%%.*}"
 mkdir -p "${LOG_DIR}"
 
 echo "=== PHASE 1: diagnostic (per-rank device state) ===" | tee "${LOG_DIR}/phase1.log"
-ezpz launch python3 -m torchtitan.experiments.ezpz.rl.scripts.diag.device_mismatch \
+ezpz launch python3 torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/device_mismatch.py \
     2>&1 | tee -a "${LOG_DIR}/phase1.log" || true
 
 echo "" | tee -a "${LOG_DIR}/phase1.log"

@@ -53,9 +53,9 @@ FSDP patch never engaging (rebound the wrong `from`-import name). Full evidence
 ## How to run it
 
 **Scripts:**
-- 1N smoke: [`rl/scripts/grpo/qwen3_vllm_server_smoke.sh`](../../../rl/scripts/grpo/qwen3_vllm_server_smoke.sh)
-- cross-node (1 trainer node): [`rl/scripts/grpo/aurora2b_sft_arithmetic_vllm_xnode.sh`](../../../rl/scripts/grpo/aurora2b_sft_arithmetic_vllm_xnode.sh)
-- multi-trainer-node (2+): [`rl/scripts/grpo/grpo_3n_multinode_validate.sh`](../../../rl/scripts/grpo/grpo_3n_multinode_validate.sh)
+- 1N smoke: [`rl/scripts/legacy/bringup-2026-06/qwen3_vllm_server_smoke.sh`](../../../rl/scripts/legacy/bringup-2026-06/qwen3_vllm_server_smoke.sh)
+- cross-node (1 trainer node): [`rl/scripts/legacy/bringup-2026-06/aurora2b_sft_arithmetic_vllm_xnode.sh`](../../../rl/scripts/legacy/bringup-2026-06/aurora2b_sft_arithmetic_vllm_xnode.sh)
+- multi-trainer-node (2+): [`rl/scripts/legacy/bringup-2026-06/grpo_3n_multinode_validate.sh`](../../../rl/scripts/legacy/bringup-2026-06/grpo_3n_multinode_validate.sh)
 - venv build: [`rl/scripts/build_rl_vllm_venv.sh`](../../../rl/scripts/build_rl_vllm_venv.sh)
 
 **What makes the cross-node path work (all landed):**

@@ -90,7 +90,7 @@ The higher-signal metric. checkpoint-900 is the standout:
 ## GRPO (sum_digits) -- checkpoint-900, vLLM server-mode
 
 **checkpoint-900 is a strong GRPO starting point.** Run on the blessed
-vLLM-server path (`rl/scripts/grpo/aurora2b_sft_arithmetic_vllm_xnode.sh`,
+vLLM-server path (`rl/scripts/legacy/bringup-2026-06/aurora2b_sft_arithmetic_vllm_xnode.sh`,
 unified `venvs/rl-vllm/`, job 12470959): `accuracy_reward/mean` climbed
 **0.31 -> ~0.74** over the first ~20 steps -- a clean, fast upward RL curve
 (format_reward 0.35 -> 0.43 alongside). The run hit its 6h walltime at ~step 20

@@ -192,7 +192,7 @@ sync + communicator close before the launcher returns the
 
 ## Artifacts
 
-- Script: `rl/scripts/grpo/grpo_3n_multinode_validate.sh`
+- Script: `rl/scripts/legacy/bringup-2026-06/grpo_3n_multinode_validate.sh`
 - Fix: `rl/xpu_overrides.py` `patch_fsdp2_force_sum_reduction_for_xpu()` (commit
   `be2e7f112`)
 - Overnight evidence: `logs/grpo-3n-cxi-test-12470009/` (stacks + trainer.log),

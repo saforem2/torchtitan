@@ -110,7 +110,7 @@ End-of-training summary (from the `Training complete.` block):
 ## How auto-retry's bad-node failover works (with this run as worked example)
 
 The submit script
-[`aurora2b_tulu_mix_32n_gbs6144.sh`](../../../../../../rl/scripts/sft/aurora2b_tulu_mix_32n_gbs6144.sh)
+[`aurora2b_tulu_mix_32n_gbs6144.sh`](../../../../../../rl/scripts/legacy/sft-2026-07/aurora2b_tulu_mix_32n_gbs6144.sh)
 allocates `select=36` (32 training + 4 spare) and launches via
 `ezpz launch --auto-retry --max-failover-retries 3`. The autoretry
 loop wraps a single `mpiexec` invocation:
@@ -356,7 +356,7 @@ instruction-following adaptation has converged on this mix.
 |------|---------|
 | `torchtitan/experiments/ezpz/rl/train_sft.py` | XPU FSDP resume patch, resume_from_checkpoint coercion, autodetect-as-True for HF |
 | `torchtitan/experiments/ezpz/rl/datasets_sft.py` | tulu_math_uc_mix factory + content-hashed mix cache |
-| `torchtitan/experiments/ezpz/rl/scripts/sft/aurora2b_tulu_mix_32n_gbs6144.sh` | 32N submit script with `--auto-retry --max-failover-retries 3` |
+| `torchtitan/experiments/ezpz/rl/scripts/legacy/sft-2026-07/aurora2b_tulu_mix_32n_gbs6144.sh` | 32N submit script with `--auto-retry --max-failover-retries 3` |
 | `torchtitan/experiments/ezpz/rl/scripts/consolidate_sft_ckpt.sh` | one-shot `accelerate merge-weights` wrapper |
 | `~/projects/saforem2/ezpz/src/ezpz/launch_autoretry.py` | broadened `_PROGRESS_MARKER_RX` for TRL format |
 

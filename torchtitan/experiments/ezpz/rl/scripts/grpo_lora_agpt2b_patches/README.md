@@ -8,7 +8,7 @@ Apply the 3 patches to the songhappy/torchtitan@rl fork in ~/rl-repro/torchtitan
   02 -- parallelize_llama skip_dp (real fork gap; generator init needs it)
   03 -- _llama3_rl_model_registry + rl_grpo_lora_agpt_2b config
 
-Then: stage_agpt2b.sh (symlink weights + inject gemma chat_template), s4_agpt2b.sh (2-tile launcher).
+Then: stage_agpt2b.sh (symlink weights + inject gemma chat_template), s4_agpt2b.sh (2-tile launcher; archived to `rl/scripts/legacy/bringup-2026-06/` with `rl_feed.sh`/`rl_feed3.sh`).
 
 STATUS: port verified correct (weights/adapter/RoPE/model-math all match HF); a
 small numerical residual under long greedy decode is unresolved. See

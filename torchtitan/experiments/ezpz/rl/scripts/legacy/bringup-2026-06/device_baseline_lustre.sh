@@ -7,7 +7,7 @@
 #PBS -j oe
 #
 # 4-node Sunspot BASELINE smoke (b7ded2dc4 device-pin reverted), sourcing
-# venv from /tegu/ directly. Paired with scripts/diag/device_lustre.sh for
+# venv from /tegu/ directly. Paired with rl/scripts/legacy/bringup-2026-06/device_lustre.sh for
 # a clean A/B on whether the device-pin commit actually helps.
 
 set -o pipefail

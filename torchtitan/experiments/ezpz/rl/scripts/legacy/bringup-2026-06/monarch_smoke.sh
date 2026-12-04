@@ -7,7 +7,7 @@
 #PBS -q workq
 #PBS -j oe
 #
-# Runs torchtitan/experiments/ezpz/rl/scripts/monarch_smoke.py inside
+# Runs torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/monarch_smoke.py inside
 # the `venvs/rl-vllm/` venv (py3.12 + torch 2.12+xpu + monarch +
 # torchstore + vllm-xpu). Single node, single tile is enough for the
 # Phase 1 smoke (import + 2-actor message-pass + torchstore transport
@@ -36,4 +36,4 @@ mkdir -p "${LOG_DIR}"
 # (Match the .venv yeet pattern from production submit scripts.)
 source venvs/rl-vllm/bin/activate
 echo "venv torch: $(python -c 'import torch; print(torch.__version__)')" | tee "${LOG_DIR}/run.log"
-python torchtitan/experiments/ezpz/rl/scripts/monarch_smoke.py 2>&1 | tee -a "${LOG_DIR}/run.log"
+python torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/monarch_smoke.py 2>&1 | tee -a "${LOG_DIR}/run.log"

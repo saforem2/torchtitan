@@ -41,7 +41,7 @@ LOG_DIR="logs/diag-fsdp-device-4n-${PBS_JOBID%%.*}"
 mkdir -p "${LOG_DIR}"
 
 echo "=== PHASE 1: diagnostic (per-rank device state, 48 ranks) ===" | tee "${LOG_DIR}/phase1.log"
-ezpz launch python3 -m torchtitan.experiments.ezpz.rl.scripts.diag.device_mismatch \
+ezpz launch python3 torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/device_mismatch.py \
     2>&1 | tee -a "${LOG_DIR}/phase1.log" || true
 
 echo "" | tee -a "${LOG_DIR}/phase2.log"

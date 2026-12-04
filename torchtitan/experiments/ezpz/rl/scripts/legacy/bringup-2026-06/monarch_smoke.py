@@ -19,7 +19,7 @@ Verifies, on this stack (py3.13 + torch 2.12+xpu), that:
 Run from a Sunspot compute node:
 
     cd /lus/.../torchtitan
-    venvs/rl-actors/bin/python torchtitan/experiments/ezpz/rl/scripts/monarch_smoke.py
+    venvs/rl-actors/bin/python torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/monarch_smoke.py
 
 Exits 0 on full pass, non-zero with a diagnostic on the first failure.
 

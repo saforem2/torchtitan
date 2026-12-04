@@ -181,5 +181,5 @@ honest path forward is one of:
   `apply_all_xpu_patches`.
 - `torchtitan/experiments/ezpz/rl/train_upstream.py` — wires
   `bootstrap_command=` in the single-host spawn branch.
-- `torchtitan/experiments/ezpz/rl/scripts/grpo_monarch_torch213_smoke.sh` —
+- `torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/grpo_monarch_torch213_smoke.sh` —
   new PBS smoke script, encodes the final working env + CLI overrides.

@@ -45,7 +45,7 @@ ezpz launch python3 -m torchtitan.experiments.ezpz.rl.train_sft \
 ```
 
 Submitted via
-[`rl/scripts/sft/aurora2b_metamathqa_32n.sh`](../../../../rl/scripts/sft/aurora2b_metamathqa_32n.sh).
+[`rl/scripts/legacy/sft-2026-07/aurora2b_metamathqa_32n.sh`](../../../../rl/scripts/legacy/sft-2026-07/aurora2b_metamathqa_32n.sh).
 
 ## Pre-launch knowns
 

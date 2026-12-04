@@ -39,7 +39,7 @@ cd "${SUBMIT_DIR}"
 # such file or directory" (exit 127). Verify EVERY node in the nodefile can see
 # the working dir; if any cannot, requeue onto a fresh node set and exit rather
 # than burning the slot. Bounded retry (PREFLIGHT_MAX) guards against a loop.
-SELF_REL="torchtitan/experiments/ezpz/rl/scripts/grpo/aurora2b_gsm8k_reason_grpo_xnode.sh"
+SELF_REL="torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/aurora2b_gsm8k_reason_grpo_xnode.sh"
 PREFLIGHT_RETRY="${PREFLIGHT_RETRY:-0}"
 PREFLIGHT_MAX="${PREFLIGHT_MAX:-4}"
 if [[ -n "${PBS_NODEFILE:-}" ]]; then

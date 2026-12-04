@@ -24,7 +24,7 @@
 # whole bug. All eval tasks here are loglikelihood (no free generation), so the
 # untrained embedding rows >=32000 never appear in gold continuations.
 #
-# Submit:  qsub torchtitan/experiments/ezpz/scripts/eval/polaris_20b_eval_llama2tok_verify.sh
+# Submit:  qsub torchtitan/experiments/ezpz/scripts/legacy/polaris-eval-2026-08/polaris_20b_eval_llama2tok_verify.sh
 
 set -x
 export http_proxy=http://proxy.alcf.anl.gov:3128
