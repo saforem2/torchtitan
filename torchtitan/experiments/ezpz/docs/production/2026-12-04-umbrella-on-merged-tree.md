@@ -7,7 +7,9 @@ small allocation that every seat resumes its latest production checkpoint on
 that tree. No production job is submitted or changed here. Umbrella `9155162`
 stays queued on `umbrella-20261130.pbs`.
 
-Status: in progress. Sections are appended as results come in.
+Status: 2B, 4B, 10B resume on the merged tree (with `6ca38fcef`). 20B (seats 0, 1, 5)
+is not proven: the 4-node load fails in DCP's end-of-read `all_gather_object`
+(section 4). The draft umbrella is committed and not submitted.
 
 ## 1. Latest persisted checkpoints (read-only, 2026-12-04)
 
@@ -171,3 +173,116 @@ Reading the rows:
   the cap. 239 GB at the 2B load rate (24 GB / 540 s on 24 ranks) is ~45 min on
   48 ranks, so the cap was too short, not evidence of a hang. Rerun with a
   6,600 s cap: below.
+| 1 20B-256 `step-24300` | `9165204` | `6ca38fcef` | 48 | -- | -- | 2.38707 | -- | 23.1 GiB at failure | FAIL: ranks 24-47 `torch.OutOfMemoryError ... Tried to allocate 6155306277.47 GiB` in DCP `_load_state_dict` -> `all_gather("read")` -> `all_gather_object`, ~27 min after `Loading the checkpoint`; ranks 0-23 sit on `2 pending requests in pool 0` |
+| 1 20B-256 `step-24300` | `9167096` | `696225a8a` | 48 | -- | -- | 2.38707 | -- | -- | FAIL: same frame on ranks 24-47, now `EOFError: Ran out of input`, ~38 min after `Loading the checkpoint`, with `set_pg_timeouts ... 1:00:00` in effect |
+
+20B, continued. `9165204` ran with the PG timeout at 300 s, so the first
+guess was a timeout: under the replica-aware load only `dp_replicate` rank 0
+(ranks 0-15 here) reads, and the other replicas wait in DCP's end-of-read
+gather. `696225a8a` passes `--comm.init-timeout-seconds=3600` (smoke driver and
+draft umbrella) and `9167096` confirmed the 1 h timeout was applied. It failed
+the same way, earlier than the timeout. So the timeout is ruled out. What is
+left:
+
+- The failing set is exactly ranks 24-47, nodes 2 and 3, in both runs; it is
+  not a replicate group (those are ranks 0-15, 16-31, 32-47). A corrupted
+  `all_gather_object` payload (bogus size, then truncated pickle) on the
+  second pair of nodes fits an XCCL object-gather problem on this venv at 4
+  nodes (**unverified inference**). Every passing smoke ran on 2 nodes.
+- Not tested: 20B on 2 nodes (does not fit, 12 bytes/param x 19.9B / 8 =
+  30 GB of fp32 state per rank before activations), replicate 1 on 4 nodes
+  (shard 48 is not a power of 2, padded `Shard(0)`), or the merged tree on
+  the `frameworks/2026.1.0` torch (it needs >= 2.16).
+- The cheapest next test: the same 4-node job with
+  `--parallelism.data-parallel-replicate-degree=1 --parallelism.data-parallel-shard-degree=48`
+  only to see whether the gather survives without the replica-aware plan (it
+  may OOM after the load instead), and an 8-node rep-3 run to see whether the
+  failure follows "nodes past the first two".
+
+The 20B fork (seat 5) was not run; it uses the same model, optimizer and
+load path as seat 0, so it would hit the same failure.
+
+## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
+
+Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
+
+- One `MERGED_SHA` (default `6ca38fcef`) for every seat; one worktree per
+  seat at `torchtitan-merged-<sha9>-seat{0..5}` (not created yet). The pin
+  check compares each seat's `HEAD` to `MERGED_SHA`.
+- Runtime: `xpu-torch216-sync-5a7a622f16`, yeeted as
+  `<venv>.tar.gz` to `/tmp` on the healthy nodes after the host probe
+  (`ezpz yeet --src ... --hostfile healthy.nodefile`), `ezpz_setup` on the
+  node copy, pinned `utils.sh` (`f7deda79`, sha256-checked), launches via
+  `python3 -c 'from ezpz.cli import main; main()'` because the yeeted
+  `bin/ezpz` shebang points back at Lustre. The host probe also checks
+  `/tmp` has > 20 GiB free.
+- Flags: token-unit batch flags for every seat, `--optim.lr-scheduler.*`,
+  bare `--optimizer adamw` for v2, `--config=agpt_{20b,2b}_real` for 2B/20B,
+  `--hf-assets-path` for v2 from the `e106d3aac` worktree's OLMo-2 assets.
+- Layout: 20B `replicate ${REPLICATE_20B:-3} x shard nproc/3`, 2B
+  `replicate ${REPLICATE_2B:-24} x shard nproc/24` (power-of-2 shard for the
+  fused FFN rows); v2 unchanged HSDP.
+- Timeouts: `IDLE_TIMEOUT=3600`, `PG_INIT_TIMEOUT=3600`
+  (`--comm.init-timeout-seconds`). `TORCH_DDP_TIMEOUT=300` and `CCL_OP_SYNC=1`
+  are smoke-only; `CCL_OP_SYNC=1` is also exported in `setup_runtime_env`.
+  `TORCH_DDP_TIMEOUT` is not set in the umbrella because 256N 20B loads run
+  ~1,800 s.
+- Requeue log dir (`-runN`), NaN stop file, spare-budget logic: unchanged.
+- Gates: `bash -n` clean; `shellcheck` shows only the SC2034 warnings that
+  `umbrella-20261130.pbs` already has; `DRY_RUN=1` on the login node passes
+  for `MULTI_ONLY=1` and `MULTI_ONLY=3` (v2: 24,576 manifest files, 4 per
+  rank, dp 6144); `preflight.sh` job-script gates PASS (`--login` shebang, no
+  top-level `set -u`).
+
+## 6. Blockers before production uses the merged tree
+
+1. **20B resume unproven** (seats 0, 1, 5): section 4. Do not move the 20B
+   seats until a 20B load-and-continue passes on the merged runtime.
+2. No node-local torch 2.16. The draft yeets a ~GB tarball from flare; the
+   tarball (`ezpz tar-env` of `xpu-torch216-sync-5a7a622f16`) does not exist
+   yet and the yeet path is untested at 2346N. Without it, every rank imports
+   from Lustre (96 ranks took 26.5 min in `9095656`).
+3. 2B production layout `replicate 24 x shard 256` is untested; the smoke ran
+   `3 x 8`.
+4. Grain dataloader restore at dp 6144 on the merged tree is untested; the
+   v2 smokes excluded it.
+5. `--optimizer=adamw` is rejected by HEAD's `train.py`
+   (`_extract_optimizer_args` only takes bare `--optimizer <name>`):
+   `umbrella-20261130.pbs`'s v2 line and
+   `scripts/submit_agpt_*_autoretry.sh` use the `=` form. Fixed in the draft
+   only.
+6. Resume is not bit-exact on Aurora even with `269f12d37` (`9161703`:
+   fresh start identical, resumed step 6 `max_abs_diff 0.24128`); see the
+   4B/10B item-2 doc.
+7. Quota: flare is over quota; six seat worktrees and the tarball need space.
+8. `ezpz` optimizer wrappers needed `6ca38fcef`; it is on
+   `ezpz-followups-20261204` only, not on `origin/ezpz`.
+
+Artifacts: Aurora work dir
+`/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/umbrella-merged-20261204/`
+(`run-<job>/driver.log`, `<seat>.train.log`, `umbm-*.out`); pinned checkout
+`tt-umbrella-merged` at `696225a8a` (clean). W&B runs:
+`m0hl0b7k`, `sh2p6azo`, `b2f32932` (2B/4B/10B), `3kaotsqr`, `3fi2p2pk` (20B
+failures), project `aurora_gpt/torchtitan.ezpz.train`.
+
+## Proposed journal text (for `docs/journal.md`, not applied)
+
+```
+## 2026-12-04 -- merged-tree umbrella: resume smokes and draft
+
+- Draft `submit/aurora/umbrella-20261204-merged.pbs` (not submitted): one
+  MERGED_SHA (6ca38fcef) for all six seats, torch216 tarball yeeted to /tmp,
+  token-unit flags, bare --optimizer, _real 2B/20B, replicate 3/24,
+  IDLE_TIMEOUT and PG_INIT_TIMEOUT 3600. Doc:
+  docs/production/2026-12-04-umbrella-on-merged-tree.md.
+- Merged tree broke every ezpz optimizer: core passes parallelism_context=
+  to optimizer builds (6def70fd6); fixed in 6ca38fcef (9162218/9162222 died
+  with TypeError before it).
+- Read-only load-and-continue, Aurora 2N: 2B step-45900 9162694 loss
+  2.67957 vs prod 2.68401, load 540 s; 4B step-43500 / 10B step-27100
+  9162218 load 166 s / 237 s, trained weights (dataloader excluded, data
+  differs from prod).
+- 20B-256 step-24300 at 4N rep3 fails in DCP's end-of-read
+  all_gather_object on ranks 24-47 (9165204 bogus 6.16e9 GiB alloc,
+  9167096 EOFError with a 1 h PG timeout). 20B seats stay on pinned trees.
+```
