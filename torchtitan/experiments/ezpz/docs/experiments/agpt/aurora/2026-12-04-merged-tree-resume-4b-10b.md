@@ -193,12 +193,16 @@ tensors replicated over dp_replicate` line in `resume-r2.log`.
 | 4b, 96-file (Aurora; Sunspot `12486537` `4b-dp24`) | ok, diff 0 | ok, diff 0 (the 9155226 compile `EBADF` did not recur) | 0 |
 | 10b, 2-file wiki (Sunspot) | ok, diff 0 | -- | 0 |
 | 10b, 96-file (Aurora; Sunspot `12486537` `10b-dp24`) | **mismatch** (run-to-run noise, see above) | **mismatch**, same signature: `A`/`B`/`cont` step 1 `12.00499`/`12.00498`/`12.00498`, step 10 `11.30823`/`10.17020`/`10.72699`; r2 step 6 = cont step 6 to 5 digits (`12.42950`) | 0 |
-| 10b-r2 (`dp_replicate=2`, `dp_shard=12`) | ok, diff 0 | pending | **873** (9.64 GB read on rank 0, broadcast) |
-| 4b-r2 (`dp_replicate=2`) | ok, diff 0 | pending | **729** (4.74 GB) |
+| 10b-r2 (`dp_replicate=2`, `dp_shard=12`) | ok, diff 0 (wiki2) | ok, diff 0 (**96-file**) | **873** on both (9.64 GB read on rank 0, broadcast) |
+| 4b-r2 (`dp_replicate=2`) | ok, diff 0 (wiki2) | ok, diff 0 (96-file) | **729** on both (4.74 GB) |
 
 Verdict so far: #118's replica-aware path was exercised (N=873 / 729 on the
 `dp_replicate=2` rows) and resumes bit-exact on Sunspot. No row fails because
 of #118. The only failing rows are the 10B on the 96-file manifest, where
 identical uninterrupted runs already differ at step 1 on both machines, i.e.
 pre-existing run-to-run nondeterminism, independent of resume and of #118.
-Open: Sunspot tp2 rerun; Aurora 10b-r2/4b-r2 still running.
+Aurora `9160755` finished 10:51 CST, all four rows reported. Note: the Aurora
+10b-r2 row uses the same 96-file manifest as the failing 10b row and is
+bit-exact (`max_abs_diff=0`). One pass is not proof of determinism, but it is
+a lead: the same data with HSDP (12 x 2) instead of FSDP-24 did not drift.
+Open: tp2 reruns (Sunspot `12486550`, Aurora `9160837`).
