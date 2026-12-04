@@ -5,8 +5,8 @@
 > explains failures and fixes in the legacy TRL + external vLLM-server stack.
 > New production runs should follow
 > [the current Monarch + TorchStore + vLLM runbook](monarch.md).
-> Its runtime and Aurora `next-eval` requirements supersede the environment
-> snippets in this page.
+> Its runtime and Aurora requirements supersede the environment snippets in
+> this page (Aurora's `next-eval` queue is retired; 2N runs go to `capacity`).
 
 **TL;DR.** The "multi-trainer-node hang" documented over the 2026-07-01
 overnight session was **not a rank desync** and **not a silent

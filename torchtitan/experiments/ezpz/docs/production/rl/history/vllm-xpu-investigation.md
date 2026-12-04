@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Deprecated investigation notes, not an operator guide.** Use
 > [`../monarch.md`](../monarch.md) for current
-> production and Aurora `next-eval` instructions.
+> production and Aurora instructions (`next-eval` is retired).
 
 **Date:** 2026-06-10
 **Goal:** Determine whether we can replace the current all-ranks-generate

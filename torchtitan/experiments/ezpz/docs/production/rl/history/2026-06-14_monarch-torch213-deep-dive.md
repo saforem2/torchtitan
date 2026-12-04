@@ -3,7 +3,8 @@
 > [!WARNING]
 > **Deprecated runtime/launch instructions.** This is a historical bring-up
 > record. Use [`../monarch.md`](../monarch.md)
-> for current Sunspot production and Aurora `next-eval` requirements.
+> for current Sunspot production and Aurora requirements (`next-eval` is
+> retired).
 
 End-of-session writeup. Burned ~16 PBS jobs (12468799 → 12468815)
 adding layer after layer of XPU compatibility patches. Got past

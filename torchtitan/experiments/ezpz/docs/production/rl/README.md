@@ -4,7 +4,8 @@
 > **Current production instructions:** use
 > [Production RL with Monarch, TorchStore, and vLLM on XPU](monarch.md).
 > It contains the validated Sunspot two-host contract and the Aurora
-> `next-eval` runtime/preflight requirements. The TRL and July-era pages below
+> runtime/preflight requirements (written for the retired `next-eval` queue;
+> 2N runs now go to `capacity`). The TRL and July-era pages below
 > remain available for historical reproduction but are not the default runbook.
 
 > **Last updated: 2026-12-03.** The newest production-path validation remains the
@@ -38,8 +39,9 @@ Reinforcement learning (GRPO) for AuroraGPT / Qwen3 on ALCF XPU systems
 
 The current path is upstream-style TorchTitan RL with Monarch actors,
 TorchStore policy synchronization, and vLLM generation. Sunspot has passed the
-full two-host gate; Aurora `next-eval` has a defined runtime contract but still
-requires its own multi-host RL hardware gate before production use.
+full two-host gate; Aurora has a defined runtime contract (written for the
+retired `next-eval` queue; 2N runs now go to `capacity`) but still requires
+its own multi-host RL hardware gate before production use.
 
 Start here: [`monarch.md`](monarch.md).
 
@@ -81,7 +83,7 @@ A1 and A2 are the same TRL `GRPOTrainer` with two generation backends (toggle
 qsub -v EXPECTED_COMMIT="$(git rev-parse HEAD)" \
   torchtitan/experiments/ezpz/rl/scripts/grpo/agpt2b_multihost_torchstore_validate.pbs
 
-# Aurora now uses prod (routes to small/medium/large); legacy next-eval docs are historical. Do not port that PBS header or venv path verbatim; follow monarch.md.
+# Aurora: next-eval is retired (qsub accepts jobs, they never run). 2N RL runs go to capacity (1-16 nodes); prod routes only >= 256 nodes. Do not port a next-eval PBS header or venv path verbatim; follow monarch.md.
 ```
 
 ## Tasks (TRL path)
@@ -150,7 +152,7 @@ docs/production/rl/
 ## Historical dependency snapshots
 
 The following venvs reproduce the older TRL and single-host Monarch studies;
-they are not the Aurora `next-eval` production runtime:
+they are not the Aurora production runtime in [`monarch.md`](monarch.md):
 - `venvs/rl-vllm` (A1/A2): vllm + vllm-xpu-kernels + trl. Build:
   [`rl/scripts/build_rl_vllm_venv.sh`](../../../rl/scripts/build_rl_vllm_venv.sh).
 - `venvs/rl-grpo-lora` (B): + torchstore/monarch (from source) + ezpz. Build:

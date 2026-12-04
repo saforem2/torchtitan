@@ -6,7 +6,8 @@
 > current production runbook is
 > [Monarch + TorchStore + vLLM on XPU](monarch.md). In
 > particular, do not reuse this page's oneAPI 2025.3 / Torch 2.12 environment
-> on Aurora `next-eval`.
+> on Aurora (the `next-eval` queue it was contrasted with is retired; 2N runs
+> go to `capacity`).
 
 > **Last updated: 2026-12-03.** The status table below is unchanged since
 > 2026-07-06 and still reflects what was validated then; "works" means the
