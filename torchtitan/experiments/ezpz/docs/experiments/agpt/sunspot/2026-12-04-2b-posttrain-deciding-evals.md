@@ -76,3 +76,18 @@ qsub -N gsm8k-<label> -o $RR/logs/gsm8k-<label>.out \
 ### `checkpoint-900` export: `12486540`
 
 Script `scripts/eval/export_sft_fsdp_ckpt_hf.sh` at `e2f088be00` (pinned clone `projects/saforem2/torchtitan-deciding-evals-e2f088be00`), venv `projects/saforem2/torchtitan/venvs/sunspot/torchtitan-aurora_frameworks-2026.1.0` on `frameworks/2026.1.0`. `CKPT=.../checkpoint-900` (96 shards), `SRC_MODEL=/home/foremans/global_step138650`, `OUT=$RR/ckpt900-export`, `REF_SHA256=001cccc6...`.
+
+#### Result (both `Exit_status=0`, walltime 3:50 / 4:00; files written 2026-12-04 16:21-16:22 UTC, 1,319 rows each)
+
+| model | model SHA-256 (prefix) | correct / 1,319 | acc | strict format | truncated | first 200 |
+|---|---|---:|---:|---:|---:|---:|
+| B2 `checkpoint-93-hf` | `6a93c1a3f9ebf384` | **238** | **18.04%** | 1,308 | 10 | 46/200 |
+| alpha65 (control) | `1e647d86d6c942f5` | **385** | **29.19%** | 1,295 | 23 | -- |
+| lineage-B stage-2 ckpt 93 (Sep run, `baseline-2d38bfdb88`, for reference) | -- | 269 | 20.39% | 1,304 | 14 | 43/200 |
+
+- **Control reproduces exactly:** 385/1,319, the same as `12478779` on 2026-09-26. 1,305/1,319 generations are byte-identical to the Sep run and 1,317/1,319 have the same correctness label (the 14 text diffs are fp32 kernel noise; the two label flips cancel).
+- **alpha65 vs B2, paired on all 1,319 items:** 229 alpha65-only correct, 82 B2-only correct, exact McNemar p = 3e-17. Net +147 items, **+11.15 pp**.
+- B2 vs lineage-B's re-run of B2's recipe (269): 101 B2-only vs 132 repro-only, p = 0.049. The two lineages' stage-2 models are close, so the bridge in POST-TRAINING-2B.md roughly holds: B2 is slightly *weaker* than lineage B's stage-2.
+- B2 scored 46/200 on the first 200 under this harness (July harness: 41/200), but 18.04% on the full set. The first 200 items are easier than the full test set for this model, so 200-item numbers overstate full-set accuracy.
+
+**Verdict (math):** alpha65 is the GSM8K deliverable. On one harness it beats B2 by 147 net items out of 1,319.
