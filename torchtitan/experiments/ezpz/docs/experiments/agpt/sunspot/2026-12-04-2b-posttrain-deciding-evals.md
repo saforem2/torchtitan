@@ -101,3 +101,20 @@ Fix `7433996982` (`fix(ezpz)`): both scripts default to bare `frameworks/2026.1.
 ### `checkpoint-900` export, attempt 2: `12486542`
 
 Same arguments, pinned clone `projects/saforem2/torchtitan-deciding-evals-7433996982`, `OUT=$RR/ckpt900-export-v2`. Preflight against bare frameworks BADs only `ezpz`/`blendcorpus` imports, which this job does not use. Submitted through `submit.sh` with the overlay venv as the preflight venv: same interpreter, adds those two packages; PASS.
+
+#### Result (`Exit_status=0`, 2:03 walltime)
+
+- **Merged weights SHA-256 = `001cccc6331bca9c6695cb559e923d54640b845a755fe5191667ea2a6925b58e`** (`EXPORT_SHA256_MATCHES_REF`). `accelerate merge-weights` is deterministic, and the 2026-11-04 `checkpoint-900-hf` holds the same tensors. The July export's SHA was never recorded, so byte-identity with it is still unproven, though both come from the same 96 shards.
+- `july-interface`: config/tokenizer from `global_step138650` (bos 1 / eos 2 inherited, no chat template). `repaired`: same weights, `repair_agpt_hf_artifact.py` validated (template, `eos_token_id=[1,107]`).
+- Greedy generation, HF `transformers 5.14.1`, fp32 XPU, 128 new tokens (`$RR/ckpt900-export-v2/generation_check.txt`):
+  - **raw prompts** (what July's lm-eval IFEval sent): on-topic but unbounded. "Paris is the capital..." then loops "What is the capital of France? / The capital of France is Paris."; the haiku degenerates into "ocean waves" x40; the colors prompt lists 20 colors. The repaired view stops at token 107 on 1/5 prompts; the July view never stops.
+  - **AGPT chat template** (repaired view): 5/5 short, correct, and stopped at 107: "The capital of France is Paris.", a 3-line haiku, "Red, blue, and yellow", 40 mph with `\boxed{40}`, a one-sentence comma-free summary.
+- So `checkpoint-900` is a working instruct model **under its training template**. torch214-reproduction.md's "semantically malformed" verdict was about the alphabet-sort task, not general instruction following.
+
+### IFEval: `12486545`
+
+Script `scripts/eval/eval_ifeval_multi_sunspot.sh` at `ad33ef5901` (pinned clone `projects/saforem2/torchtitan-deciding-evals-ad33ef5901`), bare `frameworks/2026.1.0`: lm-eval `0.4.12`, transformers `5.14.1`, torch `2.13.0a0+gitcf30153`, plus `langdetect 1.0.9` / `immutabledict 4.3.1` in `$RR/control/pyoverlay` and `punkt_tab` in `$RR/control/nltk_data`. One node, 12 tiles, one model per tile.
+
+Per model: `lm_eval --model hf --model_args pretrained=<dir>,dtype=float32 --tasks ifeval --num_fewshot 0 --batch_size 4 --device xpu:0 --log_samples`. Task defaults: greedy, `max_gen_toks=1280`, 541 prompts. This is July's command except `dtype=float32` (the same as `auto` for the fp32 checkpoints; it upcasts the bf16 step-600 export). `@chat` rows add `--apply_chat_template --gen_kwargs until=<end_of_turn>`. A login-node CPU dry run (`--limit 2`) confirmed the rendered prompt `<start_of_turn>user\n...<end_of_turn>\n<start_of_turn>model\n` (no BOS) and that the task's greedy settings survive the override.
+
+Rows: raw = `base` (`global_step138650`), `c900july`, `c900rep`, `alpha65`, `step600`, `b2`, `stage7`; chat = `c900rep@chat`, `alpha65@chat`, `step600@chat` (metadata view `$RR/views/step600-chat`, weights symlinked, repaired), `b2@chat`, `stage7@chat`. The base and `c900july` raw rows are the controls against July's 0.179 / 0.253.
