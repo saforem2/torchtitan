@@ -1,6 +1,6 @@
 # Production dispatch log
 
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04 (added the Oct-Dec 2026 umbrellas and per-chain jobs)
 
 Every job that targets a **production pre-training chain** -- individual
 submissions AND multi-chain umbrellas -- in one place, because the per-chain
@@ -179,6 +179,30 @@ init fault, unrelated to t4. The auto-retry banner labels it
 | `AttributeError: 'Config' object has no attribute 'job'` | 8756070 t3/t4 | **FIXED 08-16 in the clone.** Both constlr slots died on every rank at `trainer.py:671`, `dump_folder=config.job.dump_folder`. The `agpt-2b-constlr-from9200` clone carried a DIVERGENT, older form of the ckpt-key shim fix: its Config has no `.job` node, and the other three clones all read the flat `config.dump_folder` at their line 238. Fixed in place (user-approved, backup `trainer.py.bak-20260816-121850`). Auto-retry had already exhausted its attempts, so the two slots stayed dead for that run -- the fix only helps the next submission. NOTE both slots ALSO hit `std::bad_alloc` on attempt 1 and recovered; the `Config.job` error is what actually killed them, and both surfaced as the usual misleading `FAILOVER STOP: walltime`. |
 | **PBS `Exit_status = -14` at 9h13m of 24h (whole job)** | 8756070 (all slots) | **UNEXPLAINED -- external kill. Draft ticket: [known-bugs/aurora-job-8756070-exit-14.md](../guides/known-bugs/aurora-job-8756070-exit-14.md) (NOT yet sent).** Not a training fault: all three live trainers logged clean steps at 07:35:16-07:35:49 local with healthy grad norms (0.14-0.51) and normal throughput, then stopped simultaneously. The umbrella's own log ends at `all 5 trainers launched; waiting...` with no stop line, i.e. the script was terminated from outside rather than exiting. Ruled out by direct check: head node `x4305c0s2b0n0` healthy (already `job-exclusive` on another job); allocation fine (1,429,777 node-hours left); `large` queue `enabled/started = True`; no NaN/OOM/CCL error anywhere; the two visible reservations are Mon and Wed. PBS exposes no user-visible record of who issued the kill. **Second anomaly for this same job** -- see the seat-time row below. All three chains checkpointed minutes before (worst-case loss 81 steps). |
 | six `Execution server rejected request` seat bounces | 8756070 | **Infra.** `run_count` reached 6 before the job held. Every attempt was assigned the same `x4305c0s*` rack whose lead node `x4305c0s1b0n0` was `offline / EXECJOB_BEGIN: skipped execjob_end found via tmpfs check; reboot required`. **Correcting an earlier reading in this log's own history:** this was NOT our job breaking nodes one per attempt -- only that single node names 8756070, while 13 other `reboot required` nodes at the same time belonged to nine other users' jobs (`8712340`, `8753544`, `8757432`, ...). It is a cluster-wide condition; PBS simply kept picking a set with a sick lead node. Attempt 6 landed on a healthy set and ran. |
+
+## Umbrellas and per-chain jobs, Oct-Dec 2026
+
+Summary only; seat detail lives in each write-up. Heads are durable (`.metadata`)
+at the end of the job. Seat numbering changed from `t0..t4` (2098N) to seats
+`0..5` (2346N, from `9107532`): 0 = 20B-512, 1 = 20B-256, 2 = 2B `-REAL-fixedpos`,
+3 = 4B v2, 4 = 10B v2, 5 = 20B fork from `step-3000`.
+
+| Job | Dates | Nodes | Outcome | Source |
+|-----|-------|------:|---------|--------|
+| `8938159` | 10-18/19 | umbrella | Walltime (`-29`). 20B-512 constlr NaN every step 11,101-11,148 (head stays `step-11100`); 20B-256 17,501 -> 20,987, `step-20900`. Led to the `fixedpos` forks (PR #66). | [journal](../journal.md) 2026-10-20 |
+| `8951415` | 10-26 | umbrella | Failed before training. | [restart gate](2026-10-29-20b-restart.md) |
+| `9053470` | 11-09/11 | 2088 | PBS kill after 4h26m (GPU fault on a 10B node). 20B-256 `step-21100`, 4B `step-2600`; 20B-512 no save; 10B at 768N never trained. | [write-up](2026-11-11-umbrella-2088n.md) |
+| `9076330` / `46` / `58` / `71` | 11-14/15 | 520-522 each | Per-seat 12h jobs. 20B-512 4x save segfault (`step-10900`); 20B-256 -> `step-21700`; 4B -> `step-8900`; 10B 1 -> 5000, `step-4900`. | [journal](../journal.md) 2026-11-15 |
+| `9094039` | 11-16/17 | 2346 | Walltime (`-29`). 20B-512 `step-10800` (512N save segfault), 20B-256 `step-22700`, 2B `step-42200`, 4B `step-20700`, 10B stopped at `step-4900`. | [write-up](2026-11-16-umbrella-9094039.md) |
+| `9091877` / `9091888` | 11-18/19 | 512N | 4B / 10B: no training step; every attempt stalled loading (#114). | [production README](README.md) |
+| `9092662` | 11-18/19 | 256N | 20B-256 wrote `step-22800` after going NaN at 22,741 (quarantined 11-30). | [9107532 write-up](2026-11-22-umbrella-9107532.md#seat-1-20b-256-loaded-a-nan-checkpoint) |
+| `9093715` | 11-18/19 | 512N | 20B-512: 5x `signal 11` in `dcp_save` at `step-10810`. | [save-segfault guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md) |
+| `9101108` | 11-19 | 512N | 2B `-REAL-fixedpos` from `step-42200`, validator off; head `step-42800` (inferred from the next resume). | [journal](../journal.md) 2026-11-19 |
+| `9107532` | 11-22/23 | 2346 | Walltime. 20B-512 on 256N saves again (`step-11400`); 20B-256 NaN from step 1 (loaded the NaN `step-22800`); 2B NaN at 43,071 (`step-43000`); 4B `step-34500`; 10B `step-14100`; fork `step-3400`. | [write-up](2026-11-22-umbrella-9107532.md) |
+| `9143762` | 11-30 | 2346 | PBS `-14` after 2h42m (node `x4405c7s1b0n0` down, non-rerunable). Heads `step-11400` / `22800` (finite) / `43300` / `35600` / `14800` / `3400`. | [write-up](2026-11-30-umbrella-9143762.md) |
+| `9144388` | 11-30/12-01 | 2346 | PBS `-14` after 9h12m (node `x4518c2s1b0n0` power failure). Heads `step-11600` / `23200` / `43300` (2B NaN-stopped) / `41100` / `18200` / `3600`. | [write-up](2026-12-01-umbrella-9144388.md) |
+| `9146603` | 12-01/03 | 2346 | Walltime; first umbrella with `-r y -W tolerate_node_failures=all`. Heads `step-12000` / `24300` / `45900` / `43500` (4B seat died on CXI errors) / `27100` / `4000`. | [journal](../journal.md) 2026-12-03 |
+| `9155162` | queued 12-03 | 2346 | Relaunch of the same six seats. | [journal](../journal.md) 2026-12-03 |
 
 ## Individual chain jobs (recent)
 
