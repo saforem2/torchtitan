@@ -241,6 +241,29 @@ optimizer-state shards. Rows `p96` (96 files), `p96nc` (96 files,
   with no checksums: row `s96every` (before every step) and `s96first` (only
   before step 1).
 
+### Sunspot `12486570`: one sync before step 1 is enough
+
+`hook3` = bare `torch.accelerator.synchronize()` in the microbatch generator,
+no checksums, no host reads. 96-file manifest.
+
+| row | sync | runs | losses step 1 ... 10 | resume |
+|---|---|---|---|---|
+| `s96every` | before every step | `[1]`, `A`, `B`, `cont`, `r2` | all identical: `12.00498` ... `10.90381` (grad_norm `2.3045` ... `23.7980`) | `ok`, diff 0 |
+| `s96first` | only before step 1 | `[1]`, `cont`, `r2` | all identical, same trajectory as `s96every` and `p96` | `ok`, diff 0 |
+
+Every synchronized run in `12486561` and `12486570` lands on the same
+trajectory (`12.00498` ... `10.90381`). So per-step compute is deterministic;
+only the first step after process start is not, because device work enqueued
+before it (init, or checkpoint load in a resumed run) is still in flight when
+step 1 starts. A resumed run is a fresh process, so its first step (step 6) is
+the nondeterministic one, which is exactly where every failing `r2` diverged.
+
+Fix: `269f12d37` `fix(ezpz): synchronize the accelerator once before the
+first training step` (`trainer.py`, one `torch.accelerator.synchronize()`
+before the loop, with a TODO to find the unsynchronized producer). Verification
+without any hook, 96-file 10B row with `[1]`, `A`, `B`, `cont`, `r2`:
+Sunspot `12486573`, Aurora `9161703` (`tt-item2-resume` moved to `269f12d37`).
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
