@@ -26,6 +26,8 @@ The 2B has two independent post-training lineages. Until 2026-12-04 this page co
 
 **Recommended deliverables (2026-12-04, decided):**
 
+Packaged release dirs (paths, SHA-256s, model cards, load snippet; step 600 GSM8K 317/1,319): [2b-posttrain-release-20261204.md](2b-posttrain-release-20261204.md).
+
 | Purpose | Use | Why | Confidence |
 |---|---|---|---|
 | GSM8K / math reasoning | **`agpt2b-stage4-metamath-alpha65`** (lineage B) | 385/1,319 vs B2's 238/1,319 on one harness, p = 3e-17 | High |
