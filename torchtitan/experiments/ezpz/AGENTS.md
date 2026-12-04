@@ -538,7 +538,7 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 | 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4000` | idle (walltime) |
 
 Operational facts:
-- `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. `umbrella-20261130.pbs` in git (`422adebb36`) still defaults to 1800 (L156); the 2026-11-30 note here said "now 3600", which is not in git (the Aurora scratch copy was not checked). Set it explicitly and check the last job's `Finished loading the checkpoint in N seconds` before submitting.
+- `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. The Aurora scratch copy that queued `9155162` defaults to 3600 (checked 2026-12-04); git now matches it (it was 1800 at `422adebb36`). Set it explicitly and check the last job's `Finished loading the checkpoint in N seconds` before submitting.
 - A seat resumes from the newest `step-*` with `.metadata` in its own dir. Still move NaN step dirs out before resubmitting (`9107532` seat 1 loaded a NaN `step-22800`), and quarantine empty ones (walltime cuts a save off).
 - 6144-rank checkpoint loads print nothing. With the replica-aware load the 4B 512N load takes 614 s (`9107456`); without it (`9094039`) they exceeded the 3600 s idle watchdog and slowed every other seat to ~4% MFU.
 - oneCCL `N pending requests in pool 0` warning dumps keep a seat's log fresh,

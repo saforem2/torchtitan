@@ -168,10 +168,11 @@ NNODES_2B="${NNODES_2B:-512}";         GBS_2B="${GBS_2B:-12288}"
 NNODES_V2_4B="${NNODES_V2_4B:-512}";   GBS_V2_4B="${GBS_V2_4B:-6144}"
 NNODES_V2_10B="${NNODES_V2_10B:-512}"; GBS_V2_10B="${GBS_V2_10B:-6144}"
 # 1800 s killed three 20B seats mid-checkpoint-load in 9144388 (20B-256 loads
-# take ~1700-1900 s) and 20B-512 saves in 9094039 (journal 2026-11-16). The
-# default is left as submitted; pass -v IDLE_TIMEOUT=3600 (or more) and check
-# the last job's "Finished loading the checkpoint in N seconds" first.
-IDLE_TIMEOUT="${IDLE_TIMEOUT:-1800}"
+# take ~1700-1900 s; 9143762: 1686 s, 1772 s) and 20B-512 saves in 9094039
+# (journal 2026-11-16). Default 3600 matches the copy that queued 9155162
+# (flare scratch/umbrella-20261130/, checked 2026-12-04). Check the last job's
+# "Finished loading the checkpoint in N seconds" before submitting.
+IDLE_TIMEOUT="${IDLE_TIMEOUT:-3600}"
 CKPT_INTERVAL="${CKPT_INTERVAL:-100}"
 
 # Spare nodes per seat, sized roughly by active node count (42 total for the
@@ -377,6 +378,14 @@ fi
 # Slice dir
 JOBID="${PBS_JOBID%%.*}"; [[ -z "$JOBID" ]] && JOBID="nojob"
 MULTI_LOG_DIR="${PBS_O_WORKDIR:-$PWD}/logs/multi-autoretry-${JOBID}"
+# A PBS requeue (qsub -r y) reruns this script under the same PBS_JOBID. Give
+# each run its own log dir so the rerun does not truncate the previous run's
+# console logs or inherit its .launcher_ran / trainer-N.nan-stop markers.
+if [[ -e "$MULTI_LOG_DIR/.launcher_ran" ]]; then
+  _run=2
+  while [[ -e "${MULTI_LOG_DIR}-run${_run}" ]]; do _run=$(( _run + 1 )); done
+  MULTI_LOG_DIR="${MULTI_LOG_DIR}-run${_run}"
+fi
 mkdir -p "$MULTI_LOG_DIR" || exit 1
 case "$MULTI_LOG_DIR" in /*) : ;; *) MULTI_LOG_DIR="$(cd "$MULTI_LOG_DIR" && pwd)" ;; esac
 echo "Logs under: $MULTI_LOG_DIR"
