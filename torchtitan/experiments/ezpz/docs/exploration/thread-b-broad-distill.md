@@ -330,7 +330,7 @@ grep -F "[decontam]" /lus/tegu/projects/datascience/foremans/projects/saforem2/t
 
 **Question:** How does `checkpoint-900-hf` currently behave on the CoT envelope? Is its GSM8K-CoT baseline still 0.205-proximal, or has weight drift / re-consolidation changed it?
 
-**Procedure:** Run `eval_cot_gsm8k.py` (via `submit_cot_eval.sh` or direct `python -m` on 1 XPU tile) on `checkpoint-900-hf` itself -- not on any new SFT, just the base. This is the B2 stage-1 model's own CoT score (before stage-2). B2's stage-1 was never scored on GSM8K-CoT in the docs; only its stage-2 derivative (checkpoint-93) was. Measuring it tells you how much of B2's 0.205 was *already* in the base vs *added* by stage-2.
+**Procedure:** Run `eval_cot_gsm8k.py` (via `submit_cot_eval.sh` or direct `python -m` on 1 XPU tile) on `checkpoint-900-hf` itself -- not on any new SFT, just the base. This is the B2 stage-1 model's own CoT score (before stage-2). ~~B2's stage-1 was never scored on GSM8K-CoT in the docs; only its stage-2 derivative (checkpoint-93) was.~~ **Corrected 2026-12-04:** `checkpoint-900-hf` was scored at acc 0.15, format 0.00 (`production/rl/plans/cot.md` "Results so far (2026-07-20)"). Measuring it tells you how much of B2's 0.205 was *already* in the base vs *added* by stage-2.
 
 **Gates:**
 

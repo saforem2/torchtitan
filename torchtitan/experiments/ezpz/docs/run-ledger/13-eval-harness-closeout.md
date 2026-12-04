@@ -3,6 +3,8 @@
 > **Branch:** `ezpz-cpt111k-eval-sft` @ `ae7be4a45` — covers `torchtitan/experiments/ezpz/` only.
 > **One-line status:** CoT at 136800 scores **0.0/0.0** (6/6 raw-CPT probes 1k->136800 all zero, `COT-EVAL EXIT rc=0`, 200/200 unclosed) — CPT cannot induce the `<think>/<answer>` envelope; MMLU flat **0.253->0.270** (+0.017/135k, at chance 0.2689 prior) confirms knowledge bottleneck not template; CPT live **12484882 R at 75093** (tps 4855, mfu 16.6%) on 4N 60/40 static continuing to 190k — storage safe post-prune, no new CPT compute needed to decide.
 > Every claim cites its source; inferences labeled `[INFERENCE]`.
+>
+> **Correction 2026-12-04:** `12484882` was **not** the live CPT chain. It ran `cpt_fineweb_edu_4n.sh` without `CKPT_DIR`, loaded a stale Tegu `step-71800` and trained 71,800 -> 74,451 while the real `/home` chain was at `step-143400` ([journal.md](../journal.md) 2026-11-18 entry, L273; fixed in `afafc7e934` "keep an existing CPT chain's checkpoint root"; the Tegu steps must not be resumed, `13-aurora-smokes.md` L27). Every "live 12484882 at ~75k" statement below describes that stray job. The real chain finished at `step-190734` (`12485861`, 2026-12-01; [2026-11-30-agpt-2b-mcq-sft.md](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)).
 
 ---
 

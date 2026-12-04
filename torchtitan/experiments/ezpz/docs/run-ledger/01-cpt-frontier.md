@@ -7,6 +7,8 @@
 > `/home/foremans/torchtitan/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64`
 > (Tegu HF root holds `74000/74200` `3.7G` early gates only).
 > Every job ID, loss, MFU, and budget number below cites its source doc + section.
+>
+> **Superseded 2026-12-04:** the chain **finished at `step-190734`** (100% of 100B); `12485861` saved the final checkpoint 2026-12-01 08:25 UTC, after `12485852` resumed from `step-166400` (idle 2026-11-20..11-30). Final vs MDS parent, locked 14,042-item MMLU: letters 0.2762 vs 0.2589, per-token answer text 0.3796 vs 0.3780 (+0.16 pts, CI spans zero); five-task panel no gain. Sources: [2026-11-30-agpt-2b-mcq-sft.md](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734), [POST-TRAINING-2B.md](../production/POST-TRAINING-2B.md) 2026-11-30 and 2026-12-04 notes. Mix is 40% open-web-math / 60% FineWeb-Edu (`agpt/config_registry.py` `_agpt_2b_mds_mix_blend(0.40, 0.60, ...)`); the config's default folder name `agpt-2b-mds-mix-owm60-edu40` is reversed, but the chain passes `--checkpoint.folder` explicitly (`scripts/cpt_fineweb_edu_4n.sh` L108), so the reversed name never reached disk.
 
 ---
 

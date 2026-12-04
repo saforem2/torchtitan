@@ -48,6 +48,14 @@ ulimit -c 0
 # unbounded; consider 2 -- each 80B retry pays ~5-15 min model-build +
 # dataloader-init), IDLE_TIMEOUT (1800), GBS (default keeps dp_degree
 # within the safe corner), TP/LBS/OPTIMIZER/LR/DATASET/ACKPT_MODE/...
+#
+# No 80B chain is in production (production = submit/aurora/umbrella-20261130.pbs,
+# which has no 80B seat). This script runs the checkout you submit from with
+# HEAD's flags (token-unit batch flags; --optim.lr-scheduler.*), and post-sync
+# ezpz needs torch >= 2.16 (journal 2026-11-16), so the yeeted .venv must be a
+# torch >= 2.16 venv. The LR default is unchanged here, but see
+# docs/experiments/lr-finder/agpt/README.md (2026-06-27): at GBS ~6144 AdamW
+# NaNs past ~7e-7, so 1e-6 is only safe at the small validated GBS.
 
 if [[ -z "${NHOSTS_TRAIN:-}" ]]; then
     echo "ERROR: NHOSTS_TRAIN env var required (use qsub -v NHOSTS_TRAIN=N)"
@@ -125,6 +133,13 @@ DP_DEGREE=$(( NGPUS_ACTIVE / (TP * PP * CP) ))
 # To hit a larger token target, raise GAS (sequential microbatches) which
 # scales GBS WITHOUT touching dp_degree -- the safe lever. Overridable.
 GBS="${GBS:-$(( DP_DEGREE * LBS * GAS ))}"
+# Token-unit batch flags (#4121 fold removed --training.{local,global}-batch-size
+# and --seq-len; same mapping as submit_agpt_20b_autoretry.sh). The microbatch
+# count is per data-parallel rank (TP ranks share one), so a GBS override must
+# be a multiple of DP_DEGREE * LBS or the trainer raises (trainer.py,
+# num_tokens_per_train_step divisibility check).
+TOKENS_PER_MICROBATCH_PER_DP_RANK=$(( LBS * SEQ_LEN ))
+TOKENS_PER_TRAIN_STEP=$(( GBS * SEQ_LEN ))
 
 # NaN-regime guard. The safe corner is dp_degree <= ~186 (validated at 62N,
 # TP=4). Past that, the grad-path overflow is a known, unfixed bug -- warn
@@ -164,7 +179,7 @@ WARMUP_STEPS="${WARMUP_STEPS:-200}"
 # continued pre-training (CPT) past the nominal token budget, where the LR
 # must stay flat after warmup. Default empty = leave the config default
 # untouched (decay as before). When set, passed as
-# --lr-scheduler.decay-ratio=${DECAY_RATIO}.
+# --optim.lr-scheduler.decay-ratio=${DECAY_RATIO}.
 DECAY_RATIO="${DECAY_RATIO:-}"
 
 # Validation: run the EzpzValidator on the blendcorpus validation split
@@ -249,7 +264,7 @@ else
     log_message INFO "LR schedule: config default (WSD decay_ratio=0.8)"
 fi
 log_message INFO "TP: ${TP}, LBS: ${LBS}, GAS: ${GAS}, dp_degree: ${DP_DEGREE}, AC: ${ACKPT_MODE}, compile: OFF"
-log_message INFO "GBS: ${GBS}"
+log_message INFO "GBS: ${GBS}  tokens/microbatch/dp-rank: ${TOKENS_PER_MICROBATCH_PER_DP_RANK}  tokens/train-step: ${TOKENS_PER_TRAIN_STEP}"
 log_message INFO "DATASET: ${DATASET}"
 log_message INFO "Checkpoint directory: ${CKPT_DIR}"
 log_message INFO "==========================================="
@@ -307,11 +322,13 @@ fi
 mfr_args=()
 [[ -n "${MAX_FAILOVER_RETRIES:-}" ]] && mfr_args=(--max-failover-retries "${MAX_FAILOVER_RETRIES}")
 
-# Optional --lr-scheduler.decay-ratio (ARRAY for the same reason). Empty
+# Optional --optim.lr-scheduler.decay-ratio (ARRAY for the same reason).
+# lr_scheduler moved under optim upstream (#5718, 8e4990d8c6); the old
+# --lr-scheduler.* spelling is "Unrecognized options" on HEAD. Empty
 # DECAY_RATIO leaves the config's base decay_ratio (0.8 WSD) untouched;
 # DECAY_RATIO=0 yields warmup-then-constant (no decay) for CPT.
 lr_sched_args=()
-[[ -n "${DECAY_RATIO}" ]] && lr_sched_args=(--lr-scheduler.decay-ratio="${DECAY_RATIO}")
+[[ -n "${DECAY_RATIO}" ]] && lr_sched_args=(--optim.lr-scheduler.decay-ratio="${DECAY_RATIO}")
 
 ezpz launch \
     --nproc "${NGPUS_ACTIVE}" \
@@ -335,16 +352,16 @@ ezpz launch \
     --debug.print-config \
     --optimizer="${OPTIMIZER}" \
     --optimizer.lr="${LR}" \
-    --lr-scheduler.warmup-steps="${WARMUP_STEPS}" \
+    --optim.lr-scheduler.warmup-steps="${WARMUP_STEPS}" \
     "${lr_sched_args[@]}" \
     --parallelism.tensor-parallel-degree="${TP}" \
     --parallelism.expert-parallel-degree=1 \
     --parallelism.data-parallel-replicate-degree=1 \
     --parallelism.data-parallel-shard-degree=-1 \
     --compile.no-enable \
-    --training.local-batch-size="${LBS}" \
-    --training.global-batch-size="${GBS}" \
-    --training.seq-len="${SEQ_LEN}" \
+    --training.num-tokens-per-microbatch-per-dp-rank="${TOKENS_PER_MICROBATCH_PER_DP_RANK}" \
+    --training.num-tokens-per-train-step="${TOKENS_PER_TRAIN_STEP}" \
+    --training.max-context-length="${SEQ_LEN}" \
     --training.steps="${TRAINING_STEPS}" \
     --nan-abort-consecutive="${NAN_ABORT_CONSECUTIVE}" \
     "$@" \

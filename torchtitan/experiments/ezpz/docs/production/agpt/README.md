@@ -1,6 +1,6 @@
 # Production Training — Dense (agpt) Models
 
-> Last updated: 2026-12-03 (live numbers as of 03:40 UTC)
+> Last updated: 2026-12-04 (heads as of the 2026-12-03 disk audit)
 >
 > **Restarted in v2 clones on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
@@ -30,7 +30,24 @@ Per-model pages for these OLMo-3 tokenizer, 4K runs on every machine (Aurora
 olmo-mix seats, Sirius and Polaris Dolma runs): [agpt 4B](4b/README.md),
 [agpt 10B](10b/README.md).
 
-## Headline (2026-11-17): five-seat umbrella `9094039` running
+## Headline (2026-12-03): six-seat umbrella `9146603` ended at walltime; relaunch `9155162` queued
+
+Heads (`.metadata` on disk, 2026-12-03; [production README](../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime)):
+
+| Seat | Chain | Head | Logged tip | Loss | End |
+|---|---|---|---:|---:|---|
+| 0 | 20B 512N fixedpos (on 256N) | `step-12000` | 12,075 | 2.418 | walltime |
+| 1 | 20B 256N fixedpos | `step-24300` | 24,393 | 2.388 | walltime |
+| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-45900` | 45,953 | 2.683 | walltime |
+| 3 | 4B v2 512N | `step-43500` | 43,522 | 2.496 (43,500) | CXI `cxi0` I/O errors |
+| 4 | 10B v2 512N | `step-27100` | 27,173 | 2.455 | walltime |
+| 5 | 20B fork from `step-3000` | `step-4000` | -- | -- | walltime |
+
+Umbrellas between `9094039` and `9146603`: [`9107532`](../2026-11-22-umbrella-9107532.md),
+[`9143762`](../2026-11-30-umbrella-9143762.md), [`9144388`](../2026-12-01-umbrella-9144388.md);
+table in the [production README](../README.md#umbrella-chronology-nov-dec-2026).
+
+## Headline (2026-11-17, history): five-seat umbrella `9094039` running
 
 Umbrella `9094039` (2346N, 24h) started 2026-11-16 18:12 UTC. As of
 2026-11-17 03:40 UTC:

@@ -74,6 +74,14 @@
 > `acc_norm=0.4505`. Its SHA-256 is
 > `9d326a9c37d2c1df75855e3891e61ad1bbbcbd6518203b0bc0905fea1f4ba06f`.
 > Both current tail checkpoints now have accepted semantic evals.
+>
+> **ARC-Easy metric note (verified 2026-12-04):** the banner quotes ARC-Easy
+> `acc_norm`; the tables below quote `acc`. Both are correct. Step-17,500
+> `results.json` (SHA-256 prefix `9d326a9c37d2c1df`, matches the hash above;
+> Aurora `torchtitan-production-reporting-3d252867c0/outputs/evals/agpt-20b-v2-256n/step-17500/results/results.json`)
+> holds `acc=0.6814` and `acc_norm=0.6646`. That 17,500 `acc` equals 11,100
+> `acc_norm` (0.6814) is a coincidence (1,619/2,376 questions), not a copy
+> error.
 
 ## Setup
 
@@ -189,6 +197,62 @@ current step-69,900:
 | OpenBookQA (`acc_norm`) | **0.3640** | 0.3380 | **+2.6pp** |
 | BoolQ (`acc`) | ~0.5969 | 0.5829 | +1.4pp |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "20B step-4,400 accuracy by task"
+    x-axis ["HellaSwag acc_norm", "ARC-Easy acc", "ARC-Challenge acc_norm", "Winogrande acc", "PIQA acc_norm", "OpenBookQA acc_norm", "BoolQ acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.6339, 0.6932, 0.3823, 0.5912, 0.7650, 0.3640, 0.5969]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "2B step-69,900 accuracy by task"
+    x-axis ["HellaSwag acc_norm", "ARC-Easy acc", "ARC-Challenge acc_norm", "Winogrande acc", "PIQA acc_norm", "OpenBookQA acc_norm", "BoolQ acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.5555, 0.6490, 0.3336, 0.5580, 0.7323, 0.3380, 0.5829]
+```
+
 The lift from step-900 → step-4,400 across all 7 benchmarks:
 
 | Task | step-900 | step-4,400 | Δ |
@@ -200,6 +264,62 @@ The lift from step-900 → step-4,400 across all 7 benchmarks:
 | PIQA (`acc_norm`) | 0.6262 | **0.7650** | **+13.9pp** |
 | OpenBookQA (`acc_norm`) | 0.2600 | **0.3640** | **+10.4pp** |
 | BoolQ (`acc`) | 0.6128 | ~0.5969 | -1.6pp |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "20B step-900 accuracy by task"
+    x-axis ["ARC-Easy acc", "ARC-C acc_norm", "HellaSwag acc_norm", "Winogrande acc", "PIQA acc_norm", "OpenBookQA acc_norm", "BoolQ acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.4621, 0.2244, 0.2971, 0.4996, 0.6262, 0.2600, 0.6128]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 298
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "20B step-4,400 accuracy by task"
+    x-axis ["ARC-Easy acc", "ARC-C acc_norm", "HellaSwag acc_norm", "Winogrande acc", "PIQA acc_norm", "OpenBookQA acc_norm", "BoolQ acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.6932, 0.3823, 0.6339, 0.5912, 0.7650, 0.3640, 0.5969]
+```
 
 The 20B is **token-efficient in a way the 2B has begun to saturate**.
 The sustained monotonic descent (no plateau, no oscillation, no sign
@@ -311,6 +431,90 @@ from the 0-shot trajectory curves rather than silently mixing shot counts.
 | 20B 256N | `8880658` | 17,500 | 880.8B | 0.6786 | 0.6814 | 0.4505 | 0.5699 | 0.7671 | 0.3780 | 0.6199 |
 | 20B 512N const-LR | `8880564` | 11,100 | 1,117.4B | 0.6875 | 0.7050 | 0.4437 | 0.5983 | 0.7682 | 0.3740 | 0.6303 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag acc_norm 0-shot by tail checkpoint"
+    x-axis ["20B 256N step 16,000", "20B 512N const-LR 10,900", "20B 256N step 17,500", "20B 512N const-LR 11,100"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.6809, 0.6804, 0.6786, 0.6875]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Easy acc 0-shot by tail checkpoint"
+    x-axis ["20B 256N step 16,000", "20B 512N const-LR 10,900", "20B 256N step 17,500", "20B 512N const-LR 11,100"]
+    y-axis "ARC-Easy acc (fraction)" 0 --> 1
+    bar [0.7054, 0.6965, 0.6814, 0.7050]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-C acc_norm 25-shot by tail checkpoint"
+    x-axis ["20B 256N step 16,000", "20B 512N const-LR 10,900", "20B 256N step 17,500", "20B 512N const-LR 11,100"]
+    y-axis "ARC-C acc_norm (fraction)" 0 --> 1
+    bar [0.4420, 0.4334, 0.4505, 0.4437]
+```
+
 The aggregate production-eval chart and the 20B overview must be rerendered on
 Aurora after importing the two `tail-current` artifacts. ARC-Challenge remains
 absent from the 0-shot curves at these four tail points because only the
@@ -330,6 +534,62 @@ sync ckpt (step-4,400 / ~443B tokens):
 | ARC-Challenge (`acc_norm`) | 0.2560 | **0.3823** | **+12.6pp** |
 | Winogrande (`acc`) | 0.5193 | **0.5912** | +7.2pp |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v1 best accuracy by task (any step)"
+    x-axis ["HellaSwag acc_norm", "ARC-Easy acc", "ARC-Challenge acc_norm", "Winogrande acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.2650, 0.2740, 0.2560, 0.5193]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 512N step-4,400 accuracy by task"
+    x-axis ["HellaSwag acc_norm", "ARC-Easy acc", "ARC-Challenge acc_norm", "Winogrande acc"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.6339, 0.6932, 0.3823, 0.5912]
+```
+
 The bf16-master fix is decisively validated at 20B: +37-42pp on the
 easier tasks vs v1's flat noise band, climbing monotonically with no
 sign of saturation.
@@ -345,6 +605,118 @@ stderr):
 |  100 | 0.2559 | 0.2541 | 0.2715 | 0.2660 |
 |  200 | 0.2522 | 0.2578 | 0.2917 | 0.2883 |
 |  300 | 0.2549 | 0.2538 | 0.2976 | 0.3022 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v2 256N HellaSwag by step"
+    x-axis ["100", "200", "300"]
+    y-axis "HellaSwag (fraction)" 0 --> 1
+    line [0.2559, 0.2522, 0.2549]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v2 512N HellaSwag by step"
+    x-axis ["100", "200", "300"]
+    y-axis "HellaSwag (fraction)" 0 --> 1
+    line [0.2541, 0.2578, 0.2538]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v2 256N ARC-Easy by step"
+    x-axis ["100", "200", "300"]
+    y-axis "ARC-Easy (fraction)" 0 --> 1
+    line [0.2715, 0.2917, 0.2976]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v2 512N ARC-Easy by step"
+    x-axis ["100", "200", "300"]
+    y-axis "ARC-Easy (fraction)" 0 --> 1
+    line [0.2660, 0.2883, 0.3022]
+```
 
 **The strong per-step parity mirrors what we saw at 2B** (256N == 512N
 per-update). At matched tokens, 256N would win — but the 20B 256N
@@ -380,6 +752,90 @@ sync-mode dispatch — step-900 in the table above comes from
 | 2,000 | 50B | 5.03 | 24.80 | 27.40 | 25.43 | 50.20 |
 | 2,500 | 63B | 4.85 | 24.62 | 27.36 | 24.83 | 51.93 |
 | 3,000+ | — | 4.59 | *(no later v1 ckpts evaluated; bf16-tainted run abandoned)* | | | |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v1 training loss by step"
+    x-axis ["100", "500", "1,000", "1,500", "2,000", "2,500", "3,000+"]
+    y-axis "Loss" 4 --> 12.5
+    line [11.84, 7.35, 5.73, 5.25, 5.03, 4.85, 4.59]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v1 HellaSwag by step"
+    x-axis ["100", "500", "1,000", "1,500", "2,000", "2,500"]
+    y-axis "HellaSwag (%)" 0 --> 100
+    line [26.50, 25.62, 25.49, 25.05, 24.80, 24.62]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 400
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#4CAF50"
+---
+xychart-beta
+    title "v1 ARC-Easy by step"
+    x-axis ["100", "500", "1,000", "1,500", "2,000", "2,500"]
+    y-axis "ARC-Easy (%)" 0 --> 100
+    line [25.71, 27.12, 26.47, 26.81, 27.40, 27.36]
+```
 
 **Notes:**
 - All HF checkpoints converted (6 total)

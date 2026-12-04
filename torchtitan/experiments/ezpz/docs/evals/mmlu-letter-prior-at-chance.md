@@ -31,6 +31,34 @@ test-split answer keys (`scripts/eval/mmlu_letter_baseline.py`):
 | always C | 0.2551 |
 | **always D** | **0.2689** |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU score by constant-letter strategy"
+    x-axis ["always A", "always B", "always C", "always D"]
+    y-axis "MMLU score (fraction)" 0 --> 1
+    bar [0.2295, 0.2465, 0.2551, 0.2689]
+```
+
 Note the spread: the answer key itself is not uniform, so "chance" for a
 letter-guessing model is anywhere in 0.2295-0.2689 depending on which letter
 it favours -- a wider band than the nominal 0.25 and wider than the
@@ -55,6 +83,34 @@ not contradictory.
 | mix arm `owm100` | ~600B + 10B | 0.2482 |
 | mix arm `owm75` | ~600B + 10B | 0.2393 |
 | **always answer "D"** | -- | **0.2689** |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 332
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU 5-shot MCF score by model vs always-D"
+    x-axis ["flagship 2B (step 46429)", "Megatron-DeepSpeed 2B", "20B-256", "20B-512", "mix arm edu100", "mix arm owm100", "mix arm owm75", "always answer D"]
+    y-axis "MMLU score (fraction)" 0 --> 1
+    bar [0.2579, 0.2413, 0.2599, 0.2655, 0.2476, 0.2482, 0.2393, 0.2689]
+```
 
 Chance is nominally 0.25 (SE ~0.0036 at N=14,042), but the best
 constant-letter strategy scores 0.2689 -- see the baseline table above. Twelve configurations
@@ -145,6 +201,62 @@ Conditioning on answer-key letter frequency alone removes it:
 | edu100 | (0.37, 0.32, 0.20, 0.11) | 0.32 | 1.14 (was 1.69) |
 | owm100 | (0.37, 0.32, 0.21, 0.09) | 0.34 | 1.26 (was 1.90) |
 | owm75  | (0.57, 0.34, 0.03, 0.06) | 0.55 | **0.88** (was 1.97) |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Letter-prior fit R2 by mix arm"
+    x-axis ["edu100", "owm100", "owm75"]
+    y-axis "R2 (fraction)" 0 --> 1
+    bar [0.32, 0.34, 0.55]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Residual var / binomial floor after letter-prior fit"
+    x-axis ["edu100", "owm100", "owm75"]
+    y-axis "residual var / binomial floor" 0 --> 1.5
+    bar [1.14, 1.26, 0.88]
+```
 
 The "consistently strong" subjects (virology, human_aging, business_ethics)
 are simply the A/B-heavy ones; the "weak" ones (professional_medicine, 0.45
@@ -273,6 +385,34 @@ tokenizer, `--limit 10` per subject. The only variable was `doc_to_choice`.
 |---|---|---:|---:|
 | MCF (letters) | `mmlu` | 0.2281 | 21/57 |
 | CF (cloze) | `mmlu_continuation` | 0.2386 | 24/57 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU macro by format, 30B step-2000 limit 10"
+    x-axis ["MCF (letters) mmlu", "CF (cloze) continuation"]
+    y-axis "MMLU macro (fraction)" 0 --> 1
+    bar [0.2281, 0.2386]
+```
 
 **CF - MCF = +0.0105, against a gap SE of 0.0256.** Not significant. Cloze
 scoring does not clear chance where letter scoring does not.

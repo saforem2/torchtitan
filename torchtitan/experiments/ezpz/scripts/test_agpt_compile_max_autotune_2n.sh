@@ -10,8 +10,10 @@
 # Runtime test of the ezpz AGPT_COMPILE_MODE=max-autotune override
 # (agpt/parallelize.py _apply_compile_with_mode). Proves torch.compile
 # mode=max-autotune threads through torchtitan's per-TransformerBlock compile
-# and engages Triton GEMM autotune on XPU. Uses agpt_debugmodel_local (self-contained: bundled c4_test data + checked-in
-# tokenizer, NO cluster data/network) so the test only exercises the compile path.
+# and engages Triton GEMM autotune on XPU. Originally ran agpt_debugmodel_local (bundled c4_test data); on HEAD that
+# config raises NotImplementedError (its c4_test loader awaits a Grain port, agpt/config_registry.py), so the default
+# is now agpt_debugmodel (blendcorpus data-lists/<machine>/books.txt, resident on Sunspot Tegu). Still only exercises
+# the compile path.
 # Small model, but still proves mode= threads through and Triton autotune fires. SUCCESS = log shows "(backend=inductor,
 # mode=max-autotune) [ezpz AGPT_COMPILE_MODE]" + "SingleProcess AUTOTUNE
 # benchmarking ... triton_mm_*". Short (6 steps), no checkpoint.
@@ -30,7 +32,7 @@ source <(curl -fsSL https://bit.ly/ezpz-utils) && ezpz_setup_job
 cd "${SUBMIT_DIR}"
 source .venv/bin/activate
 
-CONFIG="${CONFIG:-agpt_debugmodel_local}"
+CONFIG="${CONFIG:-agpt_debugmodel}"
 STEPS="${STEPS:-6}"
 LOG_DIR="logs/test-maxautotune-${PBS_JOBID%%.*}"; mkdir -p "${LOG_DIR}"
 

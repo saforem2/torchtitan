@@ -4,6 +4,9 @@
 > sweeps and stand as measured. For the production chains, disk-audited heads
 > are **20B-256 step-12,000** and **20B-512 step-10,600**, both idle since
 > 2026-08-26 -- see [`production/agpt/20b/README.md`](../production/agpt/20b/README.md).
+> *(Superseded 2026-12-04: heads after umbrella `9146603` are 20B-512
+> fixedpos `step-12000` and 20B-256 fixedpos `step-24300`, per
+> [journal](../journal.md) 2026-12-03.)*
 
 ## Sunspot Weak Scaling (torch 2.10, 1–64 nodes)
 
@@ -29,7 +32,7 @@
 | 8 (LBS=1) | 96 | 192 | 371 | 55.17 | 18.50% | 41.85 GiB (65%) | — | Complete | 8437411 (2026-04-15) |
 | 8 (LBS=2) | 96 | 192 | 510 | 75.86 | 25.44% | 41.51 GiB (65%) | — | Complete | [8530108](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/y1ujlog3) (2026-06-07) |
 | 16 | 192 | — | — | — | — | — | — | Pending | |
-| 32 | 384 | 768 | 4,500 | 50.3 | 16.9% | 43.96 GiB (69%) | 12.91 | Complete | 2026-04 |
+| ~~32~~ | ~~384~~ | ~~768~~ | ~~4,500~~ | ~~50.3~~ | ~~16.9%~~ | ~~43.96 GiB (69%)~~ | ~~12.91~~ | **Not a 20B run** (see note) | `8451263` |
 | 64 (LBS=1) | 768 | 1,536 | 453 | 67.34 | 22.58% | 28.86 GiB (45%) | — | Complete | [8521698](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/3pm3admv) + [8528805](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/i0gra8by) (2026-06-06) |
 | 64 (LBS=2) | 768 | 1,536 | 511 | 75.98 | 25.48% | 39.97 GiB (62%) | — | Complete | [8529046](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/0fyu61o4) (2026-06-06) |
 | 128 (LBS=1) | 1,536 | 3,072 | 417 | 62.12 | 20.83% | 28.73 GiB (45%) | — | Complete | [8528834](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/5kpt6al1) (2026-06-06) |
@@ -39,6 +42,13 @@
 | 1024–4096 | — | — | — | — | — | — | — | Blocked: `set_determinism` init crash via bare ezpz launch (see `memory/project_1024n_init_crash.md` and [`guides/known-bugs/umbrella-bad-alloc-init.md`](../guides/known-bugs/umbrella-bad-alloc-init.md)). Production failover path may unblock, retry pending. |
 
 **Config:** SophiaG LR=2.28e-5, compile=on, seq_len=8192, olmo-mix-1124
+
+> **Correction 2026-12-04 (32N row):** job `8451263` is an **agpt_2B** run, not
+> 20B. Its log on Aurora is `torchtitan-ezpz/scaling-2b-n32.o8451263` and
+> launches `--config=agpt_2b`; memory `43.96GiB(68.70%)` matches the row. The
+> row was added in `718761064a` ("Add 32N scaling study result") into the wrong
+> table. No 20B 32N Aurora measurement exists; the 2B 32N rows are in
+> [agpt-2b.md](agpt-2b.md).
 
 **Improvement over torch 2.10:** 440 TPS/GPU (2.13) vs 358 (2.10) at 2N = **+23%**
 

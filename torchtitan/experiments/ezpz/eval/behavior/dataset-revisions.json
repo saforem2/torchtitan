@@ -1,0 +1,7 @@
+{
+  "openai/gsm8k": "740312add88f781978c0658806c59bc2815b9866",
+  "google/IFEval": "966cd89545d6b6acfd7638bc708b98261ca58e84",
+  "EleutherAI/drop": "619386fc7ffe6dace3cc6d3483c69b164ebf6bf3",
+  "Rowan/hellaswag": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+  "allenai/ai2_arc": "210d026faf9955653af8916fad021475a3f00453"
+}

@@ -1,5 +1,20 @@
 # Bad-node failover for production training
 
+> **Superseded 2026-12-04 (production path):** production no longer submits
+> the `*_autoretry.sh` scripts. Every chain runs as a seat of one multi-seat
+> umbrella PBS job,
+> [`submit/aurora/umbrella-20261130.pbs`](../../submit/aurora/umbrella-20261130.pbs)
+> (jobs `9107532`, `9143762`, `9146603`, relaunch `9155162`;
+> [journal](../journal.md) 2026-11-30 and 2026-12-03,
+> [production/README.md](../production/README.md)). Each seat still uses
+> `ezpz launch --auto-retry --spare-nodes <n> --timeout "$IDLE_TIMEOUT"`
+> (umbrella L610-616, L707-713), so the taxonomy below applies per seat; a
+> supervisor relaunches a dead seat unless
+> `logs/multi-autoretry-<job>/trainer-<idx>.nan-stop` exists. The
+> `*_autoretry.sh` scripts remain the single-chain path. (The umbrella keeps
+> the old `--training.local-batch-size/--global-batch-size/--seq-len` flags
+> only behind `CLI_DIALECT=legacy` for the pinned worktrees, L682-683.)
+
 > **Status (2026-06-26): the current path is native `ezpz launch
 > --auto-retry`.** New runs should use the portable
 > `submit_agpt_{2b,20b,80b}_autoretry.sh` scripts. The older bash

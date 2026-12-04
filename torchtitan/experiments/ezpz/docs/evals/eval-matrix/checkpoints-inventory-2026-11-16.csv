@@ -20,7 +20,7 @@ MDS-stage,global_step138650,/home/foremans/global_step138650,,yes,no,7.06T,MDS s
 MDS-stage,global_step137650,/home/foremans/global_step137650,,yes,no,~7.0T,MDS prior checkpoint
 MDS-stage,stage3-mix-154391,/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/checkpoints/agpt-2b-mds-gs138650/step-0,,yes,no,7.771T,MDS 7.771T step 154391 not yet stage-wise scored
 TT-256N,step-92859,/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/checkpoints/agpt-2b-sophiag-olmo-mix-1124-n256-gbs6144/step-92859,,yes,no,4.67T,TT 256N COMPLETE scored once job 8747067 MMLU 0.2437 HS 0.561
-TT-512N,step-46429,UNKNOWN pending Aurora verify,,unknown,no,~2.43T,TT 512N UNKNOWN path pending Aurora verify
+TT-512N,step-46429,UNKNOWN pending Aurora verify,,unknown,no,4.67T,TT 512N UNKNOWN path pending Aurora verify
 SFT-post,checkpoint-900-hf,/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf,,yes,yes,,SFT stage-1 IFEval 0.253 base for B2
 SFT-post,checkpoint-93-hf,/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-gsm8k-r1cot-2n/checkpoint-93-hf,,yes,yes,,SFT-only deliverable 0.205/0.985/282
 SFT-post,B2v2-ep3-final,/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-b2v2-distill-cot-2n-ep3/final,,yes,yes,,B2 retry 0.09 format 0.86

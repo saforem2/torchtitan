@@ -1,8 +1,17 @@
 # Intel ticket: XPU graphs cannot capture oneCCL collectives
 
-> [!NOTE]
-> **Status: ready to file. Needs an ALCF/Intel account to submit.**
-> Gate cleared 2026-08-20 -- see "Why this was held" below.
+> [!CAUTION]
+> **Superseded 2026-12-04: do NOT file.** The 2026-08-26 correction in
+> [known-bugs/xpu-graphs-block-oneccl-collectives.md](../guides/known-bugs/xpu-graphs-block-oneccl-collectives.md)
+> (job `8785582`) shows collectives ARE capturable with `CCL_OP_SYNC` unset or
+> `0`; the capture failure below appears only with `CCL_OP_SYNC=1`, which
+> `ezpz_setup_env` exports and the umbrella sets
+> ([umbrella-20261130.pbs](../../submit/aurora/umbrella-20261130.pbs) L131).
+> Capture and `CCL_OP_SYNC=1` are mutually exclusive; that is the finding, not
+> a oneCCL limitation. The original status follows.
+>
+> ~~**Status: ready to file. Needs an ALCF/Intel account to submit.**
+> Gate cleared 2026-08-20 -- see "Why this was held" below.~~
 
 **Component:** oneCCL / Level Zero / torch XPU graph capture
 **Severity:** blocks a shipped feature for all distributed training

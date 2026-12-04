@@ -1,5 +1,7 @@
 # Thread E — SFT/RL Hyperparameter and Recipe Optimization
 
+> **Note 2026-12-04:** `distill_cot_mix` is 50% OpenThoughts-114k + 50% **OpenR1-Math-220k** (`rl/datasets_sft.py` L1262-1294), not OpenThoughts + gsm8k. The lineage-B recipe (native Grain SFT on MDS `154391`, MetaMath stage-4 at LR 5e-6 for 100 steps, then weight interpolation) is the only 2B recipe that moved GSM8K past ~0.2 ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../experiments/2026-09-26-agpt2b-stage4-metamath.md)); it is not covered below.
+
 > **Date:** 2026-11-16
 > **Branch:** `ezpz-cpt111k-eval-sft` (HEAD `bcbca5bd90`)
 > **Scope:** Deep analysis of LR schedule, parallelism, RL/GRPO, sequence length, and a concrete sweep plan for agpt-2B stage-2 SFT and downstream RL.

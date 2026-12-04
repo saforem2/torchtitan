@@ -2,18 +2,114 @@
 
 **Goal (user 2026-11-16):** One joint table `{MDS 1,2,3 | TT-256N stage-wise | TT-512N stage-wise | CPT-FWE ladder} x {MMLU MCF+CF+max | HS/ARC-E/PIQA/ARC-C | GSM8K-CoT pre/post-SFT} + delta per CPT/SFT/RL experiment`
 
-> Sources: [Inventory CSV](./checkpoints-inventory-2026-11-16.csv) (717 DCP dirs; tokens = step*524288 verified) · [Results schema CSV](./eval-matrix-schema-2026-11-16.csv) (canonical `results.csv` header)
+> Sources: [Inventory CSV](./checkpoints-inventory-2026-11-16.csv) (717 DCP dirs; tokens = step*524288 verified for the CPT-FWE GBS-64 rows only; the TT-512N `step-46429` row read "~2.43T" and was corrected 2026-12-04 to 4.67T = 46,429 x 12,288 x 8,192) · [Results schema CSV](./eval-matrix-schema-2026-11-16.csv) (canonical `results.csv` header)
 
 ## 1. Measured baseline (harness verified: Llama-3.2-1B 0.3121 / 8B 0.6530 same path)
 
 | model | tokens | MMLU MCF 5-shot | HS | ARC-E | gsm8k |
 |---|---|---:|---|---|---|
-| 2B-256 COMPLETE TT step-46429 | 4.67T | 0.2437 | 0.561 | 0.651 | 0.016 |
+| 2B-256 COMPLETE TT step-92859 | 4.67T | 0.2437 | 0.561 | 0.651 | 0.016 |
 | MDS dolmino 7.06T | 7.06T | 0.2413 | 0.49 | 0.547 | — |
 | MDS stage3-mix 154391 | 7.771T | 0.2463 | 0.587 | 0.714 | 0.0167 |
 | MDS stage3 math/code 154391 | 7.771T | 0.2591 | 0.42 | — | 0.0303 |
 | B2 ckpt-93 (only SFT that worked) | — | — | — | — | 0.205 fmt 0.985 gen 282 |
 | B2v2/B3/B4/B4a re-tries | — | — | — | — | 0.02-0.105 |
+
+> **Correction 2026-12-04:** the 2B-256 row was labelled `step-46429`. 46,429
+> is the **512N** terminus; 256N ends at `step-92859`, which is what the
+> 0.2437 / 0.561 measured ([inventory](./checkpoints-inventory-2026-11-16.csv)
+> row `TT-256N,step-92859`; [journal](../../journal.md) "2B-256 COMPLETE ...
+> 0.2437"). 512N `step-46429` MMLU letter is 0.2579
+> ([mmlu-letter-prior-gating.md](../mmlu-letter-prior-gating.md)) and
+> 0.2521-0.2525 on the 2026-12-01 re-score
+> ([mmlu-letter-vs-answer-2026-12-01.md](../mmlu-letter-vs-answer-2026-12-01.md)).
+> The constraint "MMLU ... OOM on Sunspot -> Aurora-only" below is also stale:
+> the 2026-12-01 letter/answer sweep ran MMLU on Sunspot (lm-eval 0.4.12), and
+> on Aurora the 20B MMLU-5 now OOMs every step (journal 2026-12-03, `9b08e85a0a`).
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MMLU MCF 5-shot by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 92859", "MDS dolmino 7.06T", "MDS stage3-mix 154391", "MDS stage3 math/code 154391"]
+    y-axis "MMLU MCF 5-shot (fraction)" 0 --> 1
+    bar [0.2437, 0.2413, 0.2463, 0.2591]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 92859", "MDS dolmino 7.06T", "MDS stage3-mix 154391", "MDS stage3 math/code 154391"]
+    y-axis "HellaSwag (fraction)" 0 --> 1
+    bar [0.561, 0.49, 0.587, 0.42]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Easy by AGPT-2B checkpoint"
+    x-axis ["2B-256 COMPLETE TT 92859", "MDS dolmino 7.06T", "MDS stage3-mix 154391"]
+    y-axis "ARC-Easy (fraction)" 0 --> 1
+    bar [0.651, 0.547, 0.714]
+```
 
 Every MMLU 0.24-0.26 inside constant-letter band 0.2295-0.2689 (always-D 0.2689 beats all). Letter prior p~(0.37,0.32,0.20,0.11) R2 0.64-0.76 — no lift at any scale/mix.
 

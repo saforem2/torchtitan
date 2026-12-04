@@ -10,4 +10,8 @@
 # to debug-scaling because the venv was built against the prod oneAPI image,
 # not next-eval (see AGENTS.md).
 #   qsub torchtitan/experiments/ezpz/scripts/sync_smoke_aurora.sh
+# Default venv = the one the sync smokes passed on (docs/upstream-sync.md,
+# "Smoke script" table). sync_smoke_alcf.sh alone defaults to the checkout's
+# .venv (4fdbb2b43), which on this machine cannot import post-sync HEAD.
+export SMOKE_VENV="${SMOKE_VENV:-/flare/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
 exec bash "${PBS_O_WORKDIR:-$(pwd)}/torchtitan/experiments/ezpz/scripts/sync_smoke_alcf.sh"

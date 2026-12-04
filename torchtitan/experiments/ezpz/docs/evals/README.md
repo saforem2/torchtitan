@@ -8,6 +8,36 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 > (MMLU/GSM8K/ARC-Challenge), and how we compare to SmolLM3-3B / Llama-3.2 /
 > OLMo-2.
 
+> **2026-12-01 — MMLU letter vs answer text, every production head:** letter is at chance for all 8 models (0.243-0.270); answer text ranks them 20B (0.372-0.379) > v2-4B/10B (0.361-0.363) > 2B finals (0.320-0.332). See [mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md).
+
+## 2026-12 production-head evals (Aurora `capacity`)
+
+Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
+`9b08e85a0a`); source artifacts `outputs/evals/<chain>/step-*/results/results.json`
+on Aurora. All 0-shot except MMLU-5 (`mmlu`, letter/MCF, `acc,none`) and
+GSM8K-5 (final step only). Last evaluated step shown; the per-step ladders are
+in the journal entry.
+
+| Chain | Job | Steps | Last step | HellaSwag | ARC-C | ARC-E | Winogrande | PIQA | OBQA | MMLU-5 | GSM8K-5 strict / flex |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 2B 512N `REAL` fixedpos | `9156526` | 41000..45900 | 45,900 | 0.550 | 0.352 | 0.576 | -- | -- | -- | 0.2457 | 0.0106 / 0.0167 |
+| 4B v2 512N | `9156527` | 5000..35000 | 35,000 | 0.661 | 0.445 | 0.679 | 0.643 | 0.760 | 0.388 | 0.2522 | 0.0258 / 0.0311 |
+| 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.254 | 0.0265 / 0.0425 |
+| 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | -- | 0.779 | 0.380 | OOM | 0.0220 / 0.0235 |
+| 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | OOM | pending |
+| 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | OOM | pending |
+
+- 2B MMLU-5 is missing at step 43,000 (HF-hub proxy `RemoteProtocolError`
+  while loading task definitions). 20B-512 also has BoolQ (0.655 at 12,000).
+- **MMLU on Aurora:** 20B MMLU-5 crashes every step with XPU
+  `UR_RESULT_ERROR_OUT_OF_RESOURCES` in lm-eval's loglikelihood pass; the
+  harness continues and writes the other tasks. 2B/4B/10B MMLU ran.
+- MMLU letter scores sit inside the 0.2295-0.2689 chance band
+  ([mmlu-letter-prior-at-chance.md](mmlu-letter-prior-at-chance.md)); read
+  HellaSwag/ARC instead.
+- The 4B (`step-43500`) and 10B (`step-27100`) training heads are past the
+  last evaluated steps ([production/README.md](../production/README.md)).
+
 > **2026-11-09 — MMLU gating:** constant-D 0.2689 beats every agpt-2B MMLU (0.2413-0.2655) — harness prior, not model bug. Do not gate promotion on MCF MMLU; use ARC-Easy/HellaSwag/GSM8K-CoT and report `max(CF,MCF)` — see [mmlu-letter-prior-gating.md](mmlu-letter-prior-gating.md) (companion to [mmlu-letter-prior-at-chance.md](mmlu-letter-prior-at-chance.md)).
 
 > **Modern-task coverage (audited 2026-09-30):** MMLU and GSM8K results exist,
@@ -58,6 +88,13 @@ Regenerate with:
 > budget). Production last trained 2026-08-26. Nothing here is live -- see
 > [`production/README.md`](../production/README.md) for the authoritative state.
 >
+> **Superseded 2026-12-04:** the "idle since 2026-08-26" heads above are
+> stale. Training resumed in umbrella jobs from 2026-10; heads after
+> `9146603` (journal 2026-12-03): 20B-512 fixedpos `step-12000`, 20B-256
+> fixedpos `step-24300`, 2B `REAL` fixedpos `step-45900`, 4B v2 `step-43500`,
+> 10B v2 `step-27100`, 20B `step-3000` fork `step-4000`. See the 2026-12
+> table above for their evals.
+>
 > **RoPE note on the 20B row (added 2026-08-17).** Both step figures above
 > (512N step-6,050, 256N step-5,900) sit past those chains' RoPE-convention
 > switches (4,401 and 3,101), so the numbers behind that headline came from
@@ -78,14 +115,24 @@ Regenerate with:
 
 ```
 # torchtitan DCP runs
-DCP checkpoint → eval/convert_to_hf.py → HF safetensors → lm-eval (HF backend, XPU)
+DCP checkpoint → eval/convert_to_hf.py → HF safetensors → lm-eval (vLLM for 2b/20b in convert_and_eval.sh; HF backend for 2b_50k/12b2a and the v2 drivers)
 
 # Megatron-DeepSpeed runs
 mp_rank_00_model_states.pt → eval/mds_to_hf.py → HF safetensors → lm-eval (HF backend, XPU)
 ```
 
 See `scripts/eval/convert_and_eval.sh` (DCP) and `scripts/eval/eval_mds_sweep.sh` (MDS)
-for the end-to-end scripts. Aggregate with
+for the end-to-end scripts.
+
+> **RoPE flavor caveat (2026-12-04).** `convert_to_hf.py --model_flavor` is
+> required and must match how the converted STEP was trained: `2b`/`20b`
+> (complex) or `2b_real`/`20b_real` (cos_sin), per the registry in
+> [rope-flavor-mismatch.md](../guides/known-bugs/rope-flavor-mismatch.md) or
+> `scripts/eval/rope_flavor_for_step.py`. `convert_and_eval.sh` accepts only
+> `--model {2b|20b|2b_50k|12b2a}` and passes `--model_flavor "${MODEL}"`
+> (L94, L171), i.e. always complex. A cos_sin step (20B-512 >= 4401, 20B-256
+> >= 3101, 2B-512 >= 30401, every `_real` production seat) converted through
+> it is a silently corrupt export. Aggregate with
 `eval/aggregate_evals.py --model {2b,20b,2b-mds}`.
 
 The same DCP pipeline supports the custom 12B-total/2B-active AGPT MoE model;

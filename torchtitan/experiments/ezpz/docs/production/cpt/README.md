@@ -1,5 +1,7 @@
 # Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep
 
+> **Update 2026-12-04:** the kind-shift CPT (`agpt_2b_mds_mix_owm_edu_6040`, **40% open-web-math / 60% FineWeb-Edu**, `agpt/config_registry.py` `_agpt_2b_mds_mix_blend(0.40, 0.60, ...)`) **finished at `step-190734`** (`12485861`, 2026-12-01 08:25 UTC). Versus the MDS parent on the locked 14,042-item MMLU: letters +1.74 pts (CI +0.77..+2.71), per-token answer text +0.16 pts (CI -0.35..+0.67); five-task panel no gain ([2026-11-30-agpt-2b-mcq-sft.md](../../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)). Earlier ledgers calling the `max(CF,MCF)` 0.302-0.317 "inside" the 0.2295-0.2689 band were wrong: that band is a letter-format null ([run-ledger/12-sft-mcq-template-probe.md](../../run-ledger/12-sft-mcq-template-probe.md) correction). The 60/40 edu-heavy mix departs from the July owm75/edu25 recommendation; see [fineweb-edu-60-40-kind-shift.md](../sft/fineweb-edu-60-40-kind-shift.md) "Mix vs the July data-mix result" (unresolved, deciding run listed there).
+>
 > **Update 2026-11-14:** live kind-shift CPT `60/40 FineWeb-Edu` at `75k/190k` (`12483799 R` `step-75000` `39.4%` budget, `MFU ~18%`, `12h` walltime `99e918b342`, HFs `74000/74200` `3.7G`) — see `POST-TRAINING-2B.md` `2026-11-14`.
 >
 > Last updated: 2026-12-03
@@ -65,6 +67,62 @@ Both pilots forked the base (model-weights-only via
 | olmo25-dolmino75 | never ran | — | — | — | — |
 | olmo-100 (control) | (base plateau) | — | ~2.80 | ~2.80 | 0 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Final val loss by CPT mix vs olmo-100 control"
+    x-axis ["dolmino-100", "olmo50-dolmino50", "olmo-100 control (approx)"]
+    y-axis "Final val loss" 0 --> 3
+    bar [2.492, 2.601, 2.80]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "End train loss by CPT mix vs olmo-100 control"
+    x-axis ["dolmino-100", "olmo50-dolmino50", "olmo-100 control (approx)"]
+    y-axis "End train loss" 0 --> 3
+    bar [2.480, 2.590, 2.80]
+```
+
 > [!WARNING]
 > **The loss numbers are MISLEADING -- downstream eval (2026-07-06, job
 > 8647850) shows this CPT recipe DEGRADES benchmarks.** dolmino-100
@@ -96,6 +154,90 @@ Both pilots forked the base (model-weights-only via
 | HellaSwag (acc_norm) | **0.560** | 0.486 (-7.4pp) | 0.491 (-6.9pp) |
 | ARC-Easy (acc) | **0.651** | 0.547 (-10.4pp) | **0.610 (-4.1pp)** |
 | PIQA (acc_norm) | **0.733** | 0.687 | ~0.69 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag acc_norm, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (5960)"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.560, 0.486, 0.491]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Easy acc, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (5960)"]
+    y-axis "ARC-Easy acc (fraction)" 0 --> 1
+    bar [0.651, 0.547, 0.610]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "PIQA acc_norm, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (approx)"]
+    y-axis "PIQA acc_norm (fraction)" 0 --> 1
+    bar [0.733, 0.687, 0.69]
+```
 
 > [!IMPORTANT]
 > **No CPT checkpoint has ever been scored on MMLU.** The 12-point screen

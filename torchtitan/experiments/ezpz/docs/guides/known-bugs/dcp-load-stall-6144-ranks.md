@@ -1,8 +1,27 @@
 # 4B/10B v2 512N cannot resume: 6144-rank DCP load stalls past the idle watchdog
 
-> Status: root cause found (2026-11-19), fix in testing. Tracked in #114.
+> Status (2026-12-04): **fixed in production; merged into `ezpz` via PR #118 (in PR #127).** Tracked in #114.
+>
+> - The fix (`replica_aware_load.py`) is merged by PR #118 (merge `924b3b80f7`), which reaches `ezpz` with PR #127 (2026-12-04).
+> - Production has run the backport since umbrella `9107532`: the 4B/10B v2 seats are pinned to `e106d3aac` (branch `origin/ezpz-replica-aware-load-6ad208b`; `EXPECTED_HEAD_V2` in `submit/aurora/umbrella-20261130.pbs`). 512N load of 4B `step-20700`: **614 s** (`9107456`, [journal](../../journal.md) 2026-11-30).
+> - Since then the 4B/10B seats load and train on their first attempt: `9107532` ([write-up](../../production/2026-11-22-umbrella-9107532.md#save-and-load-times)), `9143762`, `9144388`, `9146603` (4B to `step-43500`, 10B to `step-27100`; [journal](../../journal.md) 2026-12-03).
+> - Open: the dataloader state does not restore when the DP degree changes (`--checkpoint.exclude-from-loading dataloader` works around it, journal 2026-11-20). The Aurora smoke of the merged tree (`9155226`) did not prove 4B/10B resume: 4B died in torch.compile, 10B resumed with `max_abs_diff=0.21546` (journal 2026-12-03).
+>
+> Status 2026-11-19 (superseded by the line above): root cause found, fix in testing.
 >
 > **Root cause: HSDP read amplification, not the plan exchange.** The 4B/10B chains use HSDP (`dp_shard=12`, `dp_replicate=512`); every model/optimizer tensor in the checkpoint has 12 chunks, and `dcp.load` has each of the 512 replicas read its own copy: ~29 TB per 4B load (56.85 GB x 512), ~59 TB per 10B load. The 2B (FSDP over the world) reads each byte once and loads fine. The plan-exchange steps in the original write-up below are superseded. Fix: replica-aware load (only `dp_replicate=0` reads, then broadcasts), on branches `ezpz-dcp-gloo-planning` and `ezpz-replica-aware-load-6ad208b`; see the 2026-11-19 journal entry.
+>
+> Load-time ladder on Aurora, loading the 4B production `step-20700` with `dp_shard=12`, `dp_replicate=N` (backport on the `6ad208b` tree):
+>
+> | Nodes | Job | Fix | `dcp.load` + broadcast | Bytes read |
+> |---|---|---|---|---|
+> | 64 | `9105700` | yes | 147 s | ~57 GB |
+> | 64 | `9105991` | no | ~318 s | ~3.6 TB |
+> | 128 | `9106167` | yes | 197 s | ~57 GB |
+> | 256 | `9106856` | yes | 346 s | ~57 GB |
+> | 512 | `9107456` | yes | 614 s | -- |
+>
+> The 256N run excluded the dataloader state (its `dp_replicate` differs from the checkpoint's) and trained steps 20701-20702 at loss 2.56936 / 2.58342. The CPU regression test is `tests/test_replica_aware_load.py`.
 
 ## Problem
 

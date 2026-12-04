@@ -5,7 +5,14 @@
 #PBS -q workq
 #PBS -j oe
 
-# ---- Environment (torch 2.13+ .venv) ----
+# Interactive launcher: run from a compute node inside an existing allocation.
+# Production does not use it (production = submit/aurora/umbrella-20261130.pbs).
+# It runs this checkout with HEAD's flags, so .venv must be torch >= 2.16
+# (post-sync ezpz; journal 2026-11-16).
+# Checkpointing is synchronous by default: async saves are opt-in via
+# CHECKPOINT_ASYNC_MODE (every production launcher passes async-mode=disabled).
+
+# ---- Environment (torch >= 2.16 .venv for HEAD) ----
 module load oneapi/release/2025.3.1 hdf5 pti-gpu
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
 export CCL_PROCESS_LAUNCHER=pmix
@@ -32,6 +39,11 @@ source /tmp/.venv/bin/activate
 
 # ---- Configuration ----
 MODEL="20b"
+# `_real` (cos_sin RoPE) is the production flavor (umbrella-20261130.pbs
+# config_suffix; submit_agpt_{2b,20b}_autoretry.sh). Resuming a _real chain
+# with the complex flavor spikes the loss (docs/guides/known-bugs/
+# rope-flavor-mismatch.md). CONFIG_SUFFIX= (empty) selects complex RoPE.
+CONFIG_SUFFIX="${CONFIG_SUFFIX-_real}"
 NNODES="${NHOSTS:-$(wc -l < "${PBS_NODEFILE}")}"
 SEQ_LEN="${SEQ_LEN:-8192}"
 TP="${TP:-1}"
@@ -43,6 +55,11 @@ GBS=$(( NGPUS * LBS * GAS / (TP * PP * CP) ))
 
 TRAIN_TOKENS="${TRAIN_TOKENS:-4673780159710}"
 TRAINING_STEPS=$(( TRAIN_TOKENS / (GBS * SEQ_LEN) ))
+# Token-unit batch flags: the #4121 upstream fold removed
+# --training.{local,global}-batch-size and --seq-len (same mapping as
+# submit_agpt_20b_autoretry.sh). Microbatch tokens are per data-parallel rank.
+TOKENS_PER_MICROBATCH_PER_DP_RANK=$(( LBS * SEQ_LEN ))
+TOKENS_PER_TRAIN_STEP=$(( GBS * SEQ_LEN ))
 
 OPTIMIZER="${OPTIMIZER:-sophiag}"
 LR="${LR:-2.28e-5}"
@@ -77,21 +94,21 @@ log_message INFO "==========================================="
 # ---- Launch ----
 ezpz launch python3 -m torchtitan.experiments.ezpz.train \
     --module=ezpz.agpt \
-    --config="agpt_${MODEL}" \
+    --config="agpt_${MODEL}${CONFIG_SUFFIX}" \
     --checkpoint.enable \
     --checkpoint.folder="${CKPT_DIR}" \
     --checkpoint.interval="${CKPT_INTERVAL}" \
     --checkpoint.keep-latest-k="${CKPT_KEEP_LATEST_K}" \
     --checkpoint.no-last-save-model-only \
-    --checkpoint.async-mode="${CHECKPOINT_ASYNC_MODE:-async}" \
+    --checkpoint.async-mode="${CHECKPOINT_ASYNC_MODE:-disabled}" \
     --dataloader.dataset=blendcorpus \
     --dataloader.dataset-path="${DFL}" \
     --dataloader.data-cache-path="${DATA_CACHE_PATH}" \
     --debug.print-config \
     --optimizer="${OPTIMIZER}" \
     --optimizer.lr="${LR}" \
-    --training.local-batch-size="${LBS}" \
-    --training.global-batch-size="${GBS}" \
-    --training.seq-len="${SEQ_LEN}" \
+    --training.num-tokens-per-microbatch-per-dp-rank="${TOKENS_PER_MICROBATCH_PER_DP_RANK}" \
+    --training.num-tokens-per-train-step="${TOKENS_PER_TRAIN_STEP}" \
+    --training.max-context-length="${SEQ_LEN}" \
     --training.steps="${TRAINING_STEPS}" \
     "$@"

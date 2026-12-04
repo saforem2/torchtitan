@@ -5,8 +5,7 @@
 
 ## v2 — 2B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-12-03
-> Last updated: 2026-09-29
+> Last updated: 2026-12-04 (no change to this chain since 2026-06-29; stage-2 head note below)
 >
 > Status: **COMPLETE — target reached** (2026-06-29). Nothing has been
 > dispatched against this chain since, and nothing needs to be: it has

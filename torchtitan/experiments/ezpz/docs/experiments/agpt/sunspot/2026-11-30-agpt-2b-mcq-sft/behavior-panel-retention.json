@@ -1,0 +1,37 @@
+{
+  "gsm8k": {
+    "n": 64,
+    "metrics": {
+      "exact_match,strict-match": 0.015625,
+      "exact_match,flexible-extract": 0.015625
+    }
+  },
+  "drop": {
+    "n": 64,
+    "metrics": {
+      "em,none": 0.015625,
+      "f1,none": 0.0321875
+    }
+  },
+  "hellaswag": {
+    "n": 64,
+    "metrics": {
+      "acc,none": 0.375,
+      "acc_norm,none": 0.5
+    }
+  },
+  "arc_easy": {
+    "n": 64,
+    "metrics": {
+      "acc,none": 0.75,
+      "acc_norm,none": 0.578125
+    }
+  },
+  "ifeval": {
+    "n": 64,
+    "metrics": {
+      "prompt_level_strict_acc,none": 0.21875,
+      "inst_level_strict_acc,none": 0.3402061855670103
+    }
+  }
+}

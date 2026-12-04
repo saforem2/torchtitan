@@ -8,9 +8,19 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04
 >
-> **Current status (2026-11-19): persisted head `step-22800`.** Per-chain
+> **Current status (2026-12-03): idle, head `step-24300`** (logged 24,393, loss
+> 2.388; 1.223T tokens, 26.2%). Umbrella `9146603` seat 1 ended at walltime; in
+> queued relaunch `9155162`. The `step-22800` written by `9092662` (below) was
+> NaN: `9092662` went NaN at 22741 before saving it. `9107532` loaded it and
+> stopped on NaN; it was quarantined to `outputs/checkpoints-quarantine-20261130/`
+> and `9143762` rewrote a finite `step-22800` from `step-22700`, passing 22740
+> ([write-up](../../../2026-11-22-umbrella-9107532.md#seat-1-20b-256-loaded-a-nan-checkpoint),
+> [nan-not-reproduced-on-resume](../../../../guides/known-bugs/nan-not-reproduced-on-resume.md)).
+> Chronology: [production README](../../../README.md#umbrella-chronology-nov-dec-2026).
+>
+> **Status 2026-11-19 (history; that `step-22800` was later found NaN): persisted head `step-22800`.** Per-chain
 > `9092662` (Nov 18-19, 12h walltime) resumed `step-22700`; attempt 1 stopped
 > on the idle watchdog after step 22723, attempt 2 reached 22863 and saved
 > `step-22800`. Umbrella `9094039` (Nov 16-17) ended at `step-22700`.
@@ -149,16 +159,21 @@
 | `9053470` t1 | 2026-11-09/11 | 4h26m (umbrella) | 20,901 -> 21,143 (fixedpos) | 2.446 -> 2.440 | 328 | 16.4% | Persisted step-21,100 ([write-up](../../../2026-11-11-umbrella-2088n.md)). |
 | `9076346` | 2026-11-14/15 | 12h | 21,101 -> 21,750 | -> 2.430 | 359 | ~18% | 921 s saves; persisted through step-21,700 ([journal](../../../../journal.md)). |
 | `9094039` seat 1 | 2026-11-16- | 24h (umbrella) | 21,701 -> 22,100+ | -> 2.422 | -- | 4-18% | **Running.** 18% MFU when the 4B/10B reloads are idle, ~4% while they load. Persisted 21,800 / 21,900 / 22,000 as of 2026-11-17 03:40 UTC ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
-| `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -- | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 saved `step-22800`. |
+| `9092662` (per-chain) | 2026-11-18/19 | 12h | 22,701 -> 22,863 | -- | -- | -- | Walltime. Attempt 1 idle-watchdog `rc=124` after 22,723; attempt 2 saved `step-22800`, **after going NaN at 22,741** (grad norm NaN at 22,740), so that checkpoint is NaN (quarantined 2026-11-30). |
+| `9107532` seat 1 | 2026-11-22/23 | 2649 s (umbrella) | 22,801 -> 22,820 | nan | -- | -- | Loaded the NaN `step-22800`; every step NaN; NaN-stopped ([write-up](../../../2026-11-22-umbrella-9107532.md)). |
+| `9143762` seat 1 | 2026-11-30 | 2h42m (umbrella) | 22,701 -> 22,807 | -> 2.406 | -- | -- | Passed 22,740 finite; new finite `step-22800`. PBS `-14` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
+| `9144388` seat 1 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 23,238 | -> 2.404 | -- | -- | PBS `-14`; head `step-23200` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
+| `9146603` seat 1 | 2026-12-01/03 | 24h (umbrella) | 23,201 -> 24,393 | -> 2.388 | -- | -- | Walltime; head `step-24300`. W&B `jwvco32m` ([journal](../../../../journal.md) 2026-12-03). |
 
-**Latest checkpoint:** step-24,300 in the fixedpos fork (disk-audited on Aurora 2026-11-19; saved by `9092662`).
+**Latest checkpoint:** step-24,300 in the fixedpos fork (disk-audited on Aurora 2026-12-03; saved by `9146603`). (Corrected 2026-12-04: this line used to say audited 2026-11-19 and saved by `9092662`, which wrote the NaN `step-22800`.)
 
 **Cumulative persisted steps:** 24,300 (disk-confirmed)
 
-**Tokens consumed:** 24,300 x 6,144 x 8,192 = 1.2T tokens (26.2% of 4.67T target)
+**Tokens consumed:** 24,300 x 6,144 x 8,192 = 1.223T tokens (26.2% of 4.674T target)
 
-**Loss:** 2.3883, the last value W&B holds for the umbrella `9094039` run (`l8rbmuhl`, at
-step 22,099, 2026-11-17 ~03:45 UTC). A single-step value.
+**Loss:** 2.388 at step 24,393, the tip of the 2026-12-03
+[metrics store](../../../metrics/README.md) (`20b_v2_256`, run `jwvco32m`). (Corrected
+2026-12-04: previously attributed to `l8rbmuhl` at step 22,099.)
 
 > **Corrected 2026-08-17** (and again 2026-08-30, see the status header).
 > This page previously carried three different step

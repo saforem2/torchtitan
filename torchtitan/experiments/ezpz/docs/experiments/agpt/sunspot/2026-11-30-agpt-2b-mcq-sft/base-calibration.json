@@ -1,0 +1,169 @@
+{
+  "original_letters": {
+    "n": 14042,
+    "accuracy": 0.25117504628970233,
+    "nll": 1.395968867820559,
+    "multiclass_brier": 0.7548595270888081,
+    "top_label_ece": 0.044189631902579234,
+    "confidence_bins": [
+      {
+        "lower": 0.2,
+        "upper": 0.3,
+        "count": 9272,
+        "confidence": 0.2817406268563232,
+        "accuracy": 0.2509706643658326
+      },
+      {
+        "lower": 0.3,
+        "upper": 0.4,
+        "count": 4755,
+        "confidence": 0.32107583574948945,
+        "accuracy": 0.25173501577287066
+      },
+      {
+        "lower": 0.4,
+        "upper": 0.5,
+        "count": 13,
+        "confidence": 0.42892644929016094,
+        "accuracy": 0.07692307692307693
+      },
+      {
+        "lower": 0.5,
+        "upper": 0.6,
+        "count": 2,
+        "confidence": 0.5399619327027412,
+        "accuracy": 1.0
+      }
+    ]
+  },
+  "raw_answer_text": {
+    "n": 14042,
+    "accuracy": 0.3320039880358923,
+    "nll": 7.125341211328723,
+    "multiclass_brier": 1.0965242514875033,
+    "top_label_ece": 0.47761894190778464,
+    "confidence_bins": [
+      {
+        "lower": 0.2,
+        "upper": 0.3,
+        "count": 21,
+        "confidence": 0.29151075055975556,
+        "accuracy": 0.23809523809523808
+      },
+      {
+        "lower": 0.3,
+        "upper": 0.4,
+        "count": 444,
+        "confidence": 0.36054913623474255,
+        "accuracy": 0.2702702702702703
+      },
+      {
+        "lower": 0.4,
+        "upper": 0.5,
+        "count": 787,
+        "confidence": 0.45462692716684105,
+        "accuracy": 0.2782719186785261
+      },
+      {
+        "lower": 0.5,
+        "upper": 0.6,
+        "count": 1374,
+        "confidence": 0.5478332282089384,
+        "accuracy": 0.3034934497816594
+      },
+      {
+        "lower": 0.6,
+        "upper": 0.7,
+        "count": 1476,
+        "confidence": 0.65301433241201,
+        "accuracy": 0.2859078590785908
+      },
+      {
+        "lower": 0.7,
+        "upper": 0.8,
+        "count": 1873,
+        "confidence": 0.7496106251953032,
+        "accuracy": 0.31607047517351844
+      },
+      {
+        "lower": 0.8,
+        "upper": 0.9,
+        "count": 1482,
+        "confidence": 0.849826508106766,
+        "accuracy": 0.3603238866396761
+      },
+      {
+        "lower": 0.9,
+        "upper": 1.0,
+        "count": 6585,
+        "confidence": 0.9817300914403325,
+        "accuracy": 0.35732725892179196
+      }
+    ]
+  },
+  "per_token_answer_text": {
+    "n": 14042,
+    "accuracy": 0.35415183022361485,
+    "nll": 1.4495165261522835,
+    "multiclass_brier": 0.746344202919323,
+    "top_label_ece": 0.10684935876097527,
+    "confidence_bins": [
+      {
+        "lower": 0.2,
+        "upper": 0.3,
+        "count": 1130,
+        "confidence": 0.2825500236122647,
+        "accuracy": 0.26991150442477874
+      },
+      {
+        "lower": 0.3,
+        "upper": 0.4,
+        "count": 5208,
+        "confidence": 0.3533398802283739,
+        "accuracy": 0.2924347158218126
+      },
+      {
+        "lower": 0.4,
+        "upper": 0.5,
+        "count": 3612,
+        "confidence": 0.4413694617319501,
+        "accuracy": 0.3181063122923588
+      },
+      {
+        "lower": 0.5,
+        "upper": 0.6,
+        "count": 1806,
+        "confidence": 0.5451119456693532,
+        "accuracy": 0.3947951273532669
+      },
+      {
+        "lower": 0.6,
+        "upper": 0.7,
+        "count": 899,
+        "confidence": 0.6444480510540912,
+        "accuracy": 0.47163515016685204
+      },
+      {
+        "lower": 0.7,
+        "upper": 0.8,
+        "count": 599,
+        "confidence": 0.7449186477298854,
+        "accuracy": 0.5342237061769616
+      },
+      {
+        "lower": 0.8,
+        "upper": 0.9,
+        "count": 386,
+        "confidence": 0.8458624879960968,
+        "accuracy": 0.6088082901554405
+      },
+      {
+        "lower": 0.9,
+        "upper": 1.0,
+        "count": 402,
+        "confidence": 0.9530756589587215,
+        "accuracy": 0.7562189054726368
+      }
+    ]
+  }
+}

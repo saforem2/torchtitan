@@ -16,6 +16,15 @@
 > **Deliverables:** `checkpoint-93` (B2) for CoT, `checkpoint-900` for
 > general instruct.
 >
+> **Superseded 2026-12-04:** the headline and deliverables above cover
+> only the `global_step138650` lineage. The MDS `global_step154391`
+> lineage (native Grain SFT, Sep 2026) accepted
+> `agpt2b-stage4-metamath-alpha65` at 385/1,319 = 29.19% GSM8K, so
+> "~0.2 is near this base's ceiling" no longer holds, and stage-2 was
+> shown to install format rather than accuracy. Current recommendation
+> (alpha65 for math; no general-instruct pick until IFEval is re-run):
+> [POST-TRAINING-2B.md "Two post-training lineages"](../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+>
 > **Disk check, 2026-08-30:** `checkpoint-93` is present
 > (`outputs/sft/agpt2b-gsm8k-r1cot-2n/`) and so is `checkpoint-900`'s
 > sharded form, but the consolidated **`checkpoint-900-hf` export no

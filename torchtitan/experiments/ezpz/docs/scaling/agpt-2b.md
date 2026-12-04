@@ -7,6 +7,9 @@
 > 2026-08-26 and nothing is running now. The scaling numbers on this page are
 > bench measurements and are unaffected; only the liveness wording is stale.
 > See [`production/README.md`](../production/README.md).
+> *(Superseded 2026-12-04: "nothing is running" is stale. A 2B 512N const-LR
+> `REAL` fixedpos fork trains as an umbrella seat; head `step-45900` after
+> `9146603`, per [journal](../journal.md) 2026-12-03.)*
 
 ## Aurora Weak Scaling (torch 2.13 + `ezpz yeet-env` tarball)
 

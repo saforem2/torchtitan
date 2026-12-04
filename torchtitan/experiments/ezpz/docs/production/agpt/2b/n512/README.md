@@ -1,9 +1,12 @@
 # Production Training — agpt 2B @ 512 nodes
 
-> **Last updated: 2026-12-03.** The constant-LR fork below resumed from
-> `step-39900` as `...-REAL-fixedpos` after NaN'ing at 39,943; umbrella `9094039`
-> took it to `step-42200`. Its own 512N job `9101108` is queued. See the
-> [umbrella write-up](../../../2026-11-16-umbrella-9094039.md).
+> **Last updated: 2026-12-04.** The constant-LR fork below resumed from
+> `step-39900` as `...-REAL-fixedpos` after NaN'ing at 39,943. As of 2026-12-03
+> its head is **`step-45900`** (logged 45,953, loss 2.683), after umbrella
+> `9146603` seat 2 ended at walltime; it is in queued relaunch `9155162`. Leg
+> table: [below](#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039).
+> (Superseded 2026-12-04: "umbrella `9094039` took it to `step-42200`; its own
+> 512N job `9101108` is queued" was the 2026-11-19 state.)
 >
 > **This is the canonical 2B production chain.**
 >
@@ -128,7 +131,22 @@
 
 ### Constant-LR fork `-REAL-fixedpos` (from `step-39900`, umbrella `9094039`)
 
-W&B `vl3xaxrn`, regenerated 2026-11-17 (steps 39,901 -> ~40,790).
+W&B `vl3xaxrn`, regenerated 2026-11-17 (steps 39,901 -> ~40,790). The
+2026-12-03 store (`2b_v2_512_constlr_real_fixedpos`) reaches 45,953; the
+`9146603` rows were backfilled from console logs (W&B `frxoqrsl`/`lrzbyw6u`/`lii8l1yh`,
+[journal](../../../../journal.md) 2026-12-03).
+
+| Job | Dates | Steps | Loss | Outcome |
+|---|---|---|---|---|
+| umbrella `9094039` seat 2 | 2026-11-16/17 | 39,901 -> ~42.2k | -> 2.693 (40,744) | Walltime; head `step-42200`. Two collective hangs recovered by auto-retry ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
+| `9101108` (512N, validator off) | 2026-11-19 | 42,201 -> ~42.8k | -- | Head `step-42800` (inferred: `9107532` resumed from it; [journal](../../../../journal.md) 2026-11-19). |
+| umbrella `9107532` seat 2 | 2026-11-22/23 | 42,801 -> 43,096 | 2.70490 at 43,070, NaN from 43,071 | NaN-stopped after 6130 s; head `step-43000` ([write-up](../../../2026-11-22-umbrella-9107532.md#seat-2-2b-fork-nan-at-43071)). |
+| umbrella `9143762` seat 2 | 2026-11-30 | 43,001 -> 43,353 | -> 2.690 | Passed 43,071 finite; PBS `-14`; head `step-43300` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
+| umbrella `9144388` seat 2 | 2026-11-30/12-01 | -> 43,324 | nan | NaN from the first step after loading `step-43300`; the checkpoint is clean (scan `9144819`; `9145356` continues at 2.692 on other nodes) ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
+| umbrella `9146603` seat 2 | 2026-12-01/03 | 43,301 -> 45,953 | -> 2.683 | Walltime; head `step-45900` ([journal](../../../../journal.md) 2026-12-03). |
+
+Open: the two non-reproducing NaNs at 43,071 and after 43,300
+([nan-not-reproduced-on-resume](../../../../guides/known-bugs/nan-not-reproduced-on-resume.md)).
 
 ![2B 512N const-LR -REAL-fixedpos](figures/production_2b_v2_512_constlr_real_fixedposn.svg)
 

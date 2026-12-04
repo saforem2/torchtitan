@@ -35,7 +35,7 @@ from __future__ import annotations
 
 # Family mid-tones, for charts that plot one model and need a single color.
 MODEL_COLORS: dict[str, str] = {
-    "2b": "#1E88E5",   # blue 600
+    "2b": "#1E88E5",  # blue 600
     "20b": "#43A047",  # green 600
     "80b": "#FB8C00",  # orange 600
 }
@@ -48,18 +48,18 @@ MODEL_COLORS: dict[str, str] = {
 # run-ids), so nothing re-colored, and orange keeps the three families
 # maximally separated. Revisit if 80B ever plots alongside a fork curve, since
 # COLOR_FORK is purple and orange/purple are the weakest pair here.
-COLOR_2B_256N = "#64B5F6"   # blue 300
-COLOR_2B_512N = "#0D47A1"   # blue 900
+COLOR_2B_256N = "#64B5F6"  # blue 300
+COLOR_2B_512N = "#0D47A1"  # blue 900
 COLOR_20B_256N = "#81C784"  # green 300
 COLOR_20B_512N = "#1B5E20"  # green 900
 COLOR_80B_256N = "#FFB74D"  # orange 300
 COLOR_80B_512N = "#E65100"  # orange 900
 
 # Non-torchtitan / non-scale entries.
-COLOR_MDS = "#78909C"     # blue-grey 400 -- the v1 MDS reference curve
-COLOR_V1 = "#94A3B8"      # slate -- bf16-tainted v1 chains (drawn faded)
+COLOR_MDS = "#78909C"  # blue-grey 400 -- the v1 MDS reference curve
+COLOR_V1 = "#94A3B8"  # slate -- bf16-tainted v1 chains (drawn faded)
 COLOR_RANDOM = "#808080"  # gray -- random-chance lines on eval charts
-COLOR_FORK = "#8E24AA"    # purple 600 -- LR/schedule forks off a base chain
+COLOR_FORK = "#8E24AA"  # purple 600 -- LR/schedule forks off a base chain
 # Stage-2 continued pre-training on a DIFFERENT corpus. Deliberately not a 2B
 # blue: it seeds from the 2B stage-1 endpoint but trains on dolmino-mix-1124,
 # so reading it as "more of the same curve" would be wrong. Pink is unused by
@@ -76,6 +76,7 @@ CHAIN_COLORS: dict[str, str] = {
     "2b_v2_512_stage2_dolmino": COLOR_STAGE2,
     "20b_v2_256": COLOR_20B_256N,
     "20b_v2_512": COLOR_20B_512N,
+    "20b_v2_256_gbs12288_from3000": MODEL_COLORS["20b"],
     "80b_v2_256": COLOR_80B_256N,
     "80b_v2_512": COLOR_80B_512N,
     "2b_v1_256": COLOR_V1,

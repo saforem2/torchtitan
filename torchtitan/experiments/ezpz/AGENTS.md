@@ -79,7 +79,10 @@
 
 - **Machines:** Sunspot (Intel Max 1550 XPU), Aurora (Intel Max 1550 XPU), Polaris (A100)
 - **Scheduler:** PBS (`qsub`, `qstat`, `qdel`)
-- **XPU limitations:** No flash attention, no Triton backend, selective AC may not work.
+- **XPU limitations:** No flash attention, selective AC may not work. (Was also
+  "no Triton backend": stale -- inductor GEMM max-autotune works on XPU,
+  `4e95aac30`, and FlexAttention trains MoE since 2026-08-19,
+  `docs/guides/known-bugs/moe-flex-attention-blockmask.md`.)
   Always check XPU compatibility before suggesting optimization strategies.
 - **torch.optim.Muon** is available since PyTorch 2.9 — prefer it over the custom
   Newton-Schulz implementation. The custom `optimizer/muon.py` is 35% slower.
@@ -95,8 +98,16 @@
 
 ## Environment Setup
 
-- **torch 2.13 venv:** `.venv/` in repo root, copy to compute with `ezpz yeet-env`
-- **torch 2.10 conda env:** `source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup_env`
+- **Production (2026-11+):** node-local `module load frameworks/2026.1.0`
+  (torch `2.13.0a0`) plus a Lustre uv overlay venv, run in place, nothing
+  yeeted: `FW20_VENV` for the 20B/2B seats, `V2_VENV` for 4B/10B
+  (`submit/aurora/umbrella-20261130.pbs` L176, L442-481).
+- **HEAD `ezpz` (post-sync) needs torch >= 2.16** (journal 2026-11-16); no
+  node-local 2.16 runtime exists yet, which is why production seats run pinned
+  worktrees.
+- **torch 2.13 dev venv (legacy):** `.venv/` in repo root, copied to compute with
+  `ezpz yeet-env`; used by the `*_autoretry.sh` / `*_aurora_venv_failover.sh` paths.
+- **torch 2.10 conda env (evals, v1):** `source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup_env`
   Loads `frameworks/2025.3.1` module + user venv overlay. Has lm_eval, vllm, transformers.
 - **PBS scripts must NOT use `set -euo pipefail`** — venv activate has unbound vars,
   and `-u` also kills lmod (`ZSH_EVAL_CONTEXT: unbound variable`). Use
@@ -156,7 +167,14 @@
 - **Current production path (umbrella):** `submit/aurora/umbrella-*.pbs`, one
   multi-seat PBS job on `frameworks/2026.1.0` overlays with pinned worktrees
   (see "Production Training Status" below).
-- **Single-chain native auto-retry:** `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`, which use
+- **Single-chain native auto-retry:** `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`.
+  As of 2026-12-04 (`dffc44439d`) they pass HEAD's token-unit batch flags and
+  `--optim.lr-scheduler.*`, so they need a torch >= 2.16 venv; the Aurora
+  `.venv` is 2.13. 2B/20B on HEAD also need
+  `EXTRA_ARGS=--parallelism.data-parallel-replicate-degree=3` (padded
+  `Shard(0)` OOM, journal 2026-11-16). To run one v2 seat on its own, use the
+  umbrella with `-v MULTI_ONLY=3` (4B) or `=4` (10B); see `submit/README.md`.
+  The scripts use
   `ezpz launch --auto-retry` (ezpz >= 0.17.1, PR #170) -- ezpz owns the
   split + scrape + swap + retry loop. The scripts yeet the venv to the
   whole (un-split) nodefile themselves (auto-retry does NOT broadcast)
@@ -240,15 +258,26 @@ so always build the tarball first via `ezpz tar-env`. See
   prefer mano/sophiag. The small-batch "AdamW 1.1e-5" finder number does NOT
   transfer (batch-dependent: ~14x lower ceiling at production). See
   [`docs/experiments/lr-finder/agpt/README.md`](docs/experiments/lr-finder/agpt/README.md#2026-06-27----80b-at-the-production-batch-gbs6144-sunspot).
-- **torch.compile OOM at 512N:** 2B OOMs on GPU, 80B OOMs on CPU.
-  Use `--compile.no-enable` for 512N jobs.
+- **torch.compile at 512N (April 2026):** 2B took 12+ h, 80B OOMed on CPU.
+  Superseded for 2B/4B/10B/20B: the 512N umbrella seats run compiled (no
+  `--compile.no-enable`; the 4B seat's `9146603` retries crashed in
+  `torch.compile`). On HEAD `compile=True` compiles the `loss` region only
+  (`compile.py`); per-block compile is opt-in via `EZPZ_AGPT_COMPILE_BLOCKS`.
+  Keep `--compile.no-enable` for 80B. See `docs/guides/known-issues.md`.
 - **torch.compile time:** ~7–15 min at 256N depending on model size.
   4+ hours at TP=4 for 80B.
 
 ### Evaluation Pipeline
 
 - **Checkpoint conversion:** `eval/convert_to_hf.py` converts DCP → HF safetensors.
-  Use `--model_name experiments.ezpz.agpt --model_flavor 2b`.
+  `--model_flavor` is **required** (`convert_to_hf.py` L288-290) and depends on
+  the STEP: `2b`/`20b` (complex) or `2b_real`/`20b_real` (cos_sin). The wrong
+  one exports silently corrupt weights. Resolve with
+  `scripts/eval/rope_flavor_for_step.py --chain <chain> --step <N>`; registry in
+  `docs/guides/known-bugs/rope-flavor-mismatch.md` (20B-512 >= 4401, 20B-256
+  >= 3101, 2B-512 >= 30401 are cos_sin; 2B-256 is complex throughout; MDS uses
+  `2b-mds`). `eval-{2b,20b}-v2.sh` require an explicit `MODEL_FLAVOR`;
+  `convert_and_eval.sh` always passes the complex flavor.
   2B takes ~4 min, 20B takes ~20–30 min.
 - **HF config:** Must copy `eval/configs/agpt_{2b,20b}_config.json` + tokenizer
   files from `assets/hf/gemma-7b/` into the HF checkpoint dir.
@@ -257,7 +286,9 @@ so always build the tarball first via `ezpz tar-env`. See
   with `TypeError: LlamaForCausalLM.__init__() got unexpected kwarg 'dtype'`.
   Must also set `HF_HUB_ENABLE_HF_TRANSFER=0`.
 - **Device:** `--device xpu` for lm-eval HF backend. 2B fits on 1 tile.
-  20B (~40GB bf16) may need multi-tile.
+  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 OOMs on Aurora every step
+  (`UR_RESULT_ERROR_OUT_OF_RESOURCES`, journal 2026-12-03, `9b08e85a0a`);
+  MMLU runs on Sunspot (`scripts/eval/eval_cpt_fwe_mmlu_sunspot.sh`).
 - **Tokenizer:** google/gemma-7b, vocab_size=256128, bos=2, eos=1.
 
 ## Key Paths
@@ -285,7 +316,8 @@ torchtitan/experiments/ezpz/
 ├── optimizer/               # Custom optimizers (Mano, SPAM, Muon, SophiaG, ADOPT)
 ├── rl/                      # GRPO reinforcement learning (task registry)
 ├── scripts/                 # Training, benchmark, LR-finder scripts
-├── submit/aurora/           # Production submission scripts (torch 2.10 conda)
+├── submit/aurora/           # umbrella-*.pbs = current production (frameworks/2026.1.0);
+│                            # submit_agpt_*.sh = legacy torch 2.10 v1 launchers
 ├── trainer.py               # FaultTolerantTrainer (overrides Trainer)
 ├── validator.py             # EzpzValidator (overrides Validator with TP loss fix)
 ├── blendcorpus/             # Blendcorpus dataloader (with serve_validation flag)
@@ -343,6 +375,9 @@ Auto-registered at runtime via `datasets.py`. No core changes needed.
 **Key pattern:** Mano/Muon win short runs, AdamW wins in cosine decay phase.
 
 ## Recent Findings (2026-04-29 → 2026-05-04)
+
+> Historical (2026-05). Annotated 2026-12-04: the HSDP init crash is fixed
+> and the TP loss bug is fixed upstream; see each bullet.
 
 Big-ticket items from the last week. Each links to the canonical writeup
 under `docs/`. Always check the relevant guide before suggesting work
@@ -410,6 +445,11 @@ that touches one of these areas.
   materialize-then-init-then-redistribute fix lands: just use pure FSDP
   (`--data-parallel-shard-degree=<world_size>` and
   `--data-parallel-replicate-degree=1`).
+  **RESOLVED (2026-07-27):** no longer reproduces; HSDP is the preferred
+  layout ("Hardware & Platform"). The v2 umbrella seats run HSDP
+  (`--parallelism.data-parallel-shard-degree="$PPN"
+  --parallelism.data-parallel-replicate-degree="$nnodes"`,
+  `umbrella-20261130.pbs` L622-623).
 
 - **Recurring `signal 9` Aurora NODE_FAIL pattern.** Four production
   jobs (8459818, 8460301, 8460302, 8463659) killed mid-run with
@@ -453,9 +493,10 @@ that touches one of these areas.
 - **HSDP works + is fastest as of 2026-07-27** (the 2026-05-04 init crash is
   fixed on current torch). Prefer `dp_shard=NGPU_PER_HOST` +
   `dp_replicate=NHOSTS` (+2.7% MFU vs pure FSDP at 2N). See "Recent Findings".
-- **Don't trust `loss:` from TP > 1 runs** without the `EzpzValidator`/
-  `trainer.py` workaround in place — multiply by `dp_world_size` to
-  recover the true value. See "Recent Findings" above.
+- **TP > 1 `loss:` in the 2026-04-27..05-18 window** reads `true /
+  dp_world_size` (historical 80B v1 traces). Fixed upstream by PR #3159 and the
+  local workarounds were removed; current runs report correctly. See "Recent
+  Findings" above.
 - **`--dataloader.dataset=user/repo` (HF hub path) silently overrides
   `--dataloader.dataset-path`.** A warning is now emitted; if you want
   a local file dataset use `--dataloader.dataset blendcorpus
@@ -464,33 +505,44 @@ that touches one of these areas.
 ## Production Training Status (Aurora)
 
 Tracking in `docs/production/` (index: `docs/production/README.md`). Status as
-of 2026-11-17 03:40 UTC.
+of 2026-12-04, from `docs/journal.md` 2026-12-03 and the on-disk audit that day.
 
 **Production path:** one multi-seat umbrella PBS job,
-`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261116.pbs`, job
-`9094039`, 2346N, 24h on `large`). Seats run on the node-local
+`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261130.pbs`). Last job
+`9146603` (2346N, `large`, 24h, Dec 1-3, first with `-r y -W
+tolerate_node_failures=all`) ended at walltime; relaunch **`9155162` is queued**
+(2346N, `large`). Before it: `9143762` and `9144388` each died to one node
+(PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
+The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
+replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
+(`0d0ad90f74`) and PR #118 (`924b3b80f7`), landing in `ezpz` with PR #127. Seats run on the node-local
 `frameworks/2026.1.0` image (torch `2.13.0a0`) with Lustre uv overlay venvs,
-each from a pinned worktree (20B-512 `dc6c150`; 20B-256 and 2B `151f305`;
-4B/10B v2 `6ad208b`). Nothing is yeeted. A supervisor relaunches a dead seat
-unless `logs/multi-autoretry-<job>/trainer-<idx>.nan-stop` exists. The
-`scripts/submit_agpt_*_autoretry.sh` single-chain submitters still work but are
+each from a pinned worktree (20B-512 and the 20B `step-3000` fork `dc6c150`;
+20B-256 and 2B `151f305`; 4B/10B v2 `e106d3aac`, the replica-aware load backport). Nothing is yeeted. A supervisor relaunches a dead seat
+unless `logs/multi-autoretry-<job>/trainer-<idx>.nan-stop` exists. Each seat's
+resume position comes from the checkpoint's stored `consumed_samples`; the
+`RESUME_SAMPLES_*` constants in the script are fallback-only and stale. Seats run
+compiled: the script passes no `--compile.*` flag and the pinned configs default
+to `compile=True`. The `scripts/submit_agpt_*_autoretry.sh` single-chain submitters still work but are
 not what production runs. Post-sync `ezpz` (`origin/ezpz`) needs torch >= 2.16,
 so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 
 | Chain | Checkpoint dir (under `outputs/checkpoints/`) | Head | State |
 |---|---|---|---|
-| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-10800` | `step-10900` save segfaults in DCP save planning (6x); seat loops |
-| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-22000` | training |
-| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-40700` | training; re-forked from `step-39900` (the `-REAL` fork NaN'd at 39,943) |
-| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-11700` | training |
-| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-4900` | stopped; 6144-rank reloads exceed `IDLE_TIMEOUT=3600` |
+| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12000` | idle (walltime `9146603`, logged 12,075, loss 2.418); runs on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
+| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-24300` | idle (walltime, logged 24,393, loss 2.388); passed the old 22,740 NaN; the NaN `step-22800` from `9092662` stays in `outputs/checkpoints-quarantine-20261130/` |
+| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-45900` | idle (walltime, logged 45,953, loss 2.683). The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
+| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-43500` | idle; seat died on CXI `cxi0` I/O errors (`OFI poll failed`), 4 attempts. Empty `step-43522` quarantined to `outputs/checkpoints-quarantine-20261203/` |
+| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-27100` | idle (walltime, logged 27,173, loss 2.455). Empty `step-27173` quarantined (same dir) |
+| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4000` | idle (walltime) |
 
 Operational facts:
-- 6144-rank checkpoint loads print nothing; under concurrent loads they can
-  exceed the 3600 s idle watchdog (4B/10B in `9094039`) and slow every other
-  seat to ~4% MFU.
+- `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. The Aurora scratch copy that queued `9155162` defaults to 3600 (checked 2026-12-04); git now matches it (it was 1800 at `422adebb36`). Set it explicitly and check the last job's `Finished loading the checkpoint in N seconds` before submitting.
+- A seat resumes from the newest `step-*` with `.metadata` in its own dir. Still move NaN step dirs out before resubmitting (`9107532` seat 1 loaded a NaN `step-22800`), and quarantine empty ones (walltime cuts a save off).
+- 6144-rank checkpoint loads print nothing. With the replica-aware load the 4B 512N load takes 614 s (`9107456`); without it (`9094039`) they exceeded the 3600 s idle watchdog and slowed every other seat to ~4% MFU.
 - oneCCL `N pending requests in pool 0` warning dumps keep a seat's log fresh,
   so the idle watchdog never fires on a seat hung in a collective.
+- The merged-tree Aurora smoke `9155226` did not prove 4B/10B resume (4B died in torch.compile; 10B `max_abs_diff=0.21546`); Sunspot `12486354` passed all six rows bit-exact (journal 2026-12-03).
 
 Finished or historical (one line each):
 - 2B 512N canonical chain: COMPLETE 2026-08-13, step 46,429, 4.674T tokens, loss 2.687.
@@ -498,6 +550,7 @@ Finished or historical (one line each):
 - 20B 512N constant-LR chain NaN'd from 11,101 (`8938159`, 2026-10-18/19); fixedpos fork from `step-10800` (PR #66).
 - 1024N (12,288 ranks) init crashed in `set_determinism` (`8463182`, `8463183`, 2026-05-04); 768N 10B diverged at step 1 (`9053470`, 2026-11-11).
 - Recurring Aurora `signal 9` NODE_FAIL on long jobs (2026-05); resume from the last checkpoint.
+- Status as of 2026-11-30 (umbrella `9144388` running; heads 20B-512 `step-11400`, 20B-256 `step-22800`, 2B `step-43300` NaN-stopped, 4B `step-36000`, 10B `step-15000`, fork `step-3400`): superseded; outcome in `docs/production/2026-12-01-umbrella-9144388.md`.
 
 ### v2 — 80B
 
@@ -597,8 +650,12 @@ empirical evidence, follow the doc link.
   changes April 16-23. Works on torch 2.13. See `project_80b_bisect`
   memory.
 
-- **MoE SIGABRT:** MOE models crash after upstream `00b7f569` refactor —
-  `edp_mesh=None` when EP disabled. See `project_moe_sigabrt` memory.
+- ~~**MoE SIGABRT:** MOE models crash after upstream `00b7f569` refactor —
+  `edp_mesh=None` when EP disabled.~~ **Resolved:** MoE trains at TP=1/2/4,
+  eager and compiled (`8792615`, `6e4e1996f`; `docs/guides/known-issues.md` "MoE + Tensor Parallelism"); EP fixed in #110
+  (`b46660d65`); the `moeep` smoke row passes on Sunspot `12486354` and
+  Polaris `7911715` (journal 2026-12-03). EP a2a at size is a separate open
+  issue (`docs/guides/known-bugs/moe-ep-a2a-degrades-with-size.md`).
 
 - **TorchMuon integration:** `_CompositeOptimizer` wrapper needed for
   `OptimizersContainer`'s one-optimizer-per-model-part constraint.

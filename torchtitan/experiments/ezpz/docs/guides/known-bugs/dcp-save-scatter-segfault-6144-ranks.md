@@ -1,6 +1,12 @@
 # 20B 512N cannot save: DCP save-plan scatter_object_list segfaults at 6144 ranks
 
-> Status: open (2026-11-19). Tracked in #115.
+> Status (2026-12-04): **open at 6144 ranks; worked around by running the seat at 256N.** Tracked in #115.
+>
+> - Workaround: since umbrella `9107532` the 20B-512 chain runs on 256N (3072 ranks) at the same GBS 12288 (`NNODES_20B512=256` in `submit/aurora/umbrella-20261120.pbs` and `umbrella-20261130.pbs`). At 256N it saves: `step-10900`..`step-11400` in `9107532` (907-941 s each, [write-up](../../production/2026-11-22-umbrella-9107532.md#seat-0-20b-512-saves-at-256n)), then `step-11600` (`9144388`) and `step-12000` (`9146603`, [journal](../../journal.md) 2026-12-03).
+> - The `fixedpos` fork (PR #66) is **not** the workaround: it was made on 2026-10-20, and every save at 512N after it still segfaulted (`9076330`, `9094039`, `9093715`, table below).
+> - The 6144-rank segfault itself is not fixed or re-tested. 3072-rank xccl plan-exchange benchmark: 256 KB 17.8 s, 512 KB 5.1 s, 1 MB 178.5 s ([journal](../../journal.md) 2026-11-20).
+>
+> Status 2026-11-19 (superseded by the lines above): open.
 >
 > **Benchmark update (2026-11-19):** DCP's plan exchange (`_DistWrapper.reduce_scatter`) passes on both xccl and gloo at 768 ranks (Aurora `9105401`). At 3072 ranks gloo took 71.5 s for 256 KB/rank and did not finish 512 KB/rank within ~23 min (`9105532`), so suggestion 2 below (route planning through gloo) is not viable at production scale. xccl at 3072 ranks is the next measurement.
 

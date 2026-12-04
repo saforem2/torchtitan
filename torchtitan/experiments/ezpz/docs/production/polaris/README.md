@@ -2,7 +2,7 @@
 
 > **Living document** -- updated as jobs complete and new runs are submitted.
 >
-> Last updated: 2026-12-03 -- the 20B chain is idle at step 6800 (Oct 18). Both
+> Last updated: 2026-12-04 (glance table and leg table made consistent with this header) -- the 20B chain is idle at step 6800 (Oct 18). Both
 > re-armed legs stopped before training: `7803246` (Nov 1, `No module named
 > 'torch_remat'`) and `7803247` (Nov 2, unknown Lmod module, exit 2), each with
 > `FAILOVER STOP: stuck_pre_training`. Nothing 20B is queued on Polaris.
@@ -33,7 +33,7 @@ absolute (not % of a budget).
 | Trajectory | State | Persisted step | Live step | Loss | Tokens | Notes |
 |------------|-------|---------------:|----------:|-----:|-------:|-------|
 | **2B n128** (`gbs512`) | idle (last leg done) | **5,300** | 5,383 | **2.36** | ~22.6B | 53 ckpts; last leg 7228272 ran full 12h |
-| **20B n128** (`gbs1024`) | **idle** since Oct 18 (both Oct 31 re-arms stopped before training, see note) | **6,800** | 6,859 | **2.05** | 57.0B | 23 legs trained -> step-6800; +1200 steps since Aug docs went stale (legs 5601-6800). Last leg 7753580 self-aborted at 6859 via grad_norm guard (28.9x) -- last checkpoint 6800 intact. Queued 7803246 Q / 7803247 H |
+| **20B n128** (`gbs1024`) | **idle** since Oct 18 (both Oct 31 re-arms stopped before training, see note) | **6,800** | 6,859 | **2.05** | 57.0B | 23 legs trained -> step-6800; +1200 steps since Aug docs went stale (legs 5601-6800). Last leg 7753580 self-aborted at 6859 via grad_norm guard (28.9x) -- last checkpoint 6800 intact. Re-arms `7803246` / `7803247` stopped before training (Nov 1-2); nothing queued |
 
 Smaller/earlier 2B node-count variants also exist on disk (comparison
 runs, not the canonical chain): n64 -> step ~1,970 / loss 2.57;
@@ -177,7 +177,8 @@ Also `mgabak1q` (job 7237697, steps 1-100) which predates leg1 and is absent fro
 | **leg 20** | 7753579 | full ~12h, clean | 5901 -> **6,265**† | 1.63 -> 1.93 |
 | **leg 21** | 7753579 cont | full ~12h, clean | 6201 -> **6,582**† | 1.31 -> 1.99 |
 | **leg 22** | 7753580 | **grad_norm abort** at 6859 (28.9x, threshold 20x) -- last ckpt 6800 intact | 6501 -> **6,859** | 1.19 -> 2.05 |
-| **queued** | 7803246 | **Q** since 2026-10-31 16:12; resumes step-6800; chain 2-deep with 7803247 H | -- | -- |
+| (no leg) | 7803246 | Nov 1: `No module named 'torch_remat'`, `FAILOVER STOP: stuck_pre_training`, zero steps (was queued since 2026-10-31 16:12) | -- | -- |
+| (no leg) | 7803247 | Nov 2: unknown Lmod module, exit 2, `FAILOVER STOP: stuck_pre_training`, zero steps | -- | -- |
 
 
 **Legs that started but logged zero steps** (allocation burned, no
@@ -216,13 +217,14 @@ fault (rank426 on `x3205c0s37b0n0`, which ALCF then took offline for
 (bad-node init hang, `stuck_pre_training` guard bailed after 0-step
 retries). Both left step-2400 (leg 9) / step-1400 (leg 5) intact. The
 chain went dry twice because it was only 1-2 deep at the time. The
-7270694+3 restart ran **4-deep**; the current queue is **2-deep**
-(7803246 Q + 7803247 H, Oct 31).
+7270694+3 restart ran **4-deep**; the Oct 31 re-arm was **2-deep**
+(7803246 Q + 7803247 H), and both stopped before training (see the header);
+nothing is queued as of 2026-12-03.
 
 **Current state (last disk/queue check 2026-10-31):** step **6,800** persisted (Oct 18 12:41, 159MB `.metadata`, 513 files), last logged
 step **6,859** (59 steps past last save, lost on resume -- last leg self-aborted via grad_norm guard at 6859, not walltime).
 Validation loss at step-6800 is **0.883** (train), grad_norm 0.33 at that step; last logged train loss 2.05 (post-abort spike). Tokens **57.0B** =
-`1024 x 8192 x 6800`. Queued **7803246** (Q) resumes from step-6800 with **7803247** (H) behind it -- chain 2-deep.
+`1024 x 8192 x 6800`. (Superseded 2026-12-04: the Oct 31 re-arm **7803246** (Q) + **7803247** (H) both stopped before training, Nov 1-2; nothing is queued. A re-arm first needs an env with the `torch_remat` module.)
 
 
 
@@ -442,4 +444,4 @@ step-1400 -- **all three carry `.metadata` today** and the census is
 
 Each leg is chained with `qsub -W depend=afterany:<prev>`. Keep one
 `+1` continuation held behind the newest job so training never runs dry
-at a walltime handoff. Current depth: **7803246 (Q) + 7803247 (H)** -- 2-deep as of 2026-10-31; re-arm to 2-deep whenever it drops to 1.
+at a walltime handoff. Depth as of 2026-12-03: **0** (the 2026-10-31 pair `7803246` + `7803247` stopped before training). Re-arm to 2-deep once the env is fixed, and re-arm whenever it drops to 1.

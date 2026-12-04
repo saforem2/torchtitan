@@ -8,6 +8,10 @@
 > Companion gating note:
 > [`../../evals/mmlu-letter-prior-gating.md`](../../evals/mmlu-letter-prior-gating.md).
 
+> **Outcome 2026-12-04.** The CPT ran to completion: `agpt_2b_mds_mix_owm_edu_6040` finished at `step-190734` (100B tokens, `12485861`, 2026-12-01). Locked 14,042-item MMLU vs the MDS parent: letters +1.74 pts (CI +0.77..+2.71), per-token answer text +0.16 pts (CI -0.35..+0.67); 64-item panel: GSM8K 3/64 vs 5/64, ARC-Easy 36/64 vs 40/64, HellaSwag 36/64 vs 33/64, IFEval tied ([2026-11-30-agpt-2b-mcq-sft.md](../../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)). The kind-shift thesis is **not supported** at 100B tokens on this base.
+>
+> **Mix vs the July data-mix result.** The run used 40% open-web-math / 60% FineWeb-Edu (`agpt/config_registry.py` `_agpt_2b_mds_mix_blend(0.40, 0.60, ...)`). SmolLM2's 60/40 is FineWeb-Edu / **DCLM**, not / open-web-math (this note's TL;DR). The July Sunspot experiment on the same `global_step138650` base picked owm75/edu25 on held-out FineMath + wikitext NLL and found edu-heavy mixes forget math (edu-100 +0.308 nats FineMath; [20260728-2b-mds-anneal-and-datamix.md](../../experiments/agpt/sunspot/20260728-2b-mds-anneal-and-datamix.md)). This note does not cite that result. The two used different objectives (MMLU knowledge vs math-NLL retention), so they are not strictly contradictory. **Unresolved:** whether 75/25 would have scored better on MMLU / the panel. To settle, run a matched owm75/edu25 arm from `global_step138650` at the same budget and score it on the locked MMLU + five-task panel. The config's default folder `agpt-2b-mds-mix-owm60-edu40` reverses the weights; the chain overrides it with `--checkpoint.folder` (`scripts/cpt_fineweb_edu_4n.sh` L108).
+
 ## TL;DR
 
 **Current pre-training is 94.8% DCLM.** Dolmino mid-training at 89% DCLM does
@@ -133,7 +137,7 @@ warning — the same divergence seen in CPT where dolmino loss improved while
 benchmarks degraded.
 
 Original intent was the broad distill mix
-(`OpenThoughts-114k-decontam x gsm8k-r1cot`, same `<think>/<answer>\boxed{}`
+(`OpenThoughts-114k-decontam x gsm8k-r1cot` [**corrected 2026-12-04:** x OpenR1-Math-220k-decontam, `rl/datasets_sft.py` L1262-1294], same `<think>/<answer>\boxed{}`
 envelope, mix-spec tunable) shelved 2026-11-04 on the TRL SFT path due to
 multi-rank HF cache coherency + re-tokenize walltime; pre-tokenize to
 re-enable (16N fanout).

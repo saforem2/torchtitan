@@ -71,9 +71,16 @@ else
   [[ "$h" == "$u" ]] || echo "WARN: worktree $h != upstream $u -- fetch/checkout first" >&2
 fi
 
-# Venv: Monarch+XPU+TRL+torch 2.14 (same family as validated .pbs; locality
-# variant carries the same Monarch stack as the validated rl-monarch-torch214)
-V="${V:-/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214-locality-20261001}"
+# Venv: post-sync RL runs on rl-monarch-torch216-sync-20261112 (torch
+# 2.16.0.dev20261015+xpu, rebuilt vLLM XPU kernels): Sunspot 12483862 and
+# Aurora 9092336 (AGPT-2B LoRA GRPO, 3 steps, exit 0) passed on it
+# (docs/upstream-sync.md). The old torch 2.14 venvs cannot import post-sync
+# source (journal 2026-11-16: torch 2.14/2.15 fail on
+# torch.fx.experimental.unification.core / spmd_types.rules). The Tegu path
+# below was confirmed to exist on Sunspot on 2026-12-04 (`ls -d`); the
+# script fails fast below if it is absent. For a pre-sync
+# checkout, pass V=/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214-locality-20261001.
+V="${V:-/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch216-sync-20261112}"
 # Fallback to the non-locality sibling if the locality venv was GC'd
 # NOTE: non-locality sibling rl-monarch-torch214 is BROKEN (UR loader 0.12 mismatch) -- never fall back to it
 # if [[ ! -x "${V}/bin/python" ]]; then V="/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214"; fi

@@ -2,6 +2,8 @@
 
 Date: 2026-09-26
 
+> **Context 2026-12-04:** this is lineage B (MDS `global_step154391`, native Grain SFT). The B-series docs (lineage A, `global_step138650`, TRL SFT) report B2 = 0.205 on 200 problems under the July harness (`eval_cot_gsm8k.py` at `a7174c4338`: chat template, stop string `</answer>`). This doc uses the post-`b6ff27f5f3` harness (AGPT prompt, stop IDs `[1, 107]`); both score the same first 200 test items. The "Starting point" stage-2 below reproduces the B2 recipe at 43/200. B2 itself was never scored under this harness. Side-by-side table and recommendation: [production/POST-TRAINING-2B.md "Two post-training lineages"](../production/POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+
 ## Decision
 
 **Accept `agpt2b-stage4-metamath-alpha65` as the current post-trained AGPT-2B

@@ -4,6 +4,233 @@
 
 ---
 
+## 2026-11-30
+
+> [!IMPORTANT]
+> **Headline:** umbrella `9143762` (2346N, 24h, six chains) died after 2h42m
+> when one node, `x4405c7s1b0n0`, went down. PBS ended the whole job
+> (`Exit_status=-14`, not rerunnable). Every seat's newest checkpoint has
+> `.metadata` and a full shard count. The resubmit, `9144388`, started at
+> 19:51 UTC.
+>
+> Both NaNs from the last two umbrellas did **not** come back on resume, on the
+> same checkpoint and data. That argues against the data alone; both point
+> at hardware, and that is not confirmed.
+>
+> **Every production 2B matmul goes through oneDNN `jit:gemm:any`** -- 765 of
+> 765 on rank 0 over 3 steps. Nathan found non-determinism on that path for
+> some shapes, so we are likely affected. His workaround is the next test.
+>
+> **2B post-training:** the CPT-FineWeb-Edu chain sat at `step-166400` (87.2% of
+> 100B) from 11-20 until `12485852` resumed it today; at 21:28 UTC it was at `step-171000`, with
+> one more leg queued. On multiple choice, consistency SFT got all four answer
+> orders right on 70/160 held-out CODAH questions (base: 0). On MMLU it raised
+> letter accuracy from 25.12% to 32.35% (section 7).
+
+This entry covers today. September through November are in the
+[production journals](../journal.md) and the umbrella pages linked below.
+
+### 1. Production: chain heads after `9143762`
+
+| Seat | Chain | Nodes | Resume from | Last logged | Tokens |
+|---|---|---:|---|---|---:|
+| 0 | [20B-512](../production/agpt/20b/n512/README.md) (`-fixedpos`, on 256N) | 256 | `step-11400` | 11465, 2.43534 | 1,147.6B (24.6%) |
+| 1 | [20B-256](../production/agpt/20b/n256/README.md) | 256 | `step-22800` | 22807, 2.40598 | 1,147.6B (24.6%) |
+| 2 | [2B const-LR fork](../production/agpt/2b/n512/README.md#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039) | 512 | `step-43300` | 43353, 2.69010 | -- |
+| 3 | [4B v2](../production/agpt/4b/README.md) (OLMo-3 tok, 4K) | 512 | `step-35600` | 35631, 2.50647 | 895.9B (19.2%) |
+| 4 | [10B v2](../production/agpt/10b/README.md) (OLMo-3 tok, 4K) | 512 | `step-14800` | 14815, 2.55061 | 372.5B (8.0%) |
+| 5 | [20B fork from `step-3000`](../production/agpt/20b/README.md) | 256 | `step-3400` | 3451, 2.64563 | -- |
+
+v2 tokens are `steps x 6144 x 4096`, against the same 4.67T target as the
+20B chains (the umbrella script marks that budget unverified). Pages: [`9107532`](../production/2026-11-22-umbrella-9107532.md)
+(11-22/23), [`9143762`](../production/2026-11-30-umbrella-9143762.md) (today).
+
+**What killed it.** Seat 2 hung at step 43353 (16:11 UTC). The ezpz watchdog
+killed it after 1800 s with no output and restarted it on the same nodes. The
+restarts died in startup: 575 `MemoryError: std::bad_alloc`, raised inside
+the first `torch.distributed.barrier()`, then a oneCCL KVS
+`Connection reset by peer`. The umbrella relaunched the seat at 16:50. At
+16:58:33 one of its nodes went `down` with no admin comment, and PBS ended all
+2346 nodes in the same second. Whether the restarts took the node down or it
+died on its own, I can't tell. The other five seats were training normally.
+
+### 2. The NaNs did not come back on resume
+
+Write-up: [known-bugs/nan-not-reproduced-on-resume.md](../guides/known-bugs/nan-not-reproduced-on-resume.md).
+
+- **20B-256 at 22740 (`9092662`, 11-19):** loss finite (`2.41462`), grad norm
+  NaN. Clipping scaled every gradient by NaN, the optimizer made every weight
+  NaN, and the job saved `step-22800` from them; `9107532` seat 1 then loaded
+  it. Today's seat 1 resumed from `step-22700` and logged `2.41444` / grad norm
+  `0.1919` at 22740. Every resume logs exactly `2.40919` / `0.1824` at 22701
+  and diverges from 22702 -- `deterministic=false`, oneCCL reduction order.
+- **2B fork at 43071 (`9107532`, 11-23):** impossible values on otherwise
+  normal steps -- loss `1.66e25` at 43040, `7.48e15`, `1.24e16`; grad norm
+  `10580` and `5774` -- then NaN. Today's seat 2 resumed from the `step-43000`
+  that run saved: 43001 matches exactly, and it ran clean through 43353.
+
+| | NaN run's hosts vs today's | Hosts offline now (from the NaN run) |
+|---|---|---|
+| 20B-256 | 0 shared of 256 | 5: HBM errors, PVC page fault, GuC comms (x2), zepeak |
+| 2B fork | 0 shared of 512 | 9, incl. `CPU_IERR` and a DIMM CE threshold |
+
+All of those nodes were marked bad 5-10 days **after** the NaNs, so they are
+a lead, not proof. A replay can't settle it while they are offline, and a
+flaky fault may not recur anyway. What would stop a repeat: seats 0, 1, 2
+and 5 still run October/mid-November pins without the skip-on-non-finite
+guard (`trainer.py:458-536`). `NAN_STOP_STEPS=20` stops a NaN seat, but at
+`CKPT_INTERVAL=100` a NaN checkpoint can still be written.
+
+### 3. oneCCL KVS bootstrap fails often at 6144 ranks
+
+Counted over every umbrella console log on disk:
+
+| Launch | Launches | KVS bootstrap failure |
+|---|---:|---:|
+| fresh | 215 | 25 (12%) |
+| relaunch after watchdog kill (rc 124) | 47 | 13 (28%) |
+| relaunch after SIGTERM teardown (rc 143) | 31 | 6 (19%) |
+| relaunch after launch failure (rc 127) | 21 | 2 (10%) |
+
+Every seat runs with `CCL_KVS_MODE` unset, so oneCCL uses its internal KVS
+server. ALCF support (09-16) recommended `CCL_KVS_MODE=pmi` and no other
+`CCL_*`. `9144468` tests exactly that one change at 512N / 6144 ranks in seat
+2's runtime: 8 cycles per arm, each a launch killed the way the watchdog does
+plus an immediate relaunch. The 2N smoke of the harness (`9144447`) passed.
+
+I first suspected leftover processes from killed attempts. The logs don't
+support it: `bad_alloc` is in 8% of fresh launches (17/215) and 9% of
+relaunches (7/78 relaunches that logged an outcome).
+
+### 4. oneDNN `jit:gemm` (for Nathan)
+
+`9144466`: production runtime (frameworks/2026.1.0, 20B venv, oneDNN `v3.12.0`
+`80afa710`), pinned 2B checkout `151f305`, LBS 2, seq 8192, 2N, 3 steps,
+`ONEDNN_VERBOSE=1` on rank 0. **765/765 matmul execs are `jit:gemm:any`**,
+all bf16, 12 shapes:
+
+| shape | count |
+|---|---:|
+| `16384x2048:2048x2048` | 144 |
+| `16384x2048:2048x11008`, `16384x11008:11008x2048` | 108 each |
+| `16384x2048:2048x512`, `16384x512:512x2048`, `512x16384:16384x2048` | 72 each |
+| `2048x16384:16384x2048`, `11008x16384:16384x2048` | 72 each |
+| `2048x16384:16384x11008` | 36 |
+| vocab (`256128`), three orientations | 3 each |
+
+Sunspot on the torch 2.16 sync stack (`12485845`) also takes `jit:gemm:any`.
+The 10B run-to-run drift on XPU and the 22702 divergence above are both
+candidates for his workaround. Not tested yet.
+
+### 5. Upstream sync `076f2e88` ([#125](https://github.com/saforem2/torchtitan/pull/125))
+
+Smokes pass on Sunspot, Aurora and Sirius except Aurora 2B, whose losses moved
+(`12.88247 -> 12.45318` became `12.88253 -> 12.46375`) after the `attn_gym`
+upgrade.
+
+**Correction (twice today):** I first called `attn_gym` cleared after a 1N A/B
+(`9144396`) that ran `max-context-length=512`, not the production sequence
+length -- step 1 was `12.89272`, not `12.88247`. I then blamed `attn_gym` for
+the drift. The full logs don't support that either.
+
+Each smoke row runs a first launch (10 steps), then `resume-cont` (10 steps,
+checkpoint at 3), then `resume-r2` (resumes from 3). Step 1 / step 10 loss:
+
+| job / row | `attn_gym` | first launch | `resume-cont` |
+|---|---|---|---|
+| `9144483` `2bhid1` | hidden | 12.88247 / 12.45318 | 12.88244 / 12.47656 |
+| `9144483` `2bhid2` | hidden | `ur_die` | 12.88264 / 12.36627 |
+| `9144483` `2bvis1` | visible | 12.88217 / 12.47196 | 12.88247 / 12.47169 |
+| `9144483` `2bvis2` | visible | 12.88233 / 12.19935 | 12.88255 / 12.32779 |
+| `9144623` `2bnoag1` | uninstalled | 12.88247 / 12.45318 | 12.88254 / 12.42348 |
+| `9144623` `2bnoag2` | uninstalled | `ur_die` | 12.88228 / 12.50660 |
+
+- **2B is not run-to-run deterministic, with or without `attn_gym`.**
+  `resume-cont` differs in all 6 rows. Production runs `deterministic=false`,
+  so this is expected; the `jit:gemm` path (section 4) is one candidate.
+- **The `attn_gym` signal is 2 vs 2.** Completed first launches without it
+  match (`12.45318`, 2/2); with it visible they don't (2/2). Too small to call,
+  and the drift exists without it.
+- **The crash is not `attn_gym`.** `ur_die: urEventWait must not be called for
+  an internal event` hit the first launch of `2bhid2` (hidden) and `2bnoag2`
+  (uninstalled). The old control ran the visible arm first, which made the
+  crash look like the import's.
+- **Resume is exact everywhere.** `resume-r2` matches `resume-cont` for steps
+  4-10 (`max_abs_diff=0`) in every row.
+
+**Done 19:00 UTC:** removed from the Aurora sync venv (`xpu-torch216-sync-5a7a622f16`),
+backed up as `attn_gym-0.0.21.dev83-backup-20261130.tgz`; `find_spec` now
+returns `None`. Sirius done too (`/home/foremans/torchtitan/.venv`, backup
+`~/attn_gym-0.0.21.dev83-backup-20261130.tgz`). The production venvs
+(`torchtitan-20b-frameworks-2026.1.0`, `torchtitan-v2-frameworks-2026.1.0-zstd`)
+carry the old `0.0.17`, which loads none of the new native libraries; I left
+them alone.
+
+### 6. Docs ([#124](https://github.com/saforem2/torchtitan/pull/124))
+
+Umbrella pages for `9107532` and `9143762`, the 20B-256 head corrected to
+`step-22700` (the 11-19 entries called the NaN `step-22800` the head), Active
+Runs tables from disk, and regenerated charts for the six live chains,
+including the new 20B fork. Compute nodes can't reach W&B through any proxy
+setting, so the charts plot from a login-node snapshot (183 runs). The
+combined chart is still the old one; it needs the 2B-MDS `train_metrics.csv`.
+
+### 7. 2B post-training (Sunspot)
+
+Tracker: [production/POST-TRAINING-2B.md](../production/POST-TRAINING-2B.md),
+which now carries an 11-30 CPT note. The state below is read from Sunspot today.
+
+**CPT-FineWeb-Edu 4N sat idle at `step-166400` of 190,734 (87.2%) until today.**
+(`agpt_2b_mds_mix_owm_edu_6040`, 60/40 FineWeb-Edu, PPN 8, GBS 64, seq 8192,
+base MDS `global_step138650`.) The last leg, `12484947`, ran 11-19 22:16 to
+11-20 10:17 and ended at its 12h walltime (`Exit_status=-29`); `step-166400`
+has `.metadata`. Nothing resubmitted it for 10 days. `12485852` started 18:55
+UTC, resumed from `step-166400` and saved `step-171000` (89.7%) by 21:28. About
+19.7k steps are left: this leg and one more (`12485861`, queued) at ~2k steps/h.
+
+| Purpose | Checkpoint | Result |
+|---|---|---|
+| CoT / math | B2 = `checkpoint-93` | GSM8K-CoT 0.205, format 0.985; drift-proof under GRPO |
+| General instruct | `checkpoint-900-hf` | IFEval prompt-strict 0.253, base LM intact |
+| Arithmetic (RL) | `sft_arithmetic` 8N final | `accuracy_reward` ~0.4 -> ~0.9 over 1000 GRPO steps |
+
+`checkpoint-8672` (end of the full-mix SFT) forgot catastrophically --
+hellaswag 0.593 -> 0.273, arc_easy 0.694 -> 0.298 -- and is not a deliverable.
+
+Merged since the last tracker update: the eval matrix and aggregator fixes
+([#99](https://github.com/saforem2/torchtitan/pull/99)), the Grain-native CPT
+anneal curriculum (olmo / fineweb-edu / cosmopedia, 70/20/10 -> 20/50/30) and
+the CoT/SFT run ledger ([#104](https://github.com/saforem2/torchtitan/pull/104)),
+and SFT sources streamed from frozen manifests with row-group counts
+([#109](https://github.com/saforem2/torchtitan/pull/109)). Seven 2N SFT-MCQ
+probe and Grain-anneal smokes ran on 11-19/20 (`12484920`-`12484932`).
+
+**AGPT-2B multiple choice.** The [investigation report](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md) records the checkpoint IDs, scoring protocol, weight audit, data manifest, and Sunspot jobs.
+
+- Base MDS and TorchTitan 256N scored `26.01% / 25.10%` on five-shot MMLU letters with an FP32 output projection and `36.20% / 35.29%` on per-token answer text across `14,042` items. The three tested base checkpoints picked the same letter in all four answer orders on `87–100/127` items.
+- CPT job `12485823` compared the exact MDS `global_step138650` parent with FineWeb-Edu `step-136800`. The child gained `255/14,042` correct letters and `62/14,042` raw answer-text answers.
+- Broad SFT job `12485848` finished both `1,024`-step arms on TorchTitan `step-92859`. On `160` source-held-out CODAH questions, the base got all four answer orders right on `0`, ordinary SFT on `61`, and consistency SFT on `70`. Raw answer-text correct rose from `65` to `68` for both arms.
+- The held-out result selected the consistency adapter. Locked MMLU jobs `12485850` and `12485851` exited 0. Letters rose from `25.12%` to `32.35%` and all-four correct from `0/127` to `21/127`. Raw answer text fell from `33.20%` to `30.35%`. SmolLM3 reference job `12485849` exited 0 at `61.69%` letters and `48.31%` per-token answer text under the same prompts and questions.
+
+- Follow-up retention SFT (`12485863`, locked eval `12485887`) reached `34.57%` MMLU letters and `34.50%` per-token answer text. It recovered `1.47` points of the previous adapter’s text loss. CPT `166400` (`12485862`) gained `0.23` points on per-token text relative to the parent and fell `0.14` relative to `136800`. The five-task panel also exited 0 on all three models. ARC-Easy normalized correct was `39/64` (base), `25/64` (consistency), and `37/64` (retention). See the investigation for the remaining tasks and paired estimates.
+- Answer ablation `12485940` exited 0. Retention start, answer-only SFT, and answer-plus-solution SFT each got `5/256` GSM8K answers correct. SVAMP was `6/300`, `6/300`, and `4/300`. Both SFT arms scored `37/63` on ARC-Easy versus `41/63` at the start.
+
+**Open questions for the meeting:**
+
+- **2B CPT chain:** `12485852` (4N, 12h) resumed from `step-166400`; at `step-171000` (21:28 UTC), next leg `12485861` queued.
+- **One node kills six chains.** Split the umbrella into per-chain jobs, or
+  keep the scheduling advantage of one big ask?
+- **`CCL_KVS_MODE=pmi` in the next umbrella** if `9144468` comes back clean.
+  16 bootstraps per arm is suggestive, not proof.
+- **`9144468` is on hold** until `9144388` starts, so the 512N test cannot
+  take nodes ahead of the umbrella.
+- **Repin seats 0/1/2/5 onto code with the non-finite guard?** It needs a
+  resume test first; changing pins under a live chain has broken resume before.
+- **Merge #125?** The 2B drift is not `attn_gym`; it is present without it.
+- **`ur_die` to ALCF/Intel** alongside Nathan's `jit:gemm` report?
+
+---
+
 ## 2026-08-31
 
 > [!IMPORTANT]
