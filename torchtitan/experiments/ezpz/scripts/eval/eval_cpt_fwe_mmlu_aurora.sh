@@ -15,10 +15,11 @@
 #     control is 0.2689 on this harness snapshot. Scores near this band are
 #     at chance; use delta vs band, not raw acc, to judge signal.
 #   - Group key: mmlu (lm-eval aggregates 57 subtasks under group "mmlu").
-#   - Report max(CF, MCF): mmlu = CF (continuation / loglikelihood over
-#     answer strings), mmlu_continuation is alias; mmlu MCF variant scores
-#     letter-choice scoring. Take max per subtask then micro-average, and
-#     also report group-level max(CF,MCF) headline.
+#   - Report max(CF, MCF): `mmlu` = MCF (loglikelihood of the answer
+#     letter A/B/C/D); `mmlu_continuation` = CF (loglikelihood of the answer
+#     text). See docs/evals/mmlu-letter-vs-answer-2026-12-01.md. Take max
+#     per subtask then micro-average, and also report group-level
+#     max(CF,MCF) headline.
 #   - Letter-prior fit on base/MDS checkpoints: p~(0.37, 0.32, 0.20, 0.11)
 #     for (A,B,C,D). A constant-D predictor at 0.2689 beats most 2B
 #     checkpoints; this is the letter prior, not knowledge.

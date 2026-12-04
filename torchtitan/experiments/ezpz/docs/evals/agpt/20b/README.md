@@ -74,6 +74,14 @@
 > `acc_norm=0.4505`. Its SHA-256 is
 > `9d326a9c37d2c1df75855e3891e61ad1bbbcbd6518203b0bc0905fea1f4ba06f`.
 > Both current tail checkpoints now have accepted semantic evals.
+>
+> **ARC-Easy metric note (verified 2026-12-04):** the banner quotes ARC-Easy
+> `acc_norm`; the tables below quote `acc`. Both are correct. Step-17,500
+> `results.json` (SHA-256 prefix `9d326a9c37d2c1df`, matches the hash above;
+> Aurora `torchtitan-production-reporting-3d252867c0/outputs/evals/agpt-20b-v2-256n/step-17500/results/results.json`)
+> holds `acc=0.6814` and `acc_norm=0.6646`. That 17,500 `acc` equals 11,100
+> `acc_norm` (0.6814) is a coincidence (1,619/2,376 questions), not a copy
+> error.
 
 ## Setup
 

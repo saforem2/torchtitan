@@ -28,12 +28,12 @@
 | Model | agpt_2b (1.99B params) |
 | Tokenizer | google/gemma-7b (vocab_size=256128) |
 | Training data | olmo-mix-1124 (4.67T tokens) |
-| Training config | 256N, GBS=3,072, SophiaG LR=2.28e-5, seq_len=8,192 |
+| Training config | 256N, GBS=6,144 (LBS 2 x 256 x 12), SophiaG LR=2.28e-5, seq_len=8,192. 512N: GBS=12,288. (Was "GBS=3,072"; corrected 2026-12-04: 92,859 x 6,144 x 8,192 = 4.674T, the chain's stated budget) |
 | Eval tasks | hellaswag, arc_easy, arc_challenge, winogrande, **piqa, openbookqa, boolq** (3 added 2026-06-09; 0-shot) |
 | Eval backend | lm-eval 0.4.10 + transformers 4.57.6 (HF backend, XPU, bf16) |
 | Checkpoint conversion | DCP → HF safetensors via `eval/convert_to_hf.py` |
 
-Tokens consumed at step *N* = `N × 3,072 × 8,192`. Random baseline is
+Tokens consumed at step *N* = `N × GBS × 8,192`, GBS 6,144 (256N) or 12,288 (512N). Random baseline is
 25% for the four-choice tasks (hellaswag, arc_*) and 50% for winogrande.
 
 ## v2 vs MDS reference — benchmark accuracy

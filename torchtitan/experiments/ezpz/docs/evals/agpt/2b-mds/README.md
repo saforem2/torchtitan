@@ -1,7 +1,15 @@
 # Evaluation Results — agpt 2B (Megatron-DeepSpeed SophiaG)
 
 > **Scope:** Megatron-DeepSpeed AuroraGPT-2B SophiaG continuation
-> evaluated at 5K-step intervals. One continuous 140K-step run; the
+> evaluated at 5K-step intervals. One continuous run, evaluated through
+> step 140K. (**Correction 2026-12-04:** the run trained to step **154,391**,
+> not 140K: `154391 x 6144 x 8192 = 7,770,753,466,368` tokens, bit-exact
+> against W&B `consumed_train_tokens` ([journal](../../../journal.md)
+> 2026-08-20/21). The 140K tip is only where the
+> `optimizer-experiments/Megatron-DeepSpeed/checkpoints/` sweep stops; the
+> step-154,391 checkpoints live under `optimizer-experiments/stage3-mix/` and
+> `stage3/` and were scored by job `8747067`, see the
+> [eval matrix](../../eval-matrix/eval-matrix-2026-11-16.md).) The
 > three "stage" suffixes in the source path (`ntok4673B`,
 > `ntok7064B`, `ntok7770B`) reflect data-mix transitions inside the
 > single trajectory but all resolve via symlinks to the same physical
