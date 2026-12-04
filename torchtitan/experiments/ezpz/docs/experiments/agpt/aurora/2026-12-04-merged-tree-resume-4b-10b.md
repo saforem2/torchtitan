@@ -92,6 +92,29 @@ PASS on both machines; login-node config parse OK for `dp_replicate` 1 and 2:
 | `12486536` | Sunspot `workq` | 10b, 4b, 10b-r2, 4b-r2 (wiki2 manifest, as `12486354`), 2b, tp2, cp2, moeep (`sunspot-gate.txt`) | #127 gate baseline | submitted |
 | `12486537` | Sunspot `workq` | 10b-dp24 (`PS_DET=1`), 4b-dp24; Aurora's 96 files (`sunspot-dp24.txt`) | (c-x) | submitted |
 
+### Login-node data-loader probe (no job), 2026-12-04 ~16:30Z
+
+`tt-item2-work/data_resume_probe.py`, CPU, Aurora login node, tree `48b3a0552b`,
+`agpt_v2_10b_4k_olmo_mix` loader built exactly as the trainer builds it
+(`dp_world_size=24`, 512-token microbatches), manifest `olmo-mix-dp24.txt`
+(96 files, file-per-rank mode). Per rank: take 5 microbatches, save
+`state_dict()`, take 5 more (ref); fresh loader + `load_state_dict` takes 5
+(resumed); a third fresh loader takes 10 (rerun). SHA-256 of every tensor in
+each microbatch:
+
+| rank | resumed == ref | fresh rerun == first run |
+|---|---|---|
+| 0 | EXACT (5/5) | EXACT (10/10) |
+| 7 | EXACT (5/5) | EXACT (10/10) |
+
+So the Grain + HF-streaming loader round-trips its state exactly in the
+96-file mode, and is itself deterministic. This weakens (c) at the loader
+level. It does not test the DCP save/load path of that state (the trainer
+saves it through `GrainStreamingCheckpointManager` / replica-aware load), which
+the jobs still cover. (Shutdown printed a harmless `AttributeError: 'NoneType'
+object has no attribute 'DatasetIterator'` from Grain's atexit after all
+results.)
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). Pending.
