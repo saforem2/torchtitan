@@ -6,6 +6,12 @@
 #PBS -q debug-scaling
 #PBS -j oe
 #
+# SUPERSEDED by submit/aurora/umbrella-20261130.pbs (production since
+# umbrella-2088n-20261109.pbs; see submit/README.md). Kept to reproduce the
+# 2026-08 umbrella smokes. It passes --training.local-batch-size /
+# --seq-len, which HEAD rejects (#4121 fold), so it only runs from a
+# pre-#4121 checkout.
+#
 # Small multi-chain umbrella smoke on NATIVE `ezpz launch --auto-retry`.
 #
 # Purpose: reproduce, at tiny scale, the co-allocated multi-trainer pattern

@@ -16,6 +16,12 @@
 # are diagnosed from the .o logs, not from cores.
 ulimit -c 0
 
+# SUPERSEDED by submit/aurora/umbrella-20261130.pbs (production since
+# umbrella-2088n-20261109.pbs; see submit/README.md). Kept to reproduce the
+# 2026-08..10 umbrella runs. It passes --training.local-batch-size /
+# --global-batch-size / --seq-len and --lr-scheduler.*, which HEAD rejects
+# (#4121 fold; upstream #5718), so it only runs from a pre-#4121 checkout.
+
 # ============================================================================
 # Umbrella job: advance ALL 4 canonical AGPT chains in ONE PBS allocation,
 # each launched via NATIVE `ezpz launch --auto-retry` (ezpz >= 0.17.1).
