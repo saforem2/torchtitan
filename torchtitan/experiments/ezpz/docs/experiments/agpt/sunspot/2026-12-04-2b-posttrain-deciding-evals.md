@@ -44,3 +44,35 @@ The Sep 2026 lineage-B IFEval numbers (alpha65 0.190, stage-7 0.1996) used a dif
 3. IFEval, one node, one tile per model in parallel: base, `checkpoint-900` (July interface), `checkpoint-900` (repaired), alpha65, step 600, B2, stage-7.
 
 Outputs: `/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204/`.
+
+## Environment finding: `core.py` files deleted from several tegu venvs
+
+The venv the stage-4 harness used, `venvs/rl-monarch-torch214`, no longer imports torch: `ModuleNotFoundError: No module named 'torch.fx.experimental.unification.core'`. The file is gone, and so is `idna/core.py`. The directories holding them have mtime `Sep 27 14:14`, so every file named `core.py` was removed on 2026-09-27 (a `core`-dump cleanup matching `core.*` would do this; **unverified inference**). Survey of `/lus/tegu/projects/datascience/foremans/venvs/*` on 2026-12-04:
+
+| venv | `torch/.../unification/core.py` | `idna/core.py` |
+|---|---|---|
+| `rl-monarch-torch214` | missing | missing |
+| `xpu-torch214` | missing | missing |
+| `projects/saforem2/torchtitan/venvs/sunspot/torchtitan-aurora_frameworks-2025.3.1` (July IFEval venv) | missing | missing |
+| `rl-monarch-torch214-locality-20261001` | present | present |
+| `xpu-torch214-fixedlr-v2-20260927`, `xpu-torch215`, `xpu-torch216-sync-5a7a622f16`, `rl-monarch-torch216-sync-20261112` | present | present |
+
+`rl-monarch-torch214-locality-20261001` has the same dist-info set as `rl-monarch-torch214` plus `blendcorpus` (torch `2.14.0+xpu`, vLLM `0.29.1rc1.dev481+gdc479a2d8`, transformers `5.17.0`), so the GSM8K jobs use it via `-v V=...`. Nothing was repaired or deleted.
+
+## Jobs
+
+### GSM8K full, lineage-B harness: `12486538` (B2), `12486539` (alpha65)
+
+Submitted 2026-12-04 through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS, pinned SHA `65b7e175e5`), from the pinned clone so `PBS_O_WORKDIR` is that clone:
+
+```bash
+qsub -N gsm8k-<label> -o $RR/logs/gsm8k-<label>.out \
+  -v MODEL=<dir>,RESULT=$RR/gsm8k-full/<label>,EXPECTED_COMMIT=65b7e175e58000aa104beb0e4a181d5c35f98b54,V=/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214-locality-20261001,LIMIT=1319,MIN_CORRECT=0,MIN_FORMAT=0,MAX_UNCLOSED=1319 \
+  torchtitan/experiments/ezpz/rl/scripts/sft/agpt2b_stage4_eval_1n.pbs
+```
+
+(`RR=/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204`.) Login-node dry run: the offline `openai/gsm8k` cache loads 1,319 rows, and both tokenizers pass `build_prompts` (first IDs `[106, 1645, 108]`).
+
+### `checkpoint-900` export: `12486540`
+
+Script `scripts/eval/export_sft_fsdp_ckpt_hf.sh` at `e2f088be00` (pinned clone `projects/saforem2/torchtitan-deciding-evals-e2f088be00`), venv `projects/saforem2/torchtitan/venvs/sunspot/torchtitan-aurora_frameworks-2026.1.0` on `frameworks/2026.1.0`. `CKPT=.../checkpoint-900` (96 shards), `SRC_MODEL=/home/foremans/global_step138650`, `OUT=$RR/ckpt900-export`, `REF_SHA256=001cccc6...`.
