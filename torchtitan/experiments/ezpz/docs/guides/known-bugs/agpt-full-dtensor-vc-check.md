@@ -6,6 +6,11 @@
 The assertion itself is still unexplained under `full_dtensor`, and upstream
 is deleting that backend anyway (`601cf4d23`, #4217).
 
+> **Update 2026-12-04:** on HEAD the pin no longer exists: #4419 deleted
+> `parallelism.spmd_backend` and `spmd_types` is the only backend
+> ([agpt/config_registry.py](../../../agpt/config_registry.py) L289-299). The
+> `partial_dtensor` statement above holds for the pinned production worktrees.
+
 **Affects:** every agpt config (20B and 30B both confirmed) at TP=1, compiled.
 **Jobs:** 12473394, 12473398, 12473403, 12473417, 12473418, 12473419
 

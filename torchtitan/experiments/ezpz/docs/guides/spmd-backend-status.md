@@ -2,6 +2,17 @@
 
 **Last updated:** 2026-08-21 (Sunspot, `frameworks/2026.1.0` / oneAPI 2026.1.0)
 
+> **Superseded on HEAD (2026-12-04):** upstream #4419 deleted
+> `parallelism.spmd_backend`, so `spmd_types` is the only backend on the
+> current `ezpz` branch and the `partial_dtensor` pin is gone
+> ([agpt/config_registry.py](../../agpt/config_registry.py) L289-299 "SYNC 84:
+> THE PIN IS GONE"; [agpt/parallelize.py](../../agpt/parallelize.py)
+> L123-128; [upstream-sync.md](../upstream-sync.md) Sync 84 table).
+> Post-sync `ezpz` runs on torch >= 2.16 ([journal](../journal.md)
+> 2026-11-16). Production seats still run pinned pre-sync worktrees on
+> `frameworks/2026.1.0`, so the `partial_dtensor` guidance below describes
+> production, not HEAD.
+
 The reference environment throughout is the official module plus its ezpz
 venv:
 

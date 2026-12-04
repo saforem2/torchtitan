@@ -6,6 +6,13 @@ Troubleshooting reference for running ezpz experiments across ALCF machines.
 > [4B/10B v2 512N DCP load stall](known-bugs/dcp-load-stall-6144-ranks.md) and
 > [20B 512N DCP save-plan segfault](known-bugs/dcp-save-scatter-segfault-6144-ranks.md).
 > Handoff checklist: [handoff-2026-11-19.md](../handoff-2026-11-19.md).
+>
+> **Superseded 2026-12-04:** the load stall is cleared operationally: the
+> replica-aware load (#114, branch `e106d3aac`, merged here as PR #118) loaded
+> 4B `step-20700` at 512N in 614 s (`9107456`, [journal](../journal.md)
+> 2026-11-30), and the 4B/10B seats resumed in `9146603`. The 20B 6144-rank
+> save segfault (#115) is still open; the 20B-512 lineage trains on 256N to
+> avoid it. Current state: [production/README.md](../production/README.md).
 
 ## `--checkpoint.async-mode=async` kills the cluster at 20B 512N+
 
@@ -30,6 +37,14 @@ pressure on flare + gloo backs up, a peer times out, cascade.
 scale (3,073 files / smaller ckpt → flare handles it), nor 20B 256N
 where step-200/300 saved fine before the async switch and may save
 fine again.
+
+> **Correction 2026-12-04:** 2B is affected too. 2B 512N job `8505176`
+> (2026-05-23) failed all three wrapper attempts "in async-save cluster
+> cascade @ step 13400" ([production/agpt/2b/n512](../production/agpt/2b/n512/README.md)
+> L147; [journal](../journal.md) "8505176 (2B 512N async) confirmed the same
+> bug pattern at 2B 512N"). Treat async as unsafe at 512N for every model.
+> Every umbrella seat passes `--checkpoint.async-mode=disabled`
+> ([umbrella-20261130.pbs](../../submit/aurora/umbrella-20261130.pbs) L637, L724).
 
 **Workaround:** Submit with `CHECKPOINT_ASYNC_MODE=disabled`:
 
@@ -102,6 +117,21 @@ generating SYCL kernels for 84 transformer blocks across 6144 ranks.
 **Workaround:** Use `--compile.no-enable` at 512+ nodes. For the 80B
 model, compile works at 128N (5 min) but fails at 512N (CPU OOM). The
 2B model compiles at 256N (4.5 min) but takes 12+ hours at 512N.
+
+> **Superseded 2026-12-04 (for 2B/4B/10B/20B; the 80B data stands):** the
+> production 512N seats run with compile on. No umbrella seat passes
+> `--compile.no-enable` ([umbrella-20261130.pbs](../../submit/aurora/umbrella-20261130.pbs)
+> L610-639, L707-737), `agpt()` defaults `compile=True`
+> ([agpt/config_registry.py](../../agpt/config_registry.py) L260, L362-363),
+> and the 4B seat's retries in `9146603` "crashed in `torch.compile`/DCP load"
+> ([production/README.md](../production/README.md)), so compile was active at
+> 512N. On HEAD, `compile=True` means `CompileConfig()` = the `loss` region
+> only ([compile.py](../../compile.py)); per-block model compile, the April
+> 12-hour case above, is opt-in via `EZPZ_AGPT_COMPILE_BLOCKS`
+> ([agpt/parallelize.py](../../agpt/parallelize.py) L57-75). That is the
+> likely reason the wall is gone (**unverified inference**: no doc records a
+> 512N compile time on the current stack). The 20B/2B seats run pinned
+> worktrees, not HEAD; their compile scope was not re-checked.
 
 **See also:**
 [Scaling and production runs report](../production/scaling-performance.md)
@@ -337,6 +367,13 @@ along the sequence dimension, the non-sharded tensors remain as regular
 `torch.Tensor`, causing DTensor/Tensor mixing errors.
 
 **Workaround:** Use CP=1 (default). For longer sequences, increase TP instead.
+
+> **Superseded 2026-12-04:** agpt CP works on the `ezpz` branch via Ulysses
+> around the agpt and muP SDPA classes (#107, `c269b6423`). Sunspot `12484926`,
+> `agpt_debugmodel`: CP=1 `10.876 -> 9.122`, CP=2 `10.882 -> 9.097`
+> ([journal](../journal.md) 2026-11-19). The `cp2` smoke row passes on Sunspot
+> `12486354`, Aurora `9155226` and Polaris `7911714` (journal 2026-12-03).
+> Production pinned worktrees predate #107.
 
 ## 80B TP=2 on Aurora (regression 2026-04-12, resolved 2026-04-18)
 
