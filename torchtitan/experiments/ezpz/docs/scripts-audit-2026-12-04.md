@@ -870,3 +870,31 @@ Verification:
 - `bash tests/test_launcher_contracts.sh`: PASS. `bash tests/failover/run_tests.sh`: 9/9 PASS.
 - `scripts/check_doc_links.sh`: exit 1 before and after (1341 dangling both times, all pre-existing or from other batches); no new entries from B1+B2, and every new link to `scripts/legacy/{umbrella-2026-08-10,failover-bash-2026-06}/` resolves.
 - `git grep` for `scripts/<old basename>`: only the journal lines and the two pinned `SCRIPT=` lines above remain.
+
+## Archive status (2026-12-04)
+
+Batches B3-B9, moved with `git mv`; nothing deleted. Each new directory has a README naming the campaign, dates, record doc, and that the scripts are historical and not maintained. Path-form references (`scripts/<name>`, `rl/scripts/.../<name>`, markdown link targets) were rewritten in the same commit; bare-basename mentions and `docs/journal.md` were left as written. A script that a KEEP-CURRENT script, a pinned test or live library code names stays where it is.
+
+| Batch | Commit | Destination | Moved | Left in place (why) |
+|---|---|---|---:|---|
+| B3 | `c317b5e46` | `scripts/legacy/20b-restart-2026-10/` | 7/7 | none |
+| B4 | `08f865307` | `scripts/legacy/scaling-2026-04/` | 12/12 | none |
+| B5 | `2cb203b6a` | `scripts/legacy/80b-2026-05/` | 6/6 | none |
+| B6 | `e291539d1` | `scripts/legacy/30b-lr-2026-08/` | 10/12 | `fixed_lr_30b_sunspot.pbs` (named by KEEP `submit_fixed_lr_sirius.sh`); `submit_lr_finder_30b_aurora.sh` (pinned as a current submitter by `tests/unit_tests/ezpz/test_lr_finder_fail_closed.py`, which the B6 table above misses) |
+| B7 | `72732b572` | `scripts/legacy/probes-2026-10/` (4), `scripts/legacy/datamix-2026-07/` (3) | 7/8 | `scripts/eval/anneal_ab_verdict.py` (named by KEEP `scripts/eval/held_out_math_valloss.py`) |
+| B8 | `fc23f0dfd` | `rl/scripts/legacy/bringup-2026-06/` (21), `rl/scripts/legacy/sft-2026-07/` (13), `scripts/legacy/polaris-eval-2026-08/` (1) | 35/41 | Named by KEEP scripts: `rl/scripts/diag/grpo_aurora2b.sh` (`grpo_smoke_sft_vs_baseline.sh`), `rl/scripts/grpo_lora_agpt2b_patches/stage_agpt2b.sh` (staging prerequisite of the five `agpt2b_grpo*.sh`), `rl/scripts/sft/_pretokenize_tulu_math_uc_mix_1n.sh` (prerequisite of `agpt2b_gs138650_tulu_math_uc_mix_8n_gbs6144.sh`), `rl/scripts/sft/_smoke_agpt2b_v2_256n_tulu_mix_n2.sh` (`scripts/sft_mcq_probe_smoke_2n.sh`), `rl/scripts/sft/aurora2b_gsm8k_r1cot_sft.sh` (usage line of `aurora2b_gsm8k_r1cot_sft_2n.sh`), `scripts/eval/polaris_20b_eval_sweep.sh` (`polaris_20b_eval_step.sh`) |
+| B9 | `4297ab058` | `rl/scripts/legacy/mds154391-2026-09/` | 29/31 | `rl/scripts/stage3_star_generate.py`, `rl/scripts/stage3_star_verify.py`: imported as package modules by `tests/unit_tests/ezpz/test_stage3_star_{generate,verify}.py` (a hyphenated legacy dir is not importable), named by `rl/datasets_sft.py`, and the verifier runs via `python -m` from `stage3_star_sft_2n.sh` |
+
+Total: 106 of 117 files moved, 11 left.
+
+Code changes beyond link targets, needed because the files now sit two directories deeper:
+- B4: `plot_2b_100step_prod.py` repo root `..` x4 -> x6; `run_lr_finder_sweep.sh` `REPO_ROOT` likewise; `yeet_env_scaling_test.sh` `.ezpz-utils-cache` lookup; `SCRIPT_DIR` in the three `submit_*scaling*` scripts; `submit/{aurora,sunspot}/submit_benchmark_80b.sh` exec path.
+- B6: `plot_lrfind_30b.py`, `plot_optcmp.py` `parents[1]/"utils"` -> `parents[3]`; `gen_optcmp_report_nohdf5.py` exec path.
+- B8: `device.sh`, `device_lustre.sh` ran `python -m ...rl.scripts.diag.device_mismatch`; they now run the moved file by path.
+- B3/B5/B8/B9: callers of a moved script (`resubmit_rescaled.sh` -> `survey_nodes.sh`, `submit_80b_convergence.sh` -> `run_80b_convergence.sh`, `monarch_smoke.sh`, `mds_stage3_multinode_rollout_2n.pbs`) point at the new paths.
+
+Tests and checks:
+- `bash -n` on every moved or edited `.sh`/`.pbs`: clean. `py_compile` on edited `.py`: clean.
+- `tests/test_restart_canary_preflight.py` (B3 pin, path updated): 6 passed. `tests/test_grain_checkpoint.py` (B9 pin, path updated): 6 passed. `tests/unit_tests/ezpz/test_stage3_star_{generate,verify}.py`: pass (modules left in place). `tests/unit_tests/ezpz/test_lr_finder_fail_closed.py`: 1 failure, `test_olmo_submitter_preserves_caller_timeout`, which expects `LRF_TIMEOUT` default 6000; FIX #3 (`b19bea524`) set it to 24000. Not caused by the archive.
+- `scripts/check_doc_links.sh`: exit 1 before and after, 1341 dangling both times. It does not check script links, so a separate pass over every tracked `.md` resolved relative links to `.sh/.py/.pbs`: the only new dangling entries from B3-B9 are four `docs/journal.md` links into `../scripts/` for B5 (`submit_50b_wide_2n_t213.sh` x2, `submit_80b_bisect.sh`, `submit_80b_no_compile_t213.sh`), left because the journal is not rewritten.
+- `git grep` for each moved file's old relative path: only `docs/journal.md` lines remain.
