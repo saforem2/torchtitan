@@ -41,7 +41,7 @@ this guide assumes you've done that and have a working `.venv/` +
 >   lower ceiling at production batch). Measurements:
 >   [lr-finder/agpt/80b](../../experiments/lr-finder/agpt/80b/README.md).
 > - **Submitter defaults are not safe.** `scripts/submit_agpt_80b_autoretry.sh`
->   and the legacy `submit_agpt_80b_aurora_venv_failover.sh` both default to
+>   and the archived `submit_agpt_80b_aurora_venv_failover.sh` both default to
 >   AdamW `LR=1e-6`, which the bullet above rules out at GBS=6144. Pass `LR`
 >   (and the warmup) explicitly; the at-scale examples below inherit that
 >   default.
@@ -202,23 +202,27 @@ don't burn 256N walltime chasing a stack issue.
 
 ## Submitting at scale via PBS
 
-The production submit script is
+No 80B chain runs in production. Production is one multi-seat umbrella job,
+[`submit/aurora/umbrella-20261130.pbs`](../../../submit/aurora/umbrella-20261130.pbs),
+with `ezpz launch --auto-retry` per seat, and it has no 80B seat. The 80B
+single-chain submitter is
 [`scripts/submit_agpt_80b_autoretry.sh`](../../../scripts/submit_agpt_80b_autoretry.sh)
-(native `ezpz launch --auto-retry`, the current production path; sets the
-TP=4/LBS=1/AdamW corner + a `dp_degree>186` NaN warning + `--nan-abort-consecutive`).
-The legacy bash-failover wrapper `scripts/submit_agpt_80b_aurora_venv_failover.sh`
-is retained only for reproducing earlier runs.
-It wraps the interactive launcher with the bad-node failover wrapper
-(`failover_lib.sh`): if a node dies mid-init or mid-step, the wrapper
-swaps in a spare from the over-allocated set and retries.
+(native `ezpz launch --auto-retry`; sets the TP=4/LBS=1/AdamW corner + a
+`dp_degree>186` NaN warning + `--nan-abort-consecutive`). It requests
+`NHOSTS_TRAIN` + spare nodes; on a bad-node failure ezpz swaps in a spare and
+retries, up to `MAX_FAILOVER_RETRIES`. It runs the submitting checkout with
+HEAD's flags, so the yeeted `.venv` must be torch >= 2.16. The bash-failover
+wrapper that ran the earlier 80B jobs is archived in
+[`scripts/legacy/failover-bash-2026-06/`](../../../scripts/legacy/failover-bash-2026-06/README.md).
 
 ```bash
-# 256N production, 12h, with 10-node spare pool (266 total) + 2 retries
+# 256N, 12h, 10-node spare pool (266 total) + 2 retries. At TP=4 this is
+# dp_degree 768 > 186, inside the NaN regime; the script warns.
 qsub -A AuroraGPT -q small -l select=266 -l walltime=12:00:00 \
     -l filesystems=home:flare \
     -N agpt-80b-n256 \
-    -v NHOSTS_TRAIN=256,FAILOVER_MAX_RETRIES=2 \
-    -- scripts/submit_agpt_80b_aurora_venv_failover.sh
+    -v NHOSTS_TRAIN=256,MAX_FAILOVER_RETRIES=2 \
+    -- scripts/submit_agpt_80b_autoretry.sh
 ```
 
 ### Spare-pool sizing
@@ -249,8 +253,8 @@ qsub -W depend=afterany:<head-jobid> -A AuroraGPT -q small \
     -l select=266 -l walltime=12:00:00 \
     -l filesystems=home:flare \
     -N agpt-80b-n256-cont1 \
-    -v NHOSTS_TRAIN=256,FAILOVER_MAX_RETRIES=2 \
-    -- scripts/submit_agpt_80b_aurora_venv_failover.sh
+    -v NHOSTS_TRAIN=256,MAX_FAILOVER_RETRIES=2 \
+    -- scripts/submit_agpt_80b_autoretry.sh
 ```
 
 `afterany` triggers regardless of head exit status — important
@@ -367,7 +371,8 @@ failures). Diagnostic plan:
   the validated 4N reference run
 - [`docs/experiments/agpt/sunspot/20260602-smoke-n4-80b-tp2-xccl-workaround.md`](../../experiments/agpt/sunspot/20260602-smoke-n4-80b-tp2-xccl-workaround.md) —
   Sunspot 4N validation with xccl_split_group workaround
-- [`scripts/submit_agpt_80b_aurora_venv_failover.sh`](../../../scripts/submit_agpt_80b_aurora_venv_failover.sh) —
-  PBS submit script
+- [`scripts/submit_agpt_80b_autoretry.sh`](../../../scripts/submit_agpt_80b_autoretry.sh) --
+  PBS submit script (the earlier bash-failover wrapper is in
+  [`scripts/legacy/failover-bash-2026-06/`](../../../scripts/legacy/failover-bash-2026-06/README.md))
 - [`scripts/train_agpt_80b_venv.sh`](../../../scripts/train_agpt_80b_venv.sh) —
   interactive launcher (called from a compute node)
