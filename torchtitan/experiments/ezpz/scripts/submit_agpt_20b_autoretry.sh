@@ -38,9 +38,38 @@ ulimit -c 0
 #     torchtitan/experiments/ezpz/scripts/submit_agpt_20b_autoretry.sh
 #
 # Required: NHOSTS_TRAIN env var (number of nodes to actually train on).
-# Optional: MAX_FAILOVER_RETRIES (default unbounded), IDLE_TIMEOUT (1800),
-#           DATASET (blendcorpus | <hf-org>/<repo>), and the training vars
-#           (LBS, GAS, OPTIMIZER, LR, CKPT_DIR, DFL_NAME, ...).
+# Optional: MAX_FAILOVER_RETRIES (default unbounded), IDLE_TIMEOUT (3600),
+#           DATASET (blendcorpus | <hf-org>/<repo>), INITIAL_LOAD (fork from
+#           an explicit DCP step-N dir), EXTRA_ARGS, and the training vars
+#           (LBS, GAS, OPTIMIZER, LR, DECAY_RATIO, CKPT_DIR, DFL_NAME, ...).
+#
+# PRODUCTION does not run this script. The live 20B chains are seats 0, 1 and
+# 5 of submit/aurora/umbrella-20261130.pbs: pinned pre-sync worktrees
+# (dc6c150 / 151f305) on frameworks/2026.1.0 with the legacy batch flags and
+# BLENDCORPUS_RESUME_CONSUMED_SAMPLES. To run one alone, submit the umbrella
+# with MULTI_ONLY=<seat> (see submit/README.md). The defaults below match
+# those seats (agpt_20b_real, sophiag 2.28e-5, constant LR, LBS 2, validator
+# on); GBS follows the node count (6144 at 256N; the 512N-lineage forks run
+# GBS 12288 on 256N with LBS 2 and GAS 2).
+#
+# This script runs the CHECKOUT YOU SUBMIT FROM, with HEAD's flags (token-unit
+# batch flags; --optim.lr-scheduler.*, upstream #5718 / 8e4990d8c6). On HEAD:
+#   - post-sync ezpz needs torch >= 2.16 (journal 2026-11-16), so VENV_DIR
+#     must be a torch >= 2.16 venv.
+#   - 20B w13 rows (14336 = 2^11 * 7) do not divide a 12*N FSDP shard degree;
+#     pure FSDP falls back to padded Shard(0) and OOMs at every rank count
+#     (journal 2026-11-16, 17.5 GiB/rank). Pass
+#     EXTRA_ARGS=--parallelism.data-parallel-replicate-degree=3 (shard degree
+#     4*N, a power of two at 2^k nodes; Sunspot 12483922 trained this way).
+#
+# Checkpoint layout: a relative CKPT_DIR resolves under job.dump_folder
+# (./outputs), so checkpoints/<name> lands in outputs/checkpoints/<name>, the
+# tree the umbrella names with absolute paths. DATA_CACHE_PATH is CWD-relative.
+#
+# Resuming a pre-counter blendcorpus checkpoint: pass
+# -v BLENDCORPUS_RESUME_CONSUMED_SAMPLES=<n>. It applies only when the loaded
+# checkpoint stores consumed_samples=0; a stored counter wins
+# (blendcorpus_builder.py load_state_dict).
 
 if [[ -z "${NHOSTS_TRAIN:-}" ]]; then
     echo "ERROR: NHOSTS_TRAIN env var required (use qsub -v NHOSTS_TRAIN=N)"
@@ -234,6 +263,25 @@ LR="${LR:-2.28e-5}"
 # restore the old warmup+linear-decay schedule.
 DECAY_RATIO="${DECAY_RATIO:-0.0}"
 
+# INITIAL_LOAD: fork from an explicit DCP step dir (absolute step-N path with
+# .metadata), full state, as the umbrella seeds its -fixedpos forks. An
+# existing step-* in CKPT_DIR wins (checkpointer/base.py load()), so a
+# resubmit resumes the fork. A bad path would otherwise train from random init.
+initial_load_args=()
+if [[ -n "${INITIAL_LOAD:-}" ]]; then
+    if [[ "${INITIAL_LOAD}" != /* || ! -f "${INITIAL_LOAD}/.metadata" ]]; then
+        echo "ERROR: INITIAL_LOAD must be an absolute DCP step dir with .metadata: ${INITIAL_LOAD}" >&2
+        exit 1
+    fi
+    initial_load_args=(--checkpoint.initial-load-path="${INITIAL_LOAD}" --checkpoint.no-initial-load-model-only)
+fi
+
+# EXTRA_ARGS: whitespace-split passthrough of additional torchtitan flags for
+# PBS submits, where trailing "$@" args are not available (same contract as
+# submit_agpt_2b_autoretry.sh).
+extra_args=()
+[[ -n "${EXTRA_ARGS:-}" ]] && read -ra extra_args <<< "${EXTRA_ARGS}"
+
 # Validation: run the EzpzValidator on the blendcorpus validation split
 # every VALIDATOR_FREQ steps for VALIDATOR_STEPS iters. On by default;
 # set VALIDATOR_FREQ to a huge number or pass --validator.no-enable to skip.
@@ -287,6 +335,13 @@ fi
 CKPT_DIR="${CKPT_DIR:-checkpoints/agpt-${MODEL}-${OPTIMIZER}-${_CKPT_DATASET_SLUG}-n${NNODES}-gbs${GBS}}"
 DATA_CACHE_PATH="${CKPT_DIR}/.cache/${DFL_NAME}/index-cache"
 
+# Idle-output watchdog (ezpz launch --timeout). DCP loads and saves print
+# nothing: 20B-256 loads take ~1700-1900 s, and 1800 s killed 20B seats
+# mid-load (umbrella 9144388) and mid-save (9094039; journal 2026-11-16).
+# umbrella-20261130.pbs still defaults to 1800 in git (.claude/CLAUDE.md,
+# "Operational facts").
+IDLE_TIMEOUT="${IDLE_TIMEOUT:-3600}"
+
 log_message INFO "==========================================="
 log_message INFO "Training ${MODEL} (native --auto-retry, ${NNODES} active nodes)"
 log_message INFO "-------------------------------------------"
@@ -295,14 +350,15 @@ log_message INFO "PBS allocation: $(wc -l < "${PBS_NODEFILE}") nodes total"
 log_message INFO "  active (NHOSTS_TRAIN): ${NHOSTS_TRAIN}  spare: --spare-nodes auto (rest)"
 log_message INFO "--nproc (active ranks): ${NGPUS_ACTIVE}  -ppn: ${PPN}"
 log_message INFO "MAX_FAILOVER_RETRIES: ${MAX_FAILOVER_RETRIES:-unbounded}"
-log_message INFO "IDLE_TIMEOUT: ${IDLE_TIMEOUT:-1800}"
+log_message INFO "IDLE_TIMEOUT: ${IDLE_TIMEOUT}"
 log_message INFO "TRAINING_STEPS: ${TRAINING_STEPS}"
 log_message INFO "PBS_JOBID: ${PBS_JOBID}"
 log_message INFO "OPTIMIZER: ${OPTIMIZER}"
-log_message INFO "LR: ${LR}"
+log_message INFO "LR: ${LR}  decay_ratio: ${DECAY_RATIO}"
 log_message INFO "GBS: ${GBS}"
 log_message INFO "tokens/microbatch/dp-rank: ${TOKENS_PER_MICROBATCH_PER_DP_RANK}"
 log_message INFO "tokens/train-step: ${TOKENS_PER_TRAIN_STEP}"
+log_message INFO "INITIAL_LOAD: ${INITIAL_LOAD:-<none>}"
 log_message INFO "DATASET: ${DATASET}"
 log_message INFO "data list: ${DFL}"
 log_message INFO "Checkpoint directory: ${CKPT_DIR}"
@@ -395,7 +451,7 @@ ezpz launch \
     --nproc_per_node "${PPN}" \
     --auto-retry \
     --spare-nodes auto \
-    --timeout "${IDLE_TIMEOUT:-1800}" \
+    --timeout "${IDLE_TIMEOUT}" \
     "${mfr_args[@]}" \
     --no-transfer \
     -- \
@@ -408,6 +464,7 @@ ezpz launch \
     --checkpoint.keep-latest-k="${CKPT_KEEP_LATEST_K}" \
     --checkpoint.no-last-save-model-only \
     --checkpoint.async-mode="${CHECKPOINT_ASYNC_MODE:-disabled}" \
+    "${initial_load_args[@]}" \
     "${DATALOADER_FLAGS[@]}" \
     "${VALIDATOR_FLAGS[@]}" \
     "${GRAD_NORM_FLAGS[@]}" \
@@ -418,5 +475,6 @@ ezpz launch \
     --training.num-tokens-per-train-step="${TOKENS_PER_TRAIN_STEP}" \
     --training.max-context-length="${SEQ_LEN}" \
     --training.steps="${TRAINING_STEPS}" \
-    --lr-scheduler.decay-ratio="${DECAY_RATIO}" \
+    --optim.lr-scheduler.decay-ratio="${DECAY_RATIO}" \
+    "${extra_args[@]}" \
     "$@"
