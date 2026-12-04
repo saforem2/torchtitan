@@ -1,6 +1,17 @@
 # Development Journal
 
-## 2026-12-04: 2B post-training deliverable decided: lineage B
+## 2026-12-04: 10B resume narrowed to a first-step race; 2B post-training deliverable decided: lineage B
+
+### Item 2: merged-tree 10B resume
+- Not an Aurora problem and not #118. The 10B `RESUME_MISMATCH` (`9155226`) reproduces on Sunspot with the same 96-file olmo-mix manifest (`12486537`); the 2026-12-03 split was the manifest, not the machine. Data (per-microbatch SHA-256, `12486548`) and checkpoint contents (param and optimizer checksums, `12486561`) round-trip exactly.
+- Cause, narrowed: the first training step after process start is nondeterministic on XPU (identical fresh runs differ at step 1 by ~1e-5; the unstable 10-step 10B trajectory amplifies that to 0.2-1.1). Every failing resume diverged at its first step.
+- `269f12d37` (+ TODO `c12066a6a`): one `torch.accelerator.synchronize()` before the loop. Fresh starts are bit-identical (4 runs each, Sunspot `12486573`, Aurora `9161703`, 12.00498 -> 10.90381). Resume still differs on Aurora `9161703` (step 6 `12.41395` vs `12.41403`, max diff 0.24128 by step 10). A sync after the first microbatch fetch gave an exact resume once (Sunspot `12486570`). Open.
+- PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`), cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot; replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
+- The pinned 4B/10B production trees take the same unsynchronized first step on every resume, so their resumes were never bit-exact either (~1e-5 in loss).
+- Smoke checkpoints filled the Sunspot `datascience` quota (5.1 TiB deleted with approval; logs kept). A 10B row with `PS_DET=1` writes about 0.5 TB; save one checkpoint per resume test.
+- Doc: [experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md](experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md)
+
+### Item 3: 2B post-training deliverable
 
 - GSM8K full (stage-4 harness `65b7e175e5`, stop IDs [1,107], fp32 vLLM): B2 `checkpoint-93-hf` 238/1,319 (18.04%, `12486538`); alpha65 control reproduced 385/1,319 exactly (`12486539`, 1,305/1,319 generations byte-identical to Sep). Paired: 229 vs 82, p=3e-17.
 - `checkpoint-900` re-exported from its 96 DCP shards (`12486542`): SHA `001cccc6...`, the same as the 2026-11-04 `checkpoint-900-hf` (which still exists). Coherent and bounded under the AGPT template.
