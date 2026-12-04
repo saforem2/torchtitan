@@ -28,7 +28,12 @@ every task with `batch_size=8` for 2B/20B (`16` for 4B/10B), `device=xpu:0`,
 ## Hypotheses
 
 lm-eval sorts loglikelihood requests longest-first, so batch 0 is the eight
-longest 5-shot MMLU contexts (`professional_law` and friends). The HF config
+longest 5-shot MMLU contexts. Measured with the gemma tokenizer on the cached
+`cais/mmlu` split (5-shot prompt rebuilt by hand, so +/- a few tokens):
+`high_school_european_history` max 3,064 / 8th-longest 2,977,
+`high_school_us_history` 2,389 / 2,320, `professional_law` 2,168 / 2,013.
+One `[8, 3000, 256128]` bf16 logits tensor is 11.5 GiB; lm-eval's
+`log_softmax` makes a second (fp32 upcast would double each). The HF config
 has `max_position_embeddings=131072`, so lm-eval does not truncate.
 
 | # | hypothesis | cheapest test | status |
@@ -41,7 +46,7 @@ has `max_position_embeddings=131072`, so lm-eval does not truncate.
 
 1. Run MMLU-5 on a node with one 20B checkpoint per tile (12 tiles/node),
    `batch_size=1`, and use spare tiles for the falsification pair (batch 8 vs
-   batch 1 on `mmlu_professional_law` with a small `limit`).
+   batch 1 on the full `mmlu_professional_law`, which is sorted longest-first).
 2. HF exports go to node-local `/tmp` (job-lifetime only): the AuroraGPT
    flare project is over its soft quota (1.967P / 1.953P on 2026-12-04).
 3. Queue: `next-eval` (6 h, idle). `capacity` allows only 2 running jobs per
@@ -58,7 +63,13 @@ queued behind the 2-running-job cap. Its watcher (`watch_mmlu5.py`) is still
 alive. I did not touch those jobs; if `9160328` lands first its number is a
 second batch-1 measurement of `step-11000`.
 
-### Job `9160741` (next-eval, 1 node, 6 h) -- 20B-512 steps 11000..12000 + probe
+### Job `9160741` -- withdrawn before start
+
+Submitted with the probe on `mmlu_professional_law`, then measured that
+`high_school_european_history` has the longest contexts. Deleted my own
+queued job (never ran) and resubmitted as `9160753`.
+
+### Job `9160753` (next-eval, 1 node, 6 h) -- 20B-512 steps 11000..12000 + probe
 
 Staging: `/lus/flare/projects/AuroraGPT/foremans/evals-mmlu5-20261204/`
 (script `mmlu5-per-tile.pbs` at `4146c31d6`, conversion clone `source/` at
@@ -72,5 +83,5 @@ bash submit.sh $O/source $VENV aurora $O/mmlu5-per-tile.pbs -N m5t-20b512 \
 ```
 
 Tiles 0-5: full MMLU-5 at batch 1, one step each. Tiles 6-9:
-`mmlu_professional_law` 5-shot at batch 8/4/2/1 on the `step-12000` export
-(the probe that tests H1 against H3).
+`mmlu_high_school_european_history` 5-shot at batch 8/4/2/1 on the
+`step-12000` export (the probe that tests H1 against H3).
