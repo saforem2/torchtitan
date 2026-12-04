@@ -5,6 +5,13 @@ date: 2026-03-15
 
 # Pre-Training AuroraGPT with TorchTitan + 🍋 `ezpz`
 
+> [!IMPORTANT]
+> **New here? Start with [`AURORAGPT_STATE.md`](./AURORAGPT_STATE.md).** It is
+> the single master document: state of every pre-training chain (v1 2B / 20B /
+> 80B, v2 4B / 10B), post-training results, how to set up and launch
+> everything, evals, performance, and open TODOs. Every claim links back
+> into this tree, a code path, or a commit.
+
 > Living documentation for the `experiments/ezpz/` work. Sections
 > ordered by importance (live → reference → outbound). Within each
 > section, rows are sorted newest first by last-commit date.
