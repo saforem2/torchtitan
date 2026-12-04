@@ -48,9 +48,11 @@ HARDLINKED = (
 )
 SMOKE_PROMPTS = (
     "What is the capital of France?",
-    "Natalia sold clips to 48 of her friends in April, and then she sold half "
-    "as many clips in May. How many clips did Natalia sell altogether in "
-    "April and May?",
+    (
+        "Natalia sold clips to 48 of her friends in April, and then she sold half "
+        "as many clips in May. How many clips did Natalia sell altogether in "
+        "April and May?"
+    ),
     "Write a haiku about the ocean.",
 )
 
