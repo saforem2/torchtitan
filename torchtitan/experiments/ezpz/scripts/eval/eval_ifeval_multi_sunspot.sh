@@ -24,13 +24,16 @@
 set -o pipefail
 
 WT="${PBS_O_WORKDIR:-$(pwd)}"
-VENV="${VENV:-/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/venvs/sunspot/torchtitan-aurora_frameworks-2026.1.0}"
+# Bare frameworks/2026.1.0 by default. Do not default to the tegu overlay venv
+# torchtitan-aurora_frameworks-2026.1.0: its huggingface-hub 2.2.0 breaks the
+# transformers import (needs <2.0; job 12486540).
+VENV="${VENV:-}"
 [[ -n "${MODELS:-}" && -n "${OUT:-}" && -n "${EXPECTED_COMMIT:-}" && -n "${PYOVERLAY:-}" && -n "${NLTK_DATA:-}" ]] || {
     echo "FATAL submit with -v MODELS=...,OUT=...,EXPECTED_COMMIT=...,PYOVERLAY=...,NLTK_DATA=..."; exit 10; }
 
 module load frameworks/2026.1.0 || exit 12
 module load pti-gpu
-source "$VENV/bin/activate" || exit 13
+if [[ -n "$VENV" ]]; then source "$VENV/bin/activate" || exit 13; fi
 cd "$WT" || exit 11
 commit=$(git rev-parse HEAD) || exit 14
 [[ "$commit" == "$EXPECTED_COMMIT" ]] || { echo "FATAL commit expected=$EXPECTED_COMMIT actual=$commit"; exit 14; }
