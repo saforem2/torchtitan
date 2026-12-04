@@ -9,33 +9,45 @@
 # select=5 = NHOSTS_TRAIN=4 + 1 spare; submit: qsub -l select=5 -v NHOSTS_TRAIN=4 torchtitan/experiments/ezpz/scripts/cpt_olmo25_dolmino75_4n.sh
 # pack: 4N(FWE)+4N(2575)+4N(SFT)+2N(GRPO)+2N(test.sh)=16N active; spares not counted toward 16N
 #
-# CPT 4N: olmo25-dolmino75 blend — the never-ran ratio gap (cpt/README.md:65, 196-203).
-# Prior CPT ran dolmino-100 (val 2.492) and olmo50-dolmino50 (2.601) vs olmo-100 plateau 2.80;
-# more dolmino = lower loss monotonic, but eval degraded HS -7.4pp at 2.28e-5 re-warm.
-# This 25/75 arm completes 0/50/75/100 curve with gentle LR=2e-6 const warmup20 (avoids shock).
+# Status: NEVER RAN (wired in 685ce083b, no job; docs/AURORAGPT_STATE.md).
 #
-# Data source: torchtitan/experiments/ezpz/data-lists/aurora/olmo25-dolmino75.txt
-#   verified locally: ls torchtitan/experiments/ezpz/data-lists/aurora/olmo25-dolmino75.txt exists
-#   wc -l 1762 (1438 olmo + 324 dolmino); weight sum 1.000000 (0.25 olmo + 0.75 dolmino)
-#   produced by utils/build_cpt_mixes.py: python3 build_cpt_mixes.py aurora/olmo-mix-1124.txt
-#   aurora/dolmino-mix-1124.txt /tmp => wrote olmo25-dolmino75.txt (verified locally via python sum check)
-#   olmo orig sum 2.717391, dolmino sum 1.0 -> rescaled to 0.25/0.75 correctly
-#   Underlying .bins: /flare/AuroraGPT/datasets/olmo-mix-1124/... + dolmino-mix-1124/... (Aurora flare)
-#   BLOCKER on Sunspot: /flare not mounted on Sunspot (ssh sunspot ls /flare/... => no such file; /proc/mounts shows
-#   only /lus/tegu and /lus/flare (different from /flare/AuroraGPT), and find /lus/tegu -name fused_0001* finds nothing).
-#   So olmo25 blend cannot run on Sunspot without staging bins to /lus/tegu.
-#   Gentle-LR fallback: if /flare bin missing at launch, script auto-falls back to fineweb_edu_local (Grain parquet
-#   on TEGU, same 16 shards as cpt_fwe_4n, 100B budget) — i.e. the "gentle 2e-6 anneal" lane requested in the spec.
-#   To run the true blend, qsub on Aurora instead: qsub -A AuroraGPT -q prod -l filesystems=flare:home -l select=5 -v NHOSTS_TRAIN=4 ...
+# What it runs: --config=agpt_2b_mds_mix_edu, i.e. _agpt_2b_mds_mix_base ->
+# _agpt_2b_mds_anneal_base (agpt/config_registry.py): the MDS gs138650 step-0
+# base (flavor 2b-mds, vocab 256000, F=11008), model weights only, fresh AdamW
+# at LR 2e-6, constant after warmup 20 (decay_ratio 0.0, min_lr_factor 1.0).
+# The config fails at build time unless MDS_ANNEAL_BASE names a DCP step with
+# .metadata, so it is exported below with the same Sunspot default as
+# cpt_fineweb_edu_4n.sh (override it on Aurora).
 #
-# Base: same step-92859 DCP as cpt_fwe_4n, verified on Sunspot:
-#   ls /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/checkpoints/agpt-2b-sophiag-olmo-mix-1124-n256-gbs6144/step-92859/.metadata exists
-#   (24G, __0_0.distcp 9.4M, Jun 29 08:02; _OLMO_ANNEAL_BASE config_registry.py:881 same path)
-# GBS: LBS=2 * PPN=12 * 4N=48 => GBS=96 (TP=1), tokens/microbatch=16384, tokens/step=786432
-#      TRAIN_TOKENS 100B => 127156 steps; prior 300B pilot at 256N GBS6144 was 5960 steps (300B/50M)
-# LR: 2e-6 const warmup20 decay_ratio 0.0 min_lr_factor 1.0 (same gentle schedule as FWE lane)
-# Extra: EXTRA_ARGS passthrough supports --checkpoint.initial-load-path=<step92859> --checkpoint.initial-load-model-only
+# It does NOT fork the 2B-256 step-92859 base that the dolmino-100 /
+# olmo50-dolmino50 pilot arms used (docs/production/cpt/README.md), so a run
+# of this script is not a point on that 0/50/75/100 curve. Forking step-92859
+# needs a different config (agpt_2b flavor, vocab 256128): passing
+# --checkpoint.initial-load-path alone would load a 256128-vocab checkpoint
+# into the 256000-vocab 2b-mds model.
+#
+# Data: torchtitan/experiments/ezpz/data-lists/aurora/olmo25-dolmino75.txt
+#   1762 lines (1438 olmo + 324 dolmino), weights 0.25 olmo / 0.75 dolmino,
+#   built by utils/build_cpt_mixes.py. The .bins live on Aurora /flare. If the
+#   first .bin is missing (always on Sunspot) the script falls back to the
+#   config's fineweb_edu_local (Grain parquet on Tegu), i.e. it then trains the
+#   same data as agpt_2b_mds_mix_edu. To run the true blend, qsub on Aurora:
+#   qsub -A AuroraGPT -q prod -l filesystems=flare:home -l select=5 \
+#     -v NHOSTS_TRAIN=4,MDS_ANNEAL_BASE=<abs step-0 dir> ...
+#
+# Ranks: PPN=8 (not 12). The 2b-mds w13 rows (11008 = 2^8 * 43) divide a
+#   32-rank FSDP shard degree (4N x 8) but not 48 (4N x 12), which falls back
+#   to padded Shard(0) (agpt/parallelize.py; cpt_fineweb_edu_4n.sh runs PPN=8
+#   for the same reason). NGPU_PER_HOST is not used: ezpz_setup_job sets it to
+#   12 on every Intel node; override with CPT_PPN.
+# GBS: LBS=2 * PPN=8 * 4N = 64 (TP=1), tokens/step = 64 * 8192 = 524288;
+#   TRAIN_TOKENS 100B -> 190734 steps.
+# Checkpoints: checkpoints/<name>, which resolves under job.dump_folder to
+#   outputs/checkpoints/<name> (an outputs/ prefix would nest as
+#   outputs/outputs/, see cpt_fineweb_edu_4n.sh).
+# Extra: EXTRA_ARGS passthrough for one-off torchtitan flags.
 
+export MDS_ANNEAL_BASE="${MDS_ANNEAL_BASE:-/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/checkpoints/agpt-2b-mds-gs138650/step-0}"
 if [[ -z "${NHOSTS_TRAIN:-}" ]]; then echo "ERROR: NHOSTS_TRAIN required (qsub -v NHOSTS_TRAIN=4)"; exit 1; fi
 
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
@@ -77,7 +89,7 @@ hash -r
 [[ "$(command -v python)" == "${VENV}/bin/python" ]] || { echo "FATAL: venv python mismatch: $(command -v python) != ${VENV}/bin/python" >&2; exit 93; }
 python3 -c "import torch_remat, grain; print('CPT venv ok:', grain.__version__)" || { echo "FATAL: CPT venv missing deps" >&2; exit 1; }
 
-PPN="${NGPU_PER_HOST:-12}"
+PPN="${CPT_PPN:-8}"  # CPT_PPN, not PPN/NGPU_PER_HOST: see header "Ranks"
 NGPUS_ACTIVE=$(( NHOSTS_TRAIN * PPN ))
 NNODES="$NHOSTS_TRAIN"
 LBS=2; GAS=1; SEQ_LEN=8192; TP=1; PP=1; CP=1
@@ -86,8 +98,7 @@ TRAIN_TOKENS=100000000000
 TRAINING_STEPS=$(( TRAIN_TOKENS / (GBS * SEQ_LEN) ))
 CKPT_INTERVAL=200
 CKPT_KEEP_LATEST_K=0
-CKPT_DIR="outputs/checkpoints/agpt-2b-cpt-olmo25-dolmino75-n${NNODES}-gbs${GBS}"
-BASE_CKPT="/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/checkpoints/agpt-2b-sophiag-olmo-mix-1124-n256-gbs6144/step-92859"
+CKPT_DIR="${CKPT_DIR:-checkpoints/agpt-2b-cpt-olmo25-dolmino75-n${NNODES}-gbs${GBS}}"
 
 extra_args=()
 [[ -n "${EXTRA_ARGS:-}" ]] && read -ra extra_args <<< "${EXTRA_ARGS}"
