@@ -65,6 +65,10 @@
 # step with .metadata). Optional EXPECTED_HEAD_* pins each checkout exactly;
 # EXPECTED_HEAD pins this submission repo; EXPECTED_PARENT checks its ancestry.
 # CLI_DIALECT=legacy (production batch/seq flags) or tokens (newer source only).
+# tokens switches only the batch flags; the seats still pass --lr-scheduler.*,
+# which sources at/after upstream #5718 (8e4990d8c6; e.g. e106d3aac, HEAD)
+# spell --optim.lr-scheduler.* and reject as "Unrecognized options". tokens is
+# therefore only valid on sources between the #4121 fold and #5718.
 # DRY_RUN=1 validates source, checkpoint seed, allocation and disjoint slices,
 # then exits before checkpoint mkdir, archive broadcast, or hardware probes.
 
@@ -97,6 +101,16 @@ fi
 echo "Source guard OK: HEAD=$HEAD_SHA contains $EXPECTED_PARENT"
 
 # ── Resume position (samples, not tokens) — Option B: first-unseen + 5% margin, ceil to GBS ──
+# These constants are for the FIRST leg of each fork only. They were computed
+# for the pre-counter seed checkpoints (step-10800 / step-20900 / step-3000 /
+# step-39900), which store consumed_samples=0. blendcorpus_builder.py
+# load_state_dict uses BLENDCORPUS_RESUME_CONSUMED_SAMPLES only when the loaded
+# checkpoint's counter is 0; once a fork has saved its own step-* (every seat
+# has, by 20261130), the stored counter wins and the env value is logged as
+# "Ignoring ... checkpoint already stores consumed_samples=N". Same logic at the
+# dc6c150 pin; 151f305 is not in this clone (unverified). So the numbers
+# below are stale history, not the current stream position: read the current
+# position from the checkpoint, not from here.
 # Base: 1200*12288=14745600 (512N), 1550*6144=9523200 (256N)
 # +5% exact: 15482880 (=1260*12288), 9999360 (=1627.5*6144)
 # Verified GBS-aligned ceil: 15482880 (exact), 10002432 (=1628*6144)
@@ -153,6 +167,10 @@ NNODES_20B256="${NNODES_20B256:-256}"; GBS_20B256="${GBS_20B256:-6144}"
 NNODES_2B="${NNODES_2B:-512}";         GBS_2B="${GBS_2B:-12288}"
 NNODES_V2_4B="${NNODES_V2_4B:-512}";   GBS_V2_4B="${GBS_V2_4B:-6144}"
 NNODES_V2_10B="${NNODES_V2_10B:-512}"; GBS_V2_10B="${GBS_V2_10B:-6144}"
+# 1800 s killed three 20B seats mid-checkpoint-load in 9144388 (20B-256 loads
+# take ~1700-1900 s) and 20B-512 saves in 9094039 (journal 2026-11-16). The
+# default is left as submitted; pass -v IDLE_TIMEOUT=3600 (or more) and check
+# the last job's "Finished loading the checkpoint in N seconds" first.
 IDLE_TIMEOUT="${IDLE_TIMEOUT:-1800}"
 CKPT_INTERVAL="${CKPT_INTERVAL:-100}"
 
@@ -193,7 +211,10 @@ V2_WARMUP_STEPS="${V2_WARMUP_STEPS:-2000}"
 V2_SEQ_LEN=4096
 # UNVERIFIED token budget: same 4.67T target as the 20B seats. With constant
 # LR (decay-ratio 0) it only sets --training.steps, which this 24h allocation
-# cannot reach (4B: 185,710 steps; 10B: 123,806 steps).
+# cannot reach. launch_v2_trainer computes
+# TRAIN_TOKENS_V2 / (gbs * V2_SEQ_LEN) = 4673780159710 / (6144 * 4096)
+# = 185,719 steps for BOTH seats (same GBS 6144). The old 10B figure
+# (123,806) was the 768N GBS 9216 budget, before the 10B moved to 512N.
 TRAIN_TOKENS_V2="${TRAIN_TOKENS_V2:-4673780159710}"
 
 # ---- Trainer table (REAL config names via CONFIG_SUFFIX pattern) ----
