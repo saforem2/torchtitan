@@ -10,7 +10,7 @@
 #
 # Usage:
 #   qsub -l select=2 -N smoke_moe -v CONFIG=moe_2b_ep,STEPS=10 \
-#       torchtitan/experiments/ezpz/scripts/submit_moe_smoke.sh
+#       torchtitan/experiments/ezpz/scripts/legacy/datamix-2026-07/submit_moe_smoke.sh
 #
 # Optional env vars:
 #   CONFIG      Required. moe config registry function name (e.g. moe_2b_ep).

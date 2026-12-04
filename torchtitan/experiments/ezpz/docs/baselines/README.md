@@ -17,7 +17,7 @@ qsub -l select=2 -l walltime=00:45:00 -N smoke_2b_vNN \
 
 qsub -l select=2 -l walltime=00:45:00 -N smoke_moe_vNN \
     -v CONFIG=smoke_moe_500m_50steps \
-    torchtitan/experiments/ezpz/scripts/submit_moe_smoke.sh
+    torchtitan/experiments/ezpz/scripts/legacy/datamix-2026-07/submit_moe_smoke.sh
 
 # 3. Diff against the saved baselines.
 python3 -m torchtitan.experiments.ezpz.eval.loss_baseline check \
