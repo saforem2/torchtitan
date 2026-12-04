@@ -264,6 +264,21 @@ before the loop, with a TODO to find the unsynchronized producer). Verification
 without any hook, 96-file 10B row with `[1]`, `A`, `B`, `cont`, `r2`:
 Sunspot `12486573`, Aurora `9161703` (`tt-item2-resume` moved to `269f12d37`).
 
+### Fix verification, Sunspot `12486573` (tree `269f12d37`, no hook)
+
+`[1]`, `A`, `B`: all three identical for 10 steps, on the synchronized
+trajectory (`12.00498 / 2.3045` ... `10.90381 / 23.7980`). Without the fix,
+the same three runs differed at step 1 in every earlier job. `cont` died writing
+its step-5 checkpoint: `Disk quota exceeded`. My smoke checkpoints (about 126 GB
+per 10B save, 5.1 TiB in total) had filled the `datascience` project on `/lus/tegu`.
+The coordinator deleted them with user approval; all `*.log` files were kept.
+So Sunspot did not verify the resume leg. The bisect job `12486574` died on
+the same quota error after its first row (`b-model`: `[1]` and `cont` both
+on the synchronized trajectory, `r2` never ran).
+
+Lesson for this harness: a 10B row with `PS_DET=1` writes four full checkpoints
+(about 0.5 TB). Future resume tests save exactly one step.
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
