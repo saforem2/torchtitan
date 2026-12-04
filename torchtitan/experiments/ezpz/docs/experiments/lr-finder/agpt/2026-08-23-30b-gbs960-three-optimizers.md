@@ -45,7 +45,7 @@ checkout. The committed figure above is the one to read; regenerate it from
 the CSVs with:
 
 ```bash
-python3 torchtitan/experiments/ezpz/scripts/plot_lrfind_30b.py
+python3 torchtitan/experiments/ezpz/scripts/legacy/30b-lr-2026-08/plot_lrfind_30b.py
 ```
 
 Each CSV has 90 rows of `learning_rate,loss` plus `global_batch_size` and

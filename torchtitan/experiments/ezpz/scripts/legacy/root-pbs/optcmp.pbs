@@ -223,7 +223,7 @@ grep -a "PREFLIGHT OK" "$LOGD/preflight.log" | sed "s/^/  /"
 
 export WANDB_PROJECT="${WANDB_PROJECT:-agpt-30b-optcmp}"
 
-# The report (scripts/make_optcmp_report.py) discovers arms BY WANDB GROUP and
+# The report (scripts/legacy/30b-lr-2026-08/make_optcmp_report.py) discovers arms BY WANDB GROUP and
 # skips any run whose group is unset -- silently, since an ungrouped run looks
 # the same as a smoke run. This script never exported the group, so every
 # main-arm link launched here landed ungrouped and vanished from the report;

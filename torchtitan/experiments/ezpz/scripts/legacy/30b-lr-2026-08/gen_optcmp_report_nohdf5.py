@@ -16,5 +16,5 @@ for _m in ("h5py", "h5py._errors", "h5py._hl"):
     _mod.__spec__ = None
     sys.modules[_m] = _mod
 
-exec(open("torchtitan/experiments/ezpz/scripts/make_optcmp_report.py").read(),
-     {"__name__": "__main__", "__file__": "torchtitan/experiments/ezpz/scripts/make_optcmp_report.py"})
+exec(open("torchtitan/experiments/ezpz/scripts/legacy/30b-lr-2026-08/make_optcmp_report.py").read(),
+     {"__name__": "__main__", "__file__": "torchtitan/experiments/ezpz/scripts/legacy/30b-lr-2026-08/make_optcmp_report.py"})

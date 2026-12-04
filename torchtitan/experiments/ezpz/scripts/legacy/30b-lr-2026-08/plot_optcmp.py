@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 
 # plot_style.py needs only matplotlib; importing it through the
 # torchtitan package would pull in torch via ezpz/__init__.py.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "utils"))
 from plot_style import apply_style, house_font  # noqa: E402
 
 apply_style()

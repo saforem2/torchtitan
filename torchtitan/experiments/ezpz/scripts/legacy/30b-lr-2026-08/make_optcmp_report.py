@@ -495,7 +495,7 @@ def main() -> int:
     report = wr.Report(
         entity=ENTITY, project=PROJECT, title=TITLE,
         description="Fixed-batch optimizer comparison at 30B. Regenerate with "
-                    "scripts/make_optcmp_report.py (groups, not pinned ids).",
+                    "scripts/legacy/30b-lr-2026-08/make_optcmp_report.py (groups, not pinned ids).",
         blocks=[
             wr.MarkdownBlock(text=INTRO),
             wr.PanelGrid(runsets=[runset], panels=[
