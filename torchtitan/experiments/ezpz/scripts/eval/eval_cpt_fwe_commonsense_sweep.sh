@@ -16,8 +16,8 @@
 #
 # qsub examples looping over inventory steps:
 #   # Single step:
-#   CKPT=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-74400/hf \
-#     qsub torchtitan/experiments/ezpz/scripts/eval/eval_cpt_fwe_commonsense_sweep.sh
+#   qsub -v CKPT=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-136800/hf \
+#     torchtitan/experiments/ezpz/scripts/eval/eval_cpt_fwe_commonsense_sweep.sh
 #
 #   # Loop over Tegu HF dense ladder (every 200 from 74400..88000):
 #   for s in $(seq 74400 200 88000); do
