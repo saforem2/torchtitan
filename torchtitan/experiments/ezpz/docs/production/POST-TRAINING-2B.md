@@ -1,6 +1,6 @@
 # AuroraGPT-2B post-training: complete status
 
-**Last updated: 2026-11-17 03:45 UTC** (lineage section and conflict notes added 2026-12-04). Every number is quoted from a run doc — links go to the source. Most recent first.
+**Last updated: 2026-12-04** (lineage decision from the [deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md); CPT/SFT/RL entries below last re-checked 2026-11-17). Every number is quoted from a run doc — links go to the source. Most recent first.
 
 ## Two post-training lineages (read first, 2026-12-04)
 
@@ -17,25 +17,23 @@ The 2B has two independent post-training lineages. Until 2026-12-04 this page co
 | Best math model | **B2** | **`agpt2b-stage4-metamath-alpha65`** |
 | GSM8K harness | `scripts/eval/eval_cot_gsm8k.py` as of `a7174c4338` (2026-07): tokenizer chat template, stop string `</answer>`, first 200 test items | same script after `b6ff27f5f3` (2026-09-24): explicit AGPT prompt serialization, stop IDs `[1, 107]`, fp32 vLLM; first 200 and full 1,319 |
 | Best math score | **0.205** (41/200), format 0.985 | **385/1,319 = 29.19%**, 1,295 strict-format ([stage-4 doc](../experiments/2026-09-26-agpt2b-stage4-metamath.md#capability-retention-interpolation)) |
-| B2-equivalent under this harness | -- | stage-2 ckpt 93: **43/200 (21.5%)**, 269/1,319 (20.39%) |
-| General-instruct evidence | `checkpoint-900` IFEval prompt-strict **0.253** (lm-eval, 541 prompts; [evals](sft/agpt/2b-mds/tulu_math_uc_mix_full/evals/README.md)) | 8-prompt sanity set: 8/8 bounded, 4/8 semantic. **No IFEval** |
-| Artifact on disk | B2 `-hf` was the GRPO base of `12483252` on 2026-11-11 (entry below). `checkpoint-900-hf` is **gone** since 2026-08-30; only the 96-shard `checkpoint-900/` DCP survives ([sft/README.md](sft/README.md)) | `/lus/tegu/projects/datascience/foremans/reproductions/agpt2b-mds154391-broad-grain-sft900/stage4/accepted/agpt2b-stage4-metamath-alpha65`, weight SHA-256 `1e647d86...` |
+| B2-equivalent under this harness | **B2 itself: 238/1,319 (18.04%)**, 46/200 (`12486538`, 2026-12-04, [deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)) | stage-2 ckpt 93: **43/200 (21.5%)**, 269/1,319 (20.39%) |
+| IFEval prompt-strict, raw / AGPT template (2026-12-04, one job `12486545`) | `checkpoint-900` **0.255** / **0.274**; B2 0.137 / 0.159 | step 600 0.231 / **0.268**; alpha65 0.198 / 0.203 |
+| Artifact on disk | B2 `checkpoint-93-hf` (SHA `6a93c1a3...`). `checkpoint-900-hf` **exists** (written 2026-11-04, SHA `001cccc6...`, the repaired re-export); a fresh export of `checkpoint-900/` reproduces that SHA byte for byte (`12486542`, `reproductions/deciding-evals-20261204/ckpt900-export-v2/repaired`) | `/lus/tegu/projects/datascience/foremans/reproductions/agpt2b-mds154391-broad-grain-sft900/stage4/accepted/agpt2b-stage4-metamath-alpha65`, weight SHA-256 `1e647d86...`; step 600 at `.../agpt2b-mds154391-broad-grain-sft900/evals/step-600/hf` |
 | Docs | this page, [POST-TRAINING-PLAN.md](POST-TRAINING-PLAN.md), [exploration/](../exploration/SYNTHESIS.md), [run-ledger/](../run-ledger/00-index.md) | [journal 2026-09-24](../journal.md), [stage-3](../experiments/2026-09-25-mds154391-stage3-star.md), [stage-4](../experiments/2026-09-26-agpt2b-stage4-metamath.md), [torch214-reproduction.md](rl/grpo/torch214-reproduction.md) |
 
-**Comparability.** Both harnesses score the same first 200 GSM8K test items (`ds.select(range(200))` in both versions of `eval_cot_gsm8k.py`), but prompt serialization and stopping differ, the bases differ (`138650` vs `154391`), and B2 has no full-test score. So 0.205 and 29.19% are not directly comparable. The bridge: lineage B re-ran B2's recipe (broad stage-1 -> 93 steps `gsm8k-r1cot`) and got 43/200 on its harness vs B2's 41/200 on the July harness, a 2-item difference (SE ~0.028 at n=200). alpha65 then beat that B2-equivalent by +116 net correct on the full test set inside one harness ([stage-4 doc](../experiments/2026-09-26-agpt2b-stage4-metamath.md#decision)).
+**One harness, 2026-12-04 ([deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)).** B2 scored **238/1,319 (18.04%)** on the lineage-B GSM8K harness (stage-4 script at `65b7e175e5`, stop IDs `[1, 107]`, fp32 vLLM). alpha65 re-scored in the same campaign reproduced **385/1,319** exactly, with 1,305/1,319 generations byte-identical to Sep. Paired: 229 items only alpha65 solves vs 82 only B2 solves, exact McNemar p = 3e-17, **+11.15 pp**. B2's 41/200 and 46/200 on the first 200 items overstate it; the full set is harder. IFEval used July's lm-eval arguments on lm-eval `0.4.12` (HF backend, 0-shot, 541 prompts, `dtype=float32`); its controls reproduce July (base 0.170 vs 0.179, `checkpoint-900` 0.255 vs 0.253).
 
-**Recommended deliverables (2026-12-04):**
+**Recommended deliverables (2026-12-04, decided):**
 
 | Purpose | Use | Why | Confidence |
 |---|---|---|---|
-| GSM8K / math reasoning | **`agpt2b-stage4-metamath-alpha65`** | Only 2B model with a full-test GSM8K score; +8.80 pp over a same-harness reproduction of the B2 recipe | Medium: B2 itself was never scored on the lineage-B harness |
-| General instruct | **None recommended yet** | `checkpoint-900` has the only IFEval (0.253), but its `-hf` export is gone and [torch214-reproduction.md](rl/grpo/torch214-reproduction.md#executive-conclusion) rejected the reconstructed HF interface (unused BOS, role serialization, reversed BOS/EOS) and found native-vLLM generation malformed even after repair. alpha65 has no IFEval | -- |
+| GSM8K / math reasoning | **`agpt2b-stage4-metamath-alpha65`** (lineage B) | 385/1,319 vs B2's 238/1,319 on one harness, p = 3e-17 | High |
+| General instruct | **lineage-B stage-1 step 600** (`.../evals/step-600/hf`; serve with the AGPT template, e.g. metadata view `reproductions/deciding-evals-20261204/views/step600-chat`) | IFEval 0.268 with the template, tied with `checkpoint-900`'s 0.274 (56 vs 53 discordant, p = 0.85). Keeps both deliverables on one base (`global_step154391`) and one SFT stack | Medium: a tie, picked on lineage consistency |
+| General instruct, fallback | `checkpoint-900` repaired export (SHA `001cccc6...`) | Equivalent on IFEval; under the AGPT template it gives short, correct, `<end_of_turn>`-terminated answers. torch214-reproduction.md's "malformed" verdict covers the alphabet-sort task only | -- |
 | Arithmetic RL | `sft_arithmetic` 8N final | Unchanged; only lineage A ran it | -- |
 
-**Experiments that would decide** (none run as of 2026-12-04):
-
-1. Score B2 (`outputs/sft/agpt2b-gsm8k-r1cot-2n/checkpoint-93-hf`) on the full 1,319 with current `eval_cot_gsm8k.py` (stop IDs `[1, 107]`). Puts A and B on one harness.
-2. Run lm-eval `ifeval` (0-shot, 541 prompts) on alpha65, lineage-B broad step 600, and a fresh export of `checkpoint-900/` with the interface fixes from [torch214-reproduction.md](rl/grpo/torch214-reproduction.md) ("Concrete AGPT interface defects"). Picks the general-instruct deliverable.
+No single model wins both. Math specialization costs IFEval in both lineages: alpha65 is 6.5 pp below its anchor step 600 (p = 0.002), and B2 is 11.5 pp below `checkpoint-900`. If only one artifact can ship, ship alpha65 and state that cost. Retire B2 and the stage-7 reanchor (`agpt2b-stage7-reanchor900-alpha65`: equal to alpha65 on IFEval, 14 vs 14 discordant, and on GSM8K, 386 vs 385) from "best model" lists.
 
 > **2026-12-04 (CPT, from the 2026-11-30 experiment doc):** CPT-FineWeb-Edu **finished at `step-190734`** (100%); `12485861` saved the final checkpoint 2026-12-01 08:25 UTC. On the locked 14,042-item MMLU it gained +1.74 pts on letters (paired 95% CI +0.77..+2.71) and +0.16 pts on per-token answer text (CI -0.35..+0.67) vs the MDS parent; the 64-item five-task panel showed no gain (GSM8K 3/64 vs 5/64, ARC-Easy 36/64 vs 40/64). Source: [`2026-11-30-agpt-2b-mcq-sft.md` "CPT final step 190734"](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734). The `12485861 queued` line below is superseded.
 
