@@ -1,5 +1,7 @@
 # Eval Harness Robustness and Scoring Strategy for agpt-2B Post-Training
 
+> **Note 2026-12-04:** `distill_cot_mix` is OpenThoughts-114k x **OpenR1-Math-220k** (`rl/datasets_sft.py` L1262-1294), not x `gsm8k-r1cot` as written below. The 0.2295-0.2689 constant-letter band is a null for letter (MCF) scoring only; it does not apply to CF / answer-text or `max(CF, MCF)` numbers. GSM8K-CoT harness versions differ across lineages (July `a7174c4338`: chat template + stop string `</answer>`; Sep `b6ff27f5f3`: AGPT prompt + stop IDs `[1, 107]`), same first-200 items. See [production/POST-TRAINING-2B.md](../production/POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+
 > **Thread C — Eval Harness.** Deep analysis on scoring robustness, benchmark
 > selection, statistical power, and a concrete eval plan checkpoint x benchmark.
 > Covers all five assigned questions.

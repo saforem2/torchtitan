@@ -1,5 +1,7 @@
 # Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep
 
+> **Update 2026-12-04:** the kind-shift CPT (`agpt_2b_mds_mix_owm_edu_6040`, **40% open-web-math / 60% FineWeb-Edu**, `agpt/config_registry.py` `_agpt_2b_mds_mix_blend(0.40, 0.60, ...)`) **finished at `step-190734`** (`12485861`, 2026-12-01 08:25 UTC). Versus the MDS parent on the locked 14,042-item MMLU: letters +1.74 pts (CI +0.77..+2.71), per-token answer text +0.16 pts (CI -0.35..+0.67); five-task panel no gain ([2026-11-30-agpt-2b-mcq-sft.md](../../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)). Earlier ledgers calling the `max(CF,MCF)` 0.302-0.317 "inside" the 0.2295-0.2689 band were wrong: that band is a letter-format null ([run-ledger/12-sft-mcq-template-probe.md](../../run-ledger/12-sft-mcq-template-probe.md) correction). The 60/40 edu-heavy mix departs from the July owm75/edu25 recommendation; see [fineweb-edu-60-40-kind-shift.md](../sft/fineweb-edu-60-40-kind-shift.md) "Mix vs the July data-mix result" (unresolved, deciding run listed there).
+>
 > **Update 2026-11-14:** live kind-shift CPT `60/40 FineWeb-Edu` at `75k/190k` (`12483799 R` `step-75000` `39.4%` budget, `MFU ~18%`, `12h` walltime `99e918b342`, HFs `74000/74200` `3.7G`) — see `POST-TRAINING-2B.md` `2026-11-14`.
 >
 > Last updated: 2026-12-03

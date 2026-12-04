@@ -6,6 +6,8 @@
 > and EOT termination. A three-step bounded GRPO canary completed technically,
 > but did not establish improvement on its broader mixed FIRST/LAST task and is
 > rejected as a policy advance. Robust-SFT-v3 remains the accepted artifact.
+>
+> **Context 2026-12-04:** the full-weight SFT campaign that followed from MDS `154391` produced the accepted 2B math model `agpt2b-stage4-metamath-alpha65` ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../../../experiments/2026-09-26-agpt2b-stage4-metamath.md)). The `checkpoint-900` rejection below concerns that artifact's reconstructed HF interface and native-vLLM generation. The lineage-A docs still list it as the general-instruct deliverable on the strength of a July IFEval; the reconciliation is in [POST-TRAINING-2B.md "Two post-training lineages"](../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
 
 ## Executive conclusion
 

@@ -38,6 +38,8 @@ BASE_MODEL=${BASE_MODEL:-${SUBMIT_DIR}/outputs/sft/agpt-2b-gs138650-tulu-math-uc
 - Fallback chain is intact: `checkpoint-900-hf` → sharded `checkpoint-900/` (96 `.distcp`, TRL accepts DCP) → legacy `agpt2b-gsm8k-r1cot-2n` (B2 path warning). Missing all three → fatal with `find outputs/sft -maxdepth 1` hint + re-consolidate pointer.
 - Override respected: `BASE_MODEL=... qsub ...` (consistent with skill §5 `BASE_MODEL=${BASE_MODEL:-...}` pattern).
 
+> **Note 2026-12-04:** the default `checkpoint-900-hf` is not on disk (checked 2026-08-30, [sft/README.md](sft/README.md)), so this launcher falls through to the sharded `checkpoint-900/`. The Sep 2026 torch 2.14 diagnosis rejected the historical `checkpoint-900` HF interface ([rl/grpo/torch214-reproduction.md](rl/grpo/torch214-reproduction.md#executive-conclusion)); a TRL load of the DCP does not go through that export, but no run has checked it. "Correct deliverable" above is superseded by [POST-TRAINING-2B.md "Two post-training lineages"](POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04): no general-instruct deliverable is currently recommended. The mix composition in section 1 (OpenThoughts x OpenR1-Math-220k) is correct; other docs that say x `gsm8k-r1cot` were corrected 2026-12-04.
+
 **Producer (`_pretokenize_distill_cot_mix_1n.sh:107`):**
 ```
 BASE_MODEL="${HOME}/global_step138650"

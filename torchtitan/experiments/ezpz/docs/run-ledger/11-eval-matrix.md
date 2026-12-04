@@ -97,6 +97,6 @@ Pre-existing lint debt (lychee/codespell) on `run-ledger/*.md` is out of scope f
 ## 5. Next steps (CPT -> SFT -> RL)
 
 1. **Grain CPT curriculum** — Annealing schedule via `GrainDataLoader`+`EZPZTokenizer` (~4.5k tps/tile, no pre-tokenize) to lift MMLU from 0.317; pattern `config_registry.py`.
-2. **SFT broad-distill** — `distill_cot_mix` (OpenThoughts-114k-decontam x gsm8k-r1cot) on last-good CPT; gate vs B2 0.205/0.985/282.
+2. **SFT broad-distill** — `distill_cot_mix` (OpenThoughts-114k-decontam x gsm8k-r1cot) on last-good CPT; gate vs B2 0.205/0.985/282. (**Correction 2026-12-04:** the mix is OpenThoughts-114k-decontam x **OpenR1-Math-220k**-decontam, `rl/datasets_sft.py` L1262-1294.)
 3. **RL guardrail** — GRPO only on CoT >0.15, `group_size 8-16`, `float32` generator.
 4. **150k G1-G4 gate** — HS -2pp, ARC-E -3pp, SFT probe >=B2 0.205 decides continue->190k vs pivot. See [12-cot-136800-eval.md](12-cot-136800-eval.md) Next steps and `03-eval-harness.md:262`.

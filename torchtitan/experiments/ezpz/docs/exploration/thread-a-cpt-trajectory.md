@@ -1,5 +1,7 @@
 # CPT Trajectory Analysis: Is 60/40 FineWeb-Edu Learning, Plateauing, or Drifting?
 
+> **Update 2026-12-04:** the chain finished at `step-190734` (`12485861`, 2026-12-01 08:25 UTC). Locked 14,042-item MMLU vs the MDS parent: letters +1.74 pts (CI +0.77..+2.71), per-token answer text +0.16 pts (CI -0.35..+0.67); five-task panel no gain ([experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)). The mix is 40% open-web-math / 60% FineWeb-Edu (`agpt/config_registry.py` `agpt_2b_mds_mix_owm_edu_6040` passes `_agpt_2b_mds_mix_blend(0.40, 0.60, ...)`); the July data-mix experiment had found owm75/edu25 best ([experiments/agpt/sunspot/20260728-2b-mds-anneal-and-datamix.md](../experiments/agpt/sunspot/20260728-2b-mds-anneal-and-datamix.md)). `distill_cot_mix` mentions below as "x gsm8k-r1cot" are wrong: it is OpenThoughts x OpenR1-Math-220k (`rl/datasets_sft.py` L1262-1294).
+
 > **Scope:** `ezpz-cpt111k-eval-sft` (`bcbca5bd90`, 2026-11-16). Target file:
 > `torchtitan/experiments/ezpz/docs/exploration/thread-a-cpt-trajectory.md`.
 > Covers the live `agpt_2b_mds_mix_owm_edu_6040` chain (60/40 Open-Web-Math /

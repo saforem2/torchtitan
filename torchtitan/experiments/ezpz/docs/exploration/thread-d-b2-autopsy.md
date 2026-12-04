@@ -1,5 +1,7 @@
 # B2 Autopsy: Why 0.205 Worked and Everything Else Did Not
 
+> **Update 2026-12-04:** (1) B2 is no longer the sole or best 2B math model: the MDS `global_step154391` lineage accepted `agpt2b-stage4-metamath-alpha65` at 385/1,319 = 29.19%, +8.80 pp over its own B2-recipe reproduction (43/200 on the first 200, vs B2's 41/200) on a different harness ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../experiments/2026-09-26-agpt2b-stage4-metamath.md); comparison in [production/POST-TRAINING-2B.md](../production/POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04)). (2) Both lineages show stage-2 installs the envelope and adds little accuracy: `checkpoint-900` 0.15 at format 0.00 ([production/rl/plans/cot.md](../production/rl/plans/cot.md#results-so-far-2026-07-20)); lineage-B stage-1 26.0% (no envelope) -> stage-2 21.5% (strict, different extraction; [journal 2026-09-24](../journal.md)). (3) `distill_cot_mix` is OpenThoughts x OpenR1-Math-220k, not x `gsm8k-r1cot` (`rl/datasets_sft.py` L1262-1294).
+
 > **Scope:** Deep failure-mode autopsy of the AuroraGPT-2B post-training
 > CoT campaign. B2 = `checkpoint-93` (0.205 GSM8K-CoT) remains the sole
 > CoT deliverable; every reconstruction attempt landed 0.02-0.105. This

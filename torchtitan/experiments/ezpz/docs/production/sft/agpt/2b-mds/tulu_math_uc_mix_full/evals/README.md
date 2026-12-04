@@ -78,6 +78,10 @@ The higher-signal metric. checkpoint-900 is the standout:
 | prompt_level_loose | 0.183 | **0.283** | 0.183 | 0.274 |
 | inst_level_loose | 0.294 | **0.417** | 0.300 | 0.411 |
 
+> **Note 2026-12-04:** the baseline prompt-strict here (0.179, this July run) differs from the June run's 0.1645 ([`../../tulu_math_uc_mix/evals/ifeval.md`](../../tulu_math_uc_mix/evals/ifeval.md), allocation `12468471`) for the same `global_step138650`. Instruction-level strict agrees (0.289 vs 0.2890); the prompt-level gap 0.0145 is below the +/-0.016 stderr. Separate runs; this one's backend versions are not recorded. Unresolved which is exact; re-run base + SFT back-to-back in one job to settle. The metamathqa-729 column matches the June numbers and may be copied from that run rather than re-scored here.
+>
+> **Note 2026-12-04 (usability):** `checkpoint-900-hf` is no longer on disk (below), and the Sep 2026 torch 2.14 diagnosis rejected the historical `checkpoint-900` HF interface for native-vLLM serving ([torch214-reproduction.md](../../../../../rl/grpo/torch214-reproduction.md#executive-conclusion)). The IFEval 0.253 above was measured in July (`outputs/evals/aurora2b-ifeval-20260717-*`) on the old export. Whether those interface defects (unused BOS, role serialization, BOS/EOS metadata) also affected that score is unresolved, and there is no current export to re-check it. See [POST-TRAINING-2B.md "Two post-training lineages"](../../../../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+
 - **full-mix 900**: +7.4pp prompt-strict, +9.8pp prompt-loose, +12.4pp
   inst-loose over baseline -- and matches/edges the metamathqa-729 deliverable.
 - **full-mix 8672**: flat-to-down vs baseline. Overtraining destroyed

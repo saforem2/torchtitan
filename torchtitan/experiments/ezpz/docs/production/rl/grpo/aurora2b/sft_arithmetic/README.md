@@ -39,6 +39,12 @@ Reproduce with `python3 scripts/plot_grpo_curves.py`.
   steps; the SFT'd checkpoint starts well above the cold-start
   baseline (which would be ~0 on this task; see the
   [grpo-smoke comparison](../../../../sft/agpt/2b-mds/tulu_math_uc_mix/evals/grpo-smoke.md)).
+  > **Note 2026-12-04:** "~0.9" is read off the EWMA-smoothed curve
+  > (alpha 0.03). The [GRPO index](../../README.md#index) reports
+  > **acc 0.76** as the raw mean of the last 10 steps (reward 1.26);
+  > quote that as the final number. Both come from
+  > `checkpoint-1000/trainer_state.json`; the exact EWMA endpoint is
+  > unrecorded (recompute from that file to settle).
 - **Format reward** saturates near 0.5 very early and stays flat —
   the model already learned the format from SFT.
 - **Entropy** descends sharply early then plateaus, consistent with
