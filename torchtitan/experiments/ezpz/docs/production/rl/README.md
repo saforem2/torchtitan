@@ -115,12 +115,12 @@ no HF-Hub download; `model_type=llama` -> FSDP wraps `LlamaDecoderLayer`):
 The SFT deliverable used by path B is
 `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf`.
 
-> **That consolidated export is no longer on disk** (checked 2026-08-30 --
-> no `checkpoint-*-hf` remains under that output dir). The sharded
-> `checkpoint-900/` is intact (23 GB, 96 `.distcp` shards), so re-run
-> `rl/scripts/consolidate_sft_ckpt.sh` before launching anything that
-> expects the `-hf` path. See
-> [SFT evals](../sft/agpt/2b-mds/tulu_math_uc_mix_full/evals/README.md#recommendation).
+> That export exists: it was absent on 2026-08-30 and was re-exported on
+> 2026-11-04 (weights SHA `001cccc6...`, reproduced from the 96-shard
+> `checkpoint-900/` by `12486542`). Since 2026-12-04 it is the 2B
+> general-instruct fallback; the deliverables are alpha65 (math) and
+> lineage-B step 600 (general instruct)
+> ([deciding evals](../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)).
 
 ## Layout
 

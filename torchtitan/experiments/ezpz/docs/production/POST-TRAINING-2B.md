@@ -79,7 +79,7 @@ Pretok **landed**: `_pretokenize_distill_cot_mix_1n.sh` job `12483443` `Exit` (N
 
 ## Deliverables — use these
 
-> **Superseded 2026-12-04:** this table predates the lineage comparison. Use the "Recommended deliverables" table in [Two post-training lineages](#two-post-training-lineages-read-first-2026-12-04). B2 stays the best *lineage-A* math model; `checkpoint-900-hf` no longer exists on disk and its reconstructed HF interface was rejected ([torch214-reproduction.md](rl/grpo/torch214-reproduction.md#executive-conclusion)). The arithmetic "~0.9" is a curve reading; see the note under the RL table below.
+> **Superseded 2026-12-04:** this table predates the lineage comparison. Use the "Recommended deliverables" table in [Two post-training lineages](#two-post-training-lineages-read-first-2026-12-04). B2 stays the best *lineage-A* math model and is not a deliverable. `checkpoint-900-hf` exists (re-exported 2026-11-04, weights SHA `001cccc6...`) and is the general-instruct fallback behind step 600 ([deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)). The arithmetic "~0.9" is a curve reading; see the note under the RL table below.
 
 | Purpose | Checkpoint | Why |
 |---|---|---|
@@ -339,7 +339,7 @@ Two working XPU stacks. TRL+vLLM-server is validated to 3N/24 ranks; **Monarch+T
 1. **Run the pre-tokenized distill mix.** This is the only open path that adds *new* CoT data under the proven two-stage structure: `OpenThoughts-114k-decontam × gsm8k-r1cot` via the 16N fanout (`scripts/sft_distill_cot_4n.sh` + `_pretokenize_distill_cot_mix_1n.sh`, `685ce083b`). Gate: verified `/tegu/datasets/agpt2b-distill-cot-mix-len8192` (`dataset_info.json` + `[decontam]` counts) on Sunspot; then train — do not invent a new single-stage mix.
 2. **If continuing RL on B2, raise LR and group size.** Format now holds 1.000 under GRPO, so it is safe to increase LR to 5e-6–1e-5 and `group_size` to 8–16 for denser gradients. Separate open item: re-run ckpt-900 GRPO with more walltime — it previously hit 6h at ~step 20 and never converged.
 3. **Do NOT attempt further single-stage SFT rebuilds.** Refuted across B3/B4a/B4b and now B2v2 (more narrow epochs also hurt). Either extend *within* B2's two-stage recipe with new broad data (item 1), or move to a larger / math-pretrained base — both are larger lifts, scope separately.
-> **Note 2026-12-04:** item 1's mix is OpenThoughts x **OpenR1-Math-220k**, not `gsm8k-r1cot` (`rl/datasets_sft.py` L1262-1294). Its default base `checkpoint-900-hf` no longer exists ([sft/README.md](sft/README.md)). Before items 1-3, run the two deciding experiments in [Two post-training lineages](#two-post-training-lineages-read-first-2026-12-04).
+> **Note 2026-12-04:** item 1's mix is OpenThoughts x **OpenR1-Math-220k**, not `gsm8k-r1cot` (`rl/datasets_sft.py` L1262-1294). Its default base `checkpoint-900-hf` exists (re-exported 2026-11-04; [sft/README.md](sft/README.md)). The deciding experiments ran on 2026-12-04 and picked lineage B; read [Two post-training lineages](#two-post-training-lineages-read-first-2026-12-04) before items 1-3.
 
 4. **Known blocker — v2-256n 32N oneCCL scale fault.** Same recipe on the completed 4.674T base is blocked at 32N (2N smoke green, 32N deterministic GPU fault, jobs 12470254/258/262). Comparison to gs138650 SFT stays open but unblockable until the fault is fixed; see [v2-256n README](sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md).
 

@@ -8,7 +8,8 @@
 > - **Missing lineage.** This synthesis covers only the `global_step138650` lineage. The Sep 2026 MDS `global_step154391` lineage (native Grain SFT) accepted `agpt2b-stage4-metamath-alpha65` at 385/1,319 = 29.19% GSM8K, +8.80 pp over its own reproduction of the B2 recipe (20.39%), on a different harness ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../experiments/2026-09-26-agpt2b-stage4-metamath.md)). The "~0.2 ceiling" row below does not hold for MDS 2B with new math data.
 > - **A1 premise wrong.** B2's stage-1 *was* CoT-scored: `checkpoint-900-hf` = acc 0.15, format 0.00 ([production/rl/plans/cot.md](../production/rl/plans/cot.md#results-so-far-2026-07-20)). Stage-2 installs the envelope; it does not create the accuracy.
 > - **CPT-FWE** finished at `step-190734` (`12485861`, 2026-12-01), not 143.4k; locked-MMLU answer-text gain +0.16 pts, CI spanning zero ([experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md#cpt-final-step-190734)).
-> - **`checkpoint-900-hf`** is not on disk (since 2026-08-30) and its reconstructed HF interface was rejected ([production/rl/grpo/torch214-reproduction.md](../production/rl/grpo/torch214-reproduction.md#executive-conclusion)).
+> - **`checkpoint-900-hf`** exists (re-exported 2026-11-04, weights SHA `001cccc6...`, reproduced by `12486542`).
+> - **Deliverables decided 2026-12-04** ([deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)): math = alpha65 (385/1,319 vs B2 238/1,319 on one harness, `12486539` / `12486538`, p = 3e-17); general instruct = lineage-B step 600 (IFEval 0.268 vs `checkpoint-900` 0.274 with the AGPT template, p = 0.85, `12486545`). Rows below that call B2 the deliverable are superseded.
 
 ---
 

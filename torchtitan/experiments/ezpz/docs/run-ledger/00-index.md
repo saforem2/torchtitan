@@ -3,6 +3,7 @@
 > **Date:** 2026-11-16. **Branch:** `ezpz-cpt111k-eval-sft` @ `a6135a79` (HEAD at doc time).
 > **Purpose:** One-page index over five run-ledger documents that each record *what* we ran, *why*, *outcome*, and *next steps* with job IDs and script outputs cited. The prior goal (5-thread exploration + SYNTHESIS, `a6135a79`, 4305 lines) is **COMPLETE** — this ledger is the new work, not a re-do.
 > Every claim below cites its ledger file + section; ledgers in turn cite source docs + job IDs. Inferences labeled `[INFERENCE]`.
+> Superseded 2026-12-04: B2 is not the deliverable and `checkpoint-900-hf` exists; see [deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome).
 
 ---
 

@@ -74,15 +74,16 @@ umbrella `9146603` table; details in sections 1.1 and 2.1.
 Relaunch umbrella `9155162` (2346 nodes, `large` queue) was queued
 2026-12-03T05:25Z ([production/README.md](./production/README.md)).
 
-Post-training (section 3): the best documented 2B post-trained models are B2
-`checkpoint-93`, at 0.205 GSM8K-CoT on 200 problems (lineage A,
-[production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)), and
-`agpt2b-stage4-metamath-alpha65`, at 29.19% on full GSM8K (lineage B,
-[experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md)).
-The two lineages used different harnesses, so these numbers are not
-comparable; see 3.0. GRPO perfected the format but moved B2 accuracy only from
-0.205 to 0.215, which is noise. No SFT, RL or CPT entries appear in the journal
-after about 2026-11-19 (inference, 3.8).
+Post-training (section 3): the 2B deliverables are lineage B's
+`agpt2b-stage4-metamath-alpha65` for math (385/1,319 = 29.19% full GSM8K vs B2
+`checkpoint-93` 238/1,319 = 18.04% on the same harness, `12486539` /
+`12486538`, p = 3e-17) and lineage-B stage-1 step 600 for general instruct
+(IFEval prompt-strict 0.268 with the AGPT template, tied with `checkpoint-900`
+at 0.274, p = 0.85, `12486545`), decided 2026-12-04
+([experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md));
+see 3.0. GRPO perfected the format but moved B2 accuracy only from
+0.205 to 0.215, which is noise. Between about 2026-11-19 and the 2026-12-04
+deciding evals the journal has no SFT, RL or CPT training entries (3.7).
 
 Evals (section 6): the best base numbers are from 20B-256 at step 23,600:
 HellaSwag 0.708, ARC-C 0.481, ARC-E 0.722 ([journal.md](./journal.md)
@@ -170,7 +171,8 @@ The section drafts each found these on their own.
 > Row 12 is fixed in `be43809ded` (the budget is 185,719 steps for both 4B and 10B), row 14 in `dffc44439d`, and row 15 in `84e0d07ebd` (scripts no longer default to `agpt_debugmodel_local`; the config itself still raises). Row 9 is a
 > real open question, not a stale doc; see 8.1. This page's body is still the
 > 2026-12-04 pre-fix snapshot, so where it disagrees with a primary doc, trust
-> the primary doc.
+> the primary doc. Exception: the 2B post-training decision (3.0, 3.8 C1/C2/C9)
+> is current as of the 2026-12-04 deciding evals.
 
 | # | Conflict | Newer / better-supported reading | Where |
 |---|---|---|---|
@@ -217,7 +219,7 @@ The section drafts each found these on their own.
 | agpt-v2 | The 4B/10B generation: OLMo tokenizer, 4K seq, AdamW, Grain | 2.2 |
 | 2B-MDS | Megatron-DeepSpeed 2B reference model, the base for most post-training | 1.3.4, [production/agpt/2b-mds/](./production/agpt/2b-mds/README.md) |
 | lineage A / B | Two separate 2B-MDS post-training lines (TRL SFT on `gs138650`; Grain SFT on `gs154391`) | 3.0 |
-| B2, ckpt-729, ckpt-900 | Post-training checkpoints: two-stage SFT `checkpoint-93`, the metamathqa SFT, and the OpenMathInstruct-2 SFT deliverable | 3.2 |
+| B2, ckpt-729, ckpt-900 | Post-training checkpoints: two-stage SFT `checkpoint-93`, the metamathqa SFT, and the OpenMathInstruct-2 SFT (general-instruct fallback since 2026-12-04) | 3.2, 3.0 |
 | BlendCorpus / Grain | The legacy Megatron-style blended loader, and the Grain streaming pipeline that is replacing it | 1.2.2, 2.2 |
 | olmo-mix / dolmino | Pre-training corpus (olmo-mix-1124) and the mid-training/CPT mix | 1.2.2, 3.1 |
 | yeet | `ezpz yeet`: broadcasts a venv tarball to node-local storage | 4.1, [scaling/yeet_env/README.md](./scaling/yeet_env/README.md) |
@@ -1331,18 +1333,20 @@ Polaris charts are not wired into the catch-all; regenerate with `plot_polaris_2
 
 > Scope: everything built on top of a pre-trained AuroraGPT checkpoint: continued pre-training (CPT), supervised fine-tuning (SFT), and RL (GRPO). Nearly all of it is on the **2B**. Paths are relative to `torchtitan/experiments/ezpz/docs/`, code paths are relative to that directory too (`../rl/...`). Snapshot date: 2026-12-04. Anything not re-checked since its source doc was written carries that doc's date.
 
-### 3.0 Read this first: two lineages, two "best model" claims
+### 3.0 Read this first: two lineages, one decision
 
-The docs describe **two separate 2B post-training lineages**. The main status page covers only one of them.
+There are **two separate 2B post-training lineages**. The 2026-12-04 deciding evals put both on one GSM8K harness and one IFEval harness and picked lineage B ([experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md); [production/POST-TRAINING-2B.md "Two post-training lineages"](./production/POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04), `6db3ad71a`).
 
-| Lineage | Base | SFT stack | Status page | Claimed best artifact |
+| Lineage | Base | SFT stack | Status page | Best artifact (2026-12-04) |
 |---|---|---|---|---|
-| **A. "gs138650 / B-series"** (Jun-Nov 2026) | MDS stage-3 `global_step138650` | TRL `SFTTrainer` + HF `datasets` ([../rl/train_sft.py](../rl/train_sft.py), [../rl/datasets_sft.py](../rl/datasets_sft.py)) | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) (last updated 2026-11-17) | **B2 = `checkpoint-93`**, GSM8K-CoT 0.205 on 200 problems; `checkpoint-900` for general instruct |
-| **B. "MDS154391"** (Sep 2026) | MDS final `stage3-mix/global_step154391` (7.771T tokens) | native TorchTitan Grain streaming SFT ([production/rl/grpo/torch214-reproduction.md#next-full-weight-sft-campaign-from-mds-step-154391](./production/rl/grpo/torch214-reproduction.md)) | [experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md), [journal.md#L1991](./journal.md) | **`agpt2b-stage4-metamath-alpha65`**, GSM8K **385/1,319 = 29.19%** on the full test set |
+| **A. "gs138650 / B-series"** (Jun-Nov 2026) | MDS stage-3 `global_step138650` | TRL `SFTTrainer` + HF `datasets` ([../rl/train_sft.py](../rl/train_sft.py), [../rl/datasets_sft.py](../rl/datasets_sft.py)) | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) | B2 `checkpoint-93`: GSM8K 238/1,319 = 18.04% (`12486538`); `checkpoint-900`: IFEval 0.274 with the AGPT template (`12486545`), the general-instruct fallback |
+| **B. "MDS154391"** (Sep 2026) | MDS final `stage3-mix/global_step154391` (7.771T tokens) | native TorchTitan Grain streaming SFT ([production/rl/grpo/torch214-reproduction.md#next-full-weight-sft-campaign-from-mds-step-154391](./production/rl/grpo/torch214-reproduction.md)) | [experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md), [journal.md#L1991](./journal.md) | **math deliverable** `agpt2b-stage4-metamath-alpha65`: GSM8K **385/1,319 = 29.19%** (`12486539` reproduced the Sep score exactly); **general-instruct deliverable** stage-1 step 600: IFEval **0.268** with the AGPT template (`12486545`) |
 
-- Lineage B rejects historical `checkpoint-900`: "Its reconstructed HF interface did not match SFT training" (unused BOS, wrong role serialization, reversed BOS/EOS metadata), and after those export defects were repaired, native-vLLM generation "remained semantically malformed" ([production/rl/grpo/torch214-reproduction.md#executive-conclusion](./production/rl/grpo/torch214-reproduction.md), 2026-09-23).
-- [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md), [production/POST-TRAINING-PLAN.md](./production/POST-TRAINING-PLAN.md), [exploration/SYNTHESIS.md](./exploration/SYNTHESIS.md) and the whole `run-ledger/0x-1x` series (all November) still list `checkpoint-900` / B2 as the deliverables. None of them mentions `stage4`, `alpha65` or `mds154391`. Only `journal.md`, `experiments/2026-09-2*`, `summaries/2026-09-26.md`, `production/rl/monarch.md` and `torch214-reproduction.md` do (grep `stage4|alpha65|mds154391`).
-- **Unresolved contradiction:** on this evidence the newest *accepted* artifact is `alpha65` (2026-09-26), not B2. The two lineages were scored with different harness setups (200 vs 1,319 problems, different stop IDs), so the numbers are not directly comparable. (inference) A new reader should treat `alpha65` as the strongest documented 2B math checkpoint and B2 as the best artifact in lineage A.
+- **Math:** alpha65 vs B2 on the same 1,319 items: 229 vs 82 discordant, exact McNemar p = 3e-17 (stage-4 eval script at `65b7e175e5`, stop IDs `[1, 107]`, fp32 vLLM).
+- **General instruct:** step 600 0.268 vs `checkpoint-900` 0.274 (56 vs 53 discordant, p = 0.85). Step 600 is picked so both deliverables share one base and SFT stack. The IFEval controls reproduce July (base 0.1701 vs 0.179, `checkpoint-900` 0.2551 vs 0.253).
+- **`checkpoint-900-hf` exists**: re-exported 2026-11-04, weights SHA-256 `001cccc6...`; a fresh merge of `checkpoint-900/` matches it (`12486542`). Under the AGPT template it answers briefly and correctly; torch214-reproduction.md's "semantically malformed" verdict (2026-09-23) covers the alphabet-sort task only.
+- **Not deliverables:** B2 and the stage-7 reanchor `agpt2b-stage7-reanchor900-alpha65` (= alpha65 on IFEval, 14 vs 14 discordant, and on GSM8K, 386 vs 385).
+- No single model wins both: alpha65 is 6.5 pp below step 600 on IFEval with the template (p = 0.002).
 
 ---
 
@@ -1451,7 +1455,7 @@ Source: [run-ledger/12-cot-136800-eval.md](./run-ledger/12-cot-136800-eval.md), 
 Notes:
 
 - **ckpt-8672 root cause:** LR stayed above 1e-5 through step ~4,350, and the collapse falls between steps 1,500 and 4,500 ([production/sft/agpt/2b-mds/tulu_math_uc_mix_full/evals/README.md](./production/sft/agpt/2b-mds/tulu_math_uc_mix_full/evals/README.md)). The rule that came out of it: "cap full-mix SFT at O(1000) steps or drop LR" ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)).
-- **Disk state (2026-08-30):** the `checkpoint-900-hf` export no longer exists. Only the 96-shard `checkpoint-900/` survives ([production/sft/README.md](./production/sft/README.md)).
+- **Disk state:** `checkpoint-900-hf` was absent on 2026-08-30 and was re-exported on 2026-11-04 (weights SHA `001cccc6...`); the 96-shard `checkpoint-900/` reproduces it (`12486542`; [production/sft/README.md](./production/sft/README.md), [deciding evals](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#checkpoints-verified-on-disk-2026-12-04)).
 - **IFEval baselines disagree:** 0.1645 ([.../tulu_math_uc_mix/evals/ifeval.md](./production/sft/agpt/2b-mds/tulu_math_uc_mix/evals/ifeval.md)) vs 0.179 ([.../tulu_math_uc_mix_full/evals/README.md](./production/sft/agpt/2b-mds/tulu_math_uc_mix_full/evals/README.md)), for the same base. (inference) These are separate eval runs.
 - **B2 re-score drift:** "B2 0.165 on preserved `ep3-ckpt93-b2` vs old 0.205 harness variance" ([production/POST-TRAINING-PLAN.md](./production/POST-TRAINING-PLAN.md) Eval suite; [production/rl_guardrail_note.md](./production/rl_guardrail_note.md)). The 200-problem SE at 0.20 is about 0.028 ([run-ledger/11-eval-matrix.md](./run-ledger/11-eval-matrix.md)).
 - **"B2's stage-1 was never scored on GSM8K-CoT"** ([exploration/SYNTHESIS.md](./exploration/SYNTHESIS.md) §3 A1) **is wrong.** ckpt-900 scored acc 0.15 with format 0.00 ([production/rl/plans/cot.md](./production/rl/plans/cot.md)).
@@ -1463,7 +1467,7 @@ Notes:
 | Definition (code) | `distill_cot_mix` = **0.50 OpenThoughts-114k-decontam + 0.50 OpenR1-Math-220k-decontam**, 13-gram + exact GSM8K-test decontam | [../rl/datasets_sft.py](../rl/datasets_sft.py) L1260-1307 |
 | Pretok | job `12483443`: 91,481 rows -> 36,934 packed @8192, 3.4G, mix cache `cba5c64`. 6 prior segfaults fixed by `NPROC=1` | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) 2026-11-12 |
 | Location | `/tegu/datasets/datasets/agpt2b-distill-cot-mix-len8192` | [production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md) §1 |
-| Consumer | [../scripts/sft_distill_cot_4n.sh](../scripts/sft_distill_cot_4n.sh), default `BASE_MODEL=checkpoint-900-hf` (that export is missing, see the notes above) | [production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md) §2 |
+| Consumer | [../scripts/sft_distill_cot_4n.sh](../scripts/sft_distill_cot_4n.sh), default `BASE_MODEL=checkpoint-900-hf` (exists since 2026-11-04, see the notes above) | [production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md) §2 |
 | Status | **"No training launched"** (2026-11-16 gate check). Parked behind CPT milestones | same; [run-ledger/08-sft-broad-distill-unpark.md](./run-ledger/08-sft-broad-distill-unpark.md) |
 
 - **Doc/code mismatch.** The header of [../scripts/sft_distill_cot_4n.sh](../scripts/sft_distill_cot_4n.sh) (L19), [production/README.md](./production/README.md), [production/rl_guardrail_note.md](./production/rl_guardrail_note.md) and [run-ledger/11-eval-matrix.md](./run-ledger/11-eval-matrix.md) §5 all say the second half is `gsm8k-r1cot`. The code says OpenR1-Math-220k. 91,481 rows is below either 50/50 interleave of the 114k + 220k sources unless the `DISTILL_MAX_THINK_CHARS=16000` filter drops many rows. (inference) The artifact's actual composition needs the A0 audit ([exploration/SYNTHESIS.md](./exploration/SYNTHESIS.md) E7 A0), which has not been run.
@@ -1643,7 +1647,7 @@ Notes:
 |---|---|---|---|---|
 | CPT-FWE 4N chain | `12484193` (Sunspot) | started at step 143,200; **no later update** | 2026-11-17 | [production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md); [journal.md#L273](./journal.md) |
 | B2 GRPO (gs 8, LR 5e-6) | `12483252` | launched, **no result recorded** | 2026-11-11 | [production/README.md](./production/README.md) L191 |
-| Broad distill SFT on ckpt-900 | `sft_distill_cot_4n.sh` | **parked**: "No training launched"; base `checkpoint-900-hf` missing | 2026-11-16 | [production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md) |
+| Broad distill SFT on ckpt-900 | `sft_distill_cot_4n.sh` | **parked**: "No training launched"; base `checkpoint-900-hf` exists (re-exported 2026-11-04) | 2026-11-16 | [production/sft_distill_cot_4n_verification.md](./production/sft_distill_cot_4n_verification.md) |
 | Grain CPT anneal 4N 100B | `agpt_2b_grain_cpt_anneal` | smokes passed (`12484922`/`24`); full run not launched | 2026-11-19 | [journal.md#L183](./journal.md) |
 | MCQ template probe on CPT-136800 | `agpt_2b_mds_sft_mcq_template_probe_streaming` | random-init smoke passed (`12484923`); real-base probe not run | 2026-11-19 | same |
 | Aurora `prod` RL gate | `rl/xpu_trial/` `xpu-smoke-*` | queued | 2026-12-03 | [production/rl/README.md](./production/rl/README.md) |
@@ -1652,7 +1656,7 @@ Notes:
 | Stage-2 dolmino chains (Aurora) | -- | idle since 08-26 | 2026-12-03 audit | [production/README.md](./production/README.md) |
 | `ezpz-cpt111k-eval-sft` branch | Sirius checkout | "20+ commits not on `ezpz`"; "commits need a PR" | 2026-11-30 | [journal.md#L104](./journal.md) |
 
-Recent journal entries (11-19 .. 12-03) cover pre-training umbrellas and evals only, with no post-training activity ([journal.md#L3](./journal.md), [journal.md#L42](./journal.md), [journal.md#L116](./journal.md)). (inference) Post-training has been idle since about 2026-11-19.
+Recent journal entries (11-19 .. 12-03) cover pre-training umbrellas and evals only, with no post-training activity ([journal.md#L3](./journal.md), [journal.md#L42](./journal.md), [journal.md#L116](./journal.md)). (inference) No post-training run has trained since about 2026-11-19. The only post-training jobs since are the 2026-12-04 deciding evals (`12486538`, `12486539`, `12486542`, `12486545`; 3.0).
 
 ---
 
@@ -1660,15 +1664,15 @@ Recent journal entries (11-19 .. 12-03) cover pre-training umbrellas and evals o
 
 | # | Conflict | Sides | Suggested tie-break |
 |---|---|---|---|
-| C1 | Best 2B artifact | B2 0.205 ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)) vs `alpha65` 29.19% ([experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md)) | Re-score both on the same harness (full 1,319, stop IDs `[1,107]`, fp32 vLLM) |
-| C2 | ckpt-900 usability | "general-instruct deliverable" ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)) vs "rejected", export defects ([production/rl/grpo/torch214-reproduction.md](./production/rl/grpo/torch214-reproduction.md)) | The later, more specific diagnosis (torch214) wins; the `-hf` export is also gone from disk |
+| C1 | Best 2B artifact | B2 0.205 ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)) vs `alpha65` 29.19% ([experiments/2026-09-26-agpt2b-stage4-metamath.md](./experiments/2026-09-26-agpt2b-stage4-metamath.md)) | **Resolved 2026-12-04:** same harness, alpha65 385/1,319 vs B2 238/1,319 (`12486539` / `12486538`, p = 3e-17); alpha65 is the math deliverable ([deciding evals](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)) |
+| C2 | ckpt-900 usability | "general-instruct deliverable" ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)) vs "rejected", export defects ([production/rl/grpo/torch214-reproduction.md](./production/rl/grpo/torch214-reproduction.md)) | **Resolved 2026-12-04:** `checkpoint-900-hf` exists (SHA `001cccc6...`, `12486542`); IFEval 0.2551 raw reproduces July, 0.2736 with the AGPT template (`12486545`); the torch214 verdict covers alphabet-sort only. It ties lineage-B step 600 (p = 0.85) and is the general-instruct fallback ([deciding evals](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)) |
 | C3 | Why two-stage works | structure ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md)) vs stage-2 = format only, accuracy 26.0% -> 21.5% ([journal.md#L2036](./journal.md)) | Lineage B has the stage-1 accuracy measurement; lineage A never took one with a lenient extractor |
 | C4 | `distill_cot_mix` second half | gsm8k-r1cot (script header, README, guardrail note) vs OpenR1-Math-220k ([../rl/datasets_sft.py](../rl/datasets_sft.py) L1270) | Code wins; audit the artifact (A0) |
 | C5 | CPT-FWE MMLU "inside band" | 0.302-0.317 vs band ceiling 0.2689 ([run-ledger/12-sft-mcq-template-probe.md](./run-ledger/12-sft-mcq-template-probe.md)) | Re-read `results.json` group `mmlu` + `mmlu_continuation` separately |
 | C6 | CPT mix choice | 60 edu / 40 math (CPT-FWE) vs 75 math / 25 edu recommendation ([experiments/agpt/sunspot/20260728-2b-mds-anneal-and-datamix.md](./experiments/agpt/sunspot/20260728-2b-mds-anneal-and-datamix.md)) | Undocumented rationale; needs a commonsense + FineMath read of the CPT-FWE ladder |
 | C7 | Aurora RL gate | pending ([production/rl/monarch.md](./production/rl/monarch.md)) vs 2-host Aurora `9089138` exit 0 ([journal.md#L416](./journal.md)) | Treat `9089138` as a smoke; the formal gate is still pending |
 | C8 | sum_digits final | 0.76 ([production/README.md](./production/README.md)) vs ~0.9 ([production/rl/grpo/aurora2b/sft_arithmetic/README.md](./production/rl/grpo/aurora2b/sft_arithmetic/README.md)) | Run README (has W&B `7ktk55uz`) |
-| C9 | B2 score | 0.205 (original) vs 0.165 re-score ([production/POST-TRAINING-PLAN.md](./production/POST-TRAINING-PLAN.md)) | Report both; SE ~0.028 at n=200 |
+| C9 | B2 score | 0.205 (original) vs 0.165 re-score ([production/POST-TRAINING-PLAN.md](./production/POST-TRAINING-PLAN.md)) | Both are 200-item scores (SE ~0.028). Quote the full-set 238/1,319 = 18.04% (`12486538`, [deciding evals](./experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)); the first 200 items are easier for B2 (46/200 on that harness) |
 | C10 | `POST-TRAINING-PLAN.md` provenance | described as an "untracked local file" never committed ([production/POST-TRAINING-2B.md](./production/POST-TRAINING-2B.md) 2026-11-15) | Resolved: it was later committed in `5c4fcf4237` (phase 12), so the 2026-11-15 note is stale |
 
 

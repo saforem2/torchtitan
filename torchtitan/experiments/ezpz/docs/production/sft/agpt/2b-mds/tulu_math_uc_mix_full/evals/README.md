@@ -1,8 +1,10 @@
 # Evals: full-mix 8N SFT (gs138650 x tulu_math_uc_mix_full)
 
-> **Last updated: 2026-12-03.** Sweep itself unchanged since 2026-07-17;
-> the 08-30 edit only records that the `checkpoint-900-hf` export is no
-> longer on disk (the sharded checkpoint is).
+> **Last updated: 2026-12-04.** Sweep itself unchanged since 2026-07-17.
+> `checkpoint-900-hf` exists (re-exported 2026-11-04, weights SHA
+> `001cccc6...`). The 2026-12-04 IFEval re-run (`12486545`) reproduced this
+> page's numbers, and `checkpoint-900` is now the general-instruct
+> fallback, not the deliverable ([deciding evals](../../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)).
 
 **Date:** 2026-07-17 (updated at run completion; supersedes the 2026-07-12
 partial-sweep version).
@@ -78,9 +80,9 @@ The higher-signal metric. checkpoint-900 is the standout:
 | prompt_level_loose | 0.183 | **0.283** | 0.183 | 0.274 |
 | inst_level_loose | 0.294 | **0.417** | 0.300 | 0.411 |
 
-> **Note 2026-12-04:** the baseline prompt-strict here (0.179, this July run) differs from the June run's 0.1645 ([`../../tulu_math_uc_mix/evals/ifeval.md`](../../tulu_math_uc_mix/evals/ifeval.md), allocation `12468471`) for the same `global_step138650`. Instruction-level strict agrees (0.289 vs 0.2890); the prompt-level gap 0.0145 is below the +/-0.016 stderr. Separate runs; this one's backend versions are not recorded. Unresolved which is exact; re-run base + SFT back-to-back in one job to settle. The metamathqa-729 column matches the June numbers and may be copied from that run rather than re-scored here.
+> **Note 2026-12-04:** the baseline prompt-strict here (0.179, this July run) differs from the June run's 0.1645 ([`../../tulu_math_uc_mix/evals/ifeval.md`](../../tulu_math_uc_mix/evals/ifeval.md), allocation `12468471`) for the same `global_step138650`. Instruction-level strict agrees (0.289 vs 0.2890); the prompt-level gap 0.0145 is below the +/-0.016 stderr. Separate runs; this one's backend versions are not recorded. Unresolved which is exact. The 2026-12-04 one-job re-run of base + SFT (`12486545`, lm-eval `0.4.12`) gave base 0.1701, inside one stderr of both ([deciding evals](../../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#ifeval-12486545)). The metamathqa-729 column matches the June numbers and may be copied from that run rather than re-scored here.
 >
-> **Note 2026-12-04 (usability):** `checkpoint-900-hf` is no longer on disk (below), and the Sep 2026 torch 2.14 diagnosis rejected the historical `checkpoint-900` HF interface for native-vLLM serving ([torch214-reproduction.md](../../../../../rl/grpo/torch214-reproduction.md#executive-conclusion)). The IFEval 0.253 above was measured in July (`outputs/evals/aurora2b-ifeval-20260717-*`) on the old export. Whether those interface defects (unused BOS, role serialization, BOS/EOS metadata) also affected that score is unresolved, and there is no current export to re-check it. See [POST-TRAINING-2B.md "Two post-training lineages"](../../../../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+> **Note 2026-12-04 (usability):** `checkpoint-900-hf` exists (written 2026-11-04, weights SHA `001cccc6...`); a fresh export of `checkpoint-900/` reproduces that SHA (`12486542`). IFEval `12486545` (July's lm-eval arguments on lm-eval `0.4.12`, HF backend, `dtype=float32`) scored the July-interface export **0.2551** (July 0.253) and the repaired export 0.2495 raw (7 discordant prompts, p = 0.45), so the interface defects in [torch214-reproduction.md](../../../../../rl/grpo/torch214-reproduction.md#executive-conclusion) did not move the July score. With the AGPT chat template the repaired export scores **0.2736**. That doc's "malformed" verdict covers the alphabet-sort task, not general instruction following. Lineage-B step 600 ties it (0.268, p = 0.85) and is the general-instruct deliverable; `checkpoint-900` is the fallback. Source: [deciding evals](../../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#ifeval-12486545), [POST-TRAINING-2B.md "Two post-training lineages"](../../../../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
 
 - **full-mix 900**: +7.4pp prompt-strict, +9.8pp prompt-loose, +12.4pp
   inst-loose over baseline -- and matches/edges the metamathqa-729 deliverable.
@@ -117,16 +119,16 @@ FSDP-generate + vllm-test-split GRPO scripts were removed 2026-07-17.
   instruction-following gains of the metamathqa deliverable AND intact base-LM
   capability.
 
-  > **The consolidated `checkpoint-900-hf` export is no longer on disk**
-  > (checked 2026-08-30: no `checkpoint-*-hf` exists under
-  > `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/`; the only
-  > surviving `-hf` exports on Sunspot are `checkpoint-729-hf`,
-  > `checkpoint-100-hf` and `aurora2b-sophiag-metamathqa-32n/checkpoint-400-hf`).
-  > The **sharded** `checkpoint-900/` is intact -- 23 GB, 96 `.distcp` shards
-  > in `pytorch_model_fsdp_0/` (7.5 GB), plus `optimizer_0/`, `scheduler.pt`
-  > and `trainer_state.json` -- so the deliverable can be re-consolidated with
-  > `rl/scripts/consolidate_sft_ckpt.sh`. Anything below that points a tool at
-  > a `checkpoint-900-hf` path will fail until that is done.
+  > **Superseded 2026-12-04:** lineage-B step 600 is the general-instruct
+  > deliverable and `checkpoint-900` the fallback ([deciding evals](../../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)).
+  >
+  > **`checkpoint-900-hf` exists.** It was absent on 2026-08-30 and was
+  > re-exported on 2026-11-04 under
+  > `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/` (weights
+  > SHA-256 `001cccc6...`). The sharded `checkpoint-900/` is intact -- 96
+  > `.distcp` shards in `pytorch_model_fsdp_0/`, plus `optimizer_0/`,
+  > `scheduler.pt` and `trainer_state.json` -- and a fresh merge of it
+  > reproduces the same SHA (`12486542`).
 - **Do NOT use checkpoint-8672** for anything downstream -- it is a
   math-CoT-only overfit, near-random on general tasks.
 - **Recipe lesson (recorded):** for full-mix (narrow-distribution) SFT at

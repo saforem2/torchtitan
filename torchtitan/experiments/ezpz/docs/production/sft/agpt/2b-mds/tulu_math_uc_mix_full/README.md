@@ -1,14 +1,17 @@
 # SFT recipe: gs138650 x tulu_math_uc_mix (FULL big mix, ~54B tokens)
 
-> **Last updated: 2026-12-03.**
+> **Last updated: 2026-12-04.**
 > **Status: COMPLETE at 8N -- step 8672/8672, epoch 1.0, final loss 0.357,
 > mean_token_accuracy 0.902** (finished 2026-07-16). Head job **12470350**
 > (2026-07-12) + a 10-link afterany chain (... -> 12470478 -> 12470479 final);
 > `checkpoint-8672` saved and consolidated at the time. **NOT the
 > deliverable** -- 8672 is catastrophically forgotten (hellaswag 0.593 ->
-> 0.273). The deliverable is `checkpoint-900`; see the Deliverable line
-> below. **Neither `-hf` export survives on disk** (checked 2026-08-30);
-> the sharded `checkpoint-*/` dirs do, so either can be re-consolidated.
+> 0.273). `checkpoint-900` is the run's pick; since 2026-12-04 it is the
+> 2B general-instruct fallback behind lineage-B step 600 (IFEval 0.274 vs
+> 0.268, p = 0.85, `12486545`; [deciding evals](../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)).
+> `checkpoint-900-hf` exists (re-exported 2026-11-04, weights SHA
+> `001cccc6...`, reproduced by `12486542`); no `checkpoint-8672-hf` was
+> found on 2026-08-30.
 > The eval sweep is **done** (2026-07-17) -- see [evals/](evals/README.md).
 > This is the "more tokens" SFT: the SAME gs138650 base as
 > the completed 729-step SFT, but over the FULL OpenMathInstruct-2
@@ -182,10 +185,11 @@ epoch at peak LR is the mistake, not the mix. GRPO (vLLM server-mode,
 checkpoint-900): accuracy_reward climbed **0.31 -> ~0.74** in ~20 steps -- a
 strong RL starting point (hit 6h walltime, not converged; see evals).
 
-**Deliverable: `checkpoint-900`** (NOT 8672). Note the consolidated
-`checkpoint-900-hf` export is **no longer on disk** as of 2026-08-30 -- the
-sharded `checkpoint-900/` survives and can be re-consolidated. See the
-[evals page](evals/README.md#recommendation) for the check.
+**Deliverable: `checkpoint-900`** (NOT 8672). `checkpoint-900-hf` was absent
+on 2026-08-30 and was re-exported on 2026-11-04 (weights SHA `001cccc6...`);
+see the [evals page](evals/README.md#recommendation).
+Superseded 2026-12-04 as the 2B general-instruct pick by lineage-B step 600
+([deciding evals](../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)).
 
 ## Comparison to the completed 729-step SFT
 
