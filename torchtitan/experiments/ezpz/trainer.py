@@ -1316,6 +1316,15 @@ class FaultTolerantTrainer(TorchFTTrainer):
                     maxlen=max(2, config.grad_norm_abort_window)
                 )
                 numerics_capture = self._maybe_start_numerics_capture()
+                # Drain device work from init / checkpoint load before the
+                # first step. Without it the first step after process start
+                # is not reproducible on XPU (10B v2, 96-file olmo-mix: fresh
+                # runs differ at step 1 and resume drifts from step 6); with
+                # it, 4 fresh runs and the resume are bit-identical (Sunspot
+                # 12486570). TODO: find the unsynchronized producer (init or
+                # load write vs. first FSDP all-gather) and fix it there.
+                # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
+                torch.accelerator.synchronize()
                 data_iterator = self.microbatch_generator(self.dataloader)
                 try:
                     while self.should_continue_training():
