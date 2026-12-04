@@ -1764,7 +1764,7 @@ export LD_LIBRARY_PATH="${VIRTUAL_ENV}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}
 export PYTHONPATH="${PWD}${PYTHONPATH:+:${PYTHONPATH}}"
 ```
 
-Its preflight asserts exact versions (`grain==0.2.18`, torch `2.15.*+xpu`, `pytorch#181519` present) rather than a nearby import; a borrowed venv with `spmd-types 0.2.1` passed an import-only preflight and crashed all 12 jobs of an LR sweep ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) section 4). Intel's `impi-rt` pulled by the XPU nightly resolver shadows site MPICH/PMIx (`PMIX_Init returned -25` during `ezpz yeet`); uninstall and rebuild ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) failure table).
+Its preflight asserts exact versions (`grain==0.2.18`, torch `2.15.*+xpu`, [`pytorch#181519`](https://github.com/pytorch/pytorch/pull/181519) present) rather than a nearby import; a borrowed venv with `spmd-types 0.2.1` passed an import-only preflight and crashed all 12 jobs of an LR sweep ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) section 4). Intel's `impi-rt` pulled by the XPU nightly resolver shadows site MPICH/PMIx (`PMIX_Init returned -25` during `ezpz yeet`); uninstall and rebuild ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) failure table).
 
 #### Venv broadcast: `ezpz tar-env` + `ezpz yeet`
 
@@ -1853,7 +1853,7 @@ Streaming large HF datasets from 96+ ranks exceeds HF's 1000 req / 5 min per-IP 
 |---|---|---|---|---|---|---|---|
 | Aurora | `frameworks/2026.1.0` + `FW20_VENV` / `V2_VENV` overlays | `2.13.0a0+gitcf30153` (module-bundled) | 3.12.12 | oneAPI 2026.1.0, oneCCL `26.181.0` | ezpz utils pinned by sha256 | **production** (umbrella seats) | [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36); [guides/frameworks-rc-validation.md](./guides/frameworks-rc-validation.md) |
 | Aurora | `/flare/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16` | `2.16.0.dev20261015+xpu` | -- | -- | -- | upstream-sync smokes; HEAD | [upstream-sync.md](./upstream-sync.md) |
-| Aurora | image-independent `.venv` (`runs/agpt-2b-v2`) | `2.15.0.dev20260919+xpu` | 3.14.2 (uv) | oneAPI 2026.1 default image | `spmd-types 0.2.5`, `grain 0.2.18`, needs `pytorch#181519` | experimental / LR-finder | [guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) |
+| Aurora | image-independent `.venv` (`runs/agpt-2b-v2`) | `2.15.0.dev20260919+xpu` | 3.14.2 (uv) | oneAPI 2026.1 default image | `spmd-types 0.2.5`, `grain 0.2.18`, needs [`pytorch#181519`](https://github.com/pytorch/pytorch/pull/181519) | experimental / LR-finder | [guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md) |
 | Aurora | shared tarball `share-torch213` | torch 2.13 | 3.14 | -- | -- | legacy interactive | [guides/aurora-quickstart-tarball.md](./guides/aurora-quickstart-tarball.md) |
 | Aurora | retired 20B archive (`f7deda7`) | `2.13.0.dev20260428` | 3.14 | -- | ezpz `0.29.2` | retired (hung on 26.181.0) | [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36) comment |
 | Aurora (evals) | `frameworks/2026.1.0` | -- | -- | -- | vLLM 0.26 XPU | eval/RL | [production/README.md](./production/README.md) (SFT B2v2 row) |
@@ -1869,7 +1869,7 @@ Floors and fixes:
 
 - **HEAD `ezpz` needs torch >= 2.16** on XPU: post-sync `ezpz` crashes on the torch 2.13 venv (`torch.distributed.set_timeout`), so production seats stay pinned to older worktrees until a node-local 2.16 runtime exists ([journal.md](./journal.md) 2026-11-16, lines ~373 and ~414).
 - **torch >= 2.13** for `DataParallelMeshDims` ([`agpt/parallelize.py`](../agpt/parallelize.py)) ([guides/perlmutter-debug-host.md](./guides/perlmutter-debug-host.md)).
-- **`pytorch#181519`** (`_resolve_spmd_types_for_storage`) required for plain-`weight` FSDP with `dp_mesh_dims` ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md)).
+- **[`pytorch#181519`](https://github.com/pytorch/pytorch/pull/181519)** (`_resolve_spmd_types_for_storage`) required for plain-`weight` FSDP with `dp_mesh_dims` ([guides/running-with-newer-pytorch.md](./guides/running-with-newer-pytorch.md)).
 - **PP**: `ValueError: Expecting N arg_mbs but got 1` is a torch version floor (upstream `PipelineSchedule.step()` gained `arg_mbs`), not a torchtitan bug ([summaries/2026-08-10.md](./summaries/2026-08-10.md) item 15, [journal.md](./journal.md) ~line 3968).
 - **RC4 fixes compiled TP=4**: build `patched_08_02_2026` trains clean at TP=4 (job `12472578`, 2N; `12472582`, 4N); identify the build by patch tag, not the unchanged `cf30153` hash ([guides/known-bugs/fw-rc-compile-sdpa-backward-tp4.md](./guides/known-bugs/fw-rc-compile-sdpa-backward-tp4.md)).
 - **MoE at TP>1** needs [`6e4e1996f`](https://github.com/saforem2/torchtitan/commit/6e4e1996f) (SDPA wrapper re-flatten) ([guides/aurora-quickstart-frameworks-rc.md](./guides/aurora-quickstart-frameworks-rc.md)).
