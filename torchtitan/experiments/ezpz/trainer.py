@@ -1319,10 +1319,15 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 # Drain device work from init / checkpoint load before the
                 # first step. Without it the first step after process start
                 # is not reproducible on XPU (10B v2, 96-file olmo-mix: fresh
-                # runs differ at step 1 and resume drifts from step 6); with
-                # it, 4 fresh runs and the resume are bit-identical (Sunspot
-                # 12486570). TODO: find the unsynchronized producer (init or
-                # load write vs. first FSDP all-gather) and fix it there.
+                # runs differ at step 1). With it, 4 fresh runs are
+                # bit-identical on Sunspot 12486573 and Aurora 9161703.
+                # TODO: find the unsynchronized producer and fix it there. A
+                # sync right after EzpzTrainingEngine._initialize_model is
+                # enough for fresh runs (Sunspot 12486574, one pair), so it is
+                # inside model build / fully_shard / init_weights. This sync
+                # does NOT make resume exact: Aurora 9161703 resumed run still
+                # differs from step 6 (12.41395 vs 12.41403); a sync after the
+                # first microbatch fetch did (Sunspot 12486570, one run).
                 # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
                 torch.accelerator.synchronize()
                 data_iterator = self.microbatch_generator(self.dataloader)
