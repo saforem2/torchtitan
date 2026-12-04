@@ -8,6 +8,8 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 > (MMLU/GSM8K/ARC-Challenge), and how we compare to SmolLM3-3B / Llama-3.2 /
 > OLMo-2.
 
+> **2026-12-01 — MMLU letter vs answer text, every production head:** letter is at chance for all 8 models (0.243-0.270); answer text ranks them 20B (0.372-0.379) > v2-4B/10B (0.361-0.363) > 2B finals (0.320-0.332). See [mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md).
+
 > **2026-11-09 — MMLU gating:** constant-D 0.2689 beats every agpt-2B MMLU (0.2413-0.2655) — harness prior, not model bug. Do not gate promotion on MCF MMLU; use ARC-Easy/HellaSwag/GSM8K-CoT and report `max(CF,MCF)` — see [mmlu-letter-prior-gating.md](mmlu-letter-prior-gating.md) (companion to [mmlu-letter-prior-at-chance.md](mmlu-letter-prior-at-chance.md)).
 
 > **Modern-task coverage (audited 2026-09-30):** MMLU and GSM8K results exist,

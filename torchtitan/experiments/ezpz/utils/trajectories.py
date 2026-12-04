@@ -381,8 +381,11 @@ TRAJECTORIES: list[dict] = [
             "g41htqbu",
             "k32a8o23",
             "mqz0au4c",  # umbrella 9094039 seat 0 (Nov 16): 10801-10900 x2, save segfault
-            # umbrella 9146603 seat 0 (Dec 1-3, walltime-killed), re-run
-            # by umbrella 9155162; chronological.
+            # Per-chain 9093715 (Nov 18-19) only re-ran 10801-10810 five times
+            # (save segfault) and is not listed.
+            "sx8vvz6c",  # umbrella 9107532 seat 0 (Nov 22-23), 256N: 10801-11470, step-11400
+            "578tce9x",  # umbrella 9143762 seat 0 (Nov 30-), 256N: 11401-
+            "6b6bu85m",  # umbrella 9144388
             "5g8u24y4",  # 9146603 t0 attempt 1, ~Nov-Dec: step 11846
             "9gzw7mhy",  # 9146603 t0 relaunch (2026-12-02 10:27): step 12067
             "4xyrivzo",  # 9146603 t0 relaunch (2026-12-02 20:37): step 12075
@@ -578,6 +581,12 @@ TRAJECTORIES: list[dict] = [
             "gg6841jm",  # Nov 11 umbrella 9053470, fixedpos: 20901-21143, step-21100
             "32hmonmk",  # 9076346 (Nov 14-15): 21101-21750, step-21700
             "l8rbmuhl",  # umbrella 9094039 seat 1 (Nov 16-): 21701-, step-22000+
+            # Not listed, NaN branches: per-chain 9092662 (Nov 18-19) went NaN at
+            # 22740/22741 and saved NaN step-22800; umbrella 9107532 seat 1
+            # (6khszbiu) loaded it and was NaN from 22801. See
+            # docs/guides/known-bugs/nan-not-reproduced-on-resume.md.
+            "eusezsxm",  # umbrella 9143762 seat 1 (Nov 30-): 22701- from step-22700
+            "366n4jbk",  # umbrella 9144388
             "jwvco32m",  # umbrella 9146603 seat 1 (Dec 1-3, walltime-killed): step 24393
         ],
         "olog_fallbacks": {
@@ -652,6 +661,39 @@ TRAJECTORIES: list[dict] = [
         },
         "eval_subdir": "agpt-20b-v2-256n",  # 43 results on disk; was None,
         # which kept this chain off the combined eval chart entirely.
+        "cls": "live",
+    },
+    {
+        # 20B fork from the 512N chain's step-3000 at the same GBS 12288, run
+        # on 256N. Carried by umbrella seat 5 since 9107532; no chain
+        # page yet, described in the umbrella pages and 20b/README.md.
+        "key": "20b_v2_256_gbs12288_from3000",
+        "model": "20b",
+        "version": "v2",
+        "num_nodes": 256,
+        "ckpt_dir": str(
+            _MAIN_CKPTS
+            / "agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos"
+        ),
+        "readme": f"{_DOCS}/20b/README.md",
+        "gbs": 12288,
+        "seq_len": SEQ_LEN,
+        "token_target": OLMO_MIX_1124_TOKENS,
+        # Step ranges from the trainer-5 console logs. Overlaps are re-trained
+        # by the next auto-retry attempt, so chronological order is correct.
+        "wandb_run_ids": [
+            "s6l23kl5",  # umbrella 9107532 seat 5 attempt 1: 3001-3268 (watchdog)
+            "tx6sg7ws",  # 9107532 seat 5 attempt 2: 3201-3379 (watchdog)
+            "y7fs9ihl",  # 9107532 seat 5 attempt 3: 3301-3447, step-3400
+            # umbrella 9143762 seat 5: attempt 1 (ste0gwfr) never finished
+            # loading step-3400 and logged no steps.
+            "3a5b7u0q",  # 9143762 seat 5 (Nov 30-): 3401-
+            "srof40h9",  # umbrella 9144388
+            "5ed05459",  # umbrella 9146603
+            "a1ifpc46",  # umbrella 9146603
+        ],
+        "olog_fallbacks": None,
+        "eval_subdir": None,
         "cls": "live",
     },
     {
@@ -862,8 +904,18 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "vl3xaxrn",  # umbrella 9094039 seat 2 (Nov 16-): 39901-
-            # umbrella 9146603 seat 2 (Nov 30 - Dec 3): attempt 1 ran
-            # 6.2e4 s and was relaunched once by the watchdog.
+            "3ivtg92z",  # per-chain 9101108 (Nov 19-): 42201-42834, step-42800
+            # 9107532 went NaN from 43071 (and logged garbage losses at 43040,
+            # 43045, 43066); the next run resumes step-43000 and, listed last,
+            # replaces every step from 43001.
+            "ta9k0yh6",  # umbrella 9107532 seat 2 (Nov 22-23): 42801-43096
+            "p2zdyxu1",  # umbrella 9143762 seat 2 (Nov 30-): 43001- from step-43000
+            "z894ojwy",  # umbrella 9146603
+            "tkmor2rp",  # umbrella 9146603
+            "9f40cx7w",  # umbrella 9146603
+            "lrj5t234",  # umbrella 9146603
+            "ymlaltiw",  # umbrella 9146603
+            "shby975a",  # umbrella 9146603
             "frxoqrsl",  # 9146603 t2 attempt 1 (2026-12-02 23:21): step 45915
             "lrzbyw6u",  # 9146603 t2 attempt 2 relaunch (2026-12-02 17:05): step 45602
             "lii8l1yh",  # 9146603 t2 attempt 2 (2026-12-02 20:04): step 45952
@@ -962,6 +1014,9 @@ TRAJECTORIES: list[dict] = [
             # finished loading step-8900; attempt 2 trained 8901-.
             "hj0uuv74",
             "d2et3x1m",
+            "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
+            "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
+            "pq9hf593",  # umbrella 9144388
             "qvoynx28",  # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI cxi0 I/O errors; attempts 2-4 crashed pre-train in torch.compile/DCP-load, no run-ids
         ],
         "olog_fallbacks": {
@@ -987,6 +1042,9 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "21detr4f",  # 9076371 (Nov 14-15): fresh 1-5000, step-4900
+            "r3a1xjec",  # umbrella 9107532 seat 4 (Nov 22-23): 4901-14200, step-14100
+            "eg9rrerl",  # umbrella 9143762 seat 4 (Nov 30-): 14101-
+            "r2x0jmmz",  # umbrella 9144388
             "tygtm2rs",  # umbrella 9146603 seat 4 (Dec 1-3, walltime-killed): step 27173 (checkpoint quarantined)
         ],
         "olog_fallbacks": {

@@ -2,6 +2,8 @@
 
 **Last updated: 2026-11-17 03:45 UTC.** Every number is quoted from a run doc — links go to the source. Most recent first.
 
+> **2026-11-30 19:45 UTC (CPT only, read from Sunspot):** CPT-FineWeb-Edu 4N sat idle at **`step-166400` (87.2% of 190,734)** from 2026-11-20 10:12 until today: nothing was queued behind the last leg. Resubmitted as `12485852` (4N, 12h, `~/torchtitan` at `65bae8189f`); it started 18:55 UTC, resumed from `step-166400` and had saved through **`step-171000` (89.7%)** by 21:28 UTC. At ~2k steps/h the remaining ~19.7k steps need one more 12h leg after this one; `12485861` is queued behind it. The SFT/RL/eval lines below were not re-checked; the MCQ results are in [`2026-11-30-agpt-2b-mcq-sft.md`](../experiments/agpt/sunspot/2026-11-30-agpt-2b-mcq-sft.md).
+>
 > **2026-11-17 03:45 UTC (CPT only, read from Sunspot):** CPT-FineWeb-Edu 4N frontier **`step-143200` (75.1% of 190,734)** in `~/torchtitan/outputs/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64`. `12483856` ended at its 12h walltime (`Exit_status=-29`); continuation `12484193` (`cpt-fwe-4n`, 4N) started 03:39 UTC. The SFT/RL/eval lines below were not re-checked.
 
 > **One-line status (2026-11-15):** CPT-FineWeb-Edu 4N at **111.2k/190.7k (58.3% budget, `12483856 R` MFU 15.8% tps 4625 healthy, step-111200 `23G` frontier, 556 ckpt dirs)** — `12h` walltime (`99e918b342`) healthy, resumed from `step-100000` at `01:31 UTC`, `+11.2k` steps in `06:04` (`~1.9k steps/hr`). HF converts at `74000/74200` `3.7G` verified; Sunspot `~/torchtitan/outputs/hf*` empty — next convert at 112k gate. Raw CPT CoT `0/200` pre-SFT expected; B2 `0.205` remains best CoT.
@@ -73,6 +75,90 @@ Wiring repairs `40b29ca`/`d551d04`/`927dd1e`/`d49706b`/`d962fd6`/`39e65d9`/`4867
 | B2v2 ep3 final (6 steps) | **0.09** | 0.86 | 416 | 22 | **-0.115** |
 | B2v2 ep6 final (12 steps) | **0.105** | 0.91 | 378 | 15 | **-0.10** |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT accuracy, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "CoT acc (fraction)" 0 --> 1
+    bar [0.205, 0.09, 0.105]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT format rate, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "Format (fraction)" 0 --> 1
+    bar [0.985, 0.86, 0.91]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Mean generation length, B2 vs B2v2"
+    x-axis ["B2 checkpoint-93", "B2v2 ep3 final (6 steps)", "B2v2 ep6 final (12 steps)"]
+    y-axis "Gen len (tokens)" 0 --> 500
+    bar [282, 416, 378]
+```
+
 Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts: `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` (243K/235K) and `submit_cot_eval.sh.o12482572/73` on `/lus/tegu`. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
 
 **Run:** 2N Sunspot, `torchtitan/experiments/ezpz/rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`, base `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf`, TRL `SFTTrainer` FSDP `full_shard`, LR 2e-5 cosine, batch 2 / GAS 8 / seq 2048 (GBS 384), 3→6 epochs (6→12 steps), `dataset_num_proc=8`, bf16, `save_strategy=epoch`. W&B **`xakno7kg`** (ep3) / **`ur6pqqhp`** (ep6), checkpoints at 2/4/6+final and 2/4/6/8/10/12+final. Loss 0.8069, acc 0.8198 — descends cleanly.
@@ -95,6 +181,34 @@ After B2's two-stage result, we tried to do it in one shot. All collapsed — va
 | **B3** — [instruct+CoT mix](sft/agpt/2b-mds/b3-instruct-cot-mix/design.md) | tulu + OpenR1 0.25 in one SFT, seq 8192 | **0.05** — long-CoT dilution |
 | **B4a** — [finish-and-reweight](sft/agpt/2b-mds/b4-finish-and-reweight/README.md) | bolt B2's finishing stage onto B3 base | **0.02**, format 0.26, 133/200 unclosed |
 | **B4b** — [finish-and-reweight](sft/agpt/2b-mds/b4-finish-and-reweight/README.md) | reweight gsm8k-r1cot→0.40 + length-filter, seq 4096 | **0.065** — fixed the symptom, not the accuracy |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "GSM8K-CoT accuracy, single-stage rebuilds B3/B4"
+    x-axis ["B3 instruct+CoT mix", "B4a finish-and-reweight", "B4b reweight+length-filter"]
+    y-axis "CoT acc (fraction)" 0 --> 1
+    bar [0.05, 0.02, 0.065]
+```
 
 B4b is the sharpest datapoint: it restored format (0.86) and verbosity (gen_len 611, 27 unclosed) to healthy levels and still only moved 0.05→0.065. Run-on style was a symptom, not the cause. B4a is explicitly refuted — a short finishing stage cannot un-teach a verbose base. B2v2 above is the same story with more epochs instead of a new base: training metrics healthy, eval halved.
 

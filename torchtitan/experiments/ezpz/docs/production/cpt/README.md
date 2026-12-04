@@ -65,6 +65,62 @@ Both pilots forked the base (model-weights-only via
 | olmo25-dolmino75 | never ran | — | — | — | — |
 | olmo-100 (control) | (base plateau) | — | ~2.80 | ~2.80 | 0 |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "Final val loss by CPT mix vs olmo-100 control"
+    x-axis ["dolmino-100", "olmo50-dolmino50", "olmo-100 control (approx)"]
+    y-axis "Final val loss" 0 --> 3
+    bar [2.492, 2.601, 2.80]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "End train loss by CPT mix vs olmo-100 control"
+    x-axis ["dolmino-100", "olmo50-dolmino50", "olmo-100 control (approx)"]
+    y-axis "End train loss" 0 --> 3
+    bar [2.480, 2.590, 2.80]
+```
+
 > [!WARNING]
 > **The loss numbers are MISLEADING -- downstream eval (2026-07-06, job
 > 8647850) shows this CPT recipe DEGRADES benchmarks.** dolmino-100
@@ -96,6 +152,90 @@ Both pilots forked the base (model-weights-only via
 | HellaSwag (acc_norm) | **0.560** | 0.486 (-7.4pp) | 0.491 (-6.9pp) |
 | ARC-Easy (acc) | **0.651** | 0.547 (-10.4pp) | **0.610 (-4.1pp)** |
 | PIQA (acc_norm) | **0.733** | 0.687 | ~0.69 |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "HellaSwag acc_norm, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (5960)"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.560, 0.486, 0.491]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "ARC-Easy acc, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (5960)"]
+    y-axis "ARC-Easy acc (fraction)" 0 --> 1
+    bar [0.651, 0.547, 0.610]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "PIQA acc_norm, base vs CPT step 5960"
+    x-axis ["olmo-100 base", "dolmino-100 (5960)", "olmo50-dolmino50 (approx)"]
+    y-axis "PIQA acc_norm (fraction)" 0 --> 1
+    bar [0.733, 0.687, 0.69]
+```
 
 > [!IMPORTANT]
 > **No CPT checkpoint has ever been scored on MMLU.** The 12-point screen

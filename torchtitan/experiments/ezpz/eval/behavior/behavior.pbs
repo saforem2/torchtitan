@@ -1,0 +1,43 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -N agpt-behavior
+#PBS -q workq
+#PBS -l select=1
+#PBS -l walltime=00:30:00
+#PBS -l filesystems=tegu:home
+#PBS -j oe
+set -eo pipefail
+umask 077
+run="${BEHAVIOR_RESULTS:?}/${PBS_JOBID%%.*}"
+mkdir "$run"
+exec > >(tee "$run/job.log") 2>&1
+trap 'rc=$?; printf "%s\n" "$rc" > "$run/exit_status"' EXIT
+cd "${BEHAVIOR_SOURCE:?}"
+test "$(git rev-parse HEAD)" = "${BEHAVIOR_HEAD:?}"
+git status --short
+test -z "$(git status --porcelain)"
+printf 'host=%s job=%s head=%s workdir=%s\n' "$(hostname -s)" "$PBS_JOBID" "$(git rev-parse HEAD)" "$PWD"
+module load frameworks/2026.1.0 pti-gpu
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT ZE_AFFINITY_MASK=0 ONEAPI_DEVICE_SELECTOR=level_zero:gpu
+export HF_HUB_DISABLE_TELEMETRY=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+export HF_HOME="${BEHAVIOR_CACHE:?}"
+export PYTHONPATH="${BEHAVIOR_AUX:?}/ifeval-deps${PYTHONPATH:+:$PYTHONPATH}"
+export NLTK_DATA="$BEHAVIOR_AUX/nltk-data"
+export https_proxy=http://proxy.alcf.anl.gov:3128 http_proxy=http://proxy.alcf.anl.gov:3128
+if [[ -d /opt/intel/pti-gpu/lib64 ]]; then
+    export LD_LIBRARY_PATH="/opt/intel/pti-gpu/lib64:${LD_LIBRARY_PATH:-}"
+fi
+base="${BEHAVIOR_MODEL:-/home/foremans/mcq-binding-92859-pilot/base}"
+printf 'python=%s model=%s\n' "$(command -v python)" "$base"
+printf '%s  %s\n' "${BEHAVIOR_MODEL_SHA:?}" "$base/model.safetensors" | sha256sum --check
+args=(--checkpoint "$base" --output "$run/evaluation" --limit "${BEHAVIOR_LIMIT:-4}" --offline)
+if [[ -n "${BEHAVIOR_PANEL:-}" ]]; then
+    printf '%s  %s\n' "${BEHAVIOR_PANEL_SHA:?}" "$BEHAVIOR_PANEL" | sha256sum --check
+    args+=(--panel "$BEHAVIOR_PANEL")
+fi
+if [[ -n "${BEHAVIOR_ADAPTER:-}" ]]; then
+    printf '%s  %s\n' "${BEHAVIOR_ADAPTER_SHA:?}" "$BEHAVIOR_ADAPTER" | sha256sum --check
+    args+=(--adapter "$BEHAVIOR_ADAPTER")
+fi
+python behavior_eval.py "${args[@]}"
+test -s "$run/evaluation/results.json"

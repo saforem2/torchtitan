@@ -65,6 +65,62 @@ and optimizer.
 | ~100 | 2000 | 1000 | **0.301** | 0.264 | **-3.7pp** |
 | ~200 | (n/a) | 2000 | — | 0.304 | — |
 
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 256N HellaSwag by matched tokens"
+    x-axis ["~50B tokens", "~100B tokens"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.262, 0.301]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 512N HellaSwag by matched tokens"
+    x-axis ["~100B tokens", "~200B tokens"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.264, 0.304]
+```
+
 But at **matched step counts**, the two trajectories are
 indistinguishable (within the ~1.4pp lm-eval stderr):
 
@@ -72,6 +128,62 @@ indistinguishable (within the ~1.4pp lm-eval stderr):
 |-----:|---------------:|---------------:|--:|
 | 1000 | 0.262 | 0.264 | +0.2pp |
 | 2000 | 0.301 | 0.304 | +0.3pp |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 256N HellaSwag by matched step"
+    x-axis ["step 1000", "step 2000"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.262, 0.301]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 512N HellaSwag by matched step"
+    x-axis ["step 1000", "step 2000"]
+    y-axis "HellaSwag acc_norm (fraction)" 0 --> 1
+    bar [0.264, 0.304]
+```
 
 ### Interpretation
 
@@ -259,6 +371,62 @@ set. Final v2 256N points (step-92,859) vs that ceiling:
 | ARC-Easy (acc_norm) | — | **0.6511** | (MDS chart uses acc) |
 | ARC-Challenge (acc_norm) | ~0.37 | **0.3362** | -3.4pp |
 | Winogrande (acc) | ~0.58 | **0.5430** | -3.7pp |
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "v2 256N final (step-92859) score by task"
+    x-axis ["HellaSwag (acc_norm)", "ARC-Easy (acc_norm)", "ARC-Challenge (acc_norm)", "Winogrande (acc)"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.5610, 0.6511, 0.3362, 0.5430]
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 260
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta horizontal
+    title "MDS final score by task"
+    x-axis ["HellaSwag (acc_norm)", "ARC-Challenge (~, acc_norm)", "Winogrande (~, acc)"]
+    y-axis "Accuracy (fraction)" 0 --> 1
+    bar [0.592, 0.37, 0.58]
+```
 
 ARC-Challenge and Winogrande are the slowest to lift — both have
 higher random baselines (Winogrande's is 50%) and need more

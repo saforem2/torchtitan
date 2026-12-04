@@ -1,0 +1,167 @@
+{
+  "gsm8k": {
+    "metric": "exact_match",
+    "filter": "flexible-extract",
+    "arms": {
+      "base": {
+        "n": 64,
+        "value": 0.0,
+        "delta": 0.0,
+        "paired_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "consistency": {
+        "n": 64,
+        "value": 0.0,
+        "delta": 0.0,
+        "paired_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "retention": {
+        "n": 64,
+        "value": 0.015625,
+        "delta": 0.015625,
+        "paired_ci95": [
+          0.0,
+          0.046875
+        ]
+      }
+    }
+  },
+  "drop": {
+    "metric": "f1",
+    "filter": "none",
+    "arms": {
+      "base": {
+        "n": 64,
+        "value": 0.025,
+        "delta": 0.0,
+        "paired_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "consistency": {
+        "n": 64,
+        "value": 0.01265625,
+        "delta": -0.01234375,
+        "paired_ci95": [
+          -0.038593749999999996,
+          0.01359375
+        ]
+      },
+      "retention": {
+        "n": 64,
+        "value": 0.0321875,
+        "delta": 0.0071875,
+        "paired_ci95": [
+          -0.01703125,
+          0.045
+        ]
+      }
+    }
+  },
+  "hellaswag": {
+    "metric": "acc_norm",
+    "filter": "none",
+    "arms": {
+      "base": {
+        "n": 64,
+        "value": 0.5,
+        "delta": 0.0,
+        "paired_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "consistency": {
+        "n": 64,
+        "value": 0.515625,
+        "delta": 0.015625,
+        "paired_ci95": [
+          -0.046875,
+          0.078125
+        ]
+      },
+      "retention": {
+        "n": 64,
+        "value": 0.5,
+        "delta": 0.0,
+        "paired_ci95": [
+          -0.046875,
+          0.046875
+        ]
+      }
+    }
+  },
+  "arc_easy": {
+    "metric": "acc_norm",
+    "filter": "none",
+    "arms": {
+      "base": {
+        "n": 64,
+        "value": 0.609375,
+        "delta": 0.0,
+        "paired_ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "consistency": {
+        "n": 64,
+        "value": 0.390625,
+        "delta": -0.21875,
+        "paired_ci95": [
+          -0.34375,
+          -0.09375
+        ]
+      },
+      "retention": {
+        "n": 64,
+        "value": 0.578125,
+        "delta": -0.03125,
+        "paired_ci95": [
+          -0.109375,
+          0.046875
+        ]
+      }
+    }
+  },
+  "ifeval": {
+    "metric": "prompt_level_strict_acc",
+    "filter": "none",
+    "arms": {
+      "base": {
+        "n": 64,
+        "value": 0.203125,
+        "delta": 0,
+        "paired_ci95": [
+          0,
+          0
+        ]
+      },
+      "consistency": {
+        "n": 64,
+        "value": 0.15625,
+        "delta": -0.046875,
+        "paired_ci95": [
+          -0.15625,
+          0.046875
+        ]
+      },
+      "retention": {
+        "n": 64,
+        "value": 0.21875,
+        "delta": 0.015625,
+        "paired_ci95": [
+          -0.03125,
+          0.0625
+        ]
+      }
+    }
+  }
+}

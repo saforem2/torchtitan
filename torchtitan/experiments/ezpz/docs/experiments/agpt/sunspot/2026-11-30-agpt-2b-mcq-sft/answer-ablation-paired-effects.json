@@ -1,0 +1,154 @@
+{
+  "gsm8k": {
+    "answer_vs_baseline": {
+      "n": 256,
+      "before": 5,
+      "after": 5,
+      "wins": 4,
+      "losses": 4,
+      "paired_ci95": [
+        -0.0234375,
+        0.01953125
+      ],
+      "exact_mcnemar": 1
+    },
+    "solution_vs_baseline": {
+      "n": 256,
+      "before": 5,
+      "after": 5,
+      "wins": 2,
+      "losses": 2,
+      "paired_ci95": [
+        -0.015625,
+        0.015625
+      ],
+      "exact_mcnemar": 1
+    },
+    "solution_vs_answer": {
+      "n": 256,
+      "before": 5,
+      "after": 5,
+      "wins": 2,
+      "losses": 2,
+      "paired_ci95": [
+        -0.015625,
+        0.015625
+      ],
+      "exact_mcnemar": 1
+    }
+  },
+  "svamp": {
+    "answer_vs_baseline": {
+      "n": 300,
+      "before": 6,
+      "after": 6,
+      "wins": 3,
+      "losses": 3,
+      "paired_ci95": [
+        -0.013333333333333334,
+        0.016666666666666666
+      ],
+      "exact_mcnemar": 1
+    },
+    "solution_vs_baseline": {
+      "n": 300,
+      "before": 6,
+      "after": 4,
+      "wins": 1,
+      "losses": 3,
+      "paired_ci95": [
+        -0.02,
+        0.006666666666666667
+      ],
+      "exact_mcnemar": 0.625
+    },
+    "solution_vs_answer": {
+      "n": 300,
+      "before": 6,
+      "after": 4,
+      "wins": 2,
+      "losses": 4,
+      "paired_ci95": [
+        -0.023333333333333334,
+        0.006666666666666667
+      ],
+      "exact_mcnemar": 0.6875
+    }
+  },
+  "mmlu": {
+    "answer_vs_baseline": {
+      "n": 128,
+      "before": 46,
+      "after": 43,
+      "wins": 5,
+      "losses": 8,
+      "paired_ci95": [
+        -0.078125,
+        0.03125
+      ],
+      "exact_mcnemar": 0.5810546875
+    },
+    "solution_vs_baseline": {
+      "n": 128,
+      "before": 46,
+      "after": 49,
+      "wins": 8,
+      "losses": 5,
+      "paired_ci95": [
+        -0.03125,
+        0.078125
+      ],
+      "exact_mcnemar": 0.5810546875
+    },
+    "solution_vs_answer": {
+      "n": 128,
+      "before": 43,
+      "after": 49,
+      "wins": 9,
+      "losses": 3,
+      "paired_ci95": [
+        0,
+        0.1015625
+      ],
+      "exact_mcnemar": 0.14599609375
+    }
+  },
+  "arc": {
+    "answer_vs_baseline": {
+      "n": 63,
+      "before": 41,
+      "after": 37,
+      "wins": 0,
+      "losses": 4,
+      "paired_ci95": [
+        -0.12698412698412698,
+        -0.015873015873015872
+      ],
+      "exact_mcnemar": 0.125
+    },
+    "solution_vs_baseline": {
+      "n": 63,
+      "before": 41,
+      "after": 37,
+      "wins": 1,
+      "losses": 5,
+      "paired_ci95": [
+        -0.14285714285714285,
+        0
+      ],
+      "exact_mcnemar": 0.21875
+    },
+    "solution_vs_answer": {
+      "n": 63,
+      "before": 37,
+      "after": 37,
+      "wins": 3,
+      "losses": 3,
+      "paired_ci95": [
+        -0.07936507936507936,
+        0.07936507936507936
+      ],
+      "exact_mcnemar": 1
+    }
+  }
+}
