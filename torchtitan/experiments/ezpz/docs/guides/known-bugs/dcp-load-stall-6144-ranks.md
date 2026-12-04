@@ -1,8 +1,8 @@
 # 4B/10B v2 512N cannot resume: 6144-rank DCP load stalls past the idle watchdog
 
-> Status (2026-12-04): **fixed in production; merged on branch `ezpz-state-reconcile`, not yet on `origin/ezpz`.** Tracked in #114.
+> Status (2026-12-04): **fixed in production; merged into `ezpz` via PR #118 (in PR #127).** Tracked in #114.
 >
-> - The fix (`replica_aware_load.py`) is merged here by PR #118 (merge `924b3b80f7`). `git merge-base --is-ancestor 0d0ad90f74 origin/ezpz` is false as of 2026-12-04, so `origin/ezpz` itself does not carry it yet.
+> - The fix (`replica_aware_load.py`) is merged by PR #118 (merge `924b3b80f7`), which reaches `ezpz` with PR #127 (2026-12-04).
 > - Production has run the backport since umbrella `9107532`: the 4B/10B v2 seats are pinned to `e106d3aac` (branch `origin/ezpz-replica-aware-load-6ad208b`; `EXPECTED_HEAD_V2` in `submit/aurora/umbrella-20261130.pbs`). 512N load of 4B `step-20700`: **614 s** (`9107456`, [journal](../../journal.md) 2026-11-30).
 > - Since then the 4B/10B seats load and train on their first attempt: `9107532` ([write-up](../../production/2026-11-22-umbrella-9107532.md#save-and-load-times)), `9143762`, `9144388`, `9146603` (4B to `step-43500`, 10B to `step-27100`; [journal](../../journal.md) 2026-12-03).
 > - Open: the dataloader state does not restore when the DP degree changes (`--checkpoint.exclude-from-loading dataloader` works around it, journal 2026-11-20). The Aurora smoke of the merged tree (`9155226`) did not prove 4B/10B resume: 4B died in torch.compile, 10B resumed with `max_abs_diff=0.21546` (journal 2026-12-03).

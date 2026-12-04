@@ -514,9 +514,8 @@ tolerate_node_failures=all`) ended at walltime; relaunch **`9155162` is queued**
 (2346N, `large`). Before it: `9143762` and `9144388` each died to one node
 (PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
 The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
-replica-aware DCP load (`replica_aware_load.py`, #114) are merged on branch
-`ezpz-state-reconcile` via PR #119 (`0d0ad90f74`) and PR #118 (`924b3b80f7`),
-not yet on `origin/ezpz`. Seats run on the node-local
+replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
+(`0d0ad90f74`) and PR #118 (`924b3b80f7`), landing in `ezpz` with PR #127. Seats run on the node-local
 `frameworks/2026.1.0` image (torch `2.13.0a0`) with Lustre uv overlay venvs,
 each from a pinned worktree (20B-512 and the 20B `step-3000` fork `dc6c150`;
 20B-256 and 2B `151f305`; 4B/10B v2 `e106d3aac`, the replica-aware load backport). Nothing is yeeted. A supervisor relaunches a dead seat

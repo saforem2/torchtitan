@@ -114,7 +114,7 @@ source explains the gap.
    multi-seat job runs each seat from its own pinned worktree on
    `frameworks/2026.1.0` plus a uv overlay. The newest umbrella scripts
    (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) came in through PR #119
-   (merge `0d0ad90f74` on branch `ezpz-state-reconcile`). See 4.0 and 2.10.
+   (merge `0d0ad90f74`, into `ezpz` with PR #127). See 4.0 and 2.10.
 3. **The replica-aware checkpoint load is merged, but production runs a
    backport of it.** The fix for the 6144-rank reload stall
    (`replica_aware_load.py`) came in through PR #118 (merge `924b3b80f7`);
@@ -154,7 +154,7 @@ source explains the gap.
 
 The section drafts each found these on their own.
 
-> **Resolution status, 2026-12-04, branch `ezpz-state-reconcile`.** Rows 1-8,
+> **Resolution status, 2026-12-04 (PR #127).** Rows 1-8,
 > 10, 11 and 13 are fixed in the primary docs:
 >
 > | Rows | Commit |
