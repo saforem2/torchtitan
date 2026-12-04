@@ -177,6 +177,34 @@ cache). `VERDICT: failed (resume=0/0)`. Per-step `loss / grad_norm`:
   `h96` (96 files) and `hw2` (wiki2 control), each with `[1]`, `A`, `B`,
   `cont`, `r2`.
 
+### Sunspot `12486548`: data is identical; compute is not
+
+Same 10B config, debug hook `tt-item2-work/hook/sitecustomize.py` (PYTHONPATH
+only) logs a SHA-256 of every training microbatch on every rank. Rows `h96`
+(96-file manifest) and `hw2` (2-file wiki), each with `[1]`, `A`, `B`, `cont`,
+`r2` (`scripts/cmp_hash.py` equivalent: `tt-item2-work/cmp_hash.py`).
+
+| row | microbatch hashes, 24 ranks x 10 mb: `[1]` vs `A` vs `B` vs `cont` | `r2` mb 0-4 vs `cont` mb 5-9 | step-1 loss `[1]` / `A` / `B` / `cont` | resume |
+|---|---|---|---|---|
+| `h96` | all identical | all identical | 12.00498 / 12.00499 / 12.00499 / 12.00500 | `failed`: step 6 `12.42865` vs `12.42867`, step 10 `10.81446` vs `10.91757` |
+| `hw2` | all identical | all identical | 11.99994 / 11.99996 / 11.99999 / 11.99997 | `ok`, `max_abs_diff=0` |
+
+- Hypothesis (c), data, is **dead**: every rank sees bit-identical
+  microbatches in every run and after resume, on both manifests.
+- Fresh runs differ at step 1 on **both** manifests (wiki too: `11.99994` ..
+  `11.99999`; grad_norm step 1 equal to 4 digits, `3.0101`). So fresh-start
+  nondeterminism (parameter init or the first forward) is not specific to
+  the 96-file data, and it does not break resume by itself: `hw2` `r2`
+  reproduces `cont` exactly.
+- On the 96-file data, `r2` already differs from `cont` at step 6 (2e-5), with
+  identical data and the checkpoint loaded. So either per-step compute is
+  nondeterministic on that data, or the checkpoint does not capture state
+  exactly for it. Next: Sunspot `12486561` adds bit-sensitive checksums of
+  every rank's parameter and optimizer-state shards before each step
+  (`hook2`), rows `p96`, `p96nc` (`--compile.no-enable`), `pw2`. `r2` mb 0 vs
+  `cont` mb 5 separates checkpoint fidelity from compute; `A` vs `B` mb 0
+  tests init.
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
@@ -205,4 +233,6 @@ Aurora `9160755` finished 10:51 CST, all four rows reported. Note: the Aurora
 10b-r2 row uses the same 96-file manifest as the failing 10b row and is
 bit-exact (`max_abs_diff=0`). One pass is not proof of determinism, but it is
 a lead: the same data with HSDP (12 x 2) instead of FSDP-24 did not drift.
-Open: tp2 reruns (Sunspot `12486550`, Aurora `9160837`).
+tp2 reruns: Sunspot `12486550` `VERDICT: ok`, `max_abs_diff=0` (step 1
+`10.86006`, step 10 `9.02420`, same as Aurora `9155212`). Aurora `9160837`
+queued.
