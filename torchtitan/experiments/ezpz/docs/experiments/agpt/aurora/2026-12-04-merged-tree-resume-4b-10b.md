@@ -1,37 +1,45 @@
 # Merged-tree resume on Aurora, 4B / 10B v2 (2026-12-04)
 
-## Current verdict (2026-12-04 ~17:30Z)
+## Current verdict (2026-12-04 ~18:40Z)
 
-The 10B `RESUME_MISMATCH` is not caused by resume, by Aurora, or by PR #118.
-It is run-to-run nondeterminism in the 10B config on the 96-file olmo-mix
-manifest, present on both Aurora and Sunspot. Three identical uninterrupted
-runs (checkpointing on, no load) already differ at step 1, before any
-optimizer step or checkpoint read:
+1. **Not Aurora, not #118, not data, not checkpoint contents.** The 10B
+   `RESUME_MISMATCH` reproduces on Sunspot with Aurora's 96-file olmo-mix
+   manifest (`12486537`). The 2026-12-03 Aurora/Sunspot split came from the
+   manifests: Aurora 96 files, Sunspot 2. Microbatches are bit-identical
+   across runs and after resume (`12486548`, SHA-256 per rank per
+   microbatch). The params and optimizer state that `r2` loads equal `cont`'s
+   in-memory step-5 state bit for bit on all 24 ranks (`12486561`). #118's
+   replica-aware load ran (N=873 / 729 on the `dp_replicate=2` rows) and
+   resumed bit-exact on both machines.
+2. **The first training step after process start is nondeterministic on XPU.**
+   Three identical fresh runs differ at step 1 (Sunspot `12.00501` / `12.00499`
+   / `12.00501`; Aurora `12.00499` / `12.00498` / `12.00498`). The trajectory is
+   unstable (grad_norm 4.5 -> 238), so the difference grows to 0.2-1.1 by
+   step 10. A resumed run is a fresh process, and every failing `r2`
+   diverged at its first step (step 6).
+3. **One device sync before the first step makes fresh starts deterministic.**
+   With the sync, every run lands on one trajectory, `12.00498 / 2.3045` ...
+   `10.90381 / 23.7980`: hooks in `12486561`, `12486570`, `12486574`, and fix
+   `269f12d37` in `12486573` (Sunspot) and `9161703` (Aurora), 4 identical
+   fresh runs on each machine. A sync right after `_initialize_model` is
+   enough (`12486574`, one pair), so for fresh starts the unsynchronized work
+   is inside model build / `fully_shard` / `init_weights`.
+4. **Resume is still not exact with the fix.** Aurora `9161703` `r2` differs
+   from step 6: `12.41395 / 25.8496` vs `cont` `12.41403 / 25.8498`, giving
+   `max_abs_diff=0.24128` by step 10. Sunspot's resume leg was lost to the
+   project quota. A sync after the first microbatch fetch did give an exact
+   resume in Sunspot `12486570` `s96first`, and so did a sync before every
+   step (`12486561`, `12486570`), one run each. The sync point
+   `269f12d37` uses (before the loop) is earlier than that, so some device
+   work enqueued after the checkpoint load, or on the first-fetch path, is
+   still in flight. This is open.
 
-| machine, job | run `A` step 1 | run `B` step 1 | `cont` step 1 | `A` / `B` / `cont` step 10 |
-|---|---|---|---|---|
-| Sunspot `12486537` (96 files) | 12.00501 | 12.00499 | 12.00501 | 10.66525 / 10.69337 / 10.57127 |
-| Aurora `9160755` (96 files) | 12.00499 | 12.00498 | 12.00498 | 11.30823 / 10.17020 / 10.72699 |
-| Sunspot `12486536` (2 wiki files) | -- | -- | 11.99998 (= `[1]` and = 2026-12-03 `12486354`) | resume diff 0 |
-
-The 10-step trajectory is unstable (grad_norm 4.5 -> 238 between steps), so a
-`1e-5` step-1 difference grows to `0.2`-`1.1` by step 10. The resume compare
-(`cont` vs `r2`) measures that noise: on both machines `r2` step 6 matches
-`cont` step 6 to 4-5 digits (Aurora `12.42950` vs `12.42950`, Sunspot
-`12.42412` vs `12.42409`), then they drift. On 2026-12-03 Aurora used the
-96-file manifest and Sunspot the 2-file one, which is why it looked like an
-Aurora-only failure. 4B (96 files and wiki), 2B, CP2, MoE-EP, and the
-`dp_replicate=2` rows (Sunspot: replica-aware N=873 for 10B, N=729 for 4B)
-resume bit-exact. A CPU probe shows the loader's microbatches and its state
-round-trip are deterministic. Update (`12486548`, `12486561`): the data is bit-identical
-in every run and after resume, and the checkpoint round-trips params and
-optimizer state exactly. A full device sync before each step removes the
-nondeterminism entirely (4 fresh runs and the resume identical on the 96-file
-data, compile on or off). Leading hypothesis: a stream/queue ordering race on
-XPU between one step's device writes and the next step's FSDP work.
-
-Question: why does the merged tree not resume bit-exactly on Aurora for the v2
-4B/10B configs, when the same rows pass on Sunspot and Polaris?
+Production impact: the pinned 4B/10B worktrees also take a fresh first step on
+every resume, so their resumes are not bit-exact either. The difference
+is a few 1e-5 in loss at the first step. That is harmless to convergence at
+production scale, but "resume bit-exact" was never true for these configs on
+XPU. Bit-exact resume is the wrong gate for moving production off the pinned
+worktrees until item 4 is fixed. Every other gate row passes.
 
 ## Starting evidence (read from existing logs, no new jobs)
 
@@ -274,10 +282,28 @@ per 10B save, 5.1 TiB in total) had filled the `datascience` project on `/lus/te
 The coordinator deleted them with user approval; all `*.log` files were kept.
 So Sunspot did not verify the resume leg. The bisect job `12486574` died on
 the same quota error after its first row (`b-model`: `[1]` and `cont` both
-on the synchronized trajectory, `r2` never ran).
+on the synchronized trajectory, `r2` never ran). `hook4` (one
+`torch.accelerator.synchronize()` right after `EzpzTrainingEngine._initialize_model`,
+no other sync, tree `48b3a0552b`, confirmed on all 24 ranks) was enough to put
+both fresh runs on the deterministic trajectory. Unsynchronized fresh runs differed
+in every earlier pair. This is one pair, so it brackets rather than proves: for
+fresh runs, the unsynchronized producer is inside `_initialize_model` (model
+build, parallelize/`fully_shard`, `init_weights`). The checkpoint-load path for
+`r2` and the later bracket points (`optim`, `ckpt`, `fwdbwd`, `load`) were not
+measured.
 
 Lesson for this harness: a 10B row with `PS_DET=1` writes four full checkpoints
 (about 0.5 TB). Future resume tests save exactly one step.
+
+### Fix verification, Aurora `9161703` (tree `269f12d37`, no hook)
+
+| run | step 1 | step 6 | step 10 |
+|---|---|---|---|
+| `[1]`, `A`, `B`, `cont` | `12.00498 / 2.3045` (all four) | `12.41403 / 25.8498` | `10.90381 / 23.7980` |
+| `r2` (loaded `step-5` in 49 s, replica-aware N=0) | -- | `12.41395 / 25.8496` | `10.90339 / 41.2508` |
+
+`max_abs_diff=0.24128`, `VERDICT: failed (resume=0/0)`. Fresh starts are
+fixed. Resume is not.
 
 ## PR #127 merge-gate smoke
 
@@ -316,3 +342,40 @@ identical losses (the `9160754` rc=127 was the PALS launch).
 whose failure is pre-existing run-to-run nondeterminism (identical runs differ
 at step 1, data bit-identical), not a #118 regression. #118's replica-aware
 load ran (N=873 / 729) on both machines and resumed bit-exact.
+
+## What remains
+
+- Find what is still in flight at the first step after a checkpoint load. Next
+  bisect, Sunspot only once the quota recovers, each row saving exactly one
+  checkpoint (resume point only): sync right after `load_checkpoint`; sync
+  after the first `next()` of the data iterator; the fix plus a sync after the
+  first fetch. Then name the producer in the `trainer.py` TODO.
+- Bracket the fresh-start producer inside `_initialize_model` (build,
+  `fully_shard`, `init_weights`) with more than one pair.
+- Aurora deletion of my smoke checkpoints (`tt-item2-resume/logs`, 1.6T, all
+  regenerable; logs to keep) awaits user approval. The AuroraGPT project is over
+  its soft quota (1.968P / 1.953P, 4d grace).
+
+## Journal entry (proposed)
+
+### Item 2: merged-tree 10B resume on Aurora
+- Not an Aurora problem and not #118. The 10B `RESUME_MISMATCH` (`9155226`)
+  reproduces on Sunspot with the same 96-file olmo-mix manifest (`12486537`).
+  The 2026-12-03 split was the manifest, not the machine. Data (per-microbatch
+  SHA-256, `12486548`) and checkpoint contents (param and optimizer checksums,
+  `12486561`) round-trip exactly.
+- Cause, narrowed: the first training step after process start is
+  nondeterministic on XPU (identical fresh runs differ at step 1 by ~1e-5;
+  the unstable 10-step 10B trajectory amplifies that to 0.2-1.1). Every
+  failing resume diverged at its first step.
+- `269f12d37` (+ TODO `c12066a6a`): one `torch.accelerator.synchronize()`
+  before the loop. Fresh starts are now bit-identical (4 runs each, Sunspot
+  `12486573`, Aurora `9161703`). Resume still differs on Aurora `9161703`
+  (step 6 `12.41395` vs `12.41403`). A sync after the first microbatch fetch
+  gave an exact resume once (Sunspot `12486570`). Open.
+- PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`),
+  cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot.
+  Replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
+- Smoke checkpoints from these jobs filled the Sunspot `datascience` quota
+  (5.1 TiB, deleted with approval; logs kept). A 10B row with `PS_DET=1` writes
+  about 0.5 TB. Save one checkpoint per resume test.
