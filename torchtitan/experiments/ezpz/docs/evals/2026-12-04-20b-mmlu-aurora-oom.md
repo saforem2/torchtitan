@@ -49,8 +49,11 @@ has `max_position_embeddings=131072`, so lm-eval does not truncate.
    batch 1 on the full `mmlu_professional_law`, which is sorted longest-first).
 2. HF exports go to node-local `/tmp` (job-lifetime only): the AuroraGPT
    flare project is over its soft quota (1.967P / 1.953P on 2026-12-04).
-3. Queue: `next-eval` (6 h, idle). `capacity` allows only 2 running jobs per
-   user (`max_run = [u:PBS_GENERIC=2]`), both held by `9156530`/`9157499`.
+3. Queue: `capacity` (1-16 nodes, 168 h max, `max_run` 2 and `max_queued` 5
+   per user). `next-eval` is retired (journal line ~1850): qsub accepts jobs
+   there but they never run. Do not use `next-eval`, `intel-next-eval` or
+   `next-eval-low`; `debug` (1 h, 1 running per user) is the only other
+   option for a short probe.
 
 ## Log
 
@@ -69,7 +72,21 @@ Submitted with the probe on `mmlu_professional_law`, then measured that
 `high_school_european_history` has the longest contexts. Deleted my own
 queued job (never ran) and resubmitted as `9160753`.
 
-### Job `9160753` (next-eval, 1 node, 6 h) -- 20B-512 steps 11000..12000 + probe
+### Job `9160753` -- withdrawn (retired queue)
+
+Submitted to `next-eval`, which is retired; it would never have started.
+Deleted my own queued job and resubmitted to `capacity` as `9160804`
+(script also gained a 200 GiB `MemAvailable` wait before each conversion,
+since `/tmp` is tmpfs and shares host RAM with the conversions).
+
+### Jobs `9160804` (20B-512) and `9160805` (20B-256), `capacity`, 1 node each, 12 h
+
+`9160805` covers the 20B-256 steps already in the ladder,
+`STEPS="21200 21600 22000 22400 22800 23200 23600 24000 24300"`, `CONV_PAR=2`,
+no probe. Both queued 2026-12-04 behind `9157499` (running) and the peer's
+`9160327`/`9160328`; only one `capacity` slot is free.
+
+`9160804` (as submitted):
 
 Staging: `/lus/flare/projects/AuroraGPT/foremans/evals-mmlu5-20261204/`
 (script `mmlu5-per-tile.pbs` at `4146c31d6`, conversion clone `source/` at
