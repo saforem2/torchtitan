@@ -13,9 +13,10 @@ upstream-owned, took theirs).
 > (see [`upstream-sync.md`](./upstream-sync.md)).
 >
 > The **data-mix arms are still deferred** -- the `NotImplementedError` in
-> `blendcorpus_builder.py:201` and the `c4_test` raise in
-> `agpt/config_registry.py:414` are both still in the tree, for the reasons
-> given below. That part of this page stands.
+> `blendcorpus_builder.py:242` and the `c4_test` raise in
+> `agpt/config_registry.py:463` are both still in the tree, for the reasons
+> given below. That part of this page stands. (Line numbers re-checked
+> 2026-12-04 at `633d1af0c7`; they read `:201` / `:414` before.)
 
 ## Status
 
@@ -31,7 +32,7 @@ An earlier commit note said "every production config names blendcorpus and
 never reaches [the deferred paths]". That is **wrong** and worth correcting
 precisely, because it understates the cost.
 
-TRUE: `agpt()` sets `dataset = "blendcorpus"` (config_registry.py:274), and
+TRUE: `agpt()` sets `dataset = "blendcorpus"` (config_registry.py:340, was :274), and
 `agpt_2b` / `agpt_20b` / `agpt_30b_olmo2tok` / `agpt_30b_olmo2tok_mano` all
 inherit it. They take the blendcorpus branch, never construct a
 `HuggingFaceTextDataLoader`, and are unaffected by the stubs.

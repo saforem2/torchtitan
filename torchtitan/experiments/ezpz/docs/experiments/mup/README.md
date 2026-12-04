@@ -1,6 +1,17 @@
 # muP for agpt: audit, design, and staged plan
 
-**Status:** DESIGN. Nothing implemented. No GPU time committed.
+**Status (updated 2026-12-04):** stages 1-5 ran. Built 2026-08-30:
+[`agpt/mup.py`](../../../agpt/mup.py) and
+[`scripts/mup_coord_check.py`](../../../scripts/mup_coord_check.py) (5.5).
+Coordinate check: hidden layers pass, readout did not on the first run (5.6).
+Stage 4 LR transfer: 3072 and 6144 share the optimum at eta 6.4e-5 (5.7;
+[journal](../../journal.md) 2026-08-31). Stage 5, the 30B muP run: 1,081
+steps, loss 11.99 -> 3.85, zero NaN, `Exit_status=0` (journal 2026-08-31;
+not yet written up here). The planned comparison against the AdamW baseline
+at 23.59B tokens (section 6) is not recorded.
+
+> **Superseded 2026-12-04:** the original header read "DESIGN. Nothing
+> implemented. No GPU time committed." Sections 0-4 below are that design.
 
 **Question this answers:** what would it take to put agpt on Maximal Update
 Parametrization (muP), so that learning rates tuned on a small proxy model

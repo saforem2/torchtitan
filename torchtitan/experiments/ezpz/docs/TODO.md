@@ -1,6 +1,6 @@
 # TODO
 
-> Last updated: 2026-12-03 (each item audited against the tree and `git log`;
+> Last updated: 2026-12-04 (each item audited against the tree and `git log`;
 > completed items are marked DONE and collapsed rather than deleted, so the
 > original proposal stays readable).
 
@@ -254,6 +254,11 @@ weak and strong scaling efficiency.
 > | 20B 512N | step 10,600 |
 > | 20B 256N | step 12,000 |
 >
+> *(Superseded 2026-12-04: training resumed in umbrella jobs from 2026-10;
+> heads after `9146603` are 20B-512 `step-12000`, 20B-256 `step-24300`, 2B
+> `REAL` fork `step-45900`, 4B v2 `step-43500`, 10B v2 `step-27100`, per
+> [journal](./journal.md) 2026-12-03.)*
+>
 > **Nothing has trained since 2026-08-26** (umbrella `8773440`). Its
 > successor `8784460` has been queued roughly 120 h at `score_boost = 0`,
 > and Aurora went into maintenance 08-31 14:00 UTC until Tue 04:00. Ticket:
@@ -400,7 +405,13 @@ Level Zero driver, not a PyTorch OOM.
    - Exact command that fails
    - Memory allocation trace showing the 70 MiB gap
 
-## 6. blendcorpus ↔ torchtitan parallelism aliasing
+## 7. blendcorpus ↔ torchtitan parallelism aliasing
+
+**Status: OPEN** (re-checked 2026-12-04: `blendcorpus/blendcorpus_builder.py`
+still passes `pipeline_model_parallel_size=int(pp_degree)` and
+`sequence_parallel_size=int(cp_degree)` at L331-332, and calls
+`bc_mpu.initialize_model_parallel` at L352). Renumbered from a second "6" on
+2026-12-04.
 
 ### Problem
 
