@@ -11,7 +11,8 @@
 #
 # Why batch 1: eval-prod-chain.sh runs MMLU-5 at batch 8; lm-eval sorts
 # requests longest-first, so batch 0 is 8 x ~L tokens of 5-shot
-# professional_law and the [8, L, 256128] logits plus their log_softmax copy
+# high_school_european_history (~3,000 gemma tokens each) and the [8, L, 256128]
+# logits plus their log_softmax copy
 # on top of ~40 GB of bf16 weights exhaust a 64 GB tile
 # (UR_RESULT_ERROR_OUT_OF_RESOURCES). See
 # docs/evals/2026-12-04-20b-mmlu-aurora-oom.md.
@@ -19,7 +20,8 @@
 # HF exports go to node-local /tmp (freed when the job ends); results go to
 # $OUT_ROOT/<chain>/step-<N>/mmlu5.json (never into the production clone).
 #
-# PROBE=1 additionally runs mmlu_professional_law (5-shot) at batch 8/4/2/1 on
+# PROBE=1 additionally runs mmlu_high_school_european_history (5-shot, the
+# longest MMLU contexts, max 3,064 gemma tokens) at batch 8/4/2/1 on
 # spare tiles against the last step's export and records peak tile memory.
 #
 # Usage (from the dir holding this script, on a login node):
@@ -140,8 +142,8 @@ if (( n_probe )); then
     ( while [[ ! -d "$HF_ROOT/step-$last" ]]; do
         sleep 30; kill -0 "$last_pid" 2>/dev/null || [[ -d "$HF_ROOT/step-$last" ]] || exit 1
       done
-      run_mmlu "$HF_ROOT/step-$last" "$pd/professional_law-b$b.json" "$tile" "$b" mmlu_professional_law ) \
-      > "$pd/professional_law-b$b.log" 2>&1 &
+      run_mmlu "$HF_ROOT/step-$last" "$pd/hs_euro_history-b$b.json" "$tile" "$b" mmlu_high_school_european_history ) \
+      > "$pd/hs_euro_history-b$b.log" 2>&1 &
     pids+=($!); tile=$(( tile + 1 ))
   done
 fi
