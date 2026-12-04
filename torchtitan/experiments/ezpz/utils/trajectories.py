@@ -390,13 +390,6 @@ TRAJECTORIES: list[dict] = [
             "9gzw7mhy",  # 9146603 t0 relaunch (2026-12-02 10:27): step 12067
             "4xyrivzo",  # 9146603 t0 relaunch (2026-12-02 20:37): step 12075
         ],
-        # 9146603 console logs live outside the repo; export passes the
-        # scratch tree as repo root (see scratch/metrics-export-20261203).
-        "olog_fallbacks": {
-            "5g8u24y4": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
-            "9gzw7mhy": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
-            "4xyrivzo": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
-        },
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
         # 16 of 18 runs on this chain ended `crashed`, and a crashed run never
@@ -485,6 +478,11 @@ TRAJECTORIES: list[dict] = [
                 / "logs/multi-autoretry-8648363"
                 / "trainer-1-20b-n512.console.log"
             ),
+            # 9146603 console logs live outside the repo; export passes the
+            # scratch tree as repo root (see scratch/metrics-export-20261203).
+            "5g8u24y4": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "9gzw7mhy": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
+            "4xyrivzo": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
         },
         "eval_subdir": "agpt-20b-v2-512n",
         "cls": "live",
@@ -589,9 +587,6 @@ TRAJECTORIES: list[dict] = [
             "366n4jbk",  # umbrella 9144388
             "jwvco32m",  # umbrella 9146603 seat 1 (Dec 1-3, walltime-killed): step 24393
         ],
-        "olog_fallbacks": {
-            "jwvco32m": "logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log",
-        },
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
         # W&B keeps history only to the last successful flush. The successor
@@ -658,6 +653,8 @@ TRAJECTORIES: list[dict] = [
                 / "agpt-20b-n256/torchtitan-ezpz"
                 / "agpt-20b-n256-resume-cont.o8698754"
             ),
+            # umbrella 9146603 seat 1 console log (outside the repo, see above).
+            "jwvco32m": "logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log",
         },
         "eval_subdir": "agpt-20b-v2-256n",  # 43 results on disk; was None,
         # which kept this chain off the combined eval chart entirely.
@@ -1018,7 +1015,10 @@ TRAJECTORIES: list[dict] = [
             "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
             "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
             "pq9hf593",  # umbrella 9144388
-            "qvoynx28",  # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI cxi0 I/O errors; attempts 2-4 crashed pre-train in torch.compile/DCP-load, no run-ids
+            # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI
+            # cxi0 I/O errors; attempts 2-4 crashed pre-train in
+            # torch.compile/DCP-load, no run-ids
+            "qvoynx28",
         ],
         "olog_fallbacks": {
             "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
