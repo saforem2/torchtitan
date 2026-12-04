@@ -23,9 +23,12 @@ The 10-step trajectory is unstable (grad_norm 4.5 -> 238 between steps), so a
 Aurora-only failure. 4B (96 files and wiki), 2B, CP2, MoE-EP, and the
 `dp_replicate=2` rows (Sunspot: replica-aware N=873 for 10B, N=729 for 4B)
 resume bit-exact. A CPU probe shows the loader's microbatches and its state
-round-trip are deterministic. Still open: whether the step-1 difference comes
-from the data reaching the model (compute-node/concurrent-read behaviour) or
-from compute (Sunspot `12486548`, per-microbatch hashes).
+round-trip are deterministic. Update (`12486548`, `12486561`): the data is bit-identical
+in every run and after resume, and the checkpoint round-trips params and
+optimizer state exactly. A full device sync before each step removes the
+nondeterminism entirely (4 fresh runs and the resume identical on the 96-file
+data, compile on or off). Leading hypothesis: a stream/queue ordering race on
+XPU between one step's device writes and the next step's FSDP work.
 
 Question: why does the merged tree not resume bit-exactly on Aurora for the v2
 4B/10B configs, when the same rows pass on Sunspot and Polaris?
@@ -204,6 +207,39 @@ only) logs a SHA-256 of every training microbatch on every rank. Rows `h96`
   (`hook2`), rows `p96`, `p96nc` (`--compile.no-enable`), `pw2`. `r2` mb 0 vs
   `cont` mb 5 separates checkpoint fidelity from compute; `A` vs `B` mb 0
   tests init.
+
+### Sunspot `12486561`: checkpoint is exact; a device sync before each step makes every run identical
+
+`hook2` adds, before every microbatch, a bit-sensitive checksum (sum of the raw
+16/32-bit words, on device, then `.item()`) of each rank's parameter shards and
+optimizer-state shards. Rows `p96` (96 files), `p96nc` (96 files,
+`--compile.no-enable`), `pw2` (wiki), each with `[1]`, `A`, `B`, `cont`, `r2`.
+
+| row | params / optim checksums, 24 ranks x 10 steps, `[1]` = `A` = `B` = `cont` | `r2` (after load) vs `cont` steps 5-9 | losses, 4 fresh runs | resume |
+|---|---|---|---|---|
+| `p96` | all equal | all equal (incl. mb 0 = loaded state) | identical to 5 digits all 10 steps (`12.00498` ... `10.90381`) | `ok`, diff 0 |
+| `p96nc` | all equal | all equal | identical (`12.00498` ... `10.74015`) | `ok`, diff 0 |
+| `pw2` | all equal | all equal | identical (`11.99998` ... `10.48621`) | `ok`, diff 0 |
+
+- **The checkpoint round-trips exactly.** On every rank, the parameter and
+  optimizer state that `r2` loads equals `cont`'s in-memory state at step 5
+  bit for bit. Hypotheses (d) and (e) are dead for these configs.
+- **With this hook, the nondeterminism is gone**, on the 96-file data that
+  failed in every earlier job (`9155226`, `9160755`, `12486537`, `12486548`).
+  The data hook in `12486548` (which copies each microbatch to host) did not
+  remove it. `hook2` differs by forcing a full device sync (`.item()` over
+  every parameter and optimizer-state shard) after the optimizer step and
+  before the next forward, including before step 1. So the leading hypothesis
+  is now an ordering race between device work and the next step: e.g. an
+  in-place param update or init write that the FSDP all-gather on another
+  stream/queue does not wait for. Its timing depends on how long data loading
+  takes, so it shows on the 96-file manifest (4 gz files read per rank) and
+  stays mostly hidden on the 2-file one. Compile is not required for the
+  determinism (`p96nc` is also exact under the hook); whether compile-off
+  without the sync is still nondeterministic is not tested.
+- Next: Sunspot `12486570`, `hook3` = bare `torch.accelerator.synchronize()`
+  with no checksums: row `s96every` (before every step) and `s96first` (only
+  before step 1).
 
 ## PR #127 merge-gate smoke
 
