@@ -1,6 +1,6 @@
 # Merged-tree resume on Aurora, 4B / 10B v2 (2026-12-04)
 
-## Current verdict (2026-12-04 ~19:40Z)
+## Current verdict (2026-12-04 ~20:05Z)
 
 1. **Not Aurora, not #118, not data, not checkpoint contents.** The 10B
    `RESUME_MISMATCH` reproduces on Sunspot with Aurora's 96-file olmo-mix
@@ -43,17 +43,20 @@
    from `cont` and from each other. The fix is `29fadfb0f` (sync once after
    the first `next()` in `microbatch_generator`, keeping the pre-loop sync).
    The producer is between the pre-loop sync and the end of the first fetch.
-   `29fadfb0f` itself has not run yet; it differs from the hook only in
-   host-side bookkeeping order.
+6. **`29fadfb0f` verified as committed, at float32.** No hook, Aurora
+   `9163078` + `9163398`: 3 resumed runs (same read-only step-5) and 2 fresh
+   runs have identical float32 loss and grad_norm (TensorBoard) on steps
+   6-10, e.g. step 10 `0x412e7606 / 0x41be6256` (`10.903814315795898 /
+   23.798015594482422`). The fresh pair is also identical on steps 1-5. A
+   fourth resume run died in inductor compile (`EBADF`, see below) and was
+   rerun.
 
 Production impact: the pinned 4B/10B worktrees also take a fresh first step on
 every resume, so their resumes are not bit-exact either. The difference
 is a few 1e-5 in loss at the first step. That is harmless to convergence at
 production scale, but "resume bit-exact" was never true for these configs on
-XPU. With `29fadfb0f` the 10B 96-file resume is exact in the bisect (item 5);
-a resume check of `29fadfb0f` itself is still needed before bit-exact resume
-is used as the gate for moving production off the pinned worktrees. Every
-other gate row passes.
+XPU. With `29fadfb0f` the 10B 96-file resume is bit-exact at float32 (items
+5-6). Every other gate row passes.
 
 ## Starting evidence (read from existing logs, no new jobs)
 
@@ -144,6 +147,8 @@ PASS on both machines; login-node config parse OK for `dp_replicate` 1 and 2:
 | `12486536` | Sunspot `workq` | 10b, 4b, 10b-r2, 4b-r2 (wiki2 manifest, as `12486354`), 2b, tp2, cp2, moeep (`sunspot-gate.txt`) | #127 gate baseline | submitted |
 | `12486537` | Sunspot `workq` | 10b-dp24 (`PS_DET=1`), 4b-dp24; Aurora's 96 files (`sunspot-dp24.txt`) | (c-x) | submitted |
 | `9162564` | Aurora `debug` | 10b 96-file, load `9161703` step-5 read-only, rows a/b/c/d x 2 (`rbisect.sh`, hook5) | resume-path bisect | done, 8/8 rc=0 |
+| `9163078` | Aurora `debug` | `29fadfb0f`, no hook, TensorBoard on: resume x2 (load step-5 read-only), fresh x2 (`rverify.sh`) | verify the fix | resume-1 `rc=137` (inductor `EBADF`), other 3 ok |
+| `9163398` | Aurora `debug` | same, resume x2 (`-v ROWS=r`) | second resume repeat | done, 2/2 ok |
 
 ### Login-node data-loader probe (no job), 2026-12-04 ~16:30Z
 
@@ -365,6 +370,41 @@ creation and state restore, the first collate into pinned host buffers
 sync there matters is not established (**unverified inference**: a pinned host
 allocation or reuse ordering on XPU). Fix committed as `29fadfb0f`.
 
+### Verification of `29fadfb0f`, Aurora `9163078` + `9163398` (no hook)
+
+Checkout `tt-item2-resume` fast-forwarded from `269f12d37` to `29fadfb0f`
+(`git merge --ff-only`, clean tree before and after). Script
+`tt-item2-work/rverify.sh` (from `rbisect.sh`, `PYTHONPATH` hook removed,
+`--metrics.enable-tensorboard` added; login-node parse: `log_freq=1`,
+loggers `EzpzWandBLogger`, `TensorBoardLogger`; `first_fetch` present in the
+imported `microbatch_generator`). PREFLIGHT PASS for both jobs, SHA asserted
+in the script. Resume rows load the same `9161703` step-5 read-only (same flags
+as the bisect); fresh rows run with `--checkpoint.no-enable`. No checkpoint
+written (0 `step-*` dirs, 2.7 MB per run). No `ITEM2` lines in any log.
+
+Values are float32 from each run's TensorBoard events (`tt-item2-work/tbread.py`),
+shown as decimal and as the IEEE-754 bit pattern.
+
+| step | loss | grad_norm | bits | runs that match exactly |
+|---|---|---|---|---|
+| 6 | `12.414029121398926` | `25.849836349487305` | `41469fdd / 41cecc77` | all 5 |
+| 7 | `19.419477462768555` | `125.18242645263672` | `419b5b17 / 42fa5d67` | all 5 |
+| 8 | `11.954877853393555` | `4.979033470153809` | `413f472e / 409f543e` | all 5 |
+| 9 | `11.714826583862305` | `45.07756423950195` | `413b6fee / 42344f6d` | all 5 |
+| 10 | `10.903814315795898` | `23.798015594482422` | `412e7606 / 41be6256` | all 5 |
+
+The 5 runs are `9163078` resume-2, fresh-1 and fresh-2, and `9163398`
+resume-1 and resume-2. The fresh pair also matches on steps 1-5 (step 1
+`12.004976272583008 / 2.3045239448547363`). Printed to 5 dp, this is the
+`9161703` `cont` trajectory, and step 10 equals the bisect's rows c/d
+`wandb-summary.json` bit for bit.
+
+`9163078` resume-1 is not a result: it loaded step-5 (53.8 s), then rank 18
+and others died compiling the loss region in inductor
+(`build_code_hash` -> `open(module)`: `OSError: [Errno 9] Bad file
+descriptor`), and the launcher killed the rest (`rc=137`). Same signature as
+the 4B compile failure in `9155226`. It ran again as `9163398`.
+
 ## PR #127 merge-gate smoke
 
 Tree `48b3a0552b` (= #127 head; contains #118 `924b3b80f7`). 2N, 24 ranks,
@@ -405,9 +445,6 @@ load ran (N=873 / 729) on both machines and resumed bit-exact.
 
 ## What remains
 
-- Verify `29fadfb0f` itself (no hook): load the same step-5 read-only, 2+
-  repeats, compare steps 6-10 with `cont`; and one fresh pair to confirm the
-  fresh-start result holds.
 - Narrow the resume producer inside the first-fetch window (iterator
   creation / state restore, pinned collate, `train_step` prologue) and fix it
   there instead of syncing.
@@ -436,7 +473,10 @@ load ran (N=873 / 729) on both machines and resumed bit-exact.
   read-only step-5: a sync after the first microbatch fetch gives 4/4 runs
   bit-identical at step 10 and equal to the uninterrupted run on steps 6-10;
   pre-loop sync alone or plus a sync after `load_checkpoint` drift run to run.
-  Fix `29fadfb0f` (second sync after the first fetch); not yet run on its own.
+  Fix `29fadfb0f` (second sync after the first fetch).
+- `29fadfb0f` verified with no hook (Aurora `9163078`, `9163398`): 3 resumed
+  and 2 fresh runs have identical float32 loss and grad_norm on steps 6-10
+  (TensorBoard). One resume run died in an inductor `EBADF` and was rerun.
 - PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`),
   cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot.
   Replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
