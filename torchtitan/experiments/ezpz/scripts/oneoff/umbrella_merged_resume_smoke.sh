@@ -81,6 +81,16 @@ export TORCHINDUCTOR_CACHE_DIR="/tmp/${USER}-umbm-inductor" TRITON_CACHE_DIR="/t
 export WANDB_DIR="$OUT"
 echo "python: $(command -v python) torch: $(python -c 'import torch;print(torch.__version__)' 2>&1 | tail -1)"
 
+if [[ "${PROBE:-0}" == 1 ]]; then
+  # Per-rank comm env and all_gather_object integrity on these nodes
+  # (scripts/oneoff/xccl_gather_probe.py), before any seat.
+  echo "=== PROBE start $(date -u +%FT%TZ)"
+  timeout 1200 python -c "from ezpz.cli import main; main()" launch --nproc "$NPROC" --nproc_per_node 12 -- \
+    python torchtitan/experiments/ezpz/scripts/oneoff/xccl_gather_probe.py "$OUT" > "$OUT/probe.log" 2>&1
+  echo "=== PROBE end rc=$?"
+  sed "s/\x1b\[[0-9;]*m//g" "$OUT/probe.log" | grep -aE "PROBE|Error|Traceback" | head -40
+fi
+
 last_step() { sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null | grep -aoE 'step: *[0-9]+ +loss' | tail -1 | grep -oE '[0-9]+' | head -1; }
 
 for SEAT in $SEATS; do
@@ -104,7 +114,10 @@ for SEAT in $SEATS; do
   if (( BC )); then
     # 2B/20B: fused w13 rows (11008, 14336) are not divisible by 12N, so the
     # shard degree must be a power of 2 (journal 2026-11-16): replicate 3.
-    REP=3; SHARD=$(( NPROC / 3 )); GBS=48
+    # REP_BC overrides it for the 20B load bisect (e.g. 1 x 48 at 4N). GBS stays
+    # 48 up to 48 ranks, then one sample per rank; 570,519,552 samples divide
+    # either way, so the index caches are reused.
+    REP=${REP_BC:-3}; SHARD=$(( NPROC / REP )); GBS=$(( NPROC > 48 ? NPROC : 48 ))
     DFL=torchtitan/experiments/ezpz/data-lists/aurora/olmo-mix-1124.txt
     ARGS=(--module=ezpz.agpt --config="$CFG" --hf-assets-path="$GEMMA_ASSETS"
       --dataloader.dataset=blendcorpus --dataloader.dataset-path="$DFL" --dataloader.data-cache-path="$CACHE"

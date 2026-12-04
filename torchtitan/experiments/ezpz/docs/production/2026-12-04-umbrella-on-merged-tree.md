@@ -206,7 +206,8 @@ load path as seat 0, so it would hit the same failure.
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
 
-- One `MERGED_SHA` (default `6ca38fcef`) for every seat; one worktree per
+- One `MERGED_SHA` (default `494a405c1`, the `ezpz-followups-20261204` tip;
+  contains `269f12d37`, `29fadfb0f`, `6ca38fcef`, `696225a8a`) for every seat; one worktree per
   seat at `torchtitan-merged-<sha9>-seat{0..5}` (not created yet). The pin
   check compares each seat's `HEAD` to `MERGED_SHA`.
 - Runtime: `xpu-torch216-sync-5a7a622f16`, yeeted as
@@ -234,6 +235,10 @@ Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
   rank, dp 6144); `preflight.sh` job-script gates PASS (`--login` shebang, no
   top-level `set -u`).
 
+Likely next pin: `ezpz-upstream-sync-20261204` (32 upstream commits merged on
+top of the followups branch; its gate passed on Aurora). Not reviewed or
+merged yet, so the draft does not pin it.
+
 ## 6. Blockers before production uses the merged tree
 
 1. **20B resume unproven** (seats 0, 1, 5): section 4. Do not move the 20B
@@ -251,10 +256,14 @@ Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
    `umbrella-20261130.pbs`'s v2 line and
    `scripts/submit_agpt_*_autoretry.sh` use the `=` form. Fixed in the draft
    only.
-6. Resume is not bit-exact on Aurora even with `269f12d37` (`9161703`:
-   fresh start identical, resumed step 6 `max_abs_diff 0.24128`); see the
-   4B/10B item-2 doc.
-7. Quota: flare is over quota; six seat worktrees and the tarball need space.
+6. ~~Resume is not bit-exact on Aurora~~ **resolved**: `29fadfb0f` (one
+   sync after the first microbatch fetch, on top of `269f12d37`) makes 10B
+   resume bit-exact on Aurora at float32 (`9163078`, `9163398`, and the
+   sync-gate 10B row `9163893`). The draft's `MERGED_SHA` (`494a405c1`)
+   contains it; the earlier pin `6ca38fcef` did not.
+7. ~~Quota~~ **resolved** after the 2026-12-04 cleanup: flare at 1.945P of a
+   1.953P soft limit, ~8 TB headroom. Keep the seat worktrees and the
+   tarball small.
 8. `ezpz` optimizer wrappers needed `6ca38fcef`; it is on
    `ezpz-followups-20261204` only, not on `origin/ezpz`.
 
@@ -271,7 +280,7 @@ failures), project `aurora_gpt/torchtitan.ezpz.train`.
 ## 2026-12-04 -- merged-tree umbrella: resume smokes and draft
 
 - Draft `submit/aurora/umbrella-20261204-merged.pbs` (not submitted): one
-  MERGED_SHA (6ca38fcef) for all six seats, torch216 tarball yeeted to /tmp,
+  MERGED_SHA (494a405c1, has 29fadfb0f) for all six seats, torch216 tarball yeeted to /tmp,
   token-unit flags, bare --optimizer, _real 2B/20B, replicate 3/24,
   IDLE_TIMEOUT and PG_INIT_TIMEOUT 3600. Doc:
   docs/production/2026-12-04-umbrella-on-merged-tree.md.
