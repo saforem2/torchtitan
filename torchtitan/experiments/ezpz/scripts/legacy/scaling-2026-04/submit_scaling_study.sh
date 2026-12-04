@@ -4,7 +4,7 @@
 # run_scaling_study.sh inside the allocation.
 #
 # Usage:
-#   bash torchtitan/experiments/ezpz/scripts/submit_scaling_study.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/submit_scaling_study.sh
 #
 # Environment variables:
 #   NODE_COUNTS   — space-separated node counts (default: "2 4 8 16 32 64 128")
@@ -64,7 +64,7 @@ cd "\${PBS_O_WORKDIR}"
 export BENCH_STEPS=${BENCH_STEPS}
 export SCALING_OUTDIR="${outdir}"
 
-bash torchtitan/experiments/ezpz/scripts/run_scaling_study.sh "\$@"
+bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study.sh "\$@"
 PBSEOF
     )
 

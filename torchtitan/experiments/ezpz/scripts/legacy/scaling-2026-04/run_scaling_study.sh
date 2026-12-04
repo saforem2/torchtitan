@@ -4,10 +4,10 @@
 # and generates report.md + results.json for aggregation.
 #
 # Usage (inside a PBS allocation):
-#   bash torchtitan/experiments/ezpz/scripts/run_scaling_study.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study.sh
 #
 # Extra CLI args are forwarded to every run:
-#   bash torchtitan/experiments/ezpz/scripts/run_scaling_study.sh --debug.deterministic
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study.sh --debug.deterministic
 #
 # Environment variables:
 #   BENCH_STEPS     — training iterations per run (default: 20)

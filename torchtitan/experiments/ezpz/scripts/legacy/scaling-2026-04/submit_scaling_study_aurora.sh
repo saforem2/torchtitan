@@ -8,7 +8,7 @@
 #   256–1024 nodes → prod (6h walltime, 1 combined job per N)
 #
 # Usage:
-#   bash torchtitan/experiments/ezpz/scripts/submit_scaling_study_aurora.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/submit_scaling_study_aurora.sh
 #
 # Environment variables:
 #   NODE_COUNTS     — space-separated node counts
@@ -30,7 +30,7 @@ WORKDIR="$(pwd)"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 SCALING_OUTDIR_BASE="outputs/scaling_study_aurora/${TIMESTAMP}"
 
-SCRIPT_DIR="torchtitan/experiments/ezpz/scripts"
+SCRIPT_DIR="torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04"
 RUN_SCRIPT="${SCRIPT_DIR}/run_scaling_study_aurora.sh"
 
 # Verify the run script exists

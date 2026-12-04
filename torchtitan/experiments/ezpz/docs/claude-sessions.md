@@ -685,7 +685,7 @@ TORCH_DEVICE=cpu LOCAL_RANK=0 RANK=0 WORLD_SIZE=1 MASTER_ADDR=127.0.0.1 \
 
 - `a9bfc91b5`, `e1eefcba6`, `6f7f6b6b6` -- 2B 100-step production-GBS ladder
   (preliminary 9/15 -> 12/15 -> complete 15/15): new
-  `scripts/plot_2b_100step_prod.py` + two figures + README section.
+  `scripts/legacy/scaling-2026-04/plot_2b_100step_prod.py` + two figures + README section.
 - `542ae2d49` -- reorganized the 2B LR-finder page production-first
   (100-step ladder, 15-step trend, additional findings, collapsed April
   debug runs, reports index).

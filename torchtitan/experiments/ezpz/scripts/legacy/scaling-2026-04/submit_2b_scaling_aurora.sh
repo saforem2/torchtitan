@@ -7,7 +7,7 @@
 #   GBS scales with N (LBS*NGPUS) — weak scaling
 #
 # Usage:
-#   bash torchtitan/experiments/ezpz/scripts/submit_2b_scaling_aurora.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/submit_2b_scaling_aurora.sh
 #
 # Env overrides:
 #   NODE_COUNTS    — default "4 8 16 32 64 128 256 512 1024 2048 4096"
@@ -28,7 +28,7 @@ WORKDIR="$(pwd)"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 SCALING_OUTDIR_BASE="outputs/scaling_2b_aurora/${TIMESTAMP}"
 
-SCRIPT_DIR="torchtitan/experiments/ezpz/scripts"
+SCRIPT_DIR="torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04"
 RUN_SCRIPT="${SCRIPT_DIR}/run_scaling_study_aurora.sh"
 
 if [[ ! -f "${RUN_SCRIPT}" ]]; then

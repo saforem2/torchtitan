@@ -298,7 +298,7 @@ Results are saved to `outputs/lr_finder/ezpz/<module>/<flavor>/<optimizer>/`:
 ```bash
 # All 6 sweeps (2B+20B x 3 optimizers):
 LRF_MODELS="2b 20b" LRF_OPTIMIZERS="adamw muon sophiag" \
-    bash torchtitan/experiments/ezpz/scripts/run_lr_finder_sweep.sh
+    bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_lr_finder_sweep.sh
 ```
 
 ### Generating plots

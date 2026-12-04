@@ -27,7 +27,7 @@ import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 
 # repo root = 4 levels up: scripts/ -> ezpz/ -> experiments/ -> torchtitan/ -> <root>
-REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "..", ".."))
 BASE = f"{REPO}/outputs/lrfind-2b-100step-prod"
 FIGDIR = (
     f"{REPO}/torchtitan/experiments/ezpz/docs/experiments/" f"lr-finder/agpt/2b/figures"

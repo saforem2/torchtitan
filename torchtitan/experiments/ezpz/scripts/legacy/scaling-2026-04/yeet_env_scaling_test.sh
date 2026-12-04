@@ -17,7 +17,7 @@
 # Submit per-N (debug-scaling for ≤256, small route for 512/1024,
 # prod-large route for ≥1920):
 #   qsub -l select=8   -l walltime=00:30:00 -q debug-scaling \
-#       torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh
+#       torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh
 #
 # Output is appended to .yeet-env-scaling-results.csv in the workdir
 # (creates it with a header if missing). Use the file as the data
@@ -35,7 +35,7 @@ export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
 export ftp_proxy="${ftp_proxy:-http://proxy.alcf.anl.gov:3128}"
 export no_proxy="${no_proxy:-localhost,127.0.0.1,*.alcf.anl.gov,*.aurora.alcf.anl.gov}"
 
-EZPZ_UTILS="$(dirname "$(realpath "$0")")/../../../.ezpz-utils-cache/ezpz-utils.sh"
+EZPZ_UTILS="$(dirname "$(realpath "$0")")/../../../../../.ezpz-utils-cache/ezpz-utils.sh"
 EZPZ_UTILS="$(realpath "$EZPZ_UTILS" 2>/dev/null || echo "")"
 if [[ -z "$EZPZ_UTILS" || ! -f "$EZPZ_UTILS" ]]; then
     EZPZ_UTILS="${PBS_O_WORKDIR:-.}/.ezpz-utils-cache/ezpz-utils.sh"

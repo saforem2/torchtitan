@@ -10,16 +10,16 @@
 # generates a summary report with timing/throughput numbers.
 #
 # Usage:
-#   BENCH_STEPS=5 bash torchtitan/experiments/ezpz/scripts/run_benchmarks.sh
+#   BENCH_STEPS=5 bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_benchmarks.sh
 #
 # Run only specific configs:
-#   BENCH_CONFIGS="agpt_2b agpt_20b moe_2b" bash torchtitan/experiments/ezpz/scripts/run_benchmarks.sh
+#   BENCH_CONFIGS="agpt_2b agpt_20b moe_2b" bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_benchmarks.sh
 #
 # Per-config TP override (config:tp format):
-#   BENCH_CONFIGS="agpt_2b agpt_80b:2 moe_7b" bash torchtitan/experiments/ezpz/scripts/run_benchmarks.sh
+#   BENCH_CONFIGS="agpt_2b agpt_80b:2 moe_7b" bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_benchmarks.sh
 #
 # Extra CLI args are forwarded to every run:
-#   bash torchtitan/experiments/ezpz/scripts/run_benchmarks.sh --parallelism.tp_degree 2
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_benchmarks.sh --parallelism.tp_degree 2
 #
 # Environment variables:
 #   BENCH_CONFIGS   — space-separated configs to run (default: all agpt + moe)

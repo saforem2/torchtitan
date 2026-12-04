@@ -3,7 +3,7 @@
 # Run this after earlier jobs complete to submit the next batch.
 #
 # Usage:
-#   bash torchtitan/experiments/ezpz/scripts/submit_remaining_scaling.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/submit_remaining_scaling.sh
 #
 # Set DRY_RUN=1 to preview without submitting.
 
@@ -14,7 +14,7 @@ BENCH_STEPS="${BENCH_STEPS:-20}"
 ACCOUNT="${ACCOUNT:-AuroraGPT}"
 DRY_RUN="${DRY_RUN:-0}"
 
-SCRIPT_DIR="torchtitan/experiments/ezpz/scripts"
+SCRIPT_DIR="torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04"
 RUN_SCRIPT="${SCRIPT_DIR}/run_scaling_study_aurora.sh"
 SCALING_OUTDIR_BASE="outputs/scaling_study_aurora/${TIMESTAMP}"
 

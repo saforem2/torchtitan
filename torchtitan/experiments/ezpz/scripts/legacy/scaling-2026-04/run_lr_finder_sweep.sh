@@ -6,11 +6,11 @@
 #
 # Usage:
 #   # Inside a PBS job or interactive session with ezpz available:
-#   bash torchtitan/experiments/ezpz/scripts/run_lr_finder_sweep.sh
+#   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_lr_finder_sweep.sh
 #
 #   # Override defaults:
 #   LRF_MODELS="2b 20b" LRF_OPTIMIZERS="adamw muon" LRF_STEPS=500 \
-#       bash torchtitan/experiments/ezpz/scripts/run_lr_finder_sweep.sh
+#       bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_lr_finder_sweep.sh
 #
 # Environment variables:
 #   LRF_MODULE     — module to use (default: "ezpz.agpt")
@@ -49,7 +49,7 @@ CONFIG_PREFIX="${LRF_MODULE##*.}_"
 # Environment setup
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../../../.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
 set +u

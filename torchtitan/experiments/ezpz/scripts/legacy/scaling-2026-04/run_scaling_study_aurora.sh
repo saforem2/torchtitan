@@ -8,9 +8,9 @@
 #   - prod (12h): run all configs combined
 #
 # Usage (inside a PBS allocation):
-#   SCALING_GROUP=light bash torchtitan/experiments/ezpz/scripts/run_scaling_study_aurora.sh
-#   SCALING_GROUP=heavy bash torchtitan/experiments/ezpz/scripts/run_scaling_study_aurora.sh
-#   SCALING_GROUP=all   bash torchtitan/experiments/ezpz/scripts/run_scaling_study_aurora.sh
+#   SCALING_GROUP=light bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study_aurora.sh
+#   SCALING_GROUP=heavy bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study_aurora.sh
+#   SCALING_GROUP=all   bash torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study_aurora.sh
 #
 # Environment variables:
 #   SCALING_GROUP   — which configs to run: light|heavy|all (default: all)
