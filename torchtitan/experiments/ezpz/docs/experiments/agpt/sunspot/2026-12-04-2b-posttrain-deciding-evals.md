@@ -4,7 +4,7 @@ Puts the two 2B post-training lineages on one GSM8K harness and one IFEval
 harness, so one of them can be named the deliverable. Background and the
 lineage table: [POST-TRAINING-2B.md "Two post-training lineages"](../../../production/POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
 
-Machine: Sunspot. Status: **in progress** (sections below are appended per job).
+Machine: Sunspot. Status: **complete** (2026-12-04). Outcome: lineage B; alpha65 for math, step 600 for general instruct ([Outcome](#outcome)).
 
 ## Checkpoints (verified on disk 2026-12-04)
 
@@ -118,3 +118,71 @@ Script `scripts/eval/eval_ifeval_multi_sunspot.sh` at `ad33ef5901` (pinned clone
 Per model: `lm_eval --model hf --model_args pretrained=<dir>,dtype=float32 --tasks ifeval --num_fewshot 0 --batch_size 4 --device xpu:0 --log_samples`. Task defaults: greedy, `max_gen_toks=1280`, 541 prompts. This is July's command except `dtype=float32` (the same as `auto` for the fp32 checkpoints; it upcasts the bf16 step-600 export). `@chat` rows add `--apply_chat_template --gen_kwargs until=<end_of_turn>`. A login-node CPU dry run (`--limit 2`) confirmed the rendered prompt `<start_of_turn>user\n...<end_of_turn>\n<start_of_turn>model\n` (no BOS) and that the task's greedy settings survive the override.
 
 Rows: raw = `base` (`global_step138650`), `c900july`, `c900rep`, `alpha65`, `step600`, `b2`, `stage7`; chat = `c900rep@chat`, `alpha65@chat`, `step600@chat` (metadata view `$RR/views/step600-chat`, weights symlinked, repaired), `b2@chat`, `stage7@chat`. The base and `c900july` raw rows are the controls against July's 0.179 / 0.253.
+
+#### Result (`Exit_status=0`, 54:39 walltime; 12/12 `rc=0`, 12 fresh `results_*.json`, n=541 each)
+
+IFEval, 0-shot, 541 prompts. Prompt-level strict is the headline; stderr ~0.015-0.019.
+
+| model | lineage | prompt strict (raw) | inst strict (raw) | prompt loose (raw) | prompt strict (chat) | inst strict (chat) | prompt loose (chat) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| base `global_step138650` (control; July 0.179, June 0.1645) | -- | 0.1701 | 0.2866 | 0.1774 | -- | -- | -- |
+| `checkpoint-900`, July interface (control; July 0.253) | A stage-1 | **0.2551** | 0.3849 | 0.2791 | -- | -- | -- |
+| `checkpoint-900`, repaired | A stage-1 | 0.2495 | 0.3825 | 0.2773 | **0.2736** | 0.4101 | 0.3050 |
+| B2 `checkpoint-93-hf` | A stage-2 | 0.1368 | 0.2698 | 0.1460 | 0.1590 | 0.2830 | 0.1719 |
+| step 600 | B stage-1 | 0.2311 | 0.3633 | 0.2514 | **0.2680** | 0.3885 | 0.2810 |
+| alpha65 | B stage-4 merge | 0.1978 | 0.3261 | 0.2126 | 0.2033 | 0.3393 | 0.2255 |
+| stage-7 reanchor | B | 0.1978 | 0.3333 | 0.2218 | 0.2015 | 0.3381 | 0.2348 |
+
+Paired exact McNemar on prompt-level strict (same 541 prompts):
+
+| comparison | A-only | B-only | p |
+|---|---:|---:|---:|
+| `c900july` vs base | 77 | 31 | 1e-5 |
+| `c900july` vs `c900rep` (raw) | 5 | 2 | 0.45 |
+| `c900rep@chat` vs `step600@chat` | 56 | 53 | **0.85** |
+| `c900july` vs `step600` (raw) | 66 | 53 | 0.27 |
+| `c900rep@chat` vs `alpha65@chat` | 82 | 44 | 0.0009 |
+| `step600@chat` vs `alpha65@chat` | 80 | 45 | 0.002 |
+| `alpha65` vs `stage7` (raw) | 14 | 14 | 1.0 |
+| `alpha65` vs `b2` (raw) | 74 | 41 | 0.003 |
+
+Readings:
+
+1. **The harness is equivalent to July's.** On lm-eval `0.4.12` / transformers `5.14.1`, the base scores 0.1701 and the `checkpoint-900` export 0.2551, both within one stderr of July's 0.179 / 0.253. The interface repair changes nothing on raw prompts (7 discordant prompts, p = 0.45). The July 0.253 was not an artifact of the defective export metadata.
+2. **The two stage-1 models tie.** `checkpoint-900` 0.274 vs step 600 0.268 with the chat template (56 vs 53 discordant), and 0.255 vs 0.231 raw (p = 0.27).
+3. **Math specialization costs instruction following, in both lineages.** alpha65 is 6.5 pp below its own anchor step 600 under the template (p = 0.002). B2 is 11-12 pp below `checkpoint-900`.
+4. The chat template helps every SFT model a little (+1 to +4 pp); significance is marginal per model (p = 0.08-0.28).
+5. stage-7 reanchor = alpha65 on IFEval (14 vs 14) and on GSM8K (386 vs 385 per its `EVALUATION.json`). It adds nothing.
+6. The Sep lineage-B vLLM IFEval numbers (alpha65 0.190, stage-7 0.1996) agree with the raw HF numbers here (0.1978 / 0.1978) to within stderr.
+
+## Outcome
+
+| model | GSM8K full (lineage-B harness) | IFEval prompt strict, raw / chat |
+|---|---:|---:|
+| alpha65 (B) | **385/1,319 = 29.19%** | 0.198 / 0.203 |
+| B2 (A) | 238/1,319 = 18.04% | 0.137 / 0.159 |
+| step 600 (B stage-1) | -- (43/200 for its stage-2 child) | 0.231 / **0.268** |
+| `checkpoint-900` (A stage-1) | -- | **0.255** / **0.274** |
+
+**Recommendation: lineage B.**
+
+- **Math deliverable: alpha65.** +147 net correct over B2 on one harness (229 vs 82 discordant, p = 3e-17). B2 trails even lineage B's reproduction of B2's recipe (238 vs 269).
+- **General-instruct deliverable: lineage-B step 600** (`.../evals/step-600/hf`; serve it with the AGPT template, e.g. the `$RR/views/step600-chat` metadata). It ties `checkpoint-900` on IFEval (p = 0.85). Choosing it keeps both deliverables on one base (`global_step154391`) and one SFT stack. `checkpoint-900` is an equivalent fallback; its repaired export `$RR/ckpt900-export-v2/repaired` (SHA `001cccc6...`) is verified.
+- **No single model wins both.** alpha65 gives up 6.5 pp of IFEval for +8.8 pp GSM8K relative to its lineage. If only one artifact can ship, ship alpha65 and state that cost.
+- Retire B2 and the stage-7 reanchor from "best model" lists.
+
+## Artifacts
+
+All under `/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204/`: `gsm8k-full/{b2,alpha65}/{eval.log,generations.jsonl}`, `ckpt900-export-v2/{july-interface,repaired,generation_check.txt}`, `views/step600-chat`, `ifeval/<label>/{eval.log,**/results_*.json,**/samples_ifeval_*.jsonl}`, `logs/*.out`. The failed attempt-1 export `ckpt900-export/` is kept as is.
+
+## Journal entry (proposed)
+
+```
+## 2026-12-04 -- 2B post-training deliverable decided: lineage B
+
+GSM8K full (stage-4 harness `65b7e175e5`, stop IDs [1,107], fp32 vLLM): B2 `checkpoint-93-hf` 238/1,319 (18.04%, `12486538`); alpha65 control reproduced 385/1,319 exactly (`12486539`, 1,305/1,319 generations byte-identical to Sep). Paired: 229 vs 82, p=3e-17.
+`checkpoint-900` re-exported from its 96 DCP shards (`12486542`): SHA `001cccc6...`, the same as the 2026-11-04 `checkpoint-900-hf` (which still exists). Coherent and bounded under the AGPT template.
+IFEval (`12486545`, lm-eval 0.4.12 HF backend, July args + fp32): controls base 0.170 and `checkpoint-900` 0.255 reproduce July's 0.179/0.253. `checkpoint-900` 0.274 vs lineage-B step 600 0.268 with the template (p=0.85); alpha65 0.203, B2 0.159.
+Deliverables: alpha65 (math), lineage-B step 600 (general instruct). Doc: docs/experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md
+Env: every core.py was purged from venvs/rl-monarch-torch214, xpu-torch214 and the frameworks-2025.3.1 venv on 2026-09-27 (torch import fails); the tegu frameworks-2026.1.0 overlay venv cannot import transformers (hub 2.2.0).
+```
