@@ -753,7 +753,7 @@ export QWEN=/path/to/Qwen3-0.6B-hf-control
 export OUT=/path/to/qwen-direct-control.jsonl
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 "$VENV/bin/python" \
-  torchtitan/experiments/ezpz/rl/scripts/qwen_direct_control.py \
+  torchtitan/experiments/ezpz/rl/scripts/legacy/mds154391-2026-09/qwen_direct_control.py \
   "$QWEN" "$OUT"
 ```
 
@@ -807,7 +807,7 @@ export MDS_OUT="$MDS_HF/direct-generation.jsonl"
 
 sha256sum "$MDS_SOURCE"
 sha256sum "$MDS_HF/model-00001-of-00001.safetensors"
-python -u torchtitan/experiments/ezpz/rl/scripts/mds_stage3_direct.py \
+python -u torchtitan/experiments/ezpz/rl/scripts/legacy/mds154391-2026-09/mds_stage3_direct.py \
   "$MDS_HF" "$MDS_OUT"
 ```
 

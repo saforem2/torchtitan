@@ -32,7 +32,7 @@ echo "MDS_MULTINODE_START $(date -Is) model_sha=$sha"
 
 mpiexec -n 2 -ppn 1 --cpu-bind none \
   "$V/bin/python" -u \
-  torchtitan/experiments/ezpz/rl/scripts/mds_stage3_multinode_rollout.py \
+  torchtitan/experiments/ezpz/rl/scripts/legacy/mds154391-2026-09/mds_stage3_multinode_rollout.py \
   "$MODEL" "$OUT" "$EXPECTED_SHA"
 rc=$?
 echo "MDS_MULTINODE_EXIT rc=$rc $(date -Is)"
