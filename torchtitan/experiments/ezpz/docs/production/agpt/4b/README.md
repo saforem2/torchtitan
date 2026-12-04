@@ -1,7 +1,8 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-03. Aurora steps and checkpoints read from disk and
-> logs at 03:40 UTC; Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
+> **Last updated:** 2026-12-04. Aurora rows from the umbrella write-ups and
+> [journal](../../../journal.md) 2026-12-03 (heads read from disk 2026-12-03);
+> Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
 
 The agpt-v2 4.64B model: `5b_olmo2tok` geometry (dim 3072, 40 layers, 24 heads,
 8 KV heads, vocab 100352), OLMo-3 tokenizer (byte-identical to OLMo-2-1124-7B),
@@ -12,7 +13,7 @@ names use the geometry name `5b`. Its 9.48B twin is [agpt 10B](../10b/README.md)
 
 | Machine | Config | Shape | Head | Tokens | Now |
 |---|---|---|---|---:|---|
-| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-20700` | -- | stalled: per-chain `9091877` (Nov 18-19) never got past loading `step-20700` |
+| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-43500` | 1.095T (23.4%) | idle: umbrella `9146603` seat 3 died on CXI `cxi0` I/O errors (Dec 1-3); in queued relaunch `9155162` |
 | Sirius | `agpt_5b_olmo3_polaris` | 2N, GBS 8 | `step-7400` | 0.24B | finished, `33525` (`Exit_status=-29`, walltime) |
 | Polaris | `agpt_5b_olmo3_polaris` | 16N / 32N | -- | -- | queued since Nov 9, `7832130` / `7832131` |
 
@@ -26,15 +27,21 @@ Tokens are steps x GBS x 4096. The full olmo-mix-1124 budget is 4.67T.
 | Data | raw olmo-mix-1124 JSON, 24576 files, manifest `olmo-mix-dp6144.txt` (sorted) |
 | Optimizer | AdamW `1e-4`, 2000 warmup |
 | Batch | GBS 6144 x 4096 = 25.2M tokens/step |
-| Checkpoints | `/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/` (26, every 100) |
-| W&B | `uqrribs1` |
+| Checkpoints | `/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/` (every 100) |
+| W&B | `uqrribs1`; `9146603`: `qvoynx28` ([journal](../../../journal.md) 2026-12-03) |
+| Pin | `6ad208b` through Nov 19; `e106d3aac` (replica-aware load backport, #114) from `9107532` on |
 
 | Job | Dates | Steps | Loss | Throughput | Outcome |
 |---|---|---|---|---|---|
 | `9053470` seat 3 (umbrella) | Nov 9-11 | `1 -> 2698` | `12.002 -> 3.311` | 781 TPS/GPU, 8.5% MFU, ~5 s/step | Training when PBS killed the umbrella for a GPU fault in another seat. Saved `step-2600`. |
 | `9076358` | Nov 14-15 | `2601 -> 8989` | `-> 2.727` | 1677 s load, 297 s saves | 12h walltime (`Exit_status=-29`). Saved `step-8900`. |
 | `9094039` seat 3 (umbrella) | Nov 16- | `8901 -> 11800+` | `-> 2.672` | 6-7% MFU | First reload ran 9305 s with no output; the 3600 s idle watchdog killed it (`rc=124`). The relaunch loaded alone and trained from 8979 at 23:17 UTC. Saved through `step-11700` as of 03:40 UTC. [Write-up](../../2026-11-16-umbrella-9094039.md). |
-| `9091877` (per-chain) | Nov 18-19 | none | -- | -- | 12h walltime. 10 attempts, no training step logged: all stalled loading `step-20700`; 6 hit the idle watchdog (`rc=124`, ~5000 s), 3 ended `rc=143` (~2600 s). Head stays `step-20700`. |
+| `9091877` (per-chain) | Nov 18-19 | none | -- | -- | 12h walltime. 10 attempts, no training step logged: all stalled loading `step-20700`; 6 hit the idle watchdog (`rc=124`, ~5000 s), 3 ended `rc=143` (~2600 s). Head stays `step-20700`. Root cause: HSDP read amplification ([#114 guide](../../../guides/known-bugs/dcp-load-stall-6144-ranks.md)). |
+| `9107456` (load test) | Nov 20-30 | `20701 -> 20702` | `2.58163 / 2.58191` | 614 s load at 512N | Replica-aware load, exit 0 ([journal](../../../journal.md) 2026-11-30). |
+| `9107532` seat 3 (umbrella) | Nov 22-23 | `20701 -> 34557` | `-> 2.51683` | 250-347 s saves | 24h walltime; head `step-34500` (`step-34558` empty, quarantined) ([write-up](../../2026-11-22-umbrella-9107532.md)). |
+| `9143762` seat 3 (umbrella) | Nov 30 | `34501 -> 35631` | `-> 2.506` | -- | PBS `-14` after 2h42m (node down in another seat); head `step-35600` ([write-up](../../2026-11-30-umbrella-9143762.md)). |
+| `9144388` seat 3 (umbrella) | Nov 30-Dec 1 | `-> 41111` | `-> 2.501` | -- | PBS `-14` after 9h12m (node power failure in another seat); head `step-41100` ([write-up](../../2026-12-01-umbrella-9144388.md)). |
+| `9146603` seat 3 (umbrella) | Dec 1-3 | `41101 -> 43522` | `-> 2.496` (43,500) | 6.6% MFU at 43,500 (store) | Attempt 1 died on CXI `cxi0` I/O errors (`OFI poll failed`); 3 relaunches never got past startup. Head `step-43500`; empty `step-43522` quarantined to `outputs/checkpoints-quarantine-20261203/` ([journal](../../../journal.md) 2026-12-03). |
 
 Umbrella `9053470` (the manual 24h umbrella: 2088 nodes on `large`, launched in a
 placeholder job named `test.sh`) trained this seat from 03:07:54 to 07:01:41 UTC on
@@ -60,7 +67,10 @@ Nov 11, ~5.2 s/step. Logged values from
 
 Memory 36.5 GiB per tile (57%). Steps 1-10 include compile and warmup.
 
-Charts (Aurora 512N, from W&B via `plot_production_wandb.py`):
+Charts (Aurora 512N, from W&B via `plot_production_wandb.py`). The metrics
+store has no rows for steps 20,800 -> 41,101 (the `9107532`/`9143762`/`9144388`
+legs; [metrics README](../../metrics/README.md) gap table), so the charts skip
+them:
 
 ![Aurora 512N: loss, throughput, MFU](n512/figures/production_4b_v2_512n.svg)
 

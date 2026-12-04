@@ -1,6 +1,6 @@
 # Production Training — agpt 80B
 
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04 (wording only: Wall 1 cause marked unknown, Wall 2 status made consistent; no new 80B runs)
 
 > [!NOTE]
 > **2026-10-01 status.** Wall 1 (the high-dp NaN) is still open, but its
@@ -27,6 +27,11 @@
 > (job `12473142`: grad_norm nan @30, loss nan @31, nan-abort @35). Step 30 lands
 > in the historical 14/17/19/38 ladder, so **Wall 1 is stack-independent** and
 > the deep-bf16-residual root cause stands.
+>
+> **Superseded 2026-12-04:** "the deep-bf16-residual root cause stands" is
+> refuted; the cause is unknown and the failure is not an overflow
+> ([80b-nan-what-we-know.md](../../../guides/known-bugs/80b-nan-what-we-know.md),
+> "Answer in one paragraph"). Stack-independence still holds.
 >
 > One signature detail differs from what is recorded below: grad_norm was
 > **rising** into the failure (8.06 -> 8.29 -> 8.46 -> 8.64 -> nan), not
@@ -64,6 +69,14 @@
 > bf16-tainted** (April 2026, RMSNorm frozen at 1.0) -- frozen historical
 > reference, NOT to be continued; see
 > [historical/v1-bf16](../historical/v1-bf16/README.md).
+>
+> **Superseded 2026-12-04:** the Wall 1 heading and "Actual mechanism" below
+> are the 2026-07-14 reading. The overflow mechanism is refuted (bf16 and fp32
+> share the 8-bit exponent; measured activations sit ~36 orders below the
+> ceiling); what still holds is optimizer-independence, dp-sensitivity and
+> that fp32 activations prevent it at ~3.4x cost
+> ([80b-nan-what-we-know.md](../../../guides/known-bugs/80b-nan-what-we-know.md),
+> "What is established"). Kept as history.
 >
 > **Wall 1 -- bf16 forward-activation overflow (ROOT-CAUSED 2026-07-14, task
 > #21). It is NOT an optimizer bug** -- the earlier "SophiaG Hessian `grad*grad`
@@ -114,7 +127,10 @@
 > the true overflow site. Not yet a working fix. (3) Operational: the 80B
 > autoretry script now sets `--nan-abort-consecutive=5` so a diverged run bails
 > instead of burning full walltime (the 512N NaN wasted ~6,100 node-h). Wall 2
-> (256N init segfault) is a separate, still-open blocker. History:
+> (256N init segfault) is a separate, still-open blocker. **Superseded
+> 2026-12-04:** that sentence predates the 2026-08-03 "Wall 2 -- RETIRED"
+> paragraph above, which is the current reading (bad-node cascade plus an
+> intermittent `bad_alloc`, not a scaling gate). History:
 > [20260703-80b-512n-sophiag-nan.md](../../../experiments/agpt/aurora/20260703-80b-512n-sophiag-nan.md),
 > [20260628-80b-sophiag-constant-lr-512-1024-2048.md](../../../experiments/agpt/aurora/20260628-80b-sophiag-constant-lr-512-1024-2048.md).
 > LR-finder: [lr-finder/agpt/80b](../../../experiments/lr-finder/agpt/80b/README.md).
@@ -129,7 +145,7 @@ most were not reachable from this page. Full index, newest first:
 | Date | Report | What it established |
 |---|---|---|
 | 2026-08-03 | *(this window, see [agpt-sync 2026-08-03](../../../meeting-notes/agpt-sync.md))* | **80B trains clean at 4N/TP=4** (`12472452`, 10/10 steps, 70.25% peak mem) -- TP=4 is the roomiest corner, and every "TP=4 is broken" symptom was 2N memory pressure. **qk_norm is genuinely broken in TP>1 backward** (`12472459` at 4N: `tensor does not have a device`), and `LocalShardRMSNorm` does NOT fix it -> the whole score-bounding branch is blocked. Amax hooks (`12472477`) give the first per-site activation ranking. **Standing constraint: run all 80B experiments at >=4N.** |
-| 2026-07-14 | [80b-fp32-residual-fix](../../../experiments/agpt/aurora/2026-07-14-80b-fp32-residual-fix.md) | **THE root-cause report.** bf16 forward-activation overflow, optimizer-independent. fp32-params clean (`8537349`, true grad_norms 21K-79K masked to ~5-7); per-block fp32 residual NaNs at dp=192 (`8671243`); full-depth also NaNs (`8673658`) -> overflow is in a bf16 sublayer GEMM, not the residual add. |
+| 2026-07-14 | [80b-fp32-residual-fix](../../../experiments/agpt/aurora/2026-07-14-80b-fp32-residual-fix.md) | *(Superseded 2026-12-04: the overflow diagnosis is refuted, see [what-we-know](../../../guides/known-bugs/80b-nan-what-we-know.md); the job results stand.)* **THE root-cause report.** bf16 forward-activation overflow, optimizer-independent. fp32-params clean (`8537349`, true grad_norms 21K-79K masked to ~5-7); per-block fp32 residual NaNs at dp=192 (`8671243`); full-depth also NaNs (`8673658`) -> overflow is in a bf16 sublayer GEMM, not the residual add. |
 | 2026-07-03 | [80b-512n-sophiag-nan](../../../experiments/agpt/aurora/20260703-80b-512n-sophiag-nan.md) | 512N SophiaG NaN at step 14; ~6,100 node-h burned -> motivated `--nan-abort-consecutive=5`. |
 | 2026-06-30 | [80b-convergence-gbs6144](../../../experiments/agpt/sunspot/2026-06-30-80b-convergence-gbs6144.md) | All 3 optimizers NaN at production GBS past warmup -- a corner instability, not tuning. |
 | 2026-06-27 | [80b-lr-finder-production-batch](../../../experiments/agpt/sunspot/2026-06-27-80b-lr-finder-production-batch.md) | AdamW is on a NaN cliff at GBS=6144 (usable LR ~7e-7); mano/sophiag preferred. |
@@ -292,6 +308,9 @@ scale past n=32). Caveat: validated to 30 steps / GBS=372 / 62N; a longer
 production chain should still be watched for late-training instability,
 and the underlying TP=2 / LBS>1 grad-path overflow is still an open
 upstream-worthy bug (two cheap 62N reproducers recorded above).
+*(Superseded 2026-12-04: "overflow" is the June reading; the failure is not
+an overflow and its cause is unknown, see
+[80b-nan-what-we-know.md](../../../guides/known-bugs/80b-nan-what-we-know.md).)*
 
 #### Corner holds to 8x batch, breaks at 16x (global-batch simulation campaign) -- 2026-06-25/26
 

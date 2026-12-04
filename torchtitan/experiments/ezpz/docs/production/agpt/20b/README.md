@@ -1,8 +1,21 @@
 # Production Training — agpt 20B
 
-> Last updated: 2026-11-30
+> Last updated: 2026-12-04
 >
-> **Both 20B chains trained in umbrella [`9143762`](../../2026-11-30-umbrella-9143762.md)**,
+> **2026-12-03: all three 20B seats idle after umbrella `9146603` (Dec 1-3, 24h
+> walltime); relaunch `9155162` queued** ([journal](../../../journal.md) 2026-12-03,
+> [production README](../../README.md#umbrella-chronology-nov-dec-2026)):
+>
+> | Chain | Resumable head | Logged tip / loss | Tokens at head | Nodes |
+> |---|---|---|---|---|
+> | [20B 256N](n256/README.md) | `step-24300` (fixedpos) | 24,393 / 2.388 | 1.223T (26.2%) | 256N, GBS 6144 |
+> | [20B 512N](n512/README.md) | `step-12000` (fixedpos) | 12,075 / 2.418 | 1.208T (25.8%) | 256N since `9107532`, GBS 12288 |
+> | 20B fork from `step-3000` | `step-4000` | not recorded | 0.403T | 256N, GBS 12288 |
+>
+> Tokens = step x GBS x 8192 over 4.674T. Losses: the 2026-12-03
+> [metrics store](../../metrics/README.md) tips.
+>
+> **2026-11-30 (history): both 20B chains trained in umbrella [`9143762`](../../2026-11-30-umbrella-9143762.md)**,
 > each on 256N, plus a third 20B seat forked from the 512N chain's `step-3000`.
 > PBS ended it at 16:58 UTC (`Exit_status=-14`) when node `x4405c7s1b0n0` in seat 2's slice went down. Next: umbrella `9144388` (queued, same seats). Heads at the end of `9143762`:
 >
@@ -12,7 +25,9 @@
 > | [20B 512N](n512/README.md) | `step-11400` (fixedpos) | 1,147.6B (24.6%) | `9143762` seat 0, 260 nodes | ended at 11,465, loss 2.435; no new save |
 > | 20B fork from `step-3000` | `step-3400` | -- | `9143762` seat 5, 260 nodes | ended at 3,451, loss 2.646 (3 attempts); no new save |
 >
-> Previous umbrellas: [`9107532`](../../2026-11-22-umbrella-9107532.md) (Nov 22-23),
+> Previous umbrellas: [`9146603`](../../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime) (Dec 1-3),
+> [`9144388`](../../2026-12-01-umbrella-9144388.md) (Nov 30-Dec 1),
+> [`9107532`](../../2026-11-22-umbrella-9107532.md) (Nov 22-23),
 > [`9094039`](../../2026-11-16-umbrella-9094039.md) (Nov 16-17).
 >
 > Since the September snapshot: umbrella `8938159` (Oct 18-19) took the 256N to
@@ -62,8 +77,8 @@ per-task table.
 
 | Trajectory | Status | Cumulative steps | Loss | Tokens |
 |------------|--------|-----------------:|-----:|-------:|
-| [**v2 512N**](n512/README.md) (current constant-LR fork) | **Idle since 2026-09-17.** Umbrella `8828611` logged 10,501 -> 10,905 and persisted step 10,900; `8828612` made no progress after two startup `std::bad_alloc` failures. | **12,000** (remote disk verified 2026-09-21) | **2.418** (last logged, step 10,905) | **~1,097.2B (25.8%)** |
-| [v2 256N](n256/README.md) | **Idle since 2026-09-20.** Umbrella `8828612` logged 15,201 -> 16,036 and persisted step 16,000. Per-token comparator to the 512N chain. | **24,300** (remote disk verified 2026-09-21) | **2.3883** (last logged, step 16,036) | **~1.2T (26.2%)** |
+| [**v2 512N**](n512/README.md) (`constlr-from9000-fixedpos` fork) | **Idle since 2026-12-03** (umbrella `9146603` walltime; relaunch `9155162` queued). Runs on 256N since `9107532`. | **12,000** (disk, 2026-12-03) | **2.418** (step 12,075) | **1.208T (25.8%)** |
+| [v2 256N](n256/README.md) (`fixedpos`) | **Idle since 2026-12-03** (umbrella `9146603` walltime; relaunch `9155162` queued). Per-token comparator to the 512N chain. | **24,300** (disk, 2026-12-03) | **2.388** (step 24,393) | **1.223T (26.2%)** |
 | [v2 1024N](n1024/README.md) | First attempt 8463183 crashed at startup (SIGSEGV at 12,288 ranks); not retried | — | — | — |
 
 **Canonical 512N chain (sync-mode)**: 8505258 (🏁 sync-mode
@@ -81,10 +96,10 @@ native auto-retry and then to the ~2,098N umbrellas; see
 
 ## Per-trajectory detail
 
-- [n512/](n512/README.md) -- **current v2 512N constant-LR fork** (idle since
-  2026-09-17; persisted step 10,900)
-- [n256/](n256/README.md) -- v2 256N in the `agpt-20b-n256` clone (idle since
-  2026-09-20; persisted step 16,000, last logged loss 2.45566)
+- [n512/](n512/README.md) -- **current v2 512N constant-LR fixedpos fork** (idle since
+  2026-12-03; persisted step 12,000)
+- [n256/](n256/README.md) -- v2 256N fixedpos (idle since 2026-12-03; persisted
+  step 24,300, last logged loss 2.388)
 - [n1024/](n1024/README.md) — v2 1024N (8463183 crashed at startup,
   std::bad_alloc / SIGSEGV — needs 768N/896N bracket before retry)
 

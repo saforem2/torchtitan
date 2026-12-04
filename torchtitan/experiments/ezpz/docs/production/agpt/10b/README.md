@@ -1,7 +1,8 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-03. Aurora checkpoints read from disk at 03:40 UTC;
-> Sirius/Polaris queue state from `qstat -x` at 03:18 UTC.
+> **Last updated:** 2026-12-04. Aurora rows from the umbrella write-ups and
+> [journal](../../../journal.md) 2026-12-03 (heads read from disk 2026-12-03);
+> Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
 
 The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 8 KV heads, vocab 100352), OLMo-3 tokenizer (byte-identical to OLMo-2-1124-7B),
@@ -12,11 +13,11 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
-| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-4900` | stalled: umbrella `9094039` seat 4 and per-chain `9091888` (Nov 18) both failed to reload `step-4900` before the idle watchdog |
+| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-27100` | idle: umbrella `9146603` seat 4 ended at walltime (Dec 3), loss 2.455 at 27,173; 0.682T (14.6%); in queued relaunch `9155162` |
 | Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
 | Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
 
-Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). Sirius has no checkpoint past `step-100`.
+Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). The 6144-rank reload of `step-4900` then stalled until the replica-aware load (#114, pin `e106d3aac`) went into umbrella `9107532`; since then the seat loads on its first attempt. Sirius has no checkpoint past `step-100`.
 
 ## Aurora: 512N
 
@@ -25,8 +26,9 @@ Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). S
 | Config | `agpt_v2_10b_4k_olmo_mix` (`10b_olmo2tok_dp12`: hidden 11520 for even FSDP sharding) |
 | Data | raw olmo-mix-1124 JSON; 512N reads `olmo-mix-dp6144.txt` (sorted), see below |
 | Optimizer | AdamW `7e-5`, 2000 warmup. Scaled from the LR finder, not validated at a fixed LR. |
-| Checkpoints | `agpt-v2-10b-4k-olmo-mix-n768-20261109/` is empty; 512N writes `agpt-v2-10b-4k-olmo-mix-n512-20261111/` (head `step-4900`) |
-| W&B | `12fv8yur`, `8qp5o62y`, `uzp907ru`, `znmzohyl` (the failed 768N attempts) |
+| Checkpoints | `agpt-v2-10b-4k-olmo-mix-n768-20261109/` is empty; 512N writes `agpt-v2-10b-4k-olmo-mix-n512-20261111/` (head `step-27100`) |
+| W&B | `12fv8yur`, `8qp5o62y`, `uzp907ru`, `znmzohyl` (the failed 768N attempts); `9146603`: `tygtm2rs` ([journal](../../../journal.md) 2026-12-03) |
+| Pin | `6ad208b` through Nov 19; `e106d3aac` (replica-aware load backport) from `9107532` on |
 
 | Job | Dates | Shape | Outcome |
 |---|---|---|---|
@@ -35,6 +37,10 @@ Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). S
 | `9076371` | Nov 14-15 | 512N, 6144 ranks, GBS 6144 | fresh start, `1 -> 5000`, loss `-> 2.837`; 12h walltime. Saved `step-4900`. Step-1 loss normal. |
 | `9094039` seat 4 (umbrella) | Nov 16 | 512N, 6144 ranks, GBS 6144 | three `step-4900` reloads, each killed by the 3600 s idle watchdog mid-load (`rc=143` after 4819 s, 4723 s, 4656 s); seat stopped with `trainer-4.nan-stop` at 21:52 UTC. [Write-up](../../2026-11-16-umbrella-9094039.md). |
 | `9091888` (per-chain) | Nov 18 | 512N, 6144 ranks, GBS 6144 | 5 attempts, no training step logged: each stalled loading `step-4900` (`rc=124`/`127`/`143`); PBS ended the job after 3h32m (`Exit_status=-14`) |
+| `9107532` seat 4 (umbrella) | Nov 22-23 | 512N, GBS 6144, pin `e106d3aac` | `4901 -> 14200`, loss `-> 2.55434`; 24h walltime; head `step-14100` (`step-14200` empty, quarantined) ([write-up](../../2026-11-22-umbrella-9107532.md)) |
+| `9143762` seat 4 (umbrella) | Nov 30 | same | `14101 -> 14815`, loss `-> 2.551`; PBS `-14` after 2h42m; head `step-14800` ([write-up](../../2026-11-30-umbrella-9143762.md)) |
+| `9144388` seat 4 (umbrella) | Nov 30-Dec 1 | same | `-> 18300`, loss `-> 2.509`; PBS `-14` after 9h12m; head `step-18200` (`step-18300` empty) ([write-up](../../2026-12-01-umbrella-9144388.md)) |
+| `9146603` seat 4 (umbrella) | Dec 1-3 | same | `18201 -> 27173`, loss `-> 2.455`, 9.4% MFU (store); 24h walltime; head `step-27100`; empty `step-27173` quarantined to `outputs/checkpoints-quarantine-20261203/` ([journal](../../../journal.md) 2026-12-03) |
 
 - Unverified inference from the umbrella write-up: oneCCL scale-out allreduce is
   broken at 9216 ranks on this stack. The 4B trained normally at 6144 ranks, so
@@ -42,12 +48,15 @@ Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). S
 - At 768N every attempt spent ~53 min on one `/home` HF datasets lock before
   step 1. The resubmission uses a per-node `/tmp` cache.
 - `9076371` was submitted before the manifest shuffle fix and still reads the
-  sorted manifest. To start on the shuffled order, resubmit with
+  sorted manifest. (Superseded 2026-12-04: the umbrella scripts default
+  `MANIFEST_V2_10B` to the sorted `olmo-mix-dp6144.txt`, `umbrella-20261130.pbs` at `422adebb36`,
+  L183, so the chain stays on the sorted order unless overridden; the instruction
+  below applied only before `9076371` started.) To start on the shuffled order, resubmit with
   `-v MULTI_ONLY=4,MANIFEST_V2_10B=/flare/AuroraGPT/foremans/scratch/umbrella-v2-manifests/olmo-mix-dp6144-shuf0.txt`
   before it starts
   ([umbrella write-up](../../2026-11-11-umbrella-2088n.md#resubmission-2026-11-11)).
 
-Charts from W&B (`21detr4f`, `9076371`, steps 1-5000; regenerated 2026-11-17):
+Charts from W&B (`21detr4f`, `9076371`, steps 1-5000; regenerated 2026-11-17). The 2026-12-03 store reaches 27,173 but has no rows 5,000 -> 18,201 ([metrics README](../../metrics/README.md)):
 
 ![Aurora 512N: loss, throughput, MFU](n512/figures/production_10b_v2_512n.svg)
 

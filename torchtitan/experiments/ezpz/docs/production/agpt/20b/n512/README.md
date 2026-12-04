@@ -1,10 +1,20 @@
 # Production Training — agpt 20B @ 512 nodes
 
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-04
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-11-19): trains, cannot save; head `step-10800`.**
+> **Current status (2026-12-03): idle, head `step-12000`** (logged 12,075, loss
+> 2.418; 1.208T tokens, 25.8%). Umbrella `9146603` seat 0 ended at walltime; in
+> queued relaunch `9155162`. Since umbrella `9107532` the seat runs on **256N**
+> (3072 ranks) at the same GBS 12288, and at 256N it saves: `step-10900`..`step-11400`
+> (`9107532`), `step-11600` (`9144388`), `step-12000` (`9146603`). That move,
+> not the `fixedpos` fork, is the workaround for the 6144-rank save segfault
+> (#115, still unfixed at 512N;
+> [guide](../../../../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)).
+> Chronology: [production README](../../../README.md#umbrella-chronology-nov-dec-2026).
+>
+> **Status 2026-11-19 (history): trains, cannot save; head `step-10800`.**
 > Per-chain `9093715` (Nov 18-19, 12h) ran 5 attempts; each reached step 10810
 > and died with `signal 11` in `dcp_save` writing `step-10810`.
 >
@@ -211,17 +221,23 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9076330` | 2026-11-14/15 | 12h | 10,801 -> 10,900 (x4) | -> 2.461 | -- | -- | Every run died in the `step-10900` save; head unchanged at step-10,800 ([journal](../../../../journal.md)). |
 | `9094039` seat 0 | 2026-11-16- | 24h (umbrella) | 10,801 -> 10,900 (x2), then 10,801 -> 10,863+ | 2.538 -> 2.461 | -- | 1-15% | **Running, cannot save.** `step-10900` save segfaults ~40 min in (DCP save planning, `PMPI_Wait`); ezpz auto-retry, then supervisor attempt 2. Left looping ([write-up](../../../2026-11-16-umbrella-9094039.md)). |
 | `9093715` (per-chain) | 2026-11-18/19 | 12h | 10,801 -> 10,810 (x5) | -- | -- | -- | Walltime. Every attempt `signal 11` in `dcp_save` at `step-10810`; head stays `step-10800`. |
+| `9107532` seat 0 | 2026-11-22/23 | 24h (umbrella) | 10,801 -> 11,470 (**256N**) | -> 2.43503 | -- | -- | Walltime. First saves since September: `step-10900`..`step-11400`, 907-941 s each ([write-up](../../../2026-11-22-umbrella-9107532.md#seat-0-20b-512-saves-at-256n)). |
+| `9143762` seat 0 | 2026-11-30 | 2h42m (umbrella) | 11,401 -> 11,465 | -> 2.435 | -- | -- | PBS `-14` (node down in seat 2's slice); no new save ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
+| `9144388` seat 0 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 11,639 | -> 2.426 | -- | -- | PBS `-14` (node power failure in seat 5's slice); head `step-11600` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
+| `9146603` seat 0 | 2026-12-01/03 | 24h (umbrella) | 11,601 -> 12,075 | -> 2.418 | -- | -- | Walltime; head `step-12000` ([journal](../../../../journal.md) 2026-12-03). W&B `5g8u24y4`/`9gzw7mhy`/`4xyrivzo`. |
 
-**Latest checkpoint:** step-12,000 in the fixedpos fork (disk-audited on Aurora
-2026-11-17 03:40 UTC; every `step-10900` save since 2026-11-14 segfaulted). The previous constant-LR chain's last good checkpoint is step-11,100;
-its step-11,200 is an empty interrupted save.
+**Latest checkpoint:** step-12,000 in the fixedpos fork, written by umbrella
+`9146603` (disk-audited on Aurora 2026-12-03, [production README](../../../README.md)
+footnote). (Corrected 2026-12-04: this line used to date the audit 2026-11-17,
+before `step-12000` existed.) The previous constant-LR chain's last good
+checkpoint is step-11,100; its step-11,200 is an empty interrupted save.
 
-**Cumulative steps:** 12,000 resumable (disk-confirmed); 11,148 logged
+**Cumulative steps:** 12,000 resumable (disk-confirmed); 12,075 logged
 
-**Tokens consumed:** 12,000 x 12,288 x 8,192 = 1.2T tokens (25.8% of 4.67T target)
+**Tokens consumed:** 12,000 x 12,288 x 8,192 = 1.208T tokens (25.8% of 4.674T target)
 
-**Loss:** 2.418, the last value W&B holds for umbrella `9094039` attempt 1
-(`mqz0au4c`, step 10,899). A single-step value.
+**Loss:** 2.418 at step 12,075, the tip of the 2026-12-03
+[metrics store](../../../metrics/README.md) (`20b_v2_512`).
 
 ### Recovery
 

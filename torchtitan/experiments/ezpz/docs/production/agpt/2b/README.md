@@ -1,6 +1,6 @@
 # Production Training — agpt 2B
 
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04
 >
 > Current v2 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
@@ -8,7 +8,16 @@
 > with the diagnosis link.
 
 > [!IMPORTANT]
-> **2026-11-17: the 512N constant-LR fork is running again** as seat 2 of
+> **2026-12-03 heads** (production README [glance table](../../README.md#status-at-a-glance)):
+> 512N `-REAL-fixedpos` const-LR fork `step-45900` (logged 45,953, loss 2.683;
+> umbrella `9146603` walltime, relaunch `9155162` queued, legs in
+> [n512](n512/README.md#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039)).
+> Stage-2 dolmino heads are unchanged since the 2026-09-30 audit: 512N
+> **23,746**, 256N **41,300** (journal 2026-09-30 calls both complete). The
+> metrics store stops earlier (22,384 / 28,032), which is why the production
+> README used to show 28,032 for the 256N stage-2 arm.
+>
+> **2026-11-17 (history): the 512N constant-LR fork is running again** as seat 2 of
 > umbrella [`9094039`](../../2026-11-16-umbrella-9094039.md). The `-REAL` fork
 > NaN'd at step 39,943 in `8855988`, which wrote NaN checkpoints
 > `step-42500`..`step-44600`; `step-39900` is its last finite checkpoint. The
