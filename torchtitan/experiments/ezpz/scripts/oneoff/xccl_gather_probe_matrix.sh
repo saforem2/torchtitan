@@ -1,0 +1,106 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N xccl-probe-matrix
+#PBS -l select=4
+#PBS -l place=scatter
+#PBS -l walltime=01:00:00
+#PBS -l filesystems=home:flare
+#PBS -q debug-scaling
+#PBS -j oe
+# Allgather integrity probe matrix (docs/production/2026-12-04-umbrella-on-merged-tree.md,
+# "20B load bisect"). Runs scripts/oneoff/xccl_gather_probe.py once per
+# variant on the same nodes, no checkpoint and no training:
+#
+#   t216-sync1         torch216 venv, CCL_OP_SYNC=1 (the smoke default)
+#   t216-sync0         same, CCL_OP_SYNC=0
+#   t216-agv-<algo>    same as sync1, CCL_ALLGATHERV=<algo> and
+#                      CCL_ALLGATHERV_SCALEOUT=<algo>, algo in $AGV_ALGOS
+#   t216-nosyclk       same as sync1, CCL_ENABLE_SYCL_KERNELS=0
+#   fw2026             frameworks/2026.1.0 + the production 20B overlay venv,
+#                      set up like umbrella-20261130.pbs setup_frameworks_env
+#
+#   qsub -l select=4 -v TREE=..,TREE_SHA=..,WORK=.. xccl_gather_probe_matrix.sh
+set -o pipefail
+ulimit -c 0
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT TORCH_DDP_TIMEOUT=300
+export http_proxy="${http_proxy:-http://proxy.alcf.anl.gov:3128}"
+export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
+
+: "${TREE:?}" "${TREE_SHA:?}" "${WORK:?}"
+VENV="${VENV:-/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
+FW20_VENV="${FW20_VENV:-/flare/AuroraGPT/foremans/venvs/torchtitan-20b-frameworks-2026.1.0}"
+V2_UTILS="${V2_UTILS:-/flare/AuroraGPT/foremans/scratch/diagnostics/runtime-artifacts/ezpz-utils-20261109.sh}"
+VARIANTS="${VARIANTS:-t216-sync1 t216-sync0 t216-agv-direct t216-agv-ring t216-agv-naive t216-agv-multi_bcast t216-nosyclk fw2026}"
+VARIANT_MAX="${VARIANT_MAX:-420}"
+
+JOB="${PBS_JOBID%%.*}"
+OUT="$WORK/probe-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/matrix.log") 2>&1
+NNODES=$(sort -u "$PBS_NODEFILE" | wc -l)
+NPROC=$(( NNODES * 12 ))
+echo "job=$JOB nodes=$NNODES nproc=$NPROC variants='$VARIANTS' $(date -u +%FT%TZ)"
+sort -u "$PBS_NODEFILE"
+
+cd "$TREE" || { echo "VERDICT: setup_failed (cd $TREE)"; exit 2; }
+head=$(git rev-parse HEAD)
+if [[ "$head" != "$TREE_SHA" || -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "VERDICT: dirty_source (HEAD=$head want=$TREE_SHA)"; exit 1
+fi
+PROBE="$TREE/torchtitan/experiments/ezpz/scripts/oneoff/xccl_gather_probe.py"
+CLEAN_PATH="$PATH"
+CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+
+setup_t216() {  # torch216 venv, same contract as umbrella_merged_resume_smoke.sh
+  export EZPZ_UTILS_CACHE_ROOT="$WORK/ezpz-utils"
+  # shellcheck disable=SC1091
+  source "$TREE/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh"
+  load_pinned_ezpz_utils || return 2
+  ezpz_setup "$VENV" >/dev/null 2>&1 || return 2
+  local ldf
+  ldf="$WORK/xpu-ld-first/$(basename "$VENV")"
+  export LD_LIBRARY_PATH="$ldf:${LD_LIBRARY_PATH:-}"
+  export CCL_OP_SYNC=1
+  LAUNCH=(python -c 'from ezpz.cli import main; main()' launch)
+}
+
+setup_fw2026() {  # production runtime, as umbrella-20261130.pbs setup_frameworks_env
+  unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+  unset CCL_PROCESS_LAUNCHER CCL_OP_SYNC CCL_ATL_SYNC_COLL CCL_KVS_MODE CCL_SYCL_KERNEL_SYNC
+  module load frameworks/2026.1.0 || return 98
+  # shellcheck disable=SC1091
+  source "$FW20_VENV/bin/activate" || return 98
+  # shellcheck disable=SC1090
+  source "$V2_UTILS" && ezpz_setup_env >/dev/null 2>&1 || return 98
+  hash -r
+  LAUNCH=(ezpz launch)
+}
+
+for V in $VARIANTS; do
+  echo "=== VARIANT $V start $(date -u +%FT%TZ)"
+  (
+    export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+    unset CCL_OP_SYNC CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_ENABLE_SYCL_KERNELS
+    case "$V" in
+      t216-sync1) setup_t216 || exit 2 ;;
+      t216-sync0) setup_t216 || exit 2; export CCL_OP_SYNC=0 ;;
+      t216-agv-*) setup_t216 || exit 2; export CCL_ALLGATHERV="${V#t216-agv-}" CCL_ALLGATHERV_SCALEOUT="${V#t216-agv-}" ;;
+      t216-nosyclk) setup_t216 || exit 2; export CCL_ENABLE_SYCL_KERNELS=0 ;;
+      fw2026) setup_fw2026 || exit 2 ;;
+      *) echo "unknown variant $V"; exit 2 ;;
+    esac
+    export PROBE_TAG="$V"
+    echo "python=$(command -v python) CCL_OP_SYNC=${CCL_OP_SYNC-unset} CCL_ALLGATHERV=${CCL_ALLGATHERV-unset} CCL_ENABLE_SYCL_KERNELS=${CCL_ENABLE_SYCL_KERNELS-unset}"
+    cd "$OUT" || exit 2
+    timeout "$VARIANT_MAX" "${LAUNCH[@]}" --nproc "$NPROC" --nproc_per_node 12 -- \
+      python "$PROBE" "$OUT" > "$OUT/$V.log" 2>&1
+    rc=$?
+    sed 's/\x1b\[[0-9;]*m//g' "$OUT/$V.log" | grep -aE "PROBE\[" | grep -av " BAD " | cut -c1-400
+    sed 's/\x1b\[[0-9;]*m//g' "$OUT/$V.log" | grep -aE " BAD |EXC " | head -6 | cut -c1-300
+    echo "=== VARIANT $V end rc=$rc $(date -u +%FT%TZ)"
+    if ! grep -aq "PROBE\[$V\] done" "$OUT/$V.log"; then
+      echo "----- tail $V (no done line)"; sed 's/\x1b\[[0-9;]*m//g' "$OUT/$V.log" | tail -n 12 | cut -c1-300
+    fi
+  )
+done
+echo "DONE $(date -u +%FT%TZ)"
