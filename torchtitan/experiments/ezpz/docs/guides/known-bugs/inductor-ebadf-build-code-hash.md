@@ -101,8 +101,8 @@ has the widest overlap. That is why it looked like a "first run" bug.
 
 Finish the hash before any collective. If no prefetch is pending,
 `torch_key()` and `triton_key()` compute the keys on the calling thread; if
-one is pending, they wait for it. Proposed diff (not committed; tested as
-scratch commit `222d776a24` on top of `ca804438f`):
+one is pending, they wait for it. Applied in `torchtitan/experiments/ezpz/train.py` on `ezpz-followups-20261204`
+(the same diff was tested as scratch commit `222d776a24` on top of `ca804438f`):
 
 ```diff
 --- a/torchtitan/experiments/ezpz/train.py
