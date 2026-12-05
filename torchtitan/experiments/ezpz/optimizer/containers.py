@@ -74,7 +74,7 @@ class ADOPTOptimizer(ADOPT, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         ADOPT.__init__(
             self,
@@ -111,7 +111,7 @@ class SophiaGOptimizer(SophiaG, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         SophiaG.__init__(
             self,
@@ -157,7 +157,7 @@ class MuonOptimizer(Muon, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         Muon.__init__(
             self,
@@ -196,7 +196,7 @@ class MuonClipOptimizer(MuonClip, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         MuonClip.__init__(
             self,
@@ -239,7 +239,7 @@ class ManoOptimizer(Mano, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         Mano.__init__(
             self,
@@ -277,7 +277,7 @@ class ScheduleFreeOptimizer(AdamWScheduleFree, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         AdamWScheduleFree.__init__(
             self,
@@ -333,7 +333,7 @@ class SPAMOptimizer(SPAM, BaseOptimizer):
         parallelism_context: ParallelismContext | None = None,
     ) -> None:
         # Core OptimizersContainer passes parallelism_context to every
-        # optimizer build (6def70fd6); these single-device optimizers ignore it.
+        # optimizer build (6def70fd6); these optimizers do not use it.
         del parallelism_context
         SPAM.__init__(
             self,
