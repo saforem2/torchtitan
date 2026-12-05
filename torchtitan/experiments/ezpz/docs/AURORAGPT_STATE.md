@@ -1120,7 +1120,7 @@ queued `9155162` (inference from the pins in 2.2.3).
     does not explain them; the likelier cause is ranks waiting 27+ min in one XCCL
     collective for the replica that reads (inference).
   - Fix in test: DCP coordination on a gloo group with a 2 h timeout ([`48aa946e8`](https://github.com/saforem2/torchtitan/commit/48aa946e8), [`7ed0d88bd`](https://github.com/saforem2/torchtitan/commit/7ed0d88bd)).
-    `9171318` passed planning but hit gloo's default 30 min timeout; `9171491` (4N) is queued.
+    `9171318` passed planning but hit gloo's default 30 min timeout. With the 2 h timeout, `9171491` (4N) **loaded `step-24300` in 4,065 s**, then segfaulted at step 1 in the FSDP pre-forward all-gather on 24 ranks; no step logged. The FSDP groups are >= 32 MiB but 4-byte aligned (35.4 MB per block, 164 MB embeddings per rank at shard 16, computed), so the unaligned bug probably isn't the cause. Diagnostic rerun with the oneCCL ring overrides: `9171801`.
   - Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md).
 - **Upstream sync:** [PR #129](https://github.com/saforem2/torchtitan/pull/129) (draft) merges upstream `main` at
   `a6a82b012` onto the followups branch. CP=1/TP=2/CP=2 smoke passed on Aurora `9171391`.
