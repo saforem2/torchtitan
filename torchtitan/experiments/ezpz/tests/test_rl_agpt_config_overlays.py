@@ -93,7 +93,8 @@ def test_agpt_rl_overlays_keep_direct_model_and_runtime_contracts(
     assert "model_spec" not in source
     assert "precision=AGPT_RL_PRECISION" in source
     assert "engine=xpu_vllm_engine_config()" in source
-    assert "checkpointer=None" in source
+    # Since upstream #5844, LoRA generators must load the frozen base from HF.
+    assert "checkpointer=CheckpointManager.Config(initial_load_in_hf=True)" in source
     assert "extra_stop_token_ids=(1, 107)" in source
     assert 'target_modules=["wqkv", "wo"]' in model_source
     assert 'PrecisionConfig(dtype="float32", param_dtype="float32")' in model_source
