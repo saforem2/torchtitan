@@ -10,15 +10,23 @@ import re
 
 
 def _extract_suffix(src: str) -> str | None:
-    m = re.search(r"_(?:OPENR1|PROMPT)_SUFFIX\s*=\s*\(\s*\"(.*?)\"\s*\"(.*?)\"\s*\)", src, re.DOTALL)
+    m = re.search(
+        r"_(?:OPENR1|PROMPT)_SUFFIX\s*=\s*\(\s*\"(.*?)\"\s*\"(.*?)\"\s*\)",
+        src,
+        re.DOTALL,
+    )
     if m:
         return m.group(1) + m.group(2)
-    m2 = re.search(r"_(?:OPENR1|PROMPT)_SUFFIX\s*=\s*\(\s*\"(.*?)\"\s*\)", src, re.DOTALL)
+    m2 = re.search(
+        r"_(?:OPENR1|PROMPT)_SUFFIX\s*=\s*\(\s*\"(.*?)\"\s*\)", src, re.DOTALL
+    )
     return m2.group(1) if m2 else None
 
 
 def _threshold(src: str) -> int | None:
-    m = re.search(r"OPENR1_MAX_THINK_CHARS\s*=\s*int\(os\.environ\.get\([^,]+,\s*\"(\d+)\"\)", src)
+    m = re.search(
+        r"OPENR1_MAX_THINK_CHARS\s*=\s*int\(os\.environ\.get\([^,]+,\s*\"(\d+)\"\)", src
+    )
     return int(m.group(1)) if m else None
 
 
@@ -48,7 +56,9 @@ def test_openr1_threshold_not_filtering_all():
         src = open(_PATHS[name]).read()
         thresh = _threshold(src)
         assert thresh is not None, f"{name} threshold not found"
-        assert thresh >= 4000, f"{name} threshold {thresh} too low — filters median trace"
+        assert (
+            thresh >= 4000
+        ), f"{name} threshold {thresh} too low — filters median trace"
 
 
 def test_grain_and_trl_threshold_match():

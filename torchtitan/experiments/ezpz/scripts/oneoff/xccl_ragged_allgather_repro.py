@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Standalone repro: all_gather_object corrupts payloads >= 32 MiB when ranks
 send different sizes (Aurora, XCCL). Only torch is required.
 
@@ -61,27 +67,50 @@ def main() -> None:
     os.environ.setdefault("WORLD_SIZE", str(world))
     torch.xpu.set_device(local_rank)
     device = torch.device("xpu", local_rank)
-    dist.init_process_group("xccl", rank=rank, world_size=world, timeout=timedelta(seconds=600))
+    dist.init_process_group(
+        "xccl", rank=rank, world_size=world, timeout=timedelta(seconds=600)
+    )
     host = socket.gethostname().split(".")[0]
-    sizes = [int(s) for s in os.environ.get("REPRO_SIZES", "16777216,33554432,67108864").replace(":", ",").split(",")]
-    pads = [int(s) for s in os.environ.get("REPRO_PADS", "1,2,4,8,47").replace(":", ",").split(",")]
+    sizes = [
+        int(s)
+        for s in os.environ.get("REPRO_SIZES", "16777216,33554432,67108864")
+        .replace(":", ",")
+        .split(",")
+    ]
+    pads = [
+        int(s)
+        for s in os.environ.get("REPRO_PADS", "1,2,4,8,47").replace(":", ",").split(",")
+    ]
     if rank == 0:
-        print(f"REPRO world={world} torch={torch.__version__} xpu={getattr(torch.version, 'xpu', None)} "
-              f"driver={torch.xpu.get_device_properties(0).driver_version} sizes={sizes}", flush=True)
+        print(
+            f"REPRO world={world} torch={torch.__version__} xpu={getattr(torch.version, 'xpu', None)} "
+            f"driver={torch.xpu.get_device_properties(0).driver_version} sizes={sizes}",
+            flush=True,
+        )
 
     def verdict(test: str, nbytes: int, bad: list[int]) -> None:
         count = torch.tensor([len(bad)], device=device)
         dist.all_reduce(count)
         if bad:
-            print(f"REPRO BAD {test} nbytes={nbytes} rank={rank} host={host} bad_src={bad[:8]}", flush=True)
+            print(
+                f"REPRO BAD {test} nbytes={nbytes} rank={rank} host={host} bad_src={bad[:8]}",
+                flush=True,
+            )
         if rank == 0:
-            print(f"REPRO {test} nbytes={nbytes} {'PASS' if int(count.item()) == 0 else f'FAIL bad_reports={int(count.item())}'}", flush=True)
+            print(
+                f"REPRO {test} nbytes={nbytes} {'PASS' if int(count.item()) == 0 else f'FAIL bad_reports={int(count.item())}'}",
+                flush=True,
+            )
 
     for n in sizes:
         # A: resize_ alone.
-        t = torch.frombuffer(bytearray(_pattern(n, rank).numpy().tobytes()), dtype=torch.uint8).to(device)
+        t = torch.frombuffer(
+            bytearray(_pattern(n, rank).numpy().tobytes()), dtype=torch.uint8
+        ).to(device)
         t.resize_(n + world)
-        verdict("A_resize", n, [] if torch.equal(t[:n].cpu(), _pattern(n, rank)) else [rank])
+        verdict(
+            "A_resize", n, [] if torch.equal(t[:n].cpu(), _pattern(n, rank)) else [rank]
+        )
 
         my_len = n + rank
         max_len = n + world - 1
@@ -89,10 +118,16 @@ def main() -> None:
 
         def check(flat: torch.Tensor) -> list[int]:
             chunks = flat.view(world, max_len).cpu()
-            return [r for r in range(world) if not torch.equal(chunks[r, : n + r], expected[r])]
+            return [
+                r
+                for r in range(world)
+                if not torch.equal(chunks[r, : n + r], expected[r])
+            ]
 
         # B: what all_gather_object does.
-        src = torch.frombuffer(bytearray(_pattern(my_len, rank).numpy().tobytes()), dtype=torch.uint8).to(device)
+        src = torch.frombuffer(
+            bytearray(_pattern(my_len, rank).numpy().tobytes()), dtype=torch.uint8
+        ).to(device)
         src.resize_(max_len)
         out = torch.empty(world * max_len, dtype=torch.uint8, device=device)
         dist.all_gather_into_tensor(out, src)
@@ -110,7 +145,11 @@ def main() -> None:
         out = torch.empty(world * n, dtype=torch.uint8, device=device)
         dist.all_gather_into_tensor(out, eq)
         chunks = out.view(world, n).cpu()
-        verdict("D_equal", n, [r for r in range(world) if not torch.equal(chunks[r], _pattern(n, r))])
+        verdict(
+            "D_equal",
+            n,
+            [r for r in range(world) if not torch.equal(chunks[r], _pattern(n, r))],
+        )
         # E: equal sizes on every rank, per-rank byte count n + k.
         for k in pads:
             m = n + k
@@ -118,14 +157,26 @@ def main() -> None:
             out = torch.empty(world * m, dtype=torch.uint8, device=device)
             dist.all_gather_into_tensor(out, eq)
             chunks = out.view(world, m).cpu()
-            verdict(f"E_pad{k}", n, [r for r in range(world) if not torch.equal(chunks[r], _pattern(m, r))])
+            verdict(
+                f"E_pad{k}",
+                n,
+                [r for r in range(world) if not torch.equal(chunks[r], _pattern(m, r))],
+            )
         # F: broadcast, n + k bytes from a non-zero source.
         src_rank = 5 % world
         for k in pads:
             m = n + k
-            b = _pattern(m, src_rank).to(device) if rank == src_rank else torch.empty(m, dtype=torch.uint8, device=device)
+            b = (
+                _pattern(m, src_rank).to(device)
+                if rank == src_rank
+                else torch.empty(m, dtype=torch.uint8, device=device)
+            )
             dist.broadcast(b, src=src_rank)
-            verdict(f"F_bcast{k}", n, [] if torch.equal(b.cpu(), _pattern(m, src_rank)) else [src_rank])
+            verdict(
+                f"F_bcast{k}",
+                n,
+                [] if torch.equal(b.cpu(), _pattern(m, src_rank)) else [src_rank],
+            )
         del t, src, buf, eq, out, b
 
     dist.barrier()

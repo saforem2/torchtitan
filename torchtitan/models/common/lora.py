@@ -390,7 +390,7 @@ class _MergeExpertLoRA(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(  # pyrefly: ignore [bad-override]
+    def forward(
         ctx,
         weight_EOI: torch.Tensor,
         lora_b_EOL: torch.Tensor,

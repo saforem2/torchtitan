@@ -213,9 +213,13 @@ def _postload_diag(mesh) -> None:
     def mem(tag: str) -> None:
         free, total = mod.mem_get_info()
         v = torch.tensor(
-            [mod.memory_allocated() / gib, mod.memory_reserved() / gib,
-             (total - free) / gib],
-            device=device, dtype=torch.float64,
+            [
+                mod.memory_allocated() / gib,
+                mod.memory_reserved() / gib,
+                (total - free) / gib,
+            ],
+            device=device,
+            dtype=torch.float64,
         )
         vmax = v.clone()
         dist.all_reduce(vmax, op=dist.ReduceOp.MAX)
@@ -243,7 +247,9 @@ def _postload_diag(mesh) -> None:
         dist.all_gather_into_tensor(out, x, group=group)
         torch.accelerator.synchronize()
         ok = bool((out == 1).all())
-        logger.info(f"postload-diag all_gather_into_tensor done: {numel * 2} B/rank ok={ok}")
+        logger.info(
+            f"postload-diag all_gather_into_tensor done: {numel * 2} B/rank ok={ok}"
+        )
         del x, out
     mem("after all-gathers")
 

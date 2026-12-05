@@ -48,8 +48,8 @@ def main() -> int:
         from monarch.actor import Actor, current_rank, endpoint, this_host
 
         print(f"  torch={torch.__version__}")
-        print(f"  monarch.actor: imports OK")
-        print(f"  torchstore: imports OK")
+        print("  monarch.actor: imports OK")
+        print("  torchstore: imports OK")
     except Exception as e:
         print(f"  FAIL: {type(e).__name__}: {e}")
         traceback.print_exc()
@@ -89,7 +89,7 @@ def main() -> int:
                 print(f"    {r}")
 
             xpu_results = await echoer.xpu_info.call()
-            print(f"  xpu_info per actor:")
+            print("  xpu_info per actor:")
             for r in xpu_results:
                 print(f"    {r}")
                 if isinstance(r, dict) and r.get("xpu_count", 0) <= 0:
@@ -118,8 +118,8 @@ def main() -> int:
         # Force a non-RDMA transport — RDMA is not viable on XPU.
         os.environ.setdefault("MONARCH_RDMA_BACKEND", "none")
 
-        from torchstore.transport import TransportType
         from torchstore import LocalRankStrategy
+        from torchstore.transport import TransportType
 
         # Try Gloo first; fall back to MonarchRPC if Gloo is not available.
         # Available transports: Unset, MonarchRPC, MonarchRDMA, TorchComms,
@@ -139,7 +139,9 @@ def main() -> int:
                 # NOTE: full torchstore API requires a mesh — at this level
                 # we can only confirm the strategy + transport classes
                 # are importable on this stack.
-                print(f"  TransportType.{transport_name}: importable, strategy class={type(strategy).__name__}")
+                print(
+                    f"  TransportType.{transport_name}: importable, strategy class={type(strategy).__name__}"
+                )
                 _ = t
                 return
             except Exception as e:  # noqa: BLE001

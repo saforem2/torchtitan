@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Build and smoke-test an AGPT-2B post-trained release directory.
 
 ``build`` creates a NEW directory next to nothing it modifies: weights and

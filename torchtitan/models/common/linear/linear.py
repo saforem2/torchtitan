@@ -194,7 +194,7 @@ class _LinearFunction(torch.autograd.Function):
         )
 
     @staticmethod
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(
         ctx,
         input: torch.Tensor,
         weight: torch.Tensor,
@@ -357,7 +357,7 @@ class RowParallelLinear(Linear):
                 spmd.assert_local_type_like(
                     output,
                     input,
-                    {tp_group: spmd.P},  # pyrefly: ignore [bad-argument-type]
+                    {tp_group: spmd.P},
                 )
         else:
             output = self._unflatten_output(linear_fn(input, weight, bias), weight)

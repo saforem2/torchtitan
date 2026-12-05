@@ -213,7 +213,7 @@ after `ezpz.setup_torch()` and runs `all_gather_object` three times each at
 `9167314` and `9167394` ran at `af157a50d` (queued before `b31863343`
 landed); `9167595` ran at `a8edc694c` (contains `b31863343`).
 
-| job | nodes / ranks | layout | probe: 8 B - 1 MiB | probe: 64 MiB | 20B-256 load | 
+| job | nodes / ranks | layout | probe: 8 B - 1 MiB | probe: 64 MiB | 20B-256 load |
 |---|---|---|---|---|---|
 | `9167595` | 2 / 24 | (2B seat) rep 3 x 8 | pass | **pass** | n/a; 2B step 45901 loss 2.67957, same as `9162694`, load 785 s |
 | `9167314` (a) | 4 / 48 | rep 1 x 48 | pass | **fail**: `UnpicklingError: invalid load key, ''` on ranks 0, 4, 8, ..., 44 | OOM in `init_optim_state` (SophiaG dummy step, 63.18 GiB used): padded `Shard(0)` at shard 48, as in the 2026-11-16 note. Never reached the gather |

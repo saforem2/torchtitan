@@ -66,9 +66,7 @@ def main() -> None:
     always_d = data["always_d"]
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.axhline(0.25, color="#808080", lw=1, ls=":", label="random (0.25)")
-    ax.axhline(
-        always_d, color="#c62828", lw=1, ls="--", label=f"always-D ({always_d})"
-    )
+    ax.axhline(always_d, color="#c62828", lw=1, ls="--", label=f"always-D ({always_d})")
     for chain, (label, color, marker, tokens) in CHAINS.items():
         # One point per step: prefer this backfill's run over the peer's.
         by_step: dict[int, dict] = {}

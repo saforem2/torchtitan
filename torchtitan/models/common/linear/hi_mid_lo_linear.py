@@ -77,7 +77,7 @@ class _HiMidLoLinearFunction(torch.autograd.Function):
     """``output = input @ weight.T`` in fp32, with bf16 GEMMs. See ``HiMidLoLinear``."""
 
     @staticmethod
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(
         ctx,
         input_TD: torch.Tensor,
         weight: torch.Tensor,

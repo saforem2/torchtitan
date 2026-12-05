@@ -73,7 +73,6 @@ def _pad_rows(x_MK: torch.Tensor) -> tuple[torch.Tensor, int]:
 @torch._dynamo.allow_in_graph
 class _MXFP8LinearFunction(torch.autograd.Function):
     @staticmethod
-    # pyrefly: ignore [bad-override]
     def forward(
         ctx,
         x: torch.Tensor,

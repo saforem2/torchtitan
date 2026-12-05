@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Build a W&B report for the fixed-batch optimizer comparison.
 
 Every arm is a CHAIN of runs -- the jobs are walltime-bounded and each link
@@ -383,16 +389,24 @@ def _discover(api) -> dict[str, list]:
             folder = ckpt.get("folder", "") if isinstance(ckpt, dict) else ""
             base = str(folder).rstrip("/").split("/")[-1]
             if base.startswith(ORPHAN_CKPT_PREFIX):
-                orphans.append((run.id, run.name, base[len(ORPHAN_CKPT_PREFIX):],
-                                run.summary.get("_step")))
+                orphans.append(
+                    (
+                        run.id,
+                        run.name,
+                        base[len(ORPHAN_CKPT_PREFIX) :],
+                        run.summary.get("_step"),
+                    )
+                )
             continue
         by_group.setdefault(run.group, []).append(run)
 
     if orphans:
-        print("ERR ungrouped comparison run(s) -- these are chain links whose "
-              "launch script did not export WANDB_RUN_GROUP. They would be "
-              "silently absent from every panel. Set group+config['arm'] on "
-              "each, then re-run:")
+        print(
+            "ERR ungrouped comparison run(s) -- these are chain links whose "
+            "launch script did not export WANDB_RUN_GROUP. They would be "
+            "silently absent from every panel. Set group+config['arm'] on "
+            "each, then re-run:"
+        )
         for rid, name, arm, step in orphans:
             print(f"    {rid} ({name}) looks like arm {arm!r}, reached step {step}")
         raise SystemExit(1)
@@ -408,12 +422,13 @@ def _discover(api) -> dict[str, list]:
     for group, runs in by_group.items():
         longest = max((r.summary.get("_step") or 0) for r in runs)
         if (
-            group.startswith(RERUN_GROUP_PREFIX)
-            or group.startswith(VARIANT_PREFIXES)
+            group.startswith(RERUN_GROUP_PREFIX) or group.startswith(VARIANT_PREFIXES)
         ) and longest < MIN_RERUN_STEPS:
-            print(f"  SKIP {group}: longest run reached step {longest} "
-                  f"(< {MIN_RERUN_STEPS}), an aborted launch rather than a "
-                  "replicate")
+            print(
+                f"  SKIP {group}: longest run reached step {longest} "
+                f"(< {MIN_RERUN_STEPS}), an aborted launch rather than a "
+                "replicate"
+            )
             continue
         kept[group] = runs
     return kept
@@ -421,10 +436,16 @@ def _discover(api) -> dict[str, list]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true",
-                    help="build the report object but do not save it")
-    ap.add_argument("--keep-old", action="store_true",
-                    help="do not delete older same-project reports after saving")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="build the report object but do not save it",
+    )
+    ap.add_argument(
+        "--keep-old",
+        action="store_true",
+        help="do not delete older same-project reports after saving",
+    )
     args = ap.parse_args()
 
     api = wandb.Api()
@@ -439,16 +460,20 @@ def main() -> int:
     missing = [g for g in expected if g not in by_group]
     if missing:
         print(f"ERR expected groups absent from {PROJECT}: {missing}")
-        print("    a launch script's WANDB_RUN_GROUP probably changed; the "
-              "report would render an empty arm")
+        print(
+            "    a launch script's WANDB_RUN_GROUP probably changed; the "
+            "report would render an empty arm"
+        )
         return 1
 
     for g in expected + rerun_groups:
         runs = by_group[g]
         steps = max((r.summary.get("_step") or 0) for r in runs)
         print(f"  {g:24} {len(runs):2d} run(s), max step {steps}")
-    print(f"discovered {len(expected) + len(rerun_groups)} groups, "
-          f"{sum(len(by_group[g]) for g in expected + rerun_groups)} runs")
+    print(
+        f"discovered {len(expected) + len(rerun_groups)} groups, "
+        f"{sum(len(by_group[g]) for g in expected + rerun_groups)} runs"
+    )
 
     main_groups_check = ARM_GROUPS + rerun_groups
 
@@ -469,8 +494,10 @@ def main() -> int:
             if r.config.get(GROUPBY_KEY) is None:
                 bad.append(f"{r.id} (group={g})")
     if bad:
-        print(f"ERR groupby key {GROUPBY_KEY!r} still missing after backfill "
-              "-- panels would collapse into one aggregated trace:")
+        print(
+            f"ERR groupby key {GROUPBY_KEY!r} still missing after backfill "
+            "-- panels would collapse into one aggregated trace:"
+        )
         for b in bad[:8]:
             print(f"    {b}")
         return 1
@@ -481,60 +508,94 @@ def main() -> int:
     # its chain links and each replicate stays separate.
     main_groups = main_groups_check
     runset = wr.Runset(
-        entity=ENTITY, project=PROJECT, name="all arms + divergence replicates",
+        entity=ENTITY,
+        project=PROJECT,
+        name="all arms + divergence replicates",
         filters=f"group in {main_groups!r}",
     )
 
     def lines(metric, title, log_y=False):
         return wr.LinePlot(
-            title=title, x="_step", y=[metric],
-            log_y=log_y, smoothing_factor=0.0,
-            groupby=GROUPBY_KEY, legend_position="east",
+            title=title,
+            x="_step",
+            y=[metric],
+            log_y=log_y,
+            smoothing_factor=0.0,
+            groupby=GROUPBY_KEY,
+            legend_position="east",
         )
 
     report = wr.Report(
-        entity=ENTITY, project=PROJECT, title=TITLE,
+        entity=ENTITY,
+        project=PROJECT,
+        title=TITLE,
         description="Fixed-batch optimizer comparison at 30B. Regenerate with "
-                    "scripts/legacy/30b-lr-2026-08/make_optcmp_report.py (groups, not pinned ids).",
+        "scripts/legacy/30b-lr-2026-08/make_optcmp_report.py (groups, not pinned ids).",
         blocks=[
             wr.MarkdownBlock(text=INTRO),
-            wr.PanelGrid(runsets=[runset], panels=[
-                lines("loss_metrics/global_avg_loss", "loss (global avg)"),
-                lines("loss_metrics/global_max_loss", "loss (global max)"),
-            ]),
+            wr.PanelGrid(
+                runsets=[runset],
+                panels=[
+                    lines("loss_metrics/global_avg_loss", "loss (global avg)"),
+                    lines("loss_metrics/global_max_loss", "loss (global max)"),
+                ],
+            ),
             wr.MarkdownBlock(text=FINDING),
-            wr.PanelGrid(runsets=[runset], panels=[
-                lines("grad_norm", "grad norm (pre-clip)", log_y=True),
-                lines("lr", "learning rate (constant by design)"),
-            ]),
+            wr.PanelGrid(
+                runsets=[runset],
+                panels=[
+                    lines("grad_norm", "grad norm (pre-clip)", log_y=True),
+                    lines("lr", "learning rate (constant by design)"),
+                ],
+            ),
             wr.MarkdownBlock(text=LRFIND_MD),
             wr.PanelGrid(
-                runsets=[wr.Runset(
-                    entity=ENTITY, project=PROJECT, name="lr finder sweeps",
-                    filters=f"group in {LRFIND_GROUPS!r}",
-                            )],
-                panels=[wr.LinePlot(
-                    title="LR finder: loss vs LEARNING RATE (log x)",
-                    x="lr", y=["loss_metrics/global_avg_loss"],
-                    log_x=True,
-                    groupby=GROUPBY_KEY, legend_position="east",
-                )],
+                runsets=[
+                    wr.Runset(
+                        entity=ENTITY,
+                        project=PROJECT,
+                        name="lr finder sweeps",
+                        filters=f"group in {LRFIND_GROUPS!r}",
+                    )
+                ],
+                panels=[
+                    wr.LinePlot(
+                        title="LR finder: loss vs LEARNING RATE (log x)",
+                        x="lr",
+                        y=["loss_metrics/global_avg_loss"],
+                        log_x=True,
+                        groupby=GROUPBY_KEY,
+                        legend_position="east",
+                    )
+                ],
             ),
             wr.MarkdownBlock(text=DIVERGENCE_MD),
             wr.PanelGrid(
-                runsets=[wr.Runset(
-                    entity=ENTITY, project=PROJECT,
-                    name="sophiag: original + every divergence replicate",
-                    filters=f"group in {['sophiag'] + rerun_groups!r}",
-                            )],
+                runsets=[
+                    wr.Runset(
+                        entity=ENTITY,
+                        project=PROJECT,
+                        name="sophiag: original + every divergence replicate",
+                        filters=f"group in {['sophiag'] + rerun_groups!r}",
+                    )
+                ],
                 panels=[
-                    wr.LinePlot(title="grad_norm: every replicate blows up "
-                                      "(log scale; healthy arms peak in the tens)",
-                                x="_step", y=["grad_norm"], log_y=True,
-                                groupby=GROUPBY_KEY, legend_position="east"),
-                    wr.LinePlot(title="loss: same window",
-                                x="_step", y=["loss_metrics/global_avg_loss"],
-                                groupby=GROUPBY_KEY, legend_position="east"),
+                    wr.LinePlot(
+                        title="grad_norm: every replicate blows up "
+                        "(log scale; healthy arms peak in the tens)",
+                        x="_step",
+                        y=["grad_norm"],
+                        log_y=True,
+                        groupby=GROUPBY_KEY,
+                        legend_position="east",
+                    ),
+                    wr.LinePlot(
+                        title="loss: same window",
+                        x="_step",
+                        y=["loss_metrics/global_avg_loss"],
+                        groupby=GROUPBY_KEY,
+                        legend_position="east",
+                    ),
                 ],
             ),
         ],
@@ -559,21 +620,25 @@ def main() -> int:
     if not args.keep_old and prior:
         stale = [r for r in prior if r.id != getattr(saved, "id", None)]
         if stale:
-            mutation = ("mutation DeleteView($id: ID!) "
-                        "{ deleteView(input: {id: $id}) { success } }")
+            mutation = (
+                "mutation DeleteView($id: ID!) "
+                "{ deleteView(input: {id: $id}) { success } }"
+            )
             sa = api._service_api
             ok = 0
             for r in stale:
                 try:
-                    res = sa.execute_graphql(query=mutation,
-                                             variables={"id": r.id})
+                    res = sa.execute_graphql(query=mutation, variables={"id": r.id})
                     if ((res.get("data") or res).get("deleteView") or {}).get(
-                            "success"):
+                        "success"
+                    ):
                         ok += 1
                 except Exception as e:
                     print(f"  could not delete {r.id}: {type(e).__name__}")
-            print(f"pruned {ok} superseded report snapshot(s); "
-                  f"pass --keep-old to retain them")
+            print(
+                f"pruned {ok} superseded report snapshot(s); "
+                f"pass --keep-old to retain them"
+            )
     return 0
 
 

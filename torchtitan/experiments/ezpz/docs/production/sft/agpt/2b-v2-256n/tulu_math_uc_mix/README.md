@@ -78,4 +78,3 @@ status above), and even then the question overlaps with the now-proven
 result that SFT structure and data matter more than base scale at this size
 (B2 0.205 vs every single-stage rebuild 0.02–0.105 — see
 [POST-TRAINING-2B](../../../../POST-TRAINING-2B.md)).
-

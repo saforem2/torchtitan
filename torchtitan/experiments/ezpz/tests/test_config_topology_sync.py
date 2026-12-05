@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import ANY
 
 import pytest
+
 from torchtitan.config.configs import CommConfig
 from torchtitan.config.parallelism import ParallelismConfig
 from torchtitan.distributed import DistributedTopology, ParallelismContext
@@ -135,6 +136,7 @@ def test_validator_runs_a_real_validation_pass(monkeypatch) -> None:
     init; the important behavior (preprocess -> forward -> loss) runs.
     """
     import torch
+
     import torchtitan.experiments.ezpz.validator as validator_module
     from torchtitan.experiments.ezpz.validator import EzpzValidator
 
@@ -249,6 +251,7 @@ def test_xpu_init_wrapper_preserves_signature_keywords_and_return(monkeypatch) -
 
 def test_xpu_patch_registers_missing_pipeline_per_edge_config(monkeypatch) -> None:
     import torch.distributed as torch_dist
+
     from torchtitan.experiments.ezpz.rl import xpu_overrides
 
     monkeypatch.setattr(xpu_overrides.torch.cuda, "is_available", lambda: False)

@@ -21,7 +21,7 @@ class _WaitAsyncCollective(torch.autograd.Function):
     """Wait on an ``AsyncCollectiveTensor`` and keep its autograd edge."""
 
     @staticmethod
-    def forward(  # pyrefly: ignore [bad-override]
+    def forward(
         ctx, x: AsyncCollectiveTensor
     ) -> torch.Tensor:
         return x.trigger_wait()

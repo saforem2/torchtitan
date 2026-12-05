@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Median wall time of XCCL all_gather_into_tensor per per-rank size.
 
 Cost proxy for the oneCCL allgather env workarounds (AuroraBugTracking#203).
@@ -31,8 +37,15 @@ def main() -> None:
     os.environ.setdefault("WORLD_SIZE", str(world))
     torch.xpu.set_device(local_rank)
     device = torch.device("xpu", local_rank)
-    dist.init_process_group("xccl", rank=rank, world_size=world, timeout=timedelta(seconds=600))
-    sizes = [int(s) for s in os.environ.get("BENCH_SIZES", "33554432:134217728").replace(",", ":").split(":")]
+    dist.init_process_group(
+        "xccl", rank=rank, world_size=world, timeout=timedelta(seconds=600)
+    )
+    sizes = [
+        int(s)
+        for s in os.environ.get("BENCH_SIZES", "33554432:134217728")
+        .replace(",", ":")
+        .split(":")
+    ]
     iters = int(os.environ.get("BENCH_ITERS", "20"))
     warmup = int(os.environ.get("BENCH_WARMUP", "3"))
     for n in sizes:
@@ -54,7 +67,10 @@ def main() -> None:
         if rank == 0:
             v = t.cpu().tolist()
             q = st.quantiles(v, n=10)
-            print(f"BENCH nbytes={n} median_ms={st.median(v):.3f} p10_ms={q[0]:.3f} p90_ms={q[-1]:.3f}", flush=True)
+            print(
+                f"BENCH nbytes={n} median_ms={st.median(v):.3f} p10_ms={q[0]:.3f} p90_ms={q[-1]:.3f}",
+                flush=True,
+            )
         del src, out
     dist.barrier()
     dist.destroy_process_group()

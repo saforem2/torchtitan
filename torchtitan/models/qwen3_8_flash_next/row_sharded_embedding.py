@@ -155,7 +155,7 @@ class _OwnerLookup(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(  # pyrefly: ignore [bad-override]
+    def forward(
         ctx,
         weight_RD: DTensor,
         local_row_ids_Q: torch.Tensor,

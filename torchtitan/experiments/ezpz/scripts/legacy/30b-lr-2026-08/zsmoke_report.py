@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Compare the z-loss smoke arms from their logs.
 
 Standalone because the running job (12474386) snapshotted the PBS script at
@@ -14,8 +20,11 @@ ansi = re.compile(r"\x1b\[[0-9;]*m")
 STEP = re.compile(r"step: *(\d+) +loss: *([0-9.]+)")
 GN = re.compile(r"step: *(\d+).*?grad_norm: *([0-9.]+)")
 
-logd = sys.argv[1] if len(sys.argv) > 1 else sorted(
-    glob.glob("outputs/logs/zloss-smoke/*"))[-1]
+logd = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else sorted(glob.glob("outputs/logs/zloss-smoke/*"))[-1]
+)
 print(f"logdir: {logd}\n")
 
 
@@ -55,8 +64,10 @@ if common:
         print(f"{s:>5} {bs[s]:>10.5f} {zs[s]:>10.5f} {zs[s] - bs[s]:>+10.5f}")
 
     deltas = [zs[s] - bs[s] for s in common]
-    print(f"\nmean delta {sum(deltas) / len(deltas):+.5f}, "
-          f"max |delta| {max(abs(d) for d in deltas):.5f}")
+    print(
+        f"\nmean delta {sum(deltas) / len(deltas):+.5f}, "
+        f"max |delta| {max(abs(d) for d in deltas):.5f}"
+    )
 
 # throughput, so a wrecked step time is visible
 def tps(txt):
@@ -68,8 +79,7 @@ tb, tz = tps(btxt), tps(ztxt)
 if tb and tz:
     mb = sum(tb[-5:]) / len(tb[-5:])
     mz = sum(tz[-5:]) / len(tz[-5:])
-    print(f"tps (last 5): baseline {mb:,.0f}  zloss {mz:,.0f}  "
-          f"ratio {mz / mb:.3f}")
+    print(f"tps (last 5): baseline {mb:,.0f}  zloss {mz:,.0f}  " f"ratio {mz / mb:.3f}")
 
 print()
 if nan_z:

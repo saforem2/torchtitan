@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Diagnostic for the FSDP `Inconsistent compute device and device_id` bug.
 
 Print, per rank:
@@ -17,6 +23,7 @@ def main():
     ezpz.distributed.setup_torch()
 
     import torch
+
     rank = ezpz.distributed.get_rank()
     local_rank = ezpz.distributed.get_local_rank()
 
@@ -31,15 +38,22 @@ def main():
     relevant_env = {
         k: os.environ.get(k)
         for k in (
-            "LOCAL_RANK", "ACCELERATE_LOCAL_RANK", "RANK", "WORLD_SIZE",
-            "PMI_LOCAL_RANK", "PMI_RANK", "MPI_LOCALRANKID",
-            "ZE_FLAT_DEVICE_HIERARCHY", "ZE_AFFINITY_MASK",
+            "LOCAL_RANK",
+            "ACCELERATE_LOCAL_RANK",
+            "RANK",
+            "WORLD_SIZE",
+            "PMI_LOCAL_RANK",
+            "PMI_RANK",
+            "MPI_LOCALRANKID",
+            "ZE_FLAT_DEVICE_HIERARCHY",
+            "ZE_AFFINITY_MASK",
             "ONEAPI_DEVICE_SELECTOR",
         )
     }
     print(f"[diag rank={rank}] env: {relevant_env}", flush=True)
 
     from accelerate import Accelerator
+
     acc = Accelerator()
     print(
         f"[diag rank={rank}] accelerator.device={acc.device}  "
@@ -49,6 +63,7 @@ def main():
     )
 
     from transformers import AutoModelForCausalLM
+
     model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-0.6B")
     first_param_device = next(model.parameters()).device
     print(

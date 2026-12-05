@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Summarize ccl_allgatherv_ab*.pbs consoles: per run and per (model, arm).
 
 Usage: python3 ccl_allgatherv_ab_summarize.py <ab-JOB dir> [--skip 10]
@@ -30,7 +36,12 @@ def parse(path):
         if not m:
             continue
         step, loss, gn, tps, mfu = m.groups()
-        rows[int(step)] = (float(loss), float(gn), float(tps.replace(",", "")), float(mfu))
+        rows[int(step)] = (
+            float(loss),
+            float(gn),
+            float(tps.replace(",", "")),
+            float(mfu),
+        )
     return dict(sorted(rows.items()))
 
 
@@ -53,7 +64,9 @@ def main():
     for p in sorted(a.d.glob("*.console.log")):
         runs[p.name[: -len(".console.log")]] = parse(p)
     groups = defaultdict(list)
-    print("| run | steps | median tps | median MFU % | median step s | p10-p90 step s |")
+    print(
+        "| run | steps | median tps | median MFU % | median step s | p10-p90 step s |"
+    )
     print("|---|---:|---:|---:|---:|---|")
     for tag, rows in runs.items():
         steps = [s for s in rows if s > a.skip]
@@ -74,7 +87,9 @@ def main():
         key = (model, arm, "det" if tag.endswith("-det") else "")
         groups[key].append((tps, mfu, dts))
     print()
-    print("| model | arm | runs | median tps | median MFU % | median step s | p10-p90 step s | per-run median tps | delta tps vs D |")
+    print(
+        "| model | arm | runs | median tps | median MFU % | median step s | p10-p90 step s | per-run median tps | delta tps vs D |"
+    )
     print("|---|---|---:|---:|---:|---:|---|---|---:|")
     base = {}
     for key in sorted(groups, key=lambda k: (k[0], k[2], k[1] != "D", k[1])):
@@ -109,7 +124,10 @@ def main():
         ref = {s: st.median([runs[t][s][0] for t in dtags]) for s in common}
         for t in tags:
             if common:
-                print(t, f"{max(abs(runs[t][s][0] - ref[s]) for s in common):.5f} over {len(common)} steps")
+                print(
+                    t,
+                    f"{max(abs(runs[t][s][0] - ref[s]) for s in common):.5f} over {len(common)} steps",
+                )
 
 
 if __name__ == "__main__":

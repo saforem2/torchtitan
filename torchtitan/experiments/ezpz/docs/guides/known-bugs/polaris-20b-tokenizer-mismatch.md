@@ -52,7 +52,7 @@ LLAMA2 DECODE: '\section{Introduction}\r\nWith the explosive growth of
                 networks (WCNs) are increasingly facing the challenge of
                 allocating finite transmit power and bandwidth...'
 
-GEMMA  DECODE: 'gvityheitsskin instal<unused6>aring= ... vegetation attribute
+GEMMA  DECODE: 'gvityheitsskin instal<unused6>aring= ... vegetation attribute  # codespell:ignore instal
                 abundance ... gres attitudesgres histó ...'
 ```
 

@@ -55,7 +55,7 @@ class _AuxLossInjection(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, carrier, aux_loss):  # pyrefly: ignore[bad-override]
+    def forward(ctx, carrier, aux_loss):
         ctx.save_for_backward(aux_loss)
         return carrier
 

@@ -148,7 +148,6 @@ class _NVFP4LinearFunction(torch.autograd.Function):
     """NVFP4 linear whose weight state is managed by TorchTitan FSDP."""
 
     @staticmethod
-    # pyrefly: ignore [bad-override]
     def forward(
         ctx,
         x: torch.Tensor,

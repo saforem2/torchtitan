@@ -119,7 +119,11 @@ class TestGrainStreamingCheckpointCompatibility(unittest.TestCase):
 
     def test_stage1_launchers_target_recipe_checkpoint_series(self):
         scripts = (
-            Path(__file__).parents[1] / "rl" / "scripts" / "legacy" / "mds154391-2026-09"
+            Path(__file__).parents[1]
+            / "rl"
+            / "scripts"
+            / "legacy"
+            / "mds154391-2026-09"
         )
         expected = (
             '--checkpointer.folder="$OUT/checkpoints/'

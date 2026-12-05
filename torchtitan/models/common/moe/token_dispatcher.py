@@ -38,7 +38,7 @@ class _PermuteRows(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(
         ctx, x_RD: torch.Tensor, perm_R: torch.Tensor
     ) -> torch.Tensor:
         ctx.save_for_backward(perm_R)

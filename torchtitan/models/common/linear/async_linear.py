@@ -94,11 +94,11 @@ class AsyncAllGatherLinear(torch.autograd.Function):
         spmd.assert_local_type_like(
             result,
             x_shard_m,
-            {group: spmd.S(1)},  # pyrefly: ignore [bad-argument-type]
+            {group: spmd.S(1)},
         )
 
     @staticmethod
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(
         ctx,
         x_shard_m: torch.Tensor,
         w_shard_n: torch.Tensor,
@@ -193,11 +193,11 @@ class AsyncLinearReduceScatter(torch.autograd.Function):
         spmd.assert_local_type_like(
             result,
             x_shard_k,
-            {group: spmd.S(0)},  # pyrefly: ignore [bad-argument-type]
+            {group: spmd.S(0)},
         )
 
     @staticmethod
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(
         ctx,
         x_shard_k: torch.Tensor,
         w_shard_k: torch.Tensor,

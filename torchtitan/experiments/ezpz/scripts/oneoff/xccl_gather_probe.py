@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Per-rank comm env + allgather integrity probe (merged-tree 20B bisect).
 
 Run under ``ezpz launch`` (or plain ``mpiexec``) on the nodes to test. Rank 0
@@ -37,12 +43,21 @@ _DEFAULT_SIZES = "8,1048576,4194304,8388608,16777216,33554432,67108864"
 
 
 def _versions() -> dict:
-    out = {"torch": torch.__version__, "torch.version.xpu": getattr(torch.version, "xpu", None)}
+    out = {
+        "torch": torch.__version__,
+        "torch.version.xpu": getattr(torch.version, "xpu", None),
+    }
     try:
         out["driver"] = torch.xpu.get_device_properties(0).driver_version
     except Exception as e:  # noqa: BLE001
         out["driver"] = repr(e)
-    for dist_name in ("oneccl", "oneccl_devel", "oneccl_bind_pt", "intel_sycl_rt", "pyzes"):
+    for dist_name in (
+        "oneccl",
+        "oneccl_devel",
+        "oneccl_bind_pt",
+        "intel_sycl_rt",
+        "pyzes",
+    ):
         try:
             out[f"pip:{dist_name}"] = importlib.metadata.version(dist_name)
         except importlib.metadata.PackageNotFoundError:
@@ -58,14 +73,21 @@ def _versions() -> dict:
 
 
 def _pattern(rank: int, nbytes: int, device: torch.device) -> torch.Tensor:
-    return ((torch.arange(nbytes, device=device, dtype=torch.int64) + 7 * rank) % 251).to(torch.uint8)
+    return (
+        (torch.arange(nbytes, device=device, dtype=torch.int64) + 7 * rank) % 251
+    ).to(torch.uint8)
 
 
 def main() -> None:
     out_dir = sys.argv[1]
     tag = os.environ.get("PROBE_TAG", "default")
     # ":" also separates, since qsub -v cannot carry commas inside a value.
-    sizes = [int(s) for s in os.environ.get("PROBE_SIZES", _DEFAULT_SIZES).replace(":", ",").split(",")]
+    sizes = [
+        int(s)
+        for s in os.environ.get("PROBE_SIZES", _DEFAULT_SIZES)
+        .replace(":", ",")
+        .split(",")
+    ]
     ragged = os.environ.get("PROBE_RAGGED", "0") == "1"
     object_first = os.environ.get("PROBE_ORDER", "tensor_first") == "object_first"
     rank = ezpz.setup_torch()
@@ -79,7 +101,14 @@ def main() -> None:
     if rank == 0:
         versions = _versions()
         with open(os.path.join(out_dir, f"probe-{tag}.json"), "w") as f:
-            json.dump({"versions": versions, "env": {str(r): g for r, g in enumerate(gathered)}}, f, indent=1)
+            json.dump(
+                {
+                    "versions": versions,
+                    "env": {str(r): g for r, g in enumerate(gathered)},
+                },
+                f,
+                indent=1,
+            )
         print(f"PROBE[{tag}] world={world} versions={json.dumps(versions)}")
         print(f"PROBE[{tag}] env rank0: {json.dumps(env)}")
         keys = sorted({k for _, e in gathered for k in e})
@@ -91,9 +120,13 @@ def main() -> None:
         dist.all_reduce(flags)
         total = int(flags.item())
         if bad:
-            print(f"PROBE[{tag}] BAD {kind} nbytes={nbytes} rank={rank} host={host} bad_src={bad[:12]}")
+            print(
+                f"PROBE[{tag}] BAD {kind} nbytes={nbytes} rank={rank} host={host} bad_src={bad[:12]}"
+            )
         if rank == 0:
-            print(f"PROBE[{tag}] {kind} nbytes={nbytes} {'PASS' if total == 0 else f'FAIL bad_reports={total}'}")
+            print(
+                f"PROBE[{tag}] {kind} nbytes={nbytes} {'PASS' if total == 0 else f'FAIL bad_reports={total}'}"
+            )
         return total
 
     def tensor_gathers() -> None:
@@ -101,13 +134,24 @@ def main() -> None:
         for nbytes in sizes:
             mine = _pattern(rank, nbytes, device)
             expected = [_pattern(r, nbytes, device) for r in range(world)]
-            outs = [torch.empty(nbytes, dtype=torch.uint8, device=device) for _ in range(world)]
+            outs = [
+                torch.empty(nbytes, dtype=torch.uint8, device=device)
+                for _ in range(world)
+            ]
             dist.all_gather(outs, mine)
-            report("all_gather", nbytes, [r for r in range(world) if not torch.equal(outs[r], expected[r])])
+            report(
+                "all_gather",
+                nbytes,
+                [r for r in range(world) if not torch.equal(outs[r], expected[r])],
+            )
             flat = torch.empty(world * nbytes, dtype=torch.uint8, device=device)
             dist.all_gather_into_tensor(flat, mine)
             chunks = flat.view(world, nbytes)
-            report("all_gather_into_tensor", nbytes, [r for r in range(world) if not torch.equal(chunks[r], expected[r])])
+            report(
+                "all_gather_into_tensor",
+                nbytes,
+                [r for r in range(world) if not torch.equal(chunks[r], expected[r])],
+            )
             del outs, flat, chunks, expected
 
     def object_gathers() -> None:
@@ -124,13 +168,21 @@ def main() -> None:
                 bad = [
                     r
                     for r, g in enumerate(got)
-                    if g is None or g[0] != r or g[1] != nbytes or g[2] != bytes([r % 251]) * (nbytes + (r if ragged else 0))
+                    if g is None
+                    or g[0] != r
+                    or g[1] != nbytes
+                    or g[2] != bytes([r % 251]) * (nbytes + (r if ragged else 0))
                 ]
             except Exception as e:  # noqa: BLE001
-                print(f"PROBE[{tag}] EXC all_gather_object nbytes={nbytes} rank={rank} host={host}: {type(e).__name__}: {e}"[:300])
+                print(
+                    f"PROBE[{tag}] EXC all_gather_object nbytes={nbytes} rank={rank} host={host}: {type(e).__name__}: {e}"[
+                        :300
+                    ]
+                )
                 bad = [-1]
             if report("all_gather_object", nbytes, bad):
                 return
+
     if rank == 0:
         print(f"PROBE[{tag}] ragged={ragged} object_first={object_first} sizes={sizes}")
     if object_first:
