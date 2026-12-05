@@ -184,7 +184,7 @@ on Aurora.
 **20B MMLU-5 is not above chance in any useful sense.** The 20B-512 and
 20B-256 scores range 0.2631-0.2785, all within 0.010 of always-D. The
 largest excess, +0.0096 at 20B-512 `step-11000`, is 2.6 standard errors,
-but four of 18 scores fall below always-D, the excess has no trend with
+but three of these 12 scores fall below always-D (and three of five fork scores), the excess has no trend with
 step on either chain (20B-512 ends at its lowest value, 0.2631), and the
 same checkpoint scored 0.2785 and 0.2807 in two runs. A letter-prior model
 that leans toward D with some scatter produces exactly this pattern. The
@@ -201,3 +201,22 @@ The 20B chart pipeline (`docs/evals/agpt/20b/plot_eval_overview.py`) reads
 `outputs/evals/agpt-20b-v2-*` dirs, not the `outputs/evals/<chain>/` dirs
 `eval-prod-chain.sh` writes, so these scores are not charted. I did not
 copy them into the production clone's `outputs/evals/`.
+
+## Journal entry (proposed)
+
+### 2026-12-04/05 -- 20B MMLU-5 on Aurora: batch 8 overflows a tile; backfilled at batch 1
+
+- Root cause of the 20B MMLU-5 `UR_RESULT_ERROR_OUT_OF_RESOURCES`: lm-eval's
+  first batch is the 8 longest 5-shot contexts (~3,000 gemma tokens); with
+  ~40 GB of weights that needs ~73 GiB on a 64 GB tile. Probe on 20B-512
+  `step-12000` (`9160804`): 43.0 / 47.3 / 56.0 GiB at batch 1 / 2 / 4, batch 8
+  OOM. 2B at batch 8 (same vocab) completed, ruling out a per-tensor limit.
+- Fix: `scripts/eval/prod-chain/eval-prod-chain.sh` (now in git, from
+  `~/eval-prod-chain-jobs`) runs 20B MMLU-5 at batch 1;
+  `scripts/eval/prod-chain/mmlu5-per-tile.pbs` runs one checkpoint per tile.
+- Backfill (`capacity`): `9160804` 20B-512 11000..12000, `9160805` 20B-256
+  21200..23200, `9171222` 20B-256 23600..24300; fork 3200..4000 from the
+  peer job `9163158`. Scores 0.246-0.281, all within 0.010 of always-D
+  (0.2689): not above chance. Answer-text MMLU (0.372-0.379) remains the
+  20B knowledge signal.
+- `next-eval` is retired; `9160741`/`9160753` were withdrawn before running.
