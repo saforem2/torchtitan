@@ -112,7 +112,7 @@ for V in $VARIANTS; do
     if [[ "$V" == *-repro* ]]; then
       hf="$OUT/all.nodefile"; np=$NPROC
       [[ "$V" == *-repro1n ]] && { hf="$OUT/first.nodefile"; np=12; }
-      export MASTER_ADDR; MASTER_ADDR=$(head -1 "$hf"); export MASTER_PORT=29511
+      export MASTER_ADDR WORLD_SIZE=$np; MASTER_ADDR=$(head -1 "$hf"); export MASTER_PORT=29511
       timeout "$VARIANT_MAX" mpiexec --envall -n "$np" --ppn 12 --hostfile "$hf" --cpu-bind="$CPU_BIND" \
         python "$REPRO" > "$OUT/$V.log" 2>&1
       rc=$?

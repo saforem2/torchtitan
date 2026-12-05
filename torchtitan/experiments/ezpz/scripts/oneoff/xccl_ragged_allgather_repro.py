@@ -23,6 +23,7 @@ Every check is reduced with an all_reduce, so all ranks stay in step.
 
 Launch (Aurora, one rank per tile):
   export ZE_FLAT_DEVICE_HIERARCHY=FLAT MASTER_ADDR=$(head -1 $PBS_NODEFILE) MASTER_PORT=29511
+  export WORLD_SIZE=$((NNODES*12))  # PALS sets PALS_RANKID but no world size
   mpiexec --envall -n $((NNODES*12)) --ppn 12 python xccl_ragged_allgather_repro.py
 Env: REPRO_SIZES (bytes, "," or ":" separated; default 16, 32, 64 MiB).
 """
