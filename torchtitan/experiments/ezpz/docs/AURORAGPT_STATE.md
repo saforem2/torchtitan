@@ -1324,7 +1324,7 @@ There are **two separate 2B post-training lineages**. The 2026-12-04 deciding ev
 - **`checkpoint-900-hf` exists**: re-exported 2026-11-04, weights SHA-256 `001cccc6...`; a fresh merge of `checkpoint-900/` matches it (`12486542`). Under the AGPT template it answers briefly and correctly; torch214-reproduction.md's "semantically malformed" verdict (2026-09-23) covers the alphabet-sort task only.
 - **Not deliverables:** B2 and the stage-7 reanchor `agpt2b-stage7-reanchor900-alpha65` (= alpha65 on IFEval, 14 vs 14 discordant, and on GSM8K, 386 vs 385).
 - No single model wins both: alpha65 is 6.5 pp below step 600 on IFEval with the template (p = 0.002).
-- **Released privately 2026-12-05** to `argonne-private/AuroraGPT-2B-Math-alpha65` and `argonne-private/AuroraGPT-2B-Instruct-SFT600` on the HF Hub; no public upload ([production/2b-posttrain-release-20261204.md](./production/2b-posttrain-release-20261204.md)).
+- **Released privately 2026-12-05** to `argonne-private/AuroraGPT-2B-Math-alpha65` and `argonne-private/AuroraGPT-2B-Instruct-SFT600` on the HF Hub; no public upload. The two 2B bases (MDS `global_step154391`, 7.771T, the base of both releases; TorchTitan 2B-512 `step-46429`, 4.674T) are private at `samforeman/AuroraGPT-2B-Base-MDS` and `samforeman/AuroraGPT-2B-Base-TT`, because the org hit its private storage limit ([production/2b-posttrain-release-20261204.md](./production/2b-posttrain-release-20261204.md)).
 
 ---
 

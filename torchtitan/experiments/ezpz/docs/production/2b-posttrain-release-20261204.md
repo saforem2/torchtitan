@@ -6,6 +6,15 @@ as self-contained Hugging Face directories on Sunspot. Background:
 [POST-TRAINING-2B.md "Two post-training lineages"](POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
 Both releases are uploaded to **private** HF repos in the `argonne-private` org (2026-12-05, from `mbph`; the Sunspot token lacks write access to that org): `argonne-private/AuroraGPT-2B-Math-alpha65` and `argonne-private/AuroraGPT-2B-Instruct-SFT600`. Files are byte-identical to the release dirs (`SHA256SUMS` verified before upload); `MODEL_CARD.md` is also uploaded as `README.md`. No public release.
 
+**Base models (2026-12-05).** `argonne-private` hit its private storage limit (87.5 GB used), so both 2B bases went to private repos on the personal account. Each has a model card (`README.md`), `generation_config.json` and `SHA256SUMS`, and the Hub LFS SHA-256 of each weight matches the source:
+
+| repo | source | tokens | weights SHA-256 |
+|---|---|---|---|
+| `samforeman/AuroraGPT-2B-Base-MDS` | Megatron-DeepSpeed `stage3-mix/global_step154391` HF export (Aurora `outputs/evals/agpt-2b-mds-7771T/stage3-mix/step-154391/hf`). It is byte-identical to the Sunspot `artifacts/agpt-2b-mds-stage3-mix-step154391-hf` that both post-trained releases were fine-tuned from | 7.771T | `df4a7289d4eddb57c380d14ceb4c510d7ee6c55b5b79a7ef0f96a3a61e644fd1` |
+| `samforeman/AuroraGPT-2B-Base-TT` | TorchTitan 2B 512N canonical chain `step-46429`, corrected RoPE export (`outputs/evals/agpt-2b-v2-512n-ropefix/step-46429/hf`) | 4.674T | `b04998dfb9ab34c07dd949d2c9c3f1f197350366482be6b78941f7f70770a077` |
+
+An empty `argonne-private/AuroraGPT-2B-Base-MDS` (only `.gitattributes`) was left behind by the failed org upload.
+
 Release root (Sunspot, tegu):
 `/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204/release-20261204/`
 (`$REL` below). Both dirs are readable by the `datascience` group.
