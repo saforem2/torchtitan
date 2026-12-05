@@ -18,6 +18,9 @@ This script separates the steps, without pickling, for each size:
   C  copy      same payloads, but copied into a fresh torch.empty(max) buffer
                instead of resize_; then all_gather_into_tensor
   D  equal     n bytes on every rank, no resize; all_gather_into_tensor
+  E  pad<k>    n + k bytes on EVERY rank (equal sizes, no resize), for each k
+               in REPRO_PADS; separates per-rank byte alignment from ragged
+               content
 
 Every check is reduced with an all_reduce, so all ranks stay in step.
 
@@ -25,7 +28,8 @@ Launch (Aurora, one rank per tile):
   export ZE_FLAT_DEVICE_HIERARCHY=FLAT MASTER_ADDR=$(head -1 $PBS_NODEFILE) MASTER_PORT=29511
   export WORLD_SIZE=$((NNODES*12))  # PALS sets PALS_RANKID but no world size
   mpiexec --envall -n $((NNODES*12)) --ppn 12 python xccl_ragged_allgather_repro.py
-Env: REPRO_SIZES (bytes, "," or ":" separated; default 16, 32, 64 MiB).
+Env: REPRO_SIZES (bytes, "," or ":" separated; default 16, 32, 64 MiB),
+REPRO_PADS (extra bytes for test E, same separators; default 1:2:4:8:47).
 """
 
 import os
@@ -58,6 +62,7 @@ def main() -> None:
     dist.init_process_group("xccl", rank=rank, world_size=world, timeout=timedelta(seconds=600))
     host = socket.gethostname().split(".")[0]
     sizes = [int(s) for s in os.environ.get("REPRO_SIZES", "16777216,33554432,67108864").replace(":", ",").split(",")]
+    pads = [int(s) for s in os.environ.get("REPRO_PADS", "1,2,4,8,47").replace(":", ",").split(",")]
     if rank == 0:
         print(f"REPRO world={world} torch={torch.__version__} xpu={getattr(torch.version, 'xpu', None)} "
               f"driver={torch.xpu.get_device_properties(0).driver_version} sizes={sizes}", flush=True)
@@ -104,6 +109,14 @@ def main() -> None:
         dist.all_gather_into_tensor(out, eq)
         chunks = out.view(world, n).cpu()
         verdict("D_equal", n, [r for r in range(world) if not torch.equal(chunks[r], _pattern(n, r))])
+        # E: equal sizes on every rank, per-rank byte count n + k.
+        for k in pads:
+            m = n + k
+            eq = _pattern(m, rank).to(device)
+            out = torch.empty(world * m, dtype=torch.uint8, device=device)
+            dist.all_gather_into_tensor(out, eq)
+            chunks = out.view(world, m).cpu()
+            verdict(f"E_pad{k}", n, [r for r in range(world) if not torch.equal(chunks[r], _pattern(m, r))])
         del t, src, buf, eq, out
 
     dist.barrier()

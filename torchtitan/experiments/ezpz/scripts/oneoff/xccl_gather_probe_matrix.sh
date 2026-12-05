@@ -25,6 +25,8 @@
 #   <base>-repro       xccl_ragged_allgather_repro.py (torch only, plain
 #                      mpiexec, no ezpz launch) on all nodes
 #   <base>-repro1n     same on the first node only (12 ranks)
+#   <base>-repro-sync0, <base>-repro-agv-<algo>
+#                      repro with CCL_OP_SYNC=0, or CCL_ALLGATHERV(_SCALEOUT)=<algo>
 #
 #   qsub -l select=4 -v TREE=..,TREE_SHA=..,WORK=.. xccl_gather_probe_matrix.sh
 set -o pipefail
@@ -106,12 +108,17 @@ for V in $VARIANTS; do
       fw2026-repro*) setup_fw2026 || exit 2 ;;
       *) echo "unknown variant $V"; exit 2 ;;
     esac
+    # Modifiers on repro variants: ...-repro-sync0, ...-repro-agv-<algo>.
+    case "$V" in
+      *-repro*-sync0) export CCL_OP_SYNC=0 ;;
+      *-repro*-agv-*) export CCL_ALLGATHERV="${V##*-agv-}" CCL_ALLGATHERV_SCALEOUT="${V##*-agv-}" ;;
+    esac
     export PROBE_TAG="$V"
     echo "python=$(command -v python) CCL_OP_SYNC=${CCL_OP_SYNC-unset} CCL_ALLGATHERV=${CCL_ALLGATHERV-unset} CCL_ENABLE_SYCL_KERNELS=${CCL_ENABLE_SYCL_KERNELS-unset}"
     cd "$OUT" || exit 2
     if [[ "$V" == *-repro* ]]; then
       hf="$OUT/all.nodefile"; np=$NPROC
-      [[ "$V" == *-repro1n ]] && { hf="$OUT/first.nodefile"; np=12; }
+      [[ "$V" == *-repro1n* ]] && { hf="$OUT/first.nodefile"; np=12; }
       export MASTER_ADDR WORLD_SIZE=$np; MASTER_ADDR=$(head -1 "$hf"); export MASTER_PORT=29511
       timeout "$VARIANT_MAX" mpiexec --envall -n "$np" --ppn 12 --hostfile "$hf" --cpu-bind="$CPU_BIND" \
         python "$REPRO" > "$OUT/$V.log" 2>&1
