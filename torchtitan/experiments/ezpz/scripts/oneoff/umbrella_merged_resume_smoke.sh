@@ -132,7 +132,9 @@ for SEAT in $SEATS; do
     *) echo "FATAL: unknown seat $SEAT"; continue ;;
   esac
   [[ -f "$SRC/step-$STEP/.metadata" ]] || { echo "SEAT $SEAT FATAL: no $SRC/step-$STEP/.metadata"; continue; }
-  CK="$OUT/ckpt-$SEAT"; mkdir -p "$CK"; ln -sfn "$SRC/step-$STEP" "$CK/step-$STEP"
+  CK="$OUT/ckpt-$SEAT"; mkdir -p "$CK"
+  # FRESH=1: empty checkpoint dir, so the seat trains from init (bisect control).
+  if [[ "${FRESH:-0}" == 1 ]]; then STEP=0; else ln -sfn "$SRC/step-$STEP" "$CK/step-$STEP"; fi
   TARGET=$(( STEP + NSTEPS ))
   if (( BC )); then
     # 2B/20B: fused w13 rows (11008, 14336) are not divisible by 12N, so the

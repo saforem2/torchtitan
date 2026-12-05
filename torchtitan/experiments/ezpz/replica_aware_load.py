@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import os
 
 from dataclasses import dataclass
 from typing import Any
@@ -186,6 +187,31 @@ def _storage_reader(checkpoint_id: str) -> StorageReader:
     return dcp.FileSystemReader(checkpoint_id)
 
 
+def _warm_comms_before_load(state_dict: dict[str, Any]) -> None:
+    """One tiny all_reduce on the world and on every axis of the model mesh.
+
+    TODO: temporary diagnostic for the 20B-256 4N bisect (merged-tree doc,
+    "20B step-1 segfault"): the first FSDP all-gather after a ~66 min load
+    segfaults; this checks whether creating the XCCL communicators before the
+    load changes that. Remove with the bisect.
+    """
+    mesh = next(
+        (v.device_mesh for v in state_dict.values() if isinstance(v, DTensor)),
+        None,
+    )
+    device = torch.device(
+        torch.accelerator.current_accelerator().type,
+        torch.accelerator.current_device_index(),
+    )
+    x = torch.ones(1, device=device)
+    dist.all_reduce(x)
+    axes = (mesh.mesh_dim_names or ()) if mesh is not None else ()
+    for axis in axes:
+        dist.all_reduce(x, group=mesh.get_group(axis))
+    torch.accelerator.synchronize()
+    logger.info(f"warm-comm before load: world + mesh axes {list(axes)}")
+
+
 class ReplicaAwareCheckpointManager(CheckpointManager):
     """``CheckpointManager`` whose native checkpoint load is replica-aware.
 
@@ -220,6 +246,8 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
             )
             return
         state_dict = self._flattened_model_states_sd(states)
+        if os.environ.get("EZPZ_WARM_COMM_BEFORE_LOAD") == "1":
+            _warm_comms_before_load(state_dict)
         storage_reader = _storage_reader(checkpoint_id)
         if self.sd_adapter is None:
             replica_aware_dcp_load(state_dict, storage_reader=storage_reader)
