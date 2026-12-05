@@ -1,5 +1,24 @@
 # Development Journal
 
+## 2026-12-05: 20B MMLU-5 runs on Aurora at batch 1; scores are at chance
+
+Write-up: [`evals/2026-12-04-20b-mmlu-aurora-oom.md`](evals/2026-12-04-20b-mmlu-aurora-oom.md).
+
+- Root cause of the 20B MMLU-5 `UR_RESULT_ERROR_OUT_OF_RESOURCES`: lm-eval's
+  first batch is the 8 longest 5-shot contexts (~3,000 gemma tokens); with
+  ~40 GB of weights that needs ~73 GiB on a 64 GB tile. Probe on 20B-512
+  `step-12000` (`9160804`): 43.0 / 47.3 / 56.0 GiB at batch 1 / 2 / 4, batch 8
+  OOM. 2B at batch 8 (same vocab) completed, ruling out a per-tensor limit.
+- Fix: `scripts/eval/prod-chain/eval-prod-chain.sh` (now in git, from
+  `~/eval-prod-chain-jobs`) runs 20B MMLU-5 at batch 1;
+  `scripts/eval/prod-chain/mmlu5-per-tile.pbs` runs one checkpoint per tile.
+- Backfill (`capacity`): `9160804` 20B-512 11000..12000, `9160805` 20B-256
+  21200..23200, `9171222` 20B-256 23600..24300; fork 3200..4000 from the
+  peer job `9163158`. Scores 0.246-0.281, all within 0.010 of always-D
+  (0.2689): not above chance. Answer-text MMLU (0.372-0.379) remains the
+  20B knowledge signal.
+- `next-eval` is retired; `9160741`/`9160753` were withdrawn before running.
+
 ## 2026-12-04: 10B resume narrowed to a first-step race; 2B post-training deliverable decided: lineage B
 
 ### Item 2: merged-tree 10B resume
