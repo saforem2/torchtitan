@@ -1,8 +1,8 @@
 # Inductor `EBADF` in `build_code_hash` (Aurora, torch 2.16 nightly)
 
-**Status:** root cause found (2026-12-04). Fix proposed for
-`torchtitan/experiments/ezpz/train.py` and tested in a scratch clone. It is
-not merged.
+**Status:** root cause found (2026-12-04). Workaround merged in
+`torchtitan/experiments/ezpz/train.py` (`b31863343`,
+`_finish_inductor_cache_key_hash`). The driver bug is not reported to ALCF yet.
 
 ## Symptom
 
