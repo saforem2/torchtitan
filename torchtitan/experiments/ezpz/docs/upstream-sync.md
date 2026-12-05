@@ -128,10 +128,38 @@ reached a training step. `9163893` reran those two rows with no changes.
 Checkpoint directories from both jobs were deleted after these results were recorded;
 logs are kept under `logs/ezpz-sync-smoke-aurora-916{3437,3893}-*` in the clone.
 
+### CP=2 smoke of `ca804438`
+
+Tree `fdc1b0795`, fresh pinned clean clone
+`/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-upstream-sync-cp2-20261205`,
+Aurora `debug`, 2N/24 ranks, same venv. Job `9171391`, submitted through
+`alcf-job-preflight/submit.sh` (PREFLIGHT PASS), exit 0, 11 min. Harness:
+`tt-cp2-20261205-work/cp2_smoke.sh`, a copy of the gate's `prod_smoke.sh` with 20
+steps, no resume, and three phase-2 rows of `agpt_debugmodel` (seed 42,
+deterministic, seq 512, checkpointing off, W&B and TensorBoard on). Mesh lines from
+each log; loss values from TensorBoard:
+
+| Row | Mesh | Step 1 avg / max | Step 20 avg / max | W&B |
+|---|---|---|---|---|
+| CP=1 | `dp_shard=24` | `10.87856` / `11.05084` | `8.07574` / `8.46038` | `61ek40rg` |
+| TP=2 | `dp_shard=12, tp=2` | `10.84621` / `10.92036` | `8.18523` / `9.00584` | `idn2ghin` |
+| **CP=2** | `dp_shard=12, cp=2` | `10.83351` / `10.90784` | `8.28509` / `9.24907` | `g4ft6ofw` |
+
+All 60 `global_avg_loss` and `global_max_loss` values are finite, and
+`global_max_loss >= global_avg_loss` at every step of every row. TP=2 is in the job
+because it has CP=2's dp layout (12 DP ranks, 2 ranks per DP group) without CP: at
+step 1 the max-minus-avg gap is `0.07432` under CP=2 and `0.07414` under TP=2, the
+same spread over the same 12 DP groups. The old code maxed one CP rank's partial loss
+over the loss mesh, which would not track the TP=2 gap.
+
+This is not a bit-exact check. CP=1 runs 24 DP ranks, so each rank sees different data
+from the CP=2 run; TP=2 initializes sharded weights differently. All three curves fall
+from about `10.85` to `8.1`-`8.3` over 20 steps, and CP=2 ends `0.21` above CP=1.
+
 ### Not run
 
 RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`), so the #6423 replay is import-checked
-only. CP=2, MoE-EP, 4B and 20B rows: not in this
+only. MoE-EP, 4B and 20B rows: not in this
 gate. Sunspot, Polaris, Sirius: not run.
 
 ## 2026-12-02: upstream `2c4f6eed`, 15 commits
