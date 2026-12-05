@@ -202,6 +202,64 @@ left:
 The 20B fork (seat 5) was not run; it uses the same model, optimizer and
 load path as seat 0, so it would hit the same failure.
 
+### 20B load bisect (2026-12-04 evening)
+
+Driver knobs from `af157a50d`: `REP_BC` (replicate degree for 2B/20B), GBS =
+one sample per rank above 48 ranks, and `PROBE=1`, which first runs
+`scripts/oneoff/xccl_gather_probe.py` on the same ranks: it gathers each
+rank's `CCL_*`/`FI_*`/`ZE_*`/`MPICH_*`/`UR_*`/`SYCL_*`/`TORCH_*`/`PALS_*` env
+after `ezpz.setup_torch()` and runs `all_gather_object` three times each at
+8 B, 1 KiB, 1 MiB and 64 MiB per rank, checking every payload.
+`9167314` and `9167394` ran at `af157a50d` (queued before `b31863343`
+landed); `9167595` ran at `a8edc694c` (contains `b31863343`).
+
+| job | nodes / ranks | layout | probe: 8 B - 1 MiB | probe: 64 MiB | 20B-256 load | 
+|---|---|---|---|---|---|
+| `9167595` | 2 / 24 | (2B seat) rep 3 x 8 | pass | **pass** | n/a; 2B step 45901 loss 2.67957, same as `9162694`, load 785 s |
+| `9167314` (a) | 4 / 48 | rep 1 x 48 | pass | **fail**: `UnpicklingError: invalid load key, ''` on ranks 0, 4, 8, ..., 44 | OOM in `init_optim_state` (SophiaG dummy step, 63.18 GiB used): padded `Shard(0)` at shard 48, as in the 2026-11-16 note. Never reached the gather |
+| `9167394` (b) | 8 / 96 | rep 3 x 32 | pass | **fail**: same error on ranks 0, 4, ..., 92 | **fail**: `EOFError: Ran out of input` in DCP `all_gather_object` on ranks **24-95**; ranks 0-23 (nodes 0-1) did not fail |
+
+Verdict: **node count, not layout.** At 4N (`9165204`, `9167096`) the load
+failed on ranks 24-47, at 8N on ranks 24-95: every rank past the first two
+nodes, independent of replicate groups (rep 3 x 16 and rep 3 x 32 split the
+ranks differently). Layout (a) could not be tested past its own OOM, so
+"rep 1 also fails" is not shown; the replica-aware plan is not required to
+explain the failure.
+
+The probe isolates it from the checkpoint: on the same venv
+(`xpu-torch216-sync-5a7a622f16`, torch `2.16.0.dev20261015+xpu`, XCCL),
+`all_gather_object` of 64 MiB per rank is intact at 2 nodes and corrupt at 4
+and 8 nodes. Small payloads pass everywhere. The corrupted ranks differ
+between the probe (local ranks 0/4/8 on every node) and the DCP load (all
+ranks on nodes 2+), so the exact pattern depends on the call, but the class
+is the same: the size header or payload of a large object gather arrives
+wrong.
+
+- The bad size. `6155306277.47 GiB` = 6,609,209,789,649,288,192 bytes =
+  `0x5bb8a1495e147c00`. `all_gather_object` first all-gathers one int64 size
+  per rank and allocates `max(size)`; this value is not a plausible object
+  size, so the size header itself arrived as garbage on the failing ranks.
+  The `EOFError`/`UnpicklingError` runs are the same failure with a header
+  small enough to allocate. Ranks 0-23 meanwhile sit on oneCCL `2 pending
+  requests in pool 0`, consistent with the ranks having left the collective
+  out of step.
+- Env. In-process env is identical on every rank and node in all three
+  probe jobs (38 keys); only `PALS_LOCAL_RANKID`, `PALS_NODEID` and
+  `PALS_RANKID` differ. `mpiexec --envall` propagates the launch node's env,
+  and `ezpz.setup_torch()` sets no node-dependent CCL/FI variable. So there is
+  no per-node env difference to point at between failing and passing ranks.
+- Why 20B and not 2B/4B/10B: the passing smokes all ran at 2 nodes, where
+  the probe passes too. DCP load also exchanges per-rank plans through object
+  collectives, and 20B's are the largest (**unverified inference** for which
+  exchange first goes wrong).
+
+Next tests (not run): the probe with `CCL_OP_SYNC=0`, with a different
+`CCL_ALLGATHERV` algorithm, and on `frameworks/2026.1.0` torch at 4N to see
+whether the bug is this torch 2.16 / oneCCL build. Production 20B loads at
+256N succeed on the pinned trees under `frameworks/2026.1.0`, so the
+merged-tree 20B seats should not move to the torch216 runtime until the probe
+passes at >= 4 nodes there.
+
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
@@ -245,8 +303,13 @@ merged yet, so the draft does not pin it.
 
 ## 6. Blockers before production uses the merged tree
 
-1. **20B resume unproven** (seats 0, 1, 5): section 4. Do not move the 20B
-   seats until a 20B load-and-continue passes on the merged runtime.
+1. **20B resume unproven** (seats 0, 1, 5): section 4. Large
+   `all_gather_object` payloads are corrupted on the torch216 venv at >= 4
+   nodes (probe `9167314`, `9167394`; passes at 2N `9167595`), and the 20B
+   DCP load dies there on every rank past node 1. This hits any seat at
+   production scale on this runtime, not only 20B; 2B/4B/10B passed only
+   because their smokes ran at 2N. Do not move any seat to the torch216
+   runtime until the probe passes at >= 4 nodes.
 2. No node-local torch 2.16. The draft yeets a ~GB tarball from flare; the
    tarball (`ezpz tar-env` of `xpu-torch216-sync-5a7a622f16`) does not exist
    yet and the yeet path is untested at 2346N. Without it, every rank imports
@@ -295,7 +358,9 @@ failures), project `aurora_gpt/torchtitan.ezpz.train`.
   2.67957 vs prod 2.68401, load 540 s; 4B step-43500 / 10B step-27100
   9162218 load 166 s / 237 s, trained weights (dataloader excluded, data
   differs from prod).
-- 20B-256 step-24300 at 4N rep3 fails in DCP's end-of-read
-  all_gather_object on ranks 24-47 (9165204 bogus 6.16e9 GiB alloc,
-  9167096 EOFError with a 1 h PG timeout). 20B seats stay on pinned trees.
+- 20B-256 step-24300 fails in DCP all_gather_object on every rank past
+  node 1 (4N 9165204/9167096, 8N 9167394). xccl_gather_probe.py: 64 MiB
+  all_gather_object is corrupt at 4N/8N (9167314/9167394), intact at 2N
+  (9167595). Node count, not layout. No seat moves to the torch216 runtime
+  until the probe passes at >= 4 nodes.
 ```
