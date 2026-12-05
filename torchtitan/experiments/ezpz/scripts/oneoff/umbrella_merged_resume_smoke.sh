@@ -89,10 +89,13 @@ if [[ "${REPRO:-0}" == 1 ]]; then
   for agv in default ring; do
     (
       [[ "$agv" == ring ]] && export CCL_ALLGATHERV=ring CCL_ALLGATHERV_SCALEOUT=ring
+      # Rank 0 lands on the hostfile's first line, so MASTER_ADDR must come
+      # from the same file mpiexec reads.
+      sort -u "$PBS_NODEFILE" > "$OUT/repro.hosts"
       export MASTER_ADDR WORLD_SIZE=$NPROC MASTER_PORT=29511 REPRO_SIZES=33554432 REPRO_PADS=1:4
-      MASTER_ADDR=$(sort -u "$PBS_NODEFILE" | head -1)
+      MASTER_ADDR=$(head -1 "$OUT/repro.hosts")
       echo "=== REPRO agv=$agv start $(date -u +%FT%TZ)"
-      timeout 600 mpiexec --envall -n "$NPROC" --ppn 12 --hostfile "$PBS_NODEFILE" \
+      timeout 600 mpiexec --envall -n "$NPROC" --ppn 12 --hostfile "$OUT/repro.hosts" \
         --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
         python torchtitan/experiments/ezpz/scripts/oneoff/xccl_ragged_allgather_repro.py > "$OUT/repro-$agv.log" 2>&1
       echo "=== REPRO agv=$agv end rc=$?"

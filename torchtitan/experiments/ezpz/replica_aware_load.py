@@ -30,6 +30,7 @@ through it.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 
 from dataclasses import dataclass
 from typing import Any
@@ -152,7 +153,12 @@ def replica_aware_dcp_load(
     """
     global _dcp_coordination_group
     if _dcp_coordination_group is None and dist.is_initialized():
-        _dcp_coordination_group = dist.new_group(backend="gloo")
+        # Non-reading replicas wait in DCP's "read" gather for the whole read
+        # phase (production 20B-256 loads took ~2,400 s at 256N; gloo's 30 min
+        # default timed out at 4N), so allow 2 h.
+        _dcp_coordination_group = dist.new_group(
+            backend="gloo", timeout=datetime.timedelta(hours=2)
+        )
     stateful = {k: v for k, v in state_dict.items() if isinstance(v, Stateful)}
     plain = {k: (v.state_dict() if k in stateful else v) for k, v in state_dict.items()}
     planner = ReplicaAwareLoadPlanner(allow_partial_load=allow_partial_load)
