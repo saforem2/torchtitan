@@ -612,7 +612,8 @@ def _finish_inductor_cache_key_hash() -> None:
     dies in ``build_code_hash`` with ``OSError: [Errno 9] Bad file
     descriptor``. Finish the hash before any collective runs.
     See docs/guides/known-bugs/inductor-ebadf-build-code-hash.md.
-    TODO: drop once the stale close in the Level Zero driver is fixed.
+    TODO: drop once the stale close in the Level Zero driver is fixed
+    (https://github.com/argonne-lcf/AuroraBugTracking/issues/204).
     """
     from torch._inductor import codecache
 

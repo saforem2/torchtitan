@@ -2,7 +2,7 @@
 
 **Status:** root cause found (2026-12-04). Workaround merged in
 `torchtitan/experiments/ezpz/train.py` (`b31863343`,
-`_finish_inductor_cache_key_hash`). The driver bug is not reported to ALCF yet.
+`_finish_inductor_cache_key_hash`). Driver bug reported as [AuroraBugTracking#204](https://github.com/argonne-lcf/AuroraBugTracking/issues/204).
 
 ## Symptom
 
@@ -181,8 +181,8 @@ wait for.
   baseline above still overlapped in 23 of 192 processes.
 - Driver fix: the real bug. The stale closes come from
   `libze_intel_gpu.so.1` `1.6.33578.77` at `+0x93755f` (UMF pool / min page
-  size query) and `+0x94ed1a` (driver init under `zesInit`). Report to
-  ALCF/Intel with this page.
+  size query) and `+0x94ed1a` (driver init under `zesInit`). Reported as
+  [AuroraBugTracking#204](https://github.com/argonne-lcf/AuroraBugTracking/issues/204).
 
 ## Probe
 
