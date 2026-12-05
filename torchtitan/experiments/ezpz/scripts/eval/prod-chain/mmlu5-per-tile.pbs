@@ -89,6 +89,12 @@ convert () {  # $1=step $2=conversion slot; writes $HF_ROOT/step-$1
       "$CKPT_ROOT/$CKPT_NAME/step-$step" "$hf.partial" --model_name experiments.ezpz.agpt \
       --model_flavor "$FLAVOR" --export_dtype bfloat16 --hf_assets_path "$HF_ASSETS" ) \
     > "$OUT_ROOT/$CHAIN/step-$step/convert.log" 2>&1 || { echo "[FAIL] convert step-$step"; return 1; }
+  # HuggingFaceStorageWriter(save_distributed=True, enable_consolidation=True)
+  # leaves its per-rank shards in sharded/ (~78 GB for 20B) next to the 41 GB
+  # consolidated file; the index only references the consolidated file. On a
+  # 504 GB tmpfs, six kept exports with sharded/ filled /tmp (9160805).
+  # Job-local tmpfs intermediate, freed here rather than at job end.
+  rm -r -- "$hf.partial/sharded" || return 1
   cp "$HF_CFG" "$hf.partial/config.json" || return 1
   for f in tokenizer.json tokenizer_config.json special_tokens_map.json tokenizer.model; do
     [[ ! -f "$HF_ASSETS/$f" ]] || cp "$HF_ASSETS/$f" "$hf.partial/$f"
