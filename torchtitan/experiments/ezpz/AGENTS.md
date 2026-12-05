@@ -291,9 +291,9 @@ so always build the tarball first via `ezpz tar-env`. See
   with `TypeError: LlamaForCausalLM.__init__() got unexpected kwarg 'dtype'`.
   Must also set `HF_HUB_ENABLE_HF_TRANSFER=0`.
 - **Device:** `--device xpu` for lm-eval HF backend. 2B fits on 1 tile.
-  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 OOMs on Aurora every step
-  (`UR_RESULT_ERROR_OUT_OF_RESOURCES`, journal 2026-12-03, `9b08e85a0a`);
-  MMLU runs on Sunspot (`scripts/eval/eval_cpt_fwe_mmlu_sunspot.sh`).
+  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 fits at `batch_size=1` (batch 8 overflows a
+  tile on the longest 5-shot contexts); `scripts/eval/prod-chain/eval-prod-chain.sh` sets `MMLU_BATCH=1`
+  and `mmlu5-per-tile.pbs` runs one checkpoint per tile (`docs/evals/2026-12-04-20b-mmlu-aurora-oom.md`).
 - **Tokenizer:** google/gemma-7b, vocab_size=256128, bos=2, eos=1.
 
 ## Key Paths
