@@ -28,8 +28,8 @@ now has a home that needs no generator subclass:
 5. TorchStore transport: ``rl/actors/monarch/system.py``
    ``_torchstore_strategy_from_env()`` (``TORCHTITAN_TORCHSTORE_TRANSPORT``) plus
    ``xpu_overrides.patch_torchstore_network_availability_for_xpu``.
-6. vLLM worker: ``rl/generator/vllm/worker.py`` subclasses vLLM's ``XPUWorker`` on
-   XPU and keeps its native device setup and model runner.
+6. vLLM worker: ``rl/generator/vllm/registry.py`` sets ``TORCHTITAN_WORKER_CLS``
+   to ``"auto"`` on XPU, so vLLM runs its own ``XPUWorker`` and model runner.
 
 Generator dtype: ``VLLMGenerator.Config.model_dtype`` is gone; the generator
 computes in ``Controller.Config.precision.param_dtype``. See

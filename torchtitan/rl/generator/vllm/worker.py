@@ -7,7 +7,6 @@
 """TorchTitan-owned vLLM worker and model runner customizations."""
 
 from vllm.config import CUDAGraphMode
-from vllm.platforms import current_platform
 from vllm.v1.core.sched.output import SchedulerOutput
 from vllm.v1.kv_cache_interface import KVCacheConfig
 from vllm.v1.worker.gpu.cudagraph_utils import (
@@ -18,11 +17,6 @@ from vllm.v1.worker.gpu.cudagraph_utils import (
 from vllm.v1.worker.gpu.input_batch import InputBatch
 from vllm.v1.worker.gpu.model_runner import BatchReqState, GPUModelRunner
 from vllm.v1.worker.gpu_worker import Worker as GPUWorker
-
-if current_platform.is_xpu():
-    from vllm.v1.worker.xpu_worker import XPUWorker as VLLMWorker
-else:
-    VLLMWorker = GPUWorker
 
 from torchtitan.distributed.batch_invariant import is_in_batch_invariant_mode
 
@@ -198,12 +192,8 @@ class TorchTitanGPUModelRunner(GPUModelRunner):
         return input_batch
 
 
-class TorchTitanGPUWorker(VLLMWorker):
+class TorchTitanGPUWorker(GPUWorker):
     """vLLM worker that builds :class:`TorchTitanGPUModelRunner`."""
 
     def _make_model_runner(self) -> TorchTitanGPUModelRunner:
-        # XPUWorker has its own device setup and model runner; the CUDA-only
-        # runner substitution must not replace them.
-        if current_platform.is_xpu():
-            return super()._make_model_runner()
         return TorchTitanGPUModelRunner(self.vllm_config, self.device)
