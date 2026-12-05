@@ -70,7 +70,7 @@ printf 'RL_SYNC_START job=%s commit=%s out=%s\n' "$JOB" "$EXPECTED_SHA" "$OUT" |
     --async-loop.num-samples-per-prompt=4 \
     --async-loop.target-offpolicy-steps=0 \
     --async-loop.validation.steps=8 \
-    --async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups \
+    --async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups \
     --generator.sampling.max-tokens=256 \
     --generator.parallelism.data-parallel-degree=1 \
     --generator.parallelism.tensor-parallel-degree=1 \

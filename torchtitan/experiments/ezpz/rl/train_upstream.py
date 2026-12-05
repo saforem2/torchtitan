@@ -237,9 +237,9 @@ class EzpzMonarchActorSystem(MonarchActorSystem):
             host_meshes=self._host_meshes,
             num_generators=num_generators,
         )
-        # Router and batcher each get their own CPU proc, as upstream.
+        # Router and training batch builder each get their own CPU proc, as upstream.
         self._router_mesh = spawn_cpu_procs(1)
-        self._batcher_mesh = spawn_cpu_procs(1)
+        self._training_batch_builder_mesh = spawn_cpu_procs(1)
 
         await setup_torch_elastic_env(self._trainer_mesh)
         for generator_mesh in self._generator_meshes:
