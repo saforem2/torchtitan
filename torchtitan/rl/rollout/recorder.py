@@ -81,6 +81,10 @@ class KeepExtremeRewardsFilter(Configurable):
             top = ranked[len(ranked) - k :]
             kept = ranked if len(ranked) <= 2 * k else ranked[:k] + top
             picked.extend(kept)
+
+            # TODO: save DROPPED rollouts so their drop reasons in `Rollout.logs` are inspectable
+            #   (skipped today because they have no reward and aren't errors). Blocked: needs a
+            #   broader config flag name than `keep_errors`.
             if self._keep_errors:
                 kept_ids = {id(rollout) for rollout in kept}
                 picked.extend(
@@ -118,7 +122,7 @@ class RolloutSampleRecorder(Configurable):
         `RolloutTurn` shows how to rebuild the full prompt."""
         log_logprobs: bool = False
         """Also record the raw per-token completion logprob arrays per turn, plus the
-        generator's top-k when `SamplingConfig.num_topk_logprobs` > 0. The top-k adds 2 * k
+        generator's top-k when `RequestSampling.num_topk_logprobs` > 0. The top-k adds 2 * k
         numbers per completion token next to its one logprob (65x the logprob dump at k = 32)."""
 
     def __init__(self, config: Config, *, dump_dir: str) -> None:
