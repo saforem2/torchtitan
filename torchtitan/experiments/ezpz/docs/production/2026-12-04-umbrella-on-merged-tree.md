@@ -340,6 +340,9 @@ Proposed workarounds (none applied):
    run with only one of the two variables set to learn which matters.
    Not proposed for production `9155162` (not hit, and it would change the
    training collective).
+   **Superseded:** on `frameworks/2026.1.0` `CCL_ALLGATHERV*` does not fix
+   the repro; `CCL_ALLGATHER` does, at ~2x step time. See "Sunspot A/B"
+   below.
 2. Code, narrowest, in `experiments/ezpz` only: give DCP a gloo process group
    for its coordination collectives in `replica_aware_load.py`
    (`dcp.load(..., process_group=<gloo pg>)`), so plan and result object
@@ -385,6 +388,176 @@ at small allocations: 20B-256 loads took 2,427 s even at 256N on production.
 
 `7ed0d88bd` gives the gloo group a 2 h timeout and fixes the repro hostfile.
 Rerun: `9171491` (4N, `ARM_MAX=6000`, repro controls with default and ring).
+
+### Sunspot A/B (2026-12-05)
+
+**Sunspot default FAILS and `CCL_ALLGATHERV=ring` also FAILS.** The variable
+that fixes the repro on `frameworks/2026.1.0` is **`CCL_ALLGATHER`** (not
+`CCL_ALLGATHERV`). Every value that fixes it costs ~2x training step time.
+
+Runtime: Sunspot, `frameworks/2026.1.0` (torch `2.13.0a0+gitcf30153`, the
+same build as Aurora), loading the system
+`/opt/aurora/26.181.0/oneapi/ccl/2022.1/lib/libccl.so.1.0` (sha256
+`5407b07a00dd230c...`), libfabric 2.3.1, Level Zero loader 1.24.0,
+`libze_intel_gpu` 1.6.33578. Training overlay venv
+`/lus/tegu/projects/datascience/foremans/venvs/fw20-overlay-20261205`, rebuilt
+`--no-deps` from the exact pins of Aurora's `FW20_VENV` (no torch). Source:
+seat SHA `151f305`. Scripts: `scripts/oneoff/ccl_allgatherv_ab_sunspot.pbs`,
+`ccl_sycl_serialize_repro_sunspot.pbs`, `ccl_allgather_knobs_repro_sunspot.pbs`,
+`xccl_allgather_bench.py`; summary `ccl_allgatherv_ab_summarize.py`. Logs:
+`/lus/tegu/projects/datascience/foremans/scratch/ccl-allgatherv-ab-ss-20261205/`.
+
+#### Repro (4N, 48 ranks, 28 cases, `xccl_ragged_allgather_repro.py`)
+
+Jobs `12486701`, `12486702`, `12486715`, `12486718`. Every FAIL row fails the
+same 5 cases at 32 MiB with the same bad-pair counts as Aurora: `B`, `C`,
+`E_pad1`, `E_pad47` (432 each), `E_pad2` (576).
+
+| env | result | oneCCL read it? |
+|---|---|---|
+| default | 23 PASS / 5 FAIL | -- |
+| `CCL_ALLGATHERV=ring` + `CCL_ALLGATHERV_SCALEOUT=ring` | 23 / 5 FAIL | yes: `CCL_ALLGATHERV: ring`, `CCL_ALLGATHERV_SCALEOUT: ring` |
+| `CCL_OP_SYCL_SERIALIZE=1` (suggested on #203) | 23 / 5 FAIL | yes: `changed to be 1 (default:0)` |
+| `CCL_ALLGATHER_SCALEOUT=ring` | 23 / 5 FAIL | yes |
+| `CCL_SYCL_ALLGATHERV_MEDIUM_THRESHOLD=67108864` | 23 / 5 FAIL | yes |
+| `CCL_SYCL_ALLGATHERV_CHUNKING_THRESHOLD=16777216` | 23 / 5 FAIL | yes |
+| `CCL_SYCL_ALLGATHERV_SCALEOUT_THRESHOLD=16777216` | 23 / 5 FAIL | yes |
+| `CCL_SYCL_ALLGATHERV_LL_ENABLE=0` | 23 / 5 FAIL | yes |
+| `CCL_ALLGATHER=ring` | **28 / 0 PASS** | yes |
+| `CCL_ALLGATHER=direct` / `naive` / `multi_bcast` | **28 / 0 PASS** | yes |
+| `CCL_ALLGATHER=ring` + both `CCL_ALLGATHERV*=ring` | 28 / 0 PASS | yes |
+| `CCL_OP_SYCL_SERIALIZE=1` + `CCL_ALLGATHER=ring` | 28 / 0 PASS | yes |
+
+At `CCL_LOG_LEVEL=info` oneCCL prints only the "changed to be" lines, never
+the `allgatherv selects ... kernel` line, so the logs do not show which path
+ran. Candidate knobs from `strings libccl.so.1.0`:
+`serialize-12486715/libccl-knobs.txt` (50 names).
+
+Why Aurora's repro passed with `CCL_ALLGATHERV=ring`: its `-agv-*` rows
+(`9171227`, `9167766`) ran only on the torch 2.16 venv
+(`xpu-torch216-sync-5a7a622f16`), which loads its own `venv/lib/libccl.so.2`
+from pip `oneccl` 2022.1.2. `CCL_ALLGATHER` was not set (per-rank env in
+`probe-9167674/probe-t216-agv-ring.json`). The production runtime
+(`fw2026-repro`) was only ever run with the default env on Aurora, where it
+FAILED. So the 2.16 venv's all-gather reaches allgatherv, while torch 2.13 in
+`frameworks/2026.1.0` uses the allgather collective (**inference**).
+
+#### Microbenchmark (`all_gather_into_tensor`, 4N, `12486718`)
+
+Median ms over 20 iterations, max over ranks per iteration.
+
+| env | 32 MiB/rank | 32 MiB + 2 B/rank | 128 MiB/rank |
+|---|---:|---:|---:|
+| default | 27.5 | 26.3 | 66.2 |
+| `CCL_ALLGATHER=ring` | 703 | 704 | abort |
+| `CCL_ALLGATHER=direct` | 1,283 | 1,283 | abort |
+| `CCL_ALLGATHER=naive` | 346 | 353 | abort |
+| `CCL_ALLGATHER=multi_bcast` | 372 | 376 | abort |
+
+Every `CCL_ALLGATHER` value aborted at 128 MiB per rank in MPICH
+(`process_vm_readv failed (errno 3)` in `MPIDI_CMA_copy_data`;
+`xpmem_attach failed ... size=134217728`). Setting `CCL_ALLGATHER` appears to
+move allgather off the SYCL kernels onto oneCCL's host/MPI path
+(**inference**).
+
+#### Training A/B (8N, 96 ranks, compiled)
+
+8N, not 16N: only 8 nodes were free for each job. Production 2B/20B flags
+(`agpt_{2b,20b}_real`, SophiaG 2.28e-5, LBS 2, seq 8192, GBS 192, seed 42,
+compile on, HSDP config default, no checkpoint, no validator), books data,
+`SYCL_UR_USE_LEVEL_ZERO_V2=1`. Step time = 16,384 tokens per rank / tps
+(log timestamps have 1 s resolution). Steps > 10 only; `r0` warm-up runs
+excluded.
+
+| model | arm | env | runs | median tps | MFU % | step s | p10-p90 step s | delta tps vs D |
+|---|---|---|---:|---:|---:|---:|---|---:|
+| 2B | D | default | 2+2 | 7,683 / 7,615 | 28.82 / 28.57 | 2.13 / 2.15 | 2.13-2.23 / 2.15-2.21 | -- |
+| 2B | R | `CCL_ALLGATHERV=ring` + `_SCALEOUT=ring` | 2 | 7,345 | 27.56 | 2.23 | 2.13-2.73 | -4.4% |
+| 2B | T | `CCL_ALLGATHERV=direct` + `_SCALEOUT=direct` | 2 | 7,260 | 27.24 | 2.26 | 2.19-2.58 | -5.5% |
+| 2B | A | `CCL_ALLGATHERV=ring` | 2 | 7,110 | 26.67 | 2.30 | 2.20-2.51 | -7.5% |
+| 2B | S | `CCL_ALLGATHERV_SCALEOUT=ring` | 2 | 7,502 | 28.15 | 2.18 | 2.13-2.24 | -2.4% |
+| 2B | G | `CCL_ALLGATHER=ring` | 2 | 3,289 | 12.34 | 4.98 | 4.86-5.35 | **-56.8%** |
+| 2B | B | G + both `CCL_ALLGATHERV*=ring` | 2 | 3,266 | 12.25 | 5.02 | 4.86-5.44 | -57.1% |
+| 20B | D | default | 2+2 | 512 / 514 | 25.56 / 25.65 | 31.97 / 31.88 | 31.5-32.8 / 31.5-32.4 | -- |
+| 20B | R | `CCL_ALLGATHERV=ring` + `_SCALEOUT=ring` | 2 | 513 | 25.61 | 31.94 | 31.5-32.2 | +0.1% |
+| 20B | G | `CCL_ALLGATHER=ring` | 2 | 259 | 12.95 | 63.26 | 62.8-63.5 | **-49.6%** |
+| 20B | B | G + both `CCL_ALLGATHERV*=ring` | 1 | 259 | 12.93 | 63.26 | 62.8-68.6 | -49.6% |
+
+D columns are `12486703` / `12486704`. R/T/A/S are from `12486703` and are
+deltas against its D. G/B are from `12486704` and are deltas against its D.
+
+- The `CCL_ALLGATHERV*` rows do not exercise the FSDP all-gather
+  (**inference**: they leave the repro unchanged, and 20B R is +0.1%). Their
+  2B deltas come from one slow run per arm (R-r2 6,272, T-r1 6,764, A-r1
+  6,810 tps against 7,500-7,700 for the other runs). That is node noise,
+  not an algorithm cost.
+- `CCL_ALLGATHER=ring` halves throughput on both models (2B 2.15 -> 4.98 s
+  per step, 20B 31.9 -> 63.3 s).
+- Loss check: the deterministic D-vs-R and D-vs-G runs OOMed in every job
+  (`torch.OutOfMemoryError` on an 8 GiB allocation under
+  `--debug.deterministic` at 8N), so there is no bit-exact comparison.
+  Non-deterministic 2B runs agree to within 2.8e-4 over 50 steps across all
+  arms, including G and B (D vs D: 2.4e-4). 20B is not bit-stable run to run
+  (D vs D 0.029-0.060 by step 40, after a grad_norm spike to 79 at step 6),
+  and G/B land 0.14-0.25 off: inside that chaos, not a verdict.
+- Other runtimes did not work: eager (`--compile.no-enable`, `12486702`)
+  OOMed before step 1 on all 17 runs. Compiled without
+  `SYCL_UR_USE_LEVEL_ZERO_V2=1` (`12486701`) segfaulted in an inductor
+  kernel during step-1 backward on 3/3 runs.
+
+#### Recommendation
+
+Do not adopt an env workaround in production. `CCL_ALLGATHERV*` does
+nothing on `frameworks/2026.1.0`. `CCL_ALLGATHER=<any>` fixes the repro but
+halves training throughput and aborts a 128 MiB/rank all-gather. Keep the
+code-level path (`48aa946e8`, gloo for DCP coordination), which does not
+touch training collectives. Ask Intel for a fixed oneCCL. Aurora `9171393`
+runs only `CCL_ALLGATHERV*` arms on `frameworks/2026.1.0`, so on this
+evidence it measures env knobs that do not change the collective.
+
+Caveats: Sunspot is not Aurora (different fabric scale and node
+population). 8N is not 512N, so ~2x is a measurement at small scale, not a
+production estimate; the host-path algorithms likely scale worse. Two
+runs per arm. The overlay venv was rebuilt from Aurora's pins, not copied.
+
+### 20B loads at 4N, then segfaults at step 1 (2026-12-05)
+
+| job | SHA | env | load | step 1 |
+|---|---|---|---|---|
+| `9171491` | `7ed0d88bd` | default oneCCL | **`Finished loading the checkpoint in 4065.41 seconds`**, then `Training starts at step 24301` | `Fatal Python error: Segmentation fault` on 24 ranks, then rank 33 signal 11; seat rc=143, no step |
+| `9171801` | `7ed0d88bd` | `CCL_ALLGATHERV=ring`, `CCL_ALLGATHERV_SCALEOUT=ring`, `CCL_ALLGATHER=ring` | 3990.28 s | segfault on 13 ranks, rank 34 signal 11; seat rc=139, no step |
+
+- The gloo group with a 2 h timeout fixes the load: the first 20B load on
+  the merged tree to finish at any node count. It takes 66-68 min at 4N with
+  one replica of 16 ranks reading.
+- Both segfaults are in the same frame: the pre-forward FSDP unshard
+  (`_fsdp_param_group.unshard` -> `foreach_all_gather`,
+  `_fsdp_collectives.py:390` -> `all_gather_single`, from `decoder.py:390`).
+- The ring overrides did not change it. Caveat: `CCL_LOG_LEVEL=error` hides
+  oneCCL's "changed to be" lines, so it is not confirmed that oneCCL used
+  them.
+- `9171491`'s repro controls ran with the fixed hostfile: default 5 pass / 3 fail, ring
+  8/8 PASS (the unaligned-allgather bug, reproduced in the same allocation).
+- The unaligned bug does not fit the step-1 frame. Per-rank FSDP all-gather
+  sizes for the 20B flavor at shard 16, computed from a meta-device model
+  (`agpt_configs["20b_real"]`, bf16 gather; not logged at runtime): each of
+  the 64 blocks 35,390,720 B, `tok_embeddings` and `lm_head` 163,921,920 B
+  each, final norm 640 B. All are >= 32 MiB except the norm, and all are
+  4-byte aligned. `w13` (`[2, 14336, 5120]`) is sharded on a non-padded dim
+  (`agpt/parallelize.py` L394), so it is not inflated.
+
+Bisect (`988863d08`, default oneCCL env, 4N capacity, read-only):
+
+- (a) FRESH, `9172765`: the same seat from an empty checkpoint dir, 5 steps.
+  If it trains, the segfault needs the load or the idle time; if it
+  segfaults, it is the 20B FSDP all-gather on this tree at 4N (compare
+  Sunspot 8N `12486357`, which passed).
+- (b) WARM-COMM, `9172766`: the resume run with
+  `EZPZ_WARM_COMM_BEFORE_LOAD=1`, one all_reduce on the world and on each
+  model-mesh axis before the load starts, so the XCCL communicators exist
+  before the ~66 min gloo wait.
+
+Results: pending (both queued at hand-off).
 
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
