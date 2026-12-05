@@ -557,7 +557,10 @@ Bisect (`988863d08`, default oneCCL env, 4N capacity, read-only):
   model-mesh axis before the load starts, so the XCCL communicators exist
   before the ~66 min gloo wait.
 
-Results: pending (both queued at hand-off).
+Results:
+
+- (a) FRESH `9172765` **trains**: steps 1-5 loss 12.93217, 12.78688, 12.48666, 11.97006, 11.33904 (grad_norm 3.20 -> 6.56, 47.77 GiB / 74.65% peak), seat stopped by the driver at step 5 (rc=143, 936 s). The 20B FSDP all-gather at 4N works from init on this tree, so the step-1 segfault needs the checkpoint load or the ~66 min idle wait before step 1.
+- (b) WARM-COMM `9172766`: pending.
 
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
