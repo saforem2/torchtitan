@@ -1,6 +1,6 @@
 # oneCCL allgather corrupts unaligned chunks >= 32 MiB across > 2 nodes (Aurora)
 
-Draft for an ALCF/Intel ticket. Not filed.
+Filed as [argonne-lcf/AuroraBugTracking#203](https://github.com/argonne-lcf/AuroraBugTracking/issues/203) (2026-12-05).
 
 ## Summary
 
