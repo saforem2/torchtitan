@@ -22,6 +22,9 @@
 #                      shape: ragged object payloads, object gathers first
 #   t216-ragged        ragged object payloads, tensor gathers first
 #   t216-objfirst      equal object payloads, object gathers first
+#   <base>-repro       xccl_ragged_allgather_repro.py (torch only, plain
+#                      mpiexec, no ezpz launch) on all nodes
+#   <base>-repro1n     same on the first node only (12 ranks)
 #
 #   qsub -l select=4 -v TREE=..,TREE_SHA=..,WORK=.. xccl_gather_probe_matrix.sh
 set -o pipefail
@@ -52,6 +55,10 @@ if [[ "$head" != "$TREE_SHA" || -n "$(git status --porcelain --untracked-files=n
   echo "VERDICT: dirty_source (HEAD=$head want=$TREE_SHA)"; exit 1
 fi
 PROBE="$TREE/torchtitan/experiments/ezpz/scripts/oneoff/xccl_gather_probe.py"
+REPRO="$TREE/torchtitan/experiments/ezpz/scripts/oneoff/xccl_ragged_allgather_repro.py"
+sort -u "$PBS_NODEFILE" > "$OUT/all.nodefile"
+head -1 "$OUT/all.nodefile" > "$OUT/first.nodefile"
+CPU_BIND="list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100"
 CLEAN_PATH="$PATH"
 CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 
@@ -95,11 +102,26 @@ for V in $VARIANTS; do
       fw2026-old) setup_fw2026 || exit 2; export PROBE_RAGGED=1 PROBE_ORDER=object_first ;;
       t216-ragged) setup_t216 || exit 2; export PROBE_RAGGED=1 ;;
       t216-objfirst) setup_t216 || exit 2; export PROBE_ORDER=object_first ;;
+      t216-repro*) setup_t216 || exit 2 ;;
+      fw2026-repro*) setup_fw2026 || exit 2 ;;
       *) echo "unknown variant $V"; exit 2 ;;
     esac
     export PROBE_TAG="$V"
     echo "python=$(command -v python) CCL_OP_SYNC=${CCL_OP_SYNC-unset} CCL_ALLGATHERV=${CCL_ALLGATHERV-unset} CCL_ENABLE_SYCL_KERNELS=${CCL_ENABLE_SYCL_KERNELS-unset}"
     cd "$OUT" || exit 2
+    if [[ "$V" == *-repro* ]]; then
+      hf="$OUT/all.nodefile"; np=$NPROC
+      [[ "$V" == *-repro1n ]] && { hf="$OUT/first.nodefile"; np=12; }
+      export MASTER_ADDR; MASTER_ADDR=$(head -1 "$hf"); export MASTER_PORT=29511
+      timeout "$VARIANT_MAX" mpiexec --envall -n "$np" --ppn 12 --hostfile "$hf" --cpu-bind="$CPU_BIND" \
+        python "$REPRO" > "$OUT/$V.log" 2>&1
+      rc=$?
+      sed 's/\x1b\[[0-9;]*m//g' "$OUT/$V.log" | grep -aE "^REPRO" | grep -av "REPRO BAD" | cut -c1-300
+      sed 's/\x1b\[[0-9;]*m//g' "$OUT/$V.log" | grep -aE "REPRO BAD" | head -6 | cut -c1-300
+      echo "=== VARIANT $V end rc=$rc $(date -u +%FT%TZ)"
+      grep -aq "REPRO done" "$OUT/$V.log" || { echo "----- tail $V"; tail -n 12 "$OUT/$V.log" | cut -c1-300; }
+      exit 0
+    fi
     timeout "$VARIANT_MAX" "${LAUNCH[@]}" --nproc "$NPROC" --nproc_per_node 12 -- \
       python "$PROBE" "$OUT" > "$OUT/$V.log" 2>&1
     rc=$?
