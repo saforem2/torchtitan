@@ -14,7 +14,7 @@ size header there showed up as a 6.16e9 GiB allocation (9165204) or a
 truncated pickle (9167096, 9167394).
 
 Usage: python xccl_gather_probe.py <out_dir>
-Env: PROBE_TAG (label for this run), PROBE_SIZES (comma list of bytes),
+Env: PROBE_TAG (label for this run), PROBE_SIZES (bytes, "," or ":" separated),
 PROBE_RAGGED=1 (object payload nbytes + rank, unequal across ranks, as in the
 first probe runs 9167314/9167394), PROBE_ORDER=object_first (object gathers
 before the tensor gathers, so the first large collective is an object
@@ -64,7 +64,8 @@ def _pattern(rank: int, nbytes: int, device: torch.device) -> torch.Tensor:
 def main() -> None:
     out_dir = sys.argv[1]
     tag = os.environ.get("PROBE_TAG", "default")
-    sizes = [int(s) for s in os.environ.get("PROBE_SIZES", _DEFAULT_SIZES).split(",")]
+    # ":" also separates, since qsub -v cannot carry commas inside a value.
+    sizes = [int(s) for s in os.environ.get("PROBE_SIZES", _DEFAULT_SIZES).replace(":", ",").split(",")]
     ragged = os.environ.get("PROBE_RAGGED", "0") == "1"
     object_first = os.environ.get("PROBE_ORDER", "tensor_first") == "object_first"
     rank = ezpz.setup_torch()
