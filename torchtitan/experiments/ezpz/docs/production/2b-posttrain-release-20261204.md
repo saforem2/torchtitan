@@ -13,7 +13,7 @@ Both releases are uploaded to **private** HF repos in the `argonne-private` org 
 | `samforeman/AuroraGPT-2B-Base-MDS` | Megatron-DeepSpeed `stage3-mix/global_step154391` HF export (Aurora `outputs/evals/agpt-2b-mds-7771T/stage3-mix/step-154391/hf`). It is byte-identical to the Sunspot `artifacts/agpt-2b-mds-stage3-mix-step154391-hf` that both post-trained releases were fine-tuned from | 7.771T | `df4a7289d4eddb57c380d14ceb4c510d7ee6c55b5b79a7ef0f96a3a61e644fd1` |
 | `samforeman/AuroraGPT-2B-Base-TT` | TorchTitan 2B 512N canonical chain `step-46429`, corrected RoPE export (`outputs/evals/agpt-2b-v2-512n-ropefix/step-46429/hf`) | 4.674T | `b04998dfb9ab34c07dd949d2c9c3f1f197350366482be6b78941f7f70770a077` |
 
-An empty `argonne-private/AuroraGPT-2B-Base-MDS` (only `.gitattributes`) was left behind by the failed org upload.
+Later the same day, `argonne-private/AuroraGPT-DPO-UFB-0225`'s weights (both revisions, 23.73 GB of LFS) were archived to `/lus/flare/projects/AuroraGPT/foremans/hf-archive/AuroraGPT-DPO-UFB-0225/` (SHA-256 verified on Aurora), then purged from the Hub. Its model card now points to that path. That freed enough space to upload both bases to the org as well: `argonne-private/AuroraGPT-2B-Base-MDS` and `argonne-private/AuroraGPT-2B-Base-TT` (private; same weight hashes). The `samforeman/` copies are duplicates.
 
 Release root (Sunspot, tegu):
 `/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204/release-20261204/`
