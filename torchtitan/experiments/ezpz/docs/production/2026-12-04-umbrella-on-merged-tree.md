@@ -206,8 +206,12 @@ load path as seat 0, so it would hit the same failure.
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
 
-- One `MERGED_SHA` (default `494a405c1`, the `ezpz-followups-20261204` tip;
-  contains `269f12d37`, `29fadfb0f`, `6ca38fcef`, `696225a8a`) for every seat; one worktree per
+- One `MERGED_SHA` (default `b31863343` on `ezpz-followups-20261204`;
+  contains `269f12d37`, `29fadfb0f`, `6ca38fcef`, `696225a8a`, and
+  `b31863343`, which fixes the intermittent `OSError: [Errno 9]` in
+  `build_code_hash` that hit ~7% of torch-2.16 legs, e.g. 4B `9155226`,
+  10B `9163437`; `docs/guides/known-bugs/inductor-ebadf-build-code-hash.md`)
+  for every seat; one worktree per
   seat at `torchtitan-merged-<sha9>-seat{0..5}` (not created yet). The pin
   check compares each seat's `HEAD` to `MERGED_SHA`.
 - Runtime: `xpu-torch216-sync-5a7a622f16`, yeeted as
@@ -259,8 +263,8 @@ merged yet, so the draft does not pin it.
 6. ~~Resume is not bit-exact on Aurora~~ **resolved**: `29fadfb0f` (one
    sync after the first microbatch fetch, on top of `269f12d37`) makes 10B
    resume bit-exact on Aurora at float32 (`9163078`, `9163398`, and the
-   sync-gate 10B row `9163893`). The draft's `MERGED_SHA` (`494a405c1`)
-   contains it; the earlier pin `6ca38fcef` did not.
+   sync-gate 10B row `9163893`). The draft's `MERGED_SHA`
+   (`b31863343`) contains it; the earlier pin `6ca38fcef` did not.
 7. ~~Quota~~ **resolved** after the 2026-12-04 cleanup: flare at 1.945P of a
    1.953P soft limit, ~8 TB headroom. Keep the seat worktrees and the
    tarball small.
@@ -280,7 +284,7 @@ failures), project `aurora_gpt/torchtitan.ezpz.train`.
 ## 2026-12-04 -- merged-tree umbrella: resume smokes and draft
 
 - Draft `submit/aurora/umbrella-20261204-merged.pbs` (not submitted): one
-  MERGED_SHA (494a405c1, has 29fadfb0f) for all six seats, torch216 tarball yeeted to /tmp,
+  MERGED_SHA (b31863343, has 29fadfb0f) for all six seats, torch216 tarball yeeted to /tmp,
   token-unit flags, bare --optimizer, _real 2B/20B, replicate 3/24,
   IDLE_TIMEOUT and PG_INIT_TIMEOUT 3600. Doc:
   docs/production/2026-12-04-umbrella-on-merged-tree.md.
