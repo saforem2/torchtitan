@@ -53,12 +53,13 @@ from torchtitan.tools import filesystem
 _REPLICATE_AXIS = "dp_replicate"
 
 # Gloo group for DCP's coordination collectives (key/plan/result object
-# gathers), created on the first load. TODO: workaround for Aurora's oneCCL
-# allgather corrupting per-rank payloads >= 32 MiB that are not 4-byte aligned
-# across > 2 nodes, which all_gather_object hits through its max-pickle
-# padding (20B load at 4N/8N died in DCP's all_gather_object). Repro and
-# versions: scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md (ticket not filed
-# yet). Drop once oneCCL is fixed.
+# gathers), created on the first load. TODO: workaround for the 20B load at
+# 4N on XCCL, where the non-reading replicas wait in DCP's read-phase
+# all_gather (payload None, a few bytes) for the whole ~27 min read and died
+# there; that XCCL did not survive the wait is unverified. This is not the
+# oneCCL >= 32 MiB unaligned allgather bug
+# (https://github.com/argonne-lcf/AuroraBugTracking/issues/203). Drop once a
+# 20B load completes on XCCL coordination.
 _dcp_coordination_group: dist.ProcessGroup | None = None
 
 
