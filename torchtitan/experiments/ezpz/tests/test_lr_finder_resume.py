@@ -162,11 +162,10 @@ class _Trainer:
                 steps=len(losses),
                 num_tokens_per_microbatch_per_dp_rank=1,
                 num_tokens_per_train_step=1,
-                max_context_length=1,
             ),
             checkpoint=SimpleNamespace(load_step=-1),
             metrics=SimpleNamespace(log_freq=1000),
-            model_spec=None,
+            model=SimpleNamespace(max_context_length=1),
             optim=SimpleNamespace(optimizer=SimpleNamespace(name="sgd")),
             dataloader=SimpleNamespace(dataset="test"),
             parallelism=SimpleNamespace(
