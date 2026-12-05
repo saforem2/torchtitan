@@ -7,6 +7,9 @@ date: 2026-12-04
 
 > Snapshot: **2026-12-04**, `ezpz` branch HEAD [`0548cdd830`](https://github.com/saforem2/torchtitan/commit/0548cdd830). One page covering
 > pre-training, post-training, running, evals, performance, and open work.
+> **Updated 2026-12-05** for: the merged-tree resume fixes (2.6), 20B MMLU-5 on
+> Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
+> and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129)).
 > Built for a new postdoc who will work across the whole stack.
 >
 > **Citation convention.** Every claim carries a pointer:
@@ -89,6 +92,9 @@ Evals (section 6): the best base numbers are from 20B-256 at step 23,600:
 HellaSwag 0.708, ARC-C 0.481, ARC-E 0.722 ([journal.md](./journal.md)
 2026-12-03). MMLU tells us nothing for every base model: always answering "D"
 scores 0.2689 ([evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md)).
+20B MMLU-5 now runs on Aurora at batch 1; all 20 checkpoints scored 0.246-0.281
+([evals/2026-12-04-20b-mmlu-aurora-oom.md](./evals/2026-12-04-20b-mmlu-aurora-oom.md),
+[chart](./evals/agpt/20b/figures/mmlu5_letter.svg)).
 
 Performance (section 7): median production throughput, computed from
 [production/metrics/](./production/metrics/README.md):
@@ -135,16 +141,17 @@ source explains the gap.
    `train_timeout_seconds` on xccl
    ([upstream-issues/train_timeout_xpu_silent_noop.md](./upstream-issues/train_timeout_xpu_silent_noop.md)).
    Check for fresh job-specific artifacts, not exit codes. See 8.5.
-7. **The merged tree is not fully proven on Aurora.** On the Aurora smoke
-   `9155226`, the 4B resume crashed in torch.compile, and the 10B resume is
-   not bit-exact (`max_abs_diff=0.21546`). The same rows pass on Sunspot. See
-   2.6.
+7. **The merged tree is not fully proven on Aurora.** The two smoke failures
+   from `9155226` are fixed: the 10B resume is bit-exact after the device syncs
+   [`269f12d37`](https://github.com/saforem2/torchtitan/commit/269f12d37) and [`29fadfb0f`](https://github.com/saforem2/torchtitan/commit/29fadfb0f), and the 4B torch.compile `EBADF` is fixed
+   by [`b31863343`](https://github.com/saforem2/torchtitan/commit/b31863343). No 20B checkpoint load has finished on the merged tree yet
+   (a 4N test with a gloo DCP group is pending). See 2.6.
 8. **The 80B is dead until someone finds the cause of the high-dp NaN.** The
    SophiaG theory and the bf16-overflow theory were both refuted. fp32
    activations avoid the NaN at about 3.4x the cost
    ([guides/known-bugs/80b-nan-what-we-know.md](./guides/known-bugs/80b-nan-what-we-know.md)).
    See 1.3.3.
-9. **Don't gate on MMLU, and expect 20B MMLU to OOM on Aurora** (6.0, 6.3).
+9. **Don't gate on MMLU, and run 20B MMLU-5 at batch 1 on Aurora** (batch 8 overflows a tile; 6.0, 6.3).
 10. **Smoke before production, with compile ON.** Run a 2N smoke and check
     bit-exact resume before any large job (4.5). Production keeps compile on
     at 512N, although `known-issues.md` says to disable it; that conflict is in
@@ -1099,6 +1106,25 @@ Read: 4B/10B on Aurora are **unproven** on the merged tree; the same rows pass o
 v2 seats do not run the merged tree (they run [`e106d3aac`](https://github.com/saforem2/torchtitan/commit/e106d3aac)), so this gates a future pin move, not the
 queued `9155162` (inference from the pins in 2.2.3).
 
+**Update 2026-12-05.**
+- **10B resume:** fixed. A device sync before the loop ([`269f12d37`](https://github.com/saforem2/torchtitan/commit/269f12d37)) and one after
+  the first microbatch fetch ([`29fadfb0f`](https://github.com/saforem2/torchtitan/commit/29fadfb0f)) make resume bit-exact at float32 on Aurora
+  (`9163078`, `9163398`; [journal.md](./journal.md) 2026-12-04 "Item 2").
+- **4B `Errno 9`:** fixed. torch 2.16 hashes about 2,500 source files on a background
+  thread from the first `torch.compile()`. The Level Zero driver's stale `close()`
+  calls during oneCCL init hit those descriptors. [`b31863343`](https://github.com/saforem2/torchtitan/commit/b31863343) finishes the hash before
+  the first collective ([guides/known-bugs/inductor-ebadf-build-code-hash.md](./guides/known-bugs/inductor-ebadf-build-code-hash.md)).
+- **20B load on the merged tree:** no 20B load has finished at any node count.
+  - Three XCCL failures (`9165204`, `9167096`, `9167394`) all died in DCP's post-read
+    `all_gather`. That gather moves a few bytes, so the oneCCL unaligned-allgather bug (7.5)
+    does not explain them; the likelier cause is ranks waiting 27+ min in one XCCL
+    collective for the replica that reads (inference).
+  - Fix in test: DCP coordination on a gloo group with a 2 h timeout ([`48aa946e8`](https://github.com/saforem2/torchtitan/commit/48aa946e8), [`7ed0d88bd`](https://github.com/saforem2/torchtitan/commit/7ed0d88bd)).
+    `9171318` passed planning but hit gloo's default 30 min timeout; `9171491` (4N) is queued.
+  - Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md).
+- **Upstream sync:** [PR #129](https://github.com/saforem2/torchtitan/pull/129) (draft) merges upstream `main` at
+  `a6a82b012` onto the followups branch. CP=1/TP=2/CP=2 smoke passed on Aurora `9171391`.
+
 ---
 
 ### 2.7 Sirius and Polaris hedges for 4B / 10B
@@ -1298,6 +1324,7 @@ There are **two separate 2B post-training lineages**. The 2026-12-04 deciding ev
 - **`checkpoint-900-hf` exists**: re-exported 2026-11-04, weights SHA-256 `001cccc6...`; a fresh merge of `checkpoint-900/` matches it (`12486542`). Under the AGPT template it answers briefly and correctly; torch214-reproduction.md's "semantically malformed" verdict (2026-09-23) covers the alphabet-sort task only.
 - **Not deliverables:** B2 and the stage-7 reanchor `agpt2b-stage7-reanchor900-alpha65` (= alpha65 on IFEval, 14 vs 14 discordant, and on GSM8K, 386 vs 385).
 - No single model wins both: alpha65 is 6.5 pp below step 600 on IFEval with the template (p = 0.002).
+- **Released privately 2026-12-05** to `argonne-private/AuroraGPT-2B-Math-alpha65` and `argonne-private/AuroraGPT-2B-Instruct-SFT600` on the HF Hub; no public upload ([production/2b-posttrain-release-20261204.md](./production/2b-posttrain-release-20261204.md)).
 
 ---
 
@@ -2196,7 +2223,7 @@ Smoke rules with pointers:
 - Size the smoke to the model's memory floor: 20B OOMs at 2N on Polaris, smoke at >=10N ([production/polaris/README.md](./production/polaris/README.md)); 80B at >=4N ([../.claude/CLAUDE.md](../.claude/CLAUDE.md) "v2 -- 80B"); the 20B matrix row runs at 8N ([journal.md](./journal.md) 2026-12-03).
 - A 10-minute `debug`-queue env-only smoke before a real allocation ([../.claude/CLAUDE.md](../.claude/CLAUDE.md)).
 - Umbrella functional smoke: `SMOKE=1` with ckpt dirs outside `outputs/checkpoints/` ([`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36)).
-- Current state: Aurora 4B resume crashed in `torch.compile` (`OSError: [Errno 9] Bad file descriptor`) and Aurora 10B resume is **not bit-exact** (`max_abs_diff=0.21546`); Sunspot and Polaris rows pass bit-exact ([production/README.md](./production/README.md), [journal.md](./journal.md) 2026-12-03).
+- Current state (2026-12-05): the Aurora 4B `Errno 9` and the 10B resume mismatch from `9155226` are fixed ([`b31863343`](https://github.com/saforem2/torchtitan/commit/b31863343); [`269f12d37`](https://github.com/saforem2/torchtitan/commit/269f12d37) + [`29fadfb0f`](https://github.com/saforem2/torchtitan/commit/29fadfb0f), see 2.6). Sunspot and Polaris rows pass bit-exact ([production/README.md](./production/README.md), [journal.md](./journal.md) 2026-12-03).
 - Numerics validation for non-computation changes: identical loss with `config.debug.seed = 42` and `config.debug.deterministic = True`; compare via [`scripts/loss_compare.py`](../../../../scripts/loss_compare.py) ([../../../../.claude/CLAUDE.md](../../../../.claude/CLAUDE.md) "Validating Numerics").
 
 ---
@@ -2662,7 +2689,7 @@ cp assets/hf/gemma-7b/tokenizer.* "$HF/"
 
 - Base-model "thermometer" = 7 lm-eval loglikelihood tasks, 0-shot (HellaSwag, ARC-E, ARC-C, Winogrande, PIQA, OpenBookQA, BoolQ). "Modern block" = MMLU 5-shot, GSM8K 5-shot, ARC-C 25-shot ([evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md)).
 - **MMLU is uninformative for every AuroraGPT base**: always-answering-D scores **0.2689**, and that beats all 12 measured 2B-family configs (0.2413-0.2655). Don't gate on MMLU ([evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md)).
-- **20B MMLU-5 currently crashes on every step** on Aurora with XPU `UR_RESULT_ERROR_OUT_OF_RESOURCES`. lm-eval keeps going, so the commonsense and GSM8K results still get written (commit [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a), [journal.md](./journal.md) 2026-12-03).
+- **20B MMLU-5 runs on Aurora at batch 1** (fixed 2026-12-05). lm-eval's first batch is the 8 longest 5-shot contexts, and at batch 8 that needs ~73 GiB on a 64 GB tile. All 20 checkpoints score 0.246-0.281, at the always-D baseline ([evals/2026-12-04-20b-mmlu-aurora-oom.md](./evals/2026-12-04-20b-mmlu-aurora-oom.md); [chart](./evals/agpt/20b/figures/mmlu5_letter.svg)).
 - Best base numbers to date: 20B-256 fixedpos step 23,600 HellaSwag **0.708**, ARC-C **0.481**, ARC-E **0.722** ([journal.md](./journal.md) 2026-12-03).
 - GSM8K is near the floor on every base (0.01-0.04 strict). CoT-format GSM8K only works after SFT: B2 `checkpoint-93` is **0.205**, with format rate 0.985 ([run-ledger/03-eval-harness.md](./run-ledger/03-eval-harness.md)).
 - Every 20B eval before the 2026-08 re-eval that falls past the RoPE switch (20B-512 >= step 4,401, 20B-256 >= step 3,101) is **corrupted low**. Always pass the correct `--model_flavor` ([guides/known-bugs/rope-flavor-mismatch.md](./guides/known-bugs/rope-flavor-mismatch.md)).
@@ -2686,10 +2713,10 @@ Metric conventions: HellaSwag/ARC-C/PIQA/OBQA use `acc_norm,none`, and ARC-E/Win
 | **4B v2 512N** (head step 43,500) | 5k-35k (7 steps), job `9156527` DONE | 7-task + MMLU-5 + GSM8K-5 @35k | @35k: HS 0.661, ARC-C 0.445, ARC-E 0.679, Wino 0.643, PIQA 0.760, OBQA 0.388. MMLU-5 0.2594/0.2484/0.2460/0.2522/0.2531/**0.2745**/0.2522. GSM8K strict 0.0258 / flex 0.0311 | [journal.md](./journal.md) 2026-12-03 (corrected in [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a)) |
 | **10B v2 512N** (head step 27,100) | 5k-25k (5 steps), job `9156528` DONE | 7-task + MMLU-5 + GSM8K-5 @25k | @25k: HS 0.686, ARC-C 0.488, ARC-E 0.724, Wino 0.653, PIQA 0.784, OBQA 0.394. MMLU-5 0.268/0.258/0.248/0.254/0.254. GSM8K strict 0.0265 / flex 0.0425 | [journal.md](./journal.md) 2026-12-03 |
 | **20B 512N** sync -> const-LR (`constlr-from9000`) | 100-~11,100 (historic), re-eval sweep of post-switch steps; tail 10,900 (`8846649`), 11,100 (`8880564`) | 7-task + ARC-C-25; MMLU-5 ladder 6,550-7,600 (14 ckpts); GSM8K-5 at 2 ckpts | @11,100: HS 0.6875, ARC-E 0.7050 (acc), ARC-C-25 0.4437, Wino 0.5983, PIQA 0.7682, OBQA 0.3740, BoolQ 0.6303. MMLU-5 0.2655 (0.71T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md) "Production-tail backfills"; [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) coverage audit; [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md) |
-| **20B-512 fixedpos** (head step 12,000) | 11,000-12,000 (6 steps), job `9156529` DONE 2026-12-04 | 7-task + GSM8K-5 @12k; **MMLU-5 crashed every step** | @12k: HS 0.691, ARC-C 0.463, ARC-E 0.710, PIQA 0.779, OBQA 0.380, BoolQ 0.655; GSM8K strict 0.0220 / flex 0.0235 | [journal.md](./journal.md) 2026-12-03; [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a) |
+| **20B-512 fixedpos** (head step 12,000) | 11,000-12,000 (6 steps), job `9156529` DONE 2026-12-04 | 7-task + GSM8K-5 @12k; MMLU-5 @11,000-12,000: 0.2785/0.2744/0.2772/0.2709/0.2745/0.2631 (batch 1, `9160804`) | @12k: HS 0.691, ARC-C 0.463, ARC-E 0.710, PIQA 0.779, OBQA 0.380, BoolQ 0.655; GSM8K strict 0.0220 / flex 0.0235 | [journal.md](./journal.md) 2026-12-03; [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a) |
 | **20B 256N** (`gbs6144`) | 100-~17,500 historic; tail 16,000 (`8846651`), 17,500 (`8880658`) | 7-task + ARC-C-25; MMLU-5 ladder 6,900-8,300 (15 ckpts); GSM8K-5 at 2 ckpts | @17,500: HS 0.6786, ARC-C-25 0.4505, Wino 0.5699, PIQA 0.7671, BoolQ 0.6199. MMLU-5 0.2599 (0.39T) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md); [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
-| **20B-256 fixedpos** (head step 24,300) | 21,200-23,600 done; job `9156530` RUNNING at 24,000 | 7-task; GSM8K-5 only at final step; **MMLU-5 crashes** | @23,600: HS 0.708, ARC-C 0.481, ARC-E 0.722, Wino 0.635, PIQA 0.787, OBQA 0.410, BoolQ 0.655 | [journal.md](./journal.md) 2026-12-03 |
-| **20B fork from step-3000** (256N fixedpos, head step 4,000) | 3,200, 3,400 done; job `9157499` RUNNING at ~3,600 | 7-task; **MMLU-5 crashes** | @3,400: HS 0.578, ARC-C 0.373, ARC-E 0.631, Wino 0.553, PIQA 0.739, OBQA 0.338, BoolQ 0.525 | [journal.md](./journal.md) 2026-12-03 |
+| **20B-256 fixedpos** (head step 24,300) | 21,200-24,300 (7-task, `9156530`) | 7-task; GSM8K-5 only at final step; MMLU-5 @21,200-24,300: 0.2661-0.2762 (9 steps, `9160805`, `9171222`) | @23,600: HS 0.708, ARC-C 0.481, ARC-E 0.722, Wino 0.635, PIQA 0.787, OBQA 0.410, BoolQ 0.655 | [journal.md](./journal.md) 2026-12-03 |
+| **20B fork from step-3000** (256N fixedpos, head step 4,000) | 3,200, 3,400 done; job `9157499` | 7-task; MMLU-5 @3,200-4,000: 0.2460/0.2727/0.2668/0.2682/0.2700 (peer job `9163158`) | @3,400: HS 0.578, ARC-C 0.373, ARC-E 0.631, Wino 0.553, PIQA 0.739, OBQA 0.338, BoolQ 0.525 | [journal.md](./journal.md) 2026-12-03 |
 | **Polaris 20B** dolma (`n128-gbs1024`, Llama2-tokenized data) | 100, 500, 1k, 1.5k, 2k, 2.4k (job `7274538`); chain was at 6,800 | 7-task, vLLM TP=4, **Llama2 tokenizer** | @2,400: ARC-E 0.487, HS 0.397, PIQA 0.665, BoolQ 0.564; ARC-C/OBQA/Wino near chance | [production/polaris/README.md](./production/polaris/README.md) "Evaluation"; [`./production/polaris/figures/evals_20b_polaris_128n_llama2tok.png`](./production/polaris/figures/evals_20b_polaris_128n_llama2tok.png) |
 | Polaris evals `7910536` / `7910537` | -- | -- | Still queued (preemptable) as of 2026-12-03 | [journal.md](./journal.md) 2026-12-03 |
 | AGPT MoE (12B total / 2B active) | per guide | via HF backend | -- | [guides/agpt-moe-hf-eval.md](./guides/agpt-moe-hf-eval.md); `--model 12b2a` in [convert_and_eval.sh](../scripts/eval/convert_and_eval.sh) |
@@ -3256,6 +3283,7 @@ needs prebuilt kernels: 24 ranks JIT-compiling concurrently segfaulted the backw
 | Async checkpoint kills the cluster | 20B 512N: async save streams the 244 GB checkpoint while gloo heartbeats; a peer times out and gloo `Connection closed by peer` cascades. No `.metadata` | Sync (`CHECKPOINT_ASYNC_MODE=disabled`) is the production default; 5-15 min per save | [guides/known-issues.md](./guides/known-issues.md), [journal.md](./journal.md) 2026-05-23 |
 | `async_with_pinned_mem` | `StateDictStager` `KeyError: <class 'type'>` on the second `stage()` | Use plain `async` or sync. Issue draft only | [upstream-issues/STATE_DICT_STAGER_ISSUE.md](./upstream-issues/STATE_DICT_STAGER_ISSUE.md) |
 | DCP **load** stall at 6144 ranks | 4B/10B reloads print nothing for 4,600-9,300 s; the 3600 s idle watchdog kills them. Root cause (2026-11-19): HSDP read amplification. Each of 512 replicas reads its own copy, ~29 TB per 4B load. Per-rank read 1.4-2.4 MB/s | Fix "in testing" ([#114](https://github.com/saforem2/torchtitan/issues/114)). The chains did resume in 9146603 (4B to 43,522, 10B to 27,173) | [dcp-load-stall-6144-ranks.md](./guides/known-bugs/dcp-load-stall-6144-ranks.md), [production/README.md](./production/README.md) |
+| oneCCL unaligned allgather ([AuroraBugTracking#203](https://github.com/argonne-lcf/AuroraBugTracking/issues/203)) | Allgather silently corrupts when the per-rank chunk is >= 32 MiB, not a multiple of 4 bytes, and the job spans > 2 nodes. Same system `libccl.so.1.0` on Aurora and Sunspot. `all_gather_object` pads to the max pickle length, so it hits this path | On `frameworks/2026.1.0` (torch 2.13) `CCL_ALLGATHER=ring` fixes the repro (28/28, Sunspot `12486702`); `CCL_ALLGATHERV=ring` does **not** (23/28). `CCL_ALLGATHERV` fixed it only in the torch 2.16 venv with its own pip oneCCL. Throughput cost being measured (Sunspot `12486704`, Aurora `9171489`). Not the cause of the merged-tree 20B load failures (2.6) | [../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md](../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md) |
 | DCP **save** segfault at 6144 ranks | 20B-512: `scatter_object_list` in the save-plan exchange segfaults ~40 min in; `.metadata` is ~1.25 GB. gloo plan exchange at 3072 ranks: 71.5 s for 256 KB/rank | Open ([#115](https://github.com/saforem2/torchtitan/issues/115)). The `fixedpos` fork from `step-10800` reached `step-12000` | [dcp-save-scatter-segfault-6144-ranks.md](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md), [production/README.md](./production/README.md) |
 | Checkpoint load timings | 20B-512 `step-10800` reload: 682-735 s; 4B: 1,677 s load, 297 s saves | -- | [2026-11-11-umbrella-2088n.md](./production/2026-11-11-umbrella-2088n.md), [agpt/4b](./production/agpt/4b/README.md) |
 
@@ -3385,7 +3413,7 @@ Read them for the gate logic, not for current state.
 | Q5 | **SophiaG divergence: why, and why metastable?** | 30B SophiaG diverged 4/4 at random steps (1048, 1176, 1071, ~1550), one with RNG pinned and zero precursor excursions. The bad regime is "metastable, not absorbing": one diverged arm recovered fully. Meeting notes propose closing SophiaG at 30B unless someone wants Hessian instrumentation. Never root-caused. | [guides/known-bugs/sophiag-stochastic-divergence-30b.md](./guides/known-bugs/sophiag-stochastic-divergence-30b.md) L76, L239; [experiments/optimizer-comparison/README.md](./experiments/optimizer-comparison/README.md) L789; [meeting-notes/agpt-sync.md](./meeting-notes/agpt-sync.md) `## 2026-08-31` topic 4 |
 | Q6 | Why did SophiaG `8574385` NaN at 1e-6 (below its finder optimum)? | Open. Effective LR at death was 3.87e-9. Replaying its exact LR trajectory at dp=96 was clean (`12474765`), so at least one more variable (dp, seed) matters. | [guides/known-bugs/80b-nan-what-we-know.md](./guides/known-bugs/80b-nan-what-we-know.md) "Why SophiaG failed at a safe LR" |
 | Q7 | **10B resume is not bit-exact on Aurora** | Smoke `9155226` (tree [`b830fc453`](https://github.com/saforem2/torchtitan/commit/b830fc453)): 10B resumed but `max_abs_diff=0.21546`, `RESUME_MISMATCH` (cont `10.54936` vs r2 `10.33390`). Logged as unresolved. Sunspot `12486089` saw the 10B "ok but not bit-comparable run to run" on [`6314d451f`](https://github.com/saforem2/torchtitan/commit/6314d451f). Both point at nondeterminism in the 10B path specifically (inference). | [journal.md](./journal.md) L24; `HANDOFF-2026-12-02-omp.md` (untracked) §3 |
-| Q8 | 4B smoke resume never checked on Aurora | `9155226` 4B resume leg died in `torch.compile` (`OSError: [Errno 9] Bad file descriptor`, rank 9 SIGKILL). Aurora TP2/MoE-EP exited `rc=137` after training completed (`9155212`). | [journal.md](./journal.md) L23-24 |
+| Q8 | 4B smoke resume never checked on Aurora (cause fixed 2026-12-05, [`b31863343`](https://github.com/saforem2/torchtitan/commit/b31863343); rerun pending) | `9155226` 4B resume leg died in `torch.compile` (`OSError: [Errno 9] Bad file descriptor`, rank 9 SIGKILL). Aurora TP2/MoE-EP exited `rc=137` after training completed (`9155212`). | [journal.md](./journal.md) L23-24 |
 | Q9 | 20B `step-3000` fork started at loss `6.03` | Seat 5 of `9107532`: step 3001 loss `6.02834`, grad norm `19.5` -> `60.5` at 3003; recovered to `2.65` by 3447. "Not explained yet." | [journal.md](./journal.md) L67-70, L109 |
 | Q10 | 2B poisoned trajectory: first non-finite tensor at step 39,943 | Q4 priority #1 in the INCITE report. Production sidestepped it via the `-REAL-fixedpos` fork, which saved `step-40000` past 39,943. No doc found that names the first non-finite tensor (inference: not done). | [summaries/2026-Q3-incite.md](./summaries/2026-Q3-incite.md) §6.2, §7.1; [journal.md](./journal.md) L383 |
 | Q11 | **Large-batch under-training (2B 256N vs 512N)** | At matched tokens 256N beats 512N by 3-8pp HellaSwag; at matched steps they are indistinguishable. Both used SophiaG LR 2.28e-5 tuned for GBS 6144. Explanation is "classic large-batch under-training"; LR was never re-tuned for GBS 12288. | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) `## v2 256N vs v2 512N` (L56-80); [production/agpt/2b/n256/README.md](./production/agpt/2b/n256/README.md) L75-78 |
