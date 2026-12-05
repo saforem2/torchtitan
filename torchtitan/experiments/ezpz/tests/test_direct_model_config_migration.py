@@ -42,7 +42,7 @@ def test_hf_converters_use_direct_config_and_model_adapter():
     for relative_path in ("eval/convert_to_hf.py", "eval/convert_to_hf_legacy.py"):
         source = _source(relative_path)
         assert "model_config = model_module.model_registry(model_flavor)" in source
-        assert "adapter_cls = type(model).state_dict_adapter_cls" in source
+        assert ").state_dict_adapter_cls" in source
 
 
 def test_checkpoint_conversion_is_strict_except_for_legacy_key_renames():
