@@ -10,6 +10,10 @@ the head of the last sync. `git diff --shortstat 2c4f6eed2..11d5e404e`: 221 file
 0.4.1, score centering, Flash-Next generation) and new attention kernels ezpz does not
 use.
 
+Later, `ezpz-followups-20261204` was merged in again at `a5a9844b4` (`7dcfe6f12`, no
+conflicts: the Inductor EBADF fix `b31863343`, the gloo DCP-coordination group
+`48aa946e8`, XCCL repro scripts, docs). The CP=2 smoke below ran on that tree.
+
 One conflict, a fork patch outside `experiments/ezpz/`:
 
 | File | Fork side | Upstream side | Resolution |
@@ -149,8 +153,7 @@ All 60 `global_avg_loss` and `global_max_loss` values are finite, and
 `global_max_loss >= global_avg_loss` at every step of every row. TP=2 is in the job
 because it has CP=2's dp layout (12 DP ranks, 2 ranks per DP group) without CP: at
 step 1 the max-minus-avg gap is `0.07432` under CP=2 and `0.07414` under TP=2, the
-same spread over the same 12 DP groups. The old code maxed one CP rank's partial loss
-over the loss mesh, which would not track the TP=2 gap.
+same spread over the same 12 DP groups.
 
 This is not a bit-exact check. CP=1 runs 24 DP ranks, so each rank sees different data
 from the CP=2 run; TP=2 initializes sharded weights differently. All three curves fall
