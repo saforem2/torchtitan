@@ -1,5 +1,44 @@
 # Development Journal
 
+## 2026-12-05: 20B MMLU-5 runs on Aurora at batch 1; scores are at chance
+
+Write-up: [`evals/2026-12-04-20b-mmlu-aurora-oom.md`](evals/2026-12-04-20b-mmlu-aurora-oom.md).
+
+- Root cause of the 20B MMLU-5 `UR_RESULT_ERROR_OUT_OF_RESOURCES`: lm-eval's
+  first batch is the 8 longest 5-shot contexts (~3,000 gemma tokens); with
+  ~40 GB of weights that needs ~73 GiB on a 64 GB tile. Probe on 20B-512
+  `step-12000` (`9160804`): 43.0 / 47.3 / 56.0 GiB at batch 1 / 2 / 4, batch 8
+  OOM. 2B at batch 8 (same vocab) completed, ruling out a per-tensor limit.
+- Fix: `scripts/eval/prod-chain/eval-prod-chain.sh` (now in git, from
+  `~/eval-prod-chain-jobs`) runs 20B MMLU-5 at batch 1;
+  `scripts/eval/prod-chain/mmlu5-per-tile.pbs` runs one checkpoint per tile.
+- Backfill (`capacity`): `9160804` 20B-512 11000..12000, `9160805` 20B-256
+  21200..23200, `9171222` 20B-256 23600..24300; fork 3200..4000 from the
+  peer job `9163158`. Scores 0.246-0.281, all within 0.010 of always-D
+  (0.2689): not above chance. Answer-text MMLU (0.372-0.379) remains the
+  20B knowledge signal.
+- `next-eval` is retired; `9160741`/`9160753` were withdrawn before running.
+
+## 2026-12-04: 10B resume narrowed to a first-step race; 2B post-training deliverable decided: lineage B
+
+### Item 2: merged-tree 10B resume
+- Not an Aurora problem and not #118. The 10B `RESUME_MISMATCH` (`9155226`) reproduces on Sunspot with the same 96-file olmo-mix manifest (`12486537`); the 2026-12-03 split was the manifest, not the machine. Data (per-microbatch SHA-256, `12486548`) and checkpoint contents (param and optimizer checksums, `12486561`) round-trip exactly.
+- Cause, narrowed: the first training step after process start is nondeterministic on XPU (identical fresh runs differ at step 1 by ~1e-5; the unstable 10-step 10B trajectory amplifies that to 0.2-1.1). Every failing resume diverged at its first step.
+- `269f12d37` (+ TODO `c12066a6a`): one `torch.accelerator.synchronize()` before the loop. Fresh starts are bit-identical (4 runs each, Sunspot `12486573`, Aurora `9161703`, 12.00498 -> 10.90381). Resume still differs on Aurora `9161703` (step 6 `12.41395` vs `12.41403`, max diff 0.24128 by step 10). Resume bisect (`9162564`, 2 repeats per row): a sync after `load_checkpoint` does not help; a sync after the first microbatch fetch does. `29fadfb0f` adds it in `microbatch_generator`; as committed code it resumes bit-exactly at float32 (3 resumed + 2 fresh runs identical on steps 6-10, TensorBoard, `9163078`/`9163398`). The producer inside the first-fetch window is not yet named. One resume run died in inductor with `EBADF` in `build_code_hash` (same signature as 4B `9155226`) and was rerun.
+- PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`), cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot; replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
+- The pinned 4B/10B production trees take the same unsynchronized first step on every resume, so their resumes were never bit-exact either (~1e-5 in loss).
+- Smoke checkpoints filled the Sunspot `datascience` quota (5.1 TiB deleted with approval; logs kept). A 10B row with `PS_DET=1` writes about 0.5 TB; save one checkpoint per resume test.
+- Doc: [experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md](experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md)
+
+### Item 3: 2B post-training deliverable
+
+- GSM8K full (stage-4 harness `65b7e175e5`, stop IDs [1,107], fp32 vLLM): B2 `checkpoint-93-hf` 238/1,319 (18.04%, `12486538`); alpha65 control reproduced 385/1,319 exactly (`12486539`, 1,305/1,319 generations byte-identical to Sep). Paired: 229 vs 82, p=3e-17.
+- `checkpoint-900` re-exported from its 96 DCP shards (`12486542`): SHA `001cccc6...`, the same as the 2026-11-04 `checkpoint-900-hf` (which still exists). Coherent and bounded under the AGPT template.
+- IFEval (`12486545`, lm-eval 0.4.12 HF backend, July args + fp32): controls base 0.170 and `checkpoint-900` 0.255 reproduce July's 0.179/0.253. `checkpoint-900` 0.274 vs lineage-B step 600 0.268 with the template (p=0.85); alpha65 0.203, B2 0.159.
+- Deliverables: alpha65 (math), lineage-B step 600 (general instruct). Doc: [experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md](experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)
+- Step 600 full GSM8K (`12486575`, same harness): 317/1,319 (24.03%); alpha65 leads 191 vs 123, p=1.5e-4. Release dirs `agpt2b-math-alpha65` and `agpt2b-instruct-step600` built with AGPT chat template, stop IDs [1,107], model cards, SHA256SUMS; smoke 6/6 stop on `<end_of_turn>`. No HF upload (needs org/repo names and a license). Doc: [production/2b-posttrain-release-20261204.md](production/2b-posttrain-release-20261204.md)
+- Env: every core.py was purged from venvs/rl-monarch-torch214, xpu-torch214 and the frameworks-2025.3.1 venv, apparently on 2026-09-27 per directory mtimes (torch import fails); the tegu frameworks-2026.1.0 overlay venv cannot import transformers (hub 2.2.0).
+
 ## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke green on Sunspot and CP2/2B, not on Aurora 4B/10B resume
 
 ### Upstream syncs merged (`ezpz`)
@@ -7500,7 +7539,7 @@ success and today's 50B_wide failure: node count (2N → 4N) AND torch
 version (`aurora_frameworks-2025.3.1` torch 2.10 → torch 2.13 venv).
 
 To pin the variable I submitted job 12465962 (2N + torch 2.13,
-[`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)).
+[`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)).
 Result: same assertion, 57 s. **torch 2.13 alone is the trigger;
 node count is a non-factor.**
 
@@ -7520,8 +7559,8 @@ This means:
   2026-05-05 correction beneath the original 2026-05-03 finding so
   the meeting can show both.
 - The new `agpt_70b_wide` config and the
-  [`submit_80b_bisect.sh`](../scripts/submit_80b_bisect.sh) +
-  [`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)
+  [`submit_80b_bisect.sh`](../scripts/legacy/80b-2026-05/submit_80b_bisect.sh) +
+  [`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)
   scripts are now part of the bisect-tooling.
 
 ### Validator small-batch + global-state bug
@@ -7594,7 +7633,7 @@ compiling — though that'll change once `compile=ON` works again
 upstream and the inductor optimizations actually kick in.
 
 Submit script:
-[`scripts/submit_80b_no_compile_t213.sh`](../scripts/submit_80b_no_compile_t213.sh).
+[`scripts/submit_80b_no_compile_t213.sh`](../scripts/legacy/80b-2026-05/submit_80b_no_compile_t213.sh).
 Per-step log:
 `logs/agpt-80b-no-compile-t213-12466025/run.log`.
 

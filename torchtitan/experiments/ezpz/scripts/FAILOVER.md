@@ -15,11 +15,20 @@ with `MULTI_ONLY=<seat>`; see [`submit/README.md`](../submit/README.md).
 | File | Purpose |
 |---|---|
 | `submit_agpt_{2b,20b,80b}_autoretry.sh` | Single-chain submitters on **native** `ezpz launch --auto-retry`. Run the submitting checkout with HEAD's flags (token-unit batch flags, `--optim.lr-scheduler.*`), so they need a torch >= 2.16 `.venv` on HEAD. 2B/20B defaults match the umbrella seats (`_real` flavor, SophiaG `2.28e-5`, constant LR, `IDLE_TIMEOUT=3600`); `INITIAL_LOAD=<abs step-N>` forks from a DCP step. 80B defaults to the TP=4/LBS=1/AdamW corner and warns at `dp_degree>186`. |
-| `submit_agpt_multi_autoretry.sh`, `smoke_multi_autoretry.sh` | Superseded umbrella predecessor and its smoke; legacy batch flags, pre-#4121 checkouts only. |
 | `train_agpt_{2b,20b,80b}_venv.sh` | Interactive launchers inside an existing allocation (HEAD flags, sync checkpointing, `_real` flavor for 2B/20B). |
 | `failover_lib.sh` | Legacy bash library (`failover_init`, `failover_yeet_all`, `failover_swap_in`, `failover_swap_one_blind`, `failover_run`). |
 | `scrape_bad_nodes.py` | Extracts bad-node hostnames from a training log; used by `failover_run`. |
-| `submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` | Legacy `failover_lib.sh` wrappers (torch 2.13 `.venv`, pre-#4121 flags). Kept to reproduce earlier Aurora runs and as the fixture-tested failure-taxonomy reference. |
+
+`failover_lib.sh` and `scrape_bad_nodes.py` stay here: `tests/failover/run_tests.sh`
+sources them, and its 9 fixtures are the failure-taxonomy reference.
+
+Archived 2026-12-04 (old flags, not maintained, kept for history): the earlier
+multi-chain umbrellas (`submit_agpt_multi_autoretry.sh`,
+`smoke_multi_autoretry.sh`, `submit_agpt_multi_aurora_venv_failover.sh`, the
+`*_ezpz0292.pbs` wrappers) in
+[`legacy/umbrella-2026-08-10/`](legacy/umbrella-2026-08-10/README.md), and the
+bash-failover wrappers `submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` in
+[`legacy/failover-bash-2026-06/`](legacy/failover-bash-2026-06/README.md).
 
 ## One-liner usage
 

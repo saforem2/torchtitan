@@ -5,8 +5,8 @@
 > explains failures and fixes in the legacy TRL + external vLLM-server stack.
 > New production runs should follow
 > [the current Monarch + TorchStore + vLLM runbook](monarch.md).
-> Its runtime and Aurora `next-eval` requirements supersede the environment
-> snippets in this page.
+> Its runtime and Aurora requirements supersede the environment snippets in
+> this page (Aurora's `next-eval` queue is retired; 2N runs go to `capacity`).
 
 **TL;DR.** The "multi-trainer-node hang" documented over the 2026-07-01
 overnight session was **not a rank desync** and **not a silent
@@ -192,7 +192,7 @@ sync + communicator close before the launcher returns the
 
 ## Artifacts
 
-- Script: `rl/scripts/grpo/grpo_3n_multinode_validate.sh`
+- Script: `rl/scripts/legacy/bringup-2026-06/grpo_3n_multinode_validate.sh`
 - Fix: `rl/xpu_overrides.py` `patch_fsdp2_force_sum_reduction_for_xpu()` (commit
   `be2e7f112`)
 - Overnight evidence: `logs/grpo-3n-cxi-test-12470009/` (stacks + trainer.log),

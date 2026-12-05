@@ -16,8 +16,8 @@
 #
 # qsub examples looping over inventory steps:
 #   # Single step:
-#   CKPT=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-74400/hf \
-#     qsub torchtitan/experiments/ezpz/scripts/eval/eval_cpt_fwe_commonsense_sweep.sh
+#   qsub -v CKPT=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-136800/hf \
+#     torchtitan/experiments/ezpz/scripts/eval/eval_cpt_fwe_commonsense_sweep.sh
 #
 #   # Loop over Tegu HF dense ladder (every 200 from 74400..88000):
 #   for s in $(seq 74400 200 88000); do
@@ -39,7 +39,7 @@ unset ZSH_EVAL_CONTEXT 2>/dev/null || true
 source /usr/share/lmod/lmod/init/bash 2>/dev/null || true
 module load frameworks/2026.1.0
 module load pti-gpu
-set -u
+# no set -u: Lmod's module function references unset variables
 
 # PTI lib64 on LD_LIBRARY_PATH (pti-gpu module usually does this; ensure it)
 if [ -d /opt/intel/pti-gpu/lib64 ]; then

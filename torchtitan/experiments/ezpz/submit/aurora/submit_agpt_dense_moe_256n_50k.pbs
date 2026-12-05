@@ -11,7 +11,7 @@
 
 set -eo pipefail
 module load oneapi/release/2025.3.1 hdf5 pti-gpu mpifileutils
-set -u
+# no set -u: Lmod's module function references unset variables
 
 ROOT=${TT_ROOT:-/lus/flare/projects/AuroraGPT/sww/new_tt_aurora/torchtitan}
 INPUT_DIR=${TT_INPUT_DIR:?missing frozen input directory}

@@ -6,7 +6,7 @@
 > For new production or multi-host work, use
 > [the current Monarch + TorchStore + vLLM runbook](../monarch.md).
 > Do not copy the environment or launcher commands below onto Aurora
-> `next-eval`.
+> (`next-eval` is retired; 2N runs go to `capacity`).
 
 > **Last updated: 2026-12-03.** "WORKS" below is a path-validation result
 > from 2026-07-19, not a running job -- the most recent Monarch GRPO run on

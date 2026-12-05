@@ -49,7 +49,8 @@
 #   qsub -v EXPECTED_COMMIT=<sha> torchtitan/experiments/ezpz/scripts/rl_grpo_b2_2n.sh  # pinned worktree
 # Override N (not recommended -- GRPO validated at 2N):
 #   qsub -l select=3 -v EXPECTED_COMMIT=<sha> torchtitan/experiments/ezpz/scripts/rl_grpo_b2_2n.sh
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 module load oneapi/release/2025.3.1 hdf5 pti-gpu >/dev/null 2>&1
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT

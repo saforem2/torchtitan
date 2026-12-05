@@ -8,7 +8,7 @@
 """Plot yeet-env tarball broadcast scaling.
 
 Reads .yeet-env-scaling-results.csv produced by
-torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh and writes:
+torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh and writes:
 
     yeet_env_seconds.png      yeet-env Done-in-X seconds vs nodes
     yeet_env_per_node.png     per-node mean wall-clock (seconds / N)

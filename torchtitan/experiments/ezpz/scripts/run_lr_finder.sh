@@ -34,7 +34,12 @@
 #   LRF_LBS         — local batch size per device (default: 1). At production
 #                     N + LBS to measure the optimal LR at the actual GBS the
 #                     production chain will run at (e.g. LBS=2 for 2b 256N
-#                     gives GBS=6144 matching submit_agpt_2b_aurora_venv.sh).
+#                     gives GBS=6144). Converted to
+#                     --training.num-tokens-per-microbatch-per-dp-rank
+#                     = LRF_LBS * LRF_SEQ_LEN.
+#   LRF_VENV_DIR    — venv sourced in place. On Aurora it defaults to the
+#                     torch 2.16 venv xpu-torch216-sync-5a7a622f16 (HEAD needs
+#                     torch >= 2.16; the checkout .venv is older).
 #   LRF_ACTIVE_NODES — training nodes within a larger PBS allocation; remaining
 #                     nodes are available to ezpz --spare-nodes auto.
 #   LRF_EXPECTED_SHA  — fail unless the checkout is at this exact source SHA.
@@ -43,9 +48,10 @@
 set -o pipefail
 
 # ---------------------------------------------------------------------------
-# Environment setup — production torch 2.13 .venv + ezpz yeet-env (matches
-# scripts/submit_agpt_2b_aurora_venv.sh so the LR-finder runs in the SAME
-# stack as the production chain it's calibrating).
+# Environment setup. HEAD needs torch >= 2.16 (journal 2026-11-16): on Aurora
+# the default is the shared xpu-torch216-sync venv, sourced in place (see
+# LRF_VENV_DIR below). Elsewhere the checkout .venv is yeeted unless
+# LRF_VENV_DIR / LRF_VENV_SRC name another runtime.
 #
 # When this script is invoked via `qsub -- /bin/bash -c 'bash <this>'`,
 # the inner bash is NOT a login shell, so module/MODULEPATH/lmod aren't
@@ -102,24 +108,27 @@ source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup_job
 set -u
 
 # LRF_VENV_SRC names a venv tarball OUTSIDE this repo to broadcast instead of
-# the local .venv. Needed on the next-eval queue: that queue runs a TEST bkc
-# image (26.181.0), while this repo's .venv is based on a
-# /opt/aurora/26.26.0/spack/... python that exists only on the PROD image, so
-# activating it there fails with a misleading "no importlib.metadata". A venv
-# based on $HOME/.local/share/uv is image-independent. The repo still supplies
-# the CODE; only the runtime comes from elsewhere.
+# the local .venv (an ezpz entrypoint must sit in a .venv beside it). It was
+# built for the retired next-eval queue's TEST bkc image. The repo still
+# supplies the CODE; only the runtime comes from elsewhere.
 LRF_VENV_SRC="${LRF_VENV_SRC:-}"
 LRF_VENV_DIR="${LRF_VENV_DIR:-}"
 LRF_RUNTIME_VENV=""
+# Aurora default: the torch 2.16 venv the upstream-sync smokes run
+# (scripts/sync_smoke_aurora.sh). It needs its UR/SYCL libs ahead of the
+# system oneAPI module, hence LRF_PREPEND_VENV_LIB=1.
+if [[ -z "${LRF_VENV_DIR}" && -z "${LRF_VENV_SRC}" && "$(ezpz_get_machine_name)" == aurora ]]; then
+    LRF_VENV_DIR=/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16
+    LRF_PREPEND_VENV_LIB="${LRF_PREPEND_VENV_LIB:-1}"
+fi
 
 if [[ -n "${LRF_VENV_DIR}" ]]; then
     if [[ ! -x "${LRF_VENV_DIR}/bin/ezpz" ]]; then
         echo "lr-finder FATAL: no ezpz entrypoint in LRF_VENV_DIR=${LRF_VENV_DIR}" >&2
         exit 2
     fi
-    # Sunspot's validated xpu-torch214 venv is on shared Tegu storage and does
-    # not need a node-local broadcast. This also keeps it isolated from the
-    # Aurora production and next-eval archives.
+    # A shared-filesystem venv (Aurora xpu-torch216-sync, Sunspot
+    # xpu-torch214) needs no node-local broadcast.
     source "${LRF_VENV_DIR}/bin/activate"
 elif [[ -n "${LRF_VENV_SRC}" ]]; then
     if [[ ! -f "${LRF_VENV_SRC}" ]]; then
@@ -139,8 +148,8 @@ elif [[ -n "${LRF_VENV_SRC}" ]]; then
     source "${LRF_VENV_HOME}/bin/activate"
     log_message INFO "lr-finder: yeet-env via external tarball (${LRF_VENV_SRC})"
     ezpz yeet-env --src "${LRF_VENV_SRC}"
-    # ezpz preserves the archive's environment basename: .venv.next-eval.tar.gz
-    # stages to /tmp/.venv.next-eval, not /tmp/.venv.
+    # ezpz preserves the archive's environment basename: .venv.foo.tar.gz
+    # stages to /tmp/.venv.foo, not /tmp/.venv.
     _venv_archive="$(basename "${LRF_VENV_SRC}")"
     LRF_RUNTIME_VENV="/tmp/${_venv_archive%.tar.gz}"
     deactivate
@@ -165,11 +174,23 @@ if [[ -n "${LRF_EXPECTED_SHA:-}" ]]; then
         exit 2
     fi
 fi
-# The Aurora nightly wheel bundles a newer Unified Runtime loader than the
-# system module tree. Let callers opt into that ordering; Sunspot's validated
-# xpu-torch214 environment does not require it.
+# A torch wheel newer than the loaded oneAPI module bundles a newer Unified
+# Runtime loader; without it first, `import torch` dies with
+# "libsycl.so.9: undefined symbol: urGraphGetIdExp". Link only the
+# UR/SYCL/UMF/TCM set (same as sync_smoke_alcf.sh): the whole venv lib/ would
+# also shadow the system MPI/libfabric and break PMIx. Sunspot's xpu-torch214
+# environment does not require it.
 if [[ "${LRF_PREPEND_VENV_LIB:-0}" == "1" ]]; then
-    export LD_LIBRARY_PATH="${VIRTUAL_ENV}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    _ld_first="${PBS_O_WORKDIR:-$(pwd)}/.cache/xpu-ld-first/$(basename "${VIRTUAL_ENV}")"
+    if [[ ! -e "${_ld_first}/.complete" ]]; then
+        mkdir -p "${_ld_first}"
+        for _lib in "${VIRTUAL_ENV}"/lib/libur_* "${VIRTUAL_ENV}"/lib/libsycl.so* \
+                    "${VIRTUAL_ENV}"/lib/libumf* "${VIRTUAL_ENV}"/lib/libtcm*; do
+            [[ -e "${_lib}" ]] && ln -sf "${_lib}" "${_ld_first}/"
+        done
+        touch "${_ld_first}/.complete"
+    fi
+    export LD_LIBRARY_PATH="${_ld_first}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 fi
 
 # The external venv may be old even when its Python and torch are usable. HEAD
@@ -185,7 +206,8 @@ import torch
 from spmd_types import SpmdType
 from torchtitan.distributed.fsdp import DataParallelMeshDims
 
-expected = {"spmd-types": "0.2.5", "grain": "0.2.18"}
+# Pins from requirements.txt at HEAD.
+expected = {"spmd-types": "0.3.1", "grain": "0.2.18"}
 for package, wanted in expected.items():
     actual = metadata.version(package)
     if actual != wanted:
@@ -282,7 +304,7 @@ LRF_SEQ_LEN="${LRF_SEQ_LEN:-8192}"
 # but derive the only CLI spellings accepted by current HEAD.
 LRF_TOKENS_PER_MICROBATCH=$(( LRF_LBS * LRF_SEQ_LEN ))
 LRF_TOKENS_PER_TRAIN_STEP=""
-if [[ -n "${LRF_GBS}" ]]; then
+if [[ -n "${LRF_GBS:-}" ]]; then
     LRF_TOKENS_PER_TRAIN_STEP=$(( LRF_GBS * LRF_SEQ_LEN ))
 fi
 # Optional HSDP shape. Full SPMD initialization shards parameters on the DP
@@ -313,8 +335,9 @@ LRF_NO_COMPILE="${LRF_NO_COMPILE:-}"
 # Target global batch for the sweep. The optimal LR is batch-size
 # dependent, so to calibrate a production run you must sweep at THAT run's
 # GBS. Empty (default) = whatever world_size*LBS/TP gives. Set e.g.
-# LRF_GBS=6144 to add --training.global-batch-size and let the trainer
-# derive GAS to hit it (GBS = dp_degree * LBS * GAS). For 80B at TP=4 the
+# LRF_GBS=6144 to add --training.num-tokens-per-train-step
+# (= LRF_GBS * LRF_SEQ_LEN) and let the trainer derive GAS to hit it
+# (GBS = dp_degree * LBS * GAS). For 80B at TP=4 the
 # small-batch default (192) is ~32x below the 6144 production target and
 # does NOT generalize -- always set LRF_GBS for an 80B production calibration.
 LRF_GBS="${LRF_GBS:-}"

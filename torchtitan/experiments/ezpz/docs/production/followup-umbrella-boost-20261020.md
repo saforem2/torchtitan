@@ -279,7 +279,7 @@ export BLENDCORPUS_RESUME_CONSUMED_SAMPLES_20B256="$RESUME_SAMPLES_20B256"
 export BLENDCORPUS_RESUME_CONSUMED_SAMPLES="$RESUME_SAMPLES_20B512"
 
 # Resolve umbrella script
-UMBRELLA_SCRIPT="$REPO/torchtitan/experiments/ezpz/scripts/submit_agpt_multi_autoretry.sh"
+UMBRELLA_SCRIPT="$REPO/torchtitan/experiments/ezpz/scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh"
 if [[ ! -f "$UMBRELLA_SCRIPT" ]]; then
   echo "FATAL: umbrella script not found: $UMBRELLA_SCRIPT"
   exit 1

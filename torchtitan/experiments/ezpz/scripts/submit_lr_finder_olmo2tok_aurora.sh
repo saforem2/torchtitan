@@ -1,10 +1,10 @@
 #!/bin/bash --login
 #PBS -A AuroraGPT
 #PBS -N agpt-olmo2tok-lr-finder
-#PBS -l walltime=06:00:00
+#PBS -l walltime=24:00:00
 #PBS -l filesystems=home:flare
-#PBS -l select=64
-#PBS -q prod
+#PBS -l select=16
+#PBS -q capacity
 #PBS -j oe
 #
 # LR finder for the OLMo-3-vocab ladder: 4.64B / 9.48B / 26.2B.
@@ -19,26 +19,19 @@
 # difference between a calibrated and an inherited LR is the difference between
 # a chain and a wasted allocation.
 #
-# WHY prod (was next-eval), AND WHAT IT CHANGES. `prod` is the new Aurora
-# route queue (routes to small/medium/large by nodect); `qstat -Qf next-eval`
-# previously showed no nodect limits (only walltime/max_queued), which dissolved
-# the constraint submit_lr_finder_30b_aurora.sh was built around. With `prod`
-# routing, 64N lands in `small` (256-1024N, walltime up to 12h) and is the
-# measured throughput sweet spot (exp06: 456 tps, 26.57% MFU at LBS=4).
+# QUEUE: capacity, 16 nodes. This script was built for next-eval, which
+# Aurora retired (docs/journal.md L1850). `prod` routes only >= 256 nodes and
+# `capacity` takes 1-16 nodes for up to 168h (2 running / 5 queued per user),
+# so 16N on capacity is the smallest shape that keeps the production batch.
+# Walltime and LRF_TIMEOUT are 4x the old 64N values (6h / 6000 s) because
+# each step runs 4x the microbatches (unverified: not run at 16N yet).
 #
-# THE CATCH, AND WHY THE VENV COMES FROM THE 2B-V2 CLONE. The former
-# `next-eval` ran a TEST bkc image (compute_aurora_test_20260831 /
-# 26.181.0 / oneAPI 2026.1), not the PROD image every other queue runs
-# (26.26.0 / oneAPI 2025.3). This repo's .venv is based on
-# /opt/aurora/26.26.0/spack/.../python-3.12.12, a path that does not exist
-# on the TEST image -- it died with a bogus "no importlib.metadata".
-# The agpt-2b-v2 clone's venv (/.venv.next-eval.tar.gz) is image-independent
-# ($HOME/.local/share/uv/python/cpython-3.14.2) and was proven there; it
-# remains usable via LRF_VENV_SRC, but `prod` destinations use the PROD
-# BKC so the local repo .venv also works without it.
+# RUNTIME: run_lr_finder.sh's Aurora default, the torch 2.16 venv
+# xpu-torch216-sync-5a7a622f16 sourced in place with its UR/SYCL libs first.
+# HEAD needs torch >= 2.16.
 #
-# GBS=6144 AT 64 NODES. 64N x 12 ranks = dp 768; 6144 = 768 * 2 * 4, so
-# LBS=2/GAS=4. Calibrating at the batch the production run will use is the
+# GBS=6144 AT 16 NODES. 16N x 12 ranks = dp 192; 6144 = 192 * 2 * 16, so
+# LBS=2/GAS=16. Calibrating at the batch the production run will use is the
 # whole point -- the 80B's small-batch finder said 1.1e-5 while the real
 # production-batch ceiling was ~14x lower, so runs at the "found" LR sat past
 # the NaN cliff.
@@ -92,21 +85,18 @@ export LRF_OPTIMIZERS="${LRF_OPTIMIZERS:-adamw}"
 # The config owns its dataloader (Grain + OLMo-3 inline tokenization).
 export LRF_USE_CONFIG_DATALOADER=1
 
-# Runtime from the image-independent clone venv; see the note above. The venv
-# now carries a 2.15 XPU nightly built against the TEST image's oneAPI 2026.1
-# runtime, which includes the FSDP spmd-types consumer required after sync 84.
-# Keep the TEST-image runtime isolated from the production clone's `.venv` and
-# `.venv.tar.gz`; the production umbrella reads those paths at job start.
-export LRF_VENV_SRC="${LRF_VENV_SRC:-/flare/AuroraGPT/foremans/runs/agpt-2b-v2/torchtitan-ezpz/.venv.next-eval.tar.gz}"
-export LRF_ONEAPI_MODULE="${LRF_ONEAPI_MODULE:-oneapi/release/2026.1.0}"
+# Runtime: torch 2.16 venv, see the note above. The venv ships impi-rt; with
+# only its UR/SYCL libs linked first (LRF_PREPEND_VENV_LIB) the site MPICH
+# stays in front, as in the Aurora upstream-sync smokes, so do not reject it.
+export LRF_VENV_DIR="${LRF_VENV_DIR:-/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
 export LRF_PREPEND_VENV_LIB="${LRF_PREPEND_VENV_LIB:-1}"
-export LRF_REJECT_IMPI_RT="${LRF_REJECT_IMPI_RT:-1}"
+export LRF_REJECT_IMPI_RT="${LRF_REJECT_IMPI_RT:-0}"
 
 export LRF_GBS="${LRF_GBS:-6144}"
 export LRF_LBS="${LRF_LBS:-2}"
 export LRF_SEQ_LEN="${LRF_SEQ_LEN:-4096}"
 # Keep the SPMD/FSDP storage mesh divisible by fused parameter dimensions.
-# At 64N this is HSDP replicate=96 x shard=8; at a 2N smoke it is 3 x 8.
+# At 16N this is HSDP replicate=24 x shard=8; at a 2N smoke it is 3 x 8.
 export LRF_DP_SHARD="${LRF_DP_SHARD:-8}"
 
 export LRF_STEPS="${LRF_STEPS:-1000}"
@@ -133,7 +123,7 @@ fi
 # so nothing is set here and the default applies.
 export LRF_AC=full
 
-export LRF_TIMEOUT="${LRF_TIMEOUT:-6000}"
+export LRF_TIMEOUT="${LRF_TIMEOUT:-24000}"
 export LRF_IDLE_TIMEOUT="${LRF_IDLE_TIMEOUT:-1800}"
 
 # Keyed by optimizer set as well as size: run_lr_finder.sh writes under
@@ -149,8 +139,8 @@ echo "=========================================================="
 echo " OLMo-3-vocab LR finder"
 echo "   size      = ${MODEL_SIZE}"
 echo "   config    = ${LRF_CONFIG}"
-echo "   queue     = prod (routes to small/medium/large; TEST bkc was next-eval)"
-echo "   GBS/LBS   = ${LRF_GBS}/${LRF_LBS} @ 64N (dp 768, GAS 4)"
+echo "   queue     = capacity"
+echo "   GBS/LBS   = ${LRF_GBS}/${LRF_LBS} @ 16N (dp 192, GAS 16)"
 echo "   LR window = ${LRF_INIT_LR} -> ${LRF_MAX_LR}"
 echo "   dump      = ${LRF_DUMP_FOLDER}"
 echo "=========================================================="

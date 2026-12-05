@@ -132,7 +132,7 @@ structural map of every file under `docs/`, see
 |------|--------------|
 | [Running with newer PyTorch](docs/guides/running-with-newer-pytorch.md) | Module loads, venv install, tokenizer download, large-scale (>512 nodes) workflow |
 | [`submit/aurora/umbrella-20261130.pbs`](submit/aurora/umbrella-20261130.pbs) | Current Aurora production: one multi-seat umbrella PBS job on `frameworks/2026.1.0` with Lustre uv overlay venvs and pinned worktrees per seat. `MULTI_ONLY=<seat>` runs one chain alone (incl. the v2 4B/10B); see [`submit/README.md`](submit/README.md) |
-| [`scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`](scripts/FAILOVER.md) | Single-chain `ezpz launch --auto-retry` submitters on HEAD flags (need a torch >= 2.16 venv); `submit_agpt_multi_autoretry.sh` (superseded umbrella) and `*_aurora_venv_failover.sh` (bash failover) are legacy |
+| [`scripts/submit_agpt_{2b,20b,80b}_autoretry.sh`](scripts/FAILOVER.md) | Single-chain `ezpz launch --auto-retry` submitters on HEAD flags (need a torch >= 2.16 venv); the superseded umbrellas and bash-failover wrappers are archived in [`scripts/legacy/umbrella-2026-08-10/`](scripts/legacy/umbrella-2026-08-10/README.md) and [`scripts/legacy/failover-bash-2026-06/`](scripts/legacy/failover-bash-2026-06/README.md) |
 | [`submit/README.md`](submit/README.md) | Umbrella seat table, single-seat runs, and the legacy torch-2.10-conda v1 scripts |
 
 ### Big findings + workarounds

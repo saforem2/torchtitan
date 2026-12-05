@@ -37,7 +37,13 @@
 #
 # Required: GBS, CKPT_DIR (must equal the target run resolved values).
 # Optional: TRAINING_STEPS (default 20), SEQ_LEN (8192), DFL_NAME
-# (olmo-mix-1124 on Aurora), DATASET (blendcorpus).
+# (olmo-mix-1124 on Aurora), DATASET (blendcorpus), plus PREWARM_SRC /
+# CLI_DIALECT / VENV_DIR with the same meaning as in
+# prewarm_blendcorpus_cache.sh (default: submit dir, tokens, .venv). HEAD
+# needs a torch >= 2.16 VENV_DIR; on Aurora
+# /lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16.
+# A pinned pre-#4121 worktree (dc6c150 / 151f305) needs CLI_DIALECT=legacy
+# and an absolute CKPT_DIR.
 
 set -o pipefail
 
@@ -61,16 +67,35 @@ fi
 
 cd "${PBS_O_WORKDIR:-$(pwd)}"
 
+CLI_DIALECT="${CLI_DIALECT:-tokens}"
+case "$CLI_DIALECT" in legacy|tokens) ;; *) echo "FATAL: invalid CLI_DIALECT=$CLI_DIALECT"; exit 2;; esac
+PREWARM_SRC="${PREWARM_SRC:-$(pwd)}"
+if [[ ! -d "${PREWARM_SRC}/torchtitan/experiments/ezpz" ]]; then
+    echo "FATAL: PREWARM_SRC=${PREWARM_SRC} is not a torchtitan-ezpz checkout" >&2
+    exit 2
+fi
+
 ezpz_load_modules
 ezpz_setup_job
-source .venv/bin/activate
-if [[ -f .venv.tar.gz ]]; then
-    ezpz yeet --src .venv.tar.gz
+VENV_DIR="${VENV_DIR:-.venv}"
+if [[ ! -f "${VENV_DIR}/bin/activate" ]]; then
+    echo "FATAL: no venv at ${VENV_DIR}/bin/activate" >&2
+    exit 1
+fi
+source "${VENV_DIR}/bin/activate"
+if [[ -f "${VENV_DIR}.tar.gz" ]]; then
+    ezpz yeet --src "${VENV_DIR}.tar.gz"
 else
     ezpz yeet
 fi
 deactivate
-source /tmp/.venv/bin/activate
+# yeet keeps the venv's basename: /tmp/<basename>.
+# shellcheck source=/dev/null
+source "/tmp/$(basename "${VENV_DIR}")/bin/activate" || exit 1
+
+# Run the target checkout's code, not whatever the venv has installed.
+cd "${PREWARM_SRC}" || exit 2
+export PYTHONPATH="${PREWARM_SRC}${PYTHONPATH:+:${PYTHONPATH}}"
 
 # ---- Required matching params ----
 GBS="${GBS:?set GBS to match the target run (cache hash uses GBS*STEPS)}"
@@ -78,6 +103,14 @@ CKPT_DIR="${CKPT_DIR:?set CKPT_DIR to the target run resolved checkpoint dir}"
 TRAINING_STEPS="${TRAINING_STEPS:-20}"
 SEQ_LEN="${SEQ_LEN:-8192}"
 DATASET="${DATASET:-blendcorpus}"
+# One rank, so the microbatch is the whole per-rank batch: LBS 1.
+if [[ "$CLI_DIALECT" == "legacy" ]]; then
+    BATCH_ARGS=(--training.global-batch-size="${GBS}" --training.seq-len="${SEQ_LEN}")
+else
+    BATCH_ARGS=(--training.num-tokens-per-microbatch-per-dp-rank="${SEQ_LEN}"
+        --training.num-tokens-per-train-step="$(( GBS * SEQ_LEN ))"
+        --training.max-context-length="${SEQ_LEN}")
+fi
 
 MACHINE="$(ezpz_get_machine_name)"
 case "$MACHINE" in
@@ -95,6 +128,7 @@ log_message INFO "  cache path : ${DATA_CACHE_PATH}"
 log_message INFO "  GBS=${GBS}  STEPS=${TRAINING_STEPS}  SEQ_LEN=${SEQ_LEN}"
 log_message INFO "  num_samples (=GBS*STEPS) = $(( GBS * TRAINING_STEPS ))"
 log_message INFO "  data list  : ${DFL}"
+log_message INFO "  source     : ${PREWARM_SRC} ($(git -C "${PREWARM_SRC}" rev-parse --short HEAD 2>/dev/null))  dialect: ${CLI_DIALECT}"
 log_message INFO "  --nproc 1 (no concurrent readers -> race-free build)"
 log_message INFO "==========================================="
 
@@ -115,8 +149,7 @@ ezpz launch --nproc 1 --nproc_per_node 1 \
     --dataloader.data-cache-path="${DATA_CACHE_PATH}" \
     --dataloader.num-workers=2 \
     --validator.no-enable \
-    --training.global-batch-size="${GBS}" \
-    --training.seq-len="${SEQ_LEN}" \
+    "${BATCH_ARGS[@]}" \
     --training.steps="${TRAINING_STEPS}" \
     "$@"
 

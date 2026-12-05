@@ -1,0 +1,496 @@
+# Umbrella on the merged `ezpz` tree (2026-12-04)
+
+Goal: run the next AuroraGPT production umbrella from one merged-tree SHA
+instead of three pinned worktrees (`dc6c150` for 20B-512 and the `step-3000`
+fork, `151f305` for 20B-256 and 2B, `e106d3aac` for 4B/10B), and show on a
+small allocation that every seat resumes its latest production checkpoint on
+that tree. No production job is submitted or changed here. Umbrella `9155162`
+stays queued on `umbrella-20261130.pbs`.
+
+Status: 2B, 4B, 10B resume on the merged tree (with `6ca38fcef`). 20B (seats 0, 1, 5)
+is not proven: the 4-node load fails in DCP's end-of-read `all_gather_object`
+(section 4). The draft umbrella is committed and not submitted.
+
+## 1. Latest persisted checkpoints (read-only, 2026-12-04)
+
+Heads under `torchtitan-ezpz/outputs/checkpoints/` (newest `step-*` with
+`.metadata`; `ls` + `stat` on the Aurora login node):
+
+| seat | dir | head | `.metadata` mtime | shard files | size |
+|---|---|---|---|---:|---:|
+| 0 20B-512 | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12000` | 2026-12-02 17:17 | 3072 | -- |
+| 1 20B-256 | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-24300` | 2026-12-02 21:18 | 3072 | 239 GB |
+| 2 2B | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-45900` | 2026-12-02 21:41 | 6144 | 24 GB |
+| 3 4B v2 | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-43500` | 2026-12-02 04:31 | 6144 | 54 GB |
+| 4 10B v2 | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-27100` | 2026-12-02 23:23 | 6144 | 108 GB |
+| 5 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4000` | 2026-12-02 18:06 | 3072 | -- |
+
+All six heads were written by umbrella `9146603` on the pinned trees in
+`umbrella-20261130.pbs`: seats 0 and 5 by `dc6c150`, seats 1 and 2 by
+`151f305`, seats 3 and 4 by `e106d3aac`. The 20B checkpoints are 12 bytes per
+parameter (fp32 weights + SophiaG `exp_avg` + `hessian`), 239 GB for ~19.9B
+params; the 4B/10B ones are fp32 weights + AdamW `exp_avg` + `exp_avg_sq`.
+
+## 2. What each head contains (DCP metadata, read-only)
+
+`workspace/umbrella-merged-20261204/inspect_ckpt.py` (untracked helper) read
+`FileSystemReader(step).read_metadata()` for each head on the Aurora login
+node, plus the small byte entries (`train_state`, `lr_scheduler`,
+`dataloader.consumed_samples`). No tensor was read.
+
+| seat | head key | attention keys | FFN | optimizer layout | `lr_scheduler` | dataloader state | `train_state.step` |
+|---|---|---|---|---|---|---|---|
+| 0 20B-512 `step-12000` | `lm_head.weight` | `qkv_linear.{wq,wk,wv}` | unfused `w1/w2/w3` | 5,790 keys, no `.fused`/`.foreach` (SophiaG: `betas, capturable, initial_lr, lr, maximize, rho, weight_decay`) | 6 keys | `consumed_samples = 30,228,480` (global) | 12000 |
+| 1 20B-256 `step-24300` | same | same | same | same | 6 keys | `consumed_samples = 30,892,032` | 24300 |
+| 2 2B `step-45900` | same | same | same | 1,110 keys, no `.fused`/`.foreach` | 6 keys | `consumed_samples = 174,170,112` | 45900 |
+| 3 4B `step-43500` | same | fused `qkv_linear.wqkv` | fused `w13` | 3,402 keys, with `.fused`/`.foreach` (AdamW) | 1 key | Grain, per rank: `dataloader.dp_rank_{0..6143}.*` (61,442 keys) | 43500 |
+| 4 10B `step-27100` | same | fused `qkv_linear.wqkv` | fused `w13` | 4,074 keys, with `.fused`/`.foreach` | 1 key | Grain, per rank, 6,144 ranks | 27100 |
+| 5 20B fork `step-4000` | same | `qkv_linear.{wq,wk,wv}` | unfused | 5,790 keys, no `.fused`/`.foreach` | 6 keys | `consumed_samples = 22,941,696` | 4000 |
+
+Each stored `consumed_samples` equals the umbrella's `RESUME_SAMPLES_*` plus
+(steps since the fork) x GBS, e.g. 2B: 100,442,112 + 6,000 x 12,288 =
+174,170,112. So the blendcorpus seats carry their own data position, and the
+`BLENDCORPUS_RESUME_CONSUMED_SAMPLES` env value is ignored on load
+(`blendcorpus_builder.py` `load_state_dict`, same logic on the merged tree).
+
+Two memory notes are stale for these heads:
+
+- "Every production 2B/20B checkpoint spells the head `output.weight`": not
+  these. All six heads spell `lm_head.weight` and nested `qkv_linear`, so the
+  key shim (`ckpt_key_compat.py`, auto-installed by `trainer.py`) has nothing
+  to rename. It still covers older seeds (e.g. `step-10800`, `step-3000`) if a
+  fork is ever reseeded.
+- "Pre-#3623 checkpoints need the optimizer-format converter": the 2B/20B heads
+  are in the old layout (1,110 keys for 2B, the count the July converter note
+  gives for "old"), but the merged tree loads it through
+  `prepare_legacy_native_load` (`components/checkpointer/legacy_native_dcp.py`,
+  called from `ReplicaAwareCheckpointManager` when the model has a state dict
+  adapter), which also maps unfused `w1/w3` to fused `w13` for both weights and
+  optimizer state. The 2026-11-16 "latest" arm loaded the old-layout 2B
+  `step-39900` with full optimizer state the same way (journal 2026-11-16). The
+  smokes below are the check for these exact heads.
+
+RoPE flavor per head. The checkpoint stores no flavor, so it comes from the
+argv of the runs that wrote the steps:
+
+- Seats 0, 1, 2: every leg since their forks (`step-10800`, `step-20900`,
+  `step-39900`) ran `--config=agpt_{20b,2b}_real` (`umbrella-2026111{6,20}`,
+  `-20261130.pbs` hardcode `config_suffix="_real"`); the 20B forks start past
+  the registry switch steps (20B-512 >= 4401, 20B-256 >= 3101). cos_sin.
+- Seat 5: its seed `step-3000` is complex-trained (20B-512 registry: complex
+  <= 4400). Its first leg (`9107532`, trainer 5) ran `agpt_20b_real`, and step
+  3001 logged loss `6.02834`, grad_norm `19.5153`, the same signature as the
+  registry's measured switch on the parent chain (`6.0298` / `19.95` at 4401),
+  recovering to `3.909` by step 3005. So `step-3100` .. `step-4000` are cos_sin
+  and `_real` is right for the head. The fork's first ~hundred steps are a
+  RoPE-switch recovery, not a clean continuation of `step-3000`.
+- Seats 3, 4: `agpt_v2_*_4k_olmo_mix` use the builder default `complex`; no
+  flavor variant exists.
+
+## 3. Per-seat compatibility with the merged tree
+
+What the merged tree (`6ca38fcef`, branch `ezpz-followups-20261204`, contains
+`269f12d37`) needs to resume each head. Sources: section 2 metadata, the code
+paths named, and the smokes in section 4.
+
+| seat | head | writer tree | key renames | optimizer format | RoPE / config | dataloader state | DP layout on HEAD | other |
+|---|---|---|---|---|---|---|---|---|
+| 0 20B-512 | `step-12000` | `dc6c150` | none (already `lm_head`, nested `qkv_linear`) | old layout, unfused `w1/w3`; loaded by `prepare_legacy_native_load` | `agpt_20b_real` | blendcorpus `consumed_samples`, global; restored, must divide by `LBS x dp`; no exclude needed | padded `Shard(0)` on 14336-row fused `w13` unless the shard degree is a power of 2: `replicate 3 x shard 1024` at 256N | needs `6ca38fcef` (SophiaG kwarg) |
+| 1 20B-256 | `step-24300` | `151f305` | none | same as seat 0 | `agpt_20b_real` | same | same | same |
+| 2 2B | `step-45900` | `151f305` | none | old layout, 1,110 keys; same loader | `agpt_2b_real` | same | 11008 = 2^8 x 43 rows: `replicate 24 x shard 256` at 512N | same |
+| 3 4B v2 | `step-43500` | `e106d3aac` | none | current (`.fused`/`.foreach`), loads directly | `agpt_v2_4b_4k_olmo_mix` (complex) | Grain per-rank state at dp 6144; same DP on HEAD loads it, a different DP must pass `--checkpoint.exclude-from-loading dataloader` | HSDP `shard 12 x replicate nnodes` as before | bare `--optimizer adamw`; `--optimizer=adamw` is rejected by HEAD's `train.py` |
+| 4 10B v2 | `step-27100` | `e106d3aac` | none | current | `agpt_v2_10b_4k_olmo_mix` (complex) | same as seat 3 | same | same |
+| 5 20B fork | `step-4000` | `dc6c150` | none | same as seat 0 | `agpt_20b_real` (cos_sin since its first leg, section 2) | blendcorpus, global | same as seat 0 | needs `6ca38fcef` |
+
+Common to every seat:
+
+- Token-unit batch flags (`--training.num-tokens-per-microbatch-per-dp-rank`,
+  `--training.num-tokens-per-train-step`, `--training.max-context-length`)
+  and `--optim.lr-scheduler.*`. The `lr_scheduler` state (6 keys for 2B/20B,
+  1 for v2) restores `last_epoch`, so warmup does not restart.
+- torch >= 2.16. Production has no node-local 2.16 runtime; the draft umbrella
+  yeets `xpu-torch216-sync-5a7a622f16.tar.gz` to `/tmp` (section 5).
+- On torch `2.16.0.dev20261015` there is no
+  `torch.optim.preserve_state_dtype_on_load`; HEAD logs that optimizer state is
+  cast to the parameter dtype. Parameters are fp32 on every seat, so the
+  cast is a no-op here.
+
+## 4. Load-and-continue smokes (Aurora, merged tree, read-only)
+
+Driver: `scripts/oneoff/umbrella_merged_resume_smoke.sh`, submitted through the
+`alcf-job-preflight` `submit.sh` gate (PREFLIGHT PASS each time). Venv
+`xpu-torch216-sync-5a7a622f16` (torch `2.16.0.dev20261015+xpu`) from Lustre.
+Each seat gets a scratch `checkpoint.folder` holding one symlink to the
+production `step-N`, with `--checkpoint.load-only`; after every run the scratch
+dir holds only that symlink, so nothing was written next to the production
+checkpoints. W&B on. Each run is killed a few steps after the resumed step.
+
+Small batch on purpose: 2B/20B run GBS 48 (`replicate 3 x shard NPROC/3`),
+v2 runs GBS = NPROC (24) with `--checkpoint.exclude-from-loading dataloader`
+(the Grain state is per rank at dp 6144). Step-1 loss is the forward pass on
+the loaded weights before any update, so it is the number to compare.
+Later steps run production LR on a batch 256-512x smaller and are noisier.
+
+| seat | job | tree | ranks | load time | step-1 loss (smoke) | production loss at that step (`9146603`) | grad_norm step 1 smoke / prod | peak mem | verdict |
+|---|---|---|---:|---:|---|---|---|---|---|
+| 2 2B `step-45900` | `9162218` | `60b5fcb9c` | 24 | -- | -- | 2.68401 | -- | -- | FAIL: `TypeError: SophiaGOptimizer.__init__() got an unexpected keyword argument 'parallelism_context'` |
+| 0 20B-512 `step-12000` | `9162222` | `60b5fcb9c` | 48 | -- | -- | 2.42427 | -- | -- | FAIL: same `TypeError` |
+| 1 20B-256 `step-24300` | `9162222` | `60b5fcb9c` | 48 | -- | -- | 2.38707 | -- | -- | FAIL: same `TypeError` |
+| 3 4B `step-43500` | `9162218` | `60b5fcb9c` | 24 | 165.78 s | **1.75902** (step 43501) | 2.49484 | 0.8748 / 0.1666 | 29.58 GiB (46%) | PASS (loads, trained weights; data differs, see below) |
+| 4 10B `step-27100` | `9162218` | `60b5fcb9c` | 24 | 236.94 s | **1.72269** (step 27101) | 2.45116 | 1.1173 / 0.1699 | 50.10 GiB (78%) | PASS (same caveat) |
+| 2 2B `step-45900` | `9162694` | `6ca38fcef` | 24 | 539.54 s | **2.67957** (step 45901) | 2.68401 | 0.6756 / 0.4191 | 52.84 GiB (83%) | PASS |
+| 1 20B-256 `step-24300` | `9162715` | `6ca38fcef` | 48 | > 1,290 s, not finished | -- | 2.38707 | -- | -- | INCONCLUSIVE: still in DCP load at the 1,500 s cap |
+| 0 20B-512 `step-12000` | `9162715` | `6ca38fcef` | 48 | > 1,290 s, not finished | -- | 2.42427 | -- | -- | INCONCLUSIVE: same |
+
+Reading the rows:
+
+- The `TypeError` is a merged-tree bug, not a checkpoint problem. Core
+  `OptimizersContainer.__init__` (`components/optim/optimizer.py`) calls
+  `optimizer_config.build(params=..., parallelism_context=...)` since
+  `6def70fd6`; the seven wrappers in `ezpz/optimizer/containers.py` took only
+  `params`. `origin/ezpz` (`cbb1cd664`) has the same code, so every
+  SophiaG/Mano/Muon/SPAM/ADOPT run on the merged tree dies in
+  `_initialize_optim`. Fixed in `6ca38fcef` (accept and drop the argument);
+  a login-node build of `SophiaGOptimizer` with `parallelism_context=None`
+  passes on the pinned checkout.
+- 2B: step-1 loss 2.67957 vs 2.68401 in production (-0.0044). Steps
+  45902-45907 stay in 2.64-2.77 and grad_norm in 0.55-0.60, so the SophiaG
+  `exp_avg`/`hessian` state loaded through `prepare_legacy_native_load` is
+  usable (a zeroed Hessian would blow the first update up). No
+  `Traceback`. The log does not print the restored `consumed_samples`; the
+  matching step-1 loss is the evidence that the data position carried over
+  (**unverified inference**). `--dataloader.resume-consumed-samples` was null,
+  so any restored position came from the checkpoint.
+- 4B/10B: step-1 losses are 0.73 below production. The dataloader was
+  excluded (dp 24 vs 6144), so these batches are the start of the
+  `olmo-mix-dp24` manifest, not the production position; a 1.7 loss on fresh
+  init would be ~10.8. The rise to ~2.0 by step 3-5 with grad_norm 4-8 is
+  production LR (`1e-4`, `7e-5`, past warmup because `last_epoch` restored)
+  on a 24-sample batch. These rows show the weights and the AdamW state
+  load; they do not test Grain dataloader restore at dp 6144.
+- 20B: model build and `replica-aware load: 1737 tensors replicated over
+  dp_replicate` print ~30 s after `Loading the checkpoint`, then nothing until
+  the cap. 239 GB at the 2B load rate (24 GB / 540 s on 24 ranks) is ~45 min on
+  48 ranks, so the cap was too short, not evidence of a hang. Rerun with a
+  6,600 s cap: below.
+| 1 20B-256 `step-24300` | `9165204` | `6ca38fcef` | 48 | -- | -- | 2.38707 | -- | 23.1 GiB at failure | FAIL: ranks 24-47 `torch.OutOfMemoryError ... Tried to allocate 6155306277.47 GiB` in DCP `_load_state_dict` -> `all_gather("read")` -> `all_gather_object`, ~27 min after `Loading the checkpoint`; ranks 0-23 sit on `2 pending requests in pool 0` |
+| 1 20B-256 `step-24300` | `9167096` | `696225a8a` | 48 | -- | -- | 2.38707 | -- | -- | FAIL: same frame on ranks 24-47, now `EOFError: Ran out of input`, ~38 min after `Loading the checkpoint`, with `set_pg_timeouts ... 1:00:00` in effect |
+
+20B, continued. `9165204` ran with the PG timeout at 300 s, so the first
+guess was a timeout: under the replica-aware load only `dp_replicate` rank 0
+(ranks 0-15 here) reads, and the other replicas wait in DCP's end-of-read
+gather. `696225a8a` passes `--comm.init-timeout-seconds=3600` (smoke driver and
+draft umbrella) and `9167096` confirmed the 1 h timeout was applied. It failed
+the same way, earlier than the timeout. So the timeout is ruled out. What is
+left:
+
+- The failing set is exactly ranks 24-47, nodes 2 and 3, in both runs; it is
+  not a replicate group (those are ranks 0-15, 16-31, 32-47). A corrupted
+  `all_gather_object` payload (bogus size, then truncated pickle) on the
+  second pair of nodes fits an XCCL object-gather problem on this venv at 4
+  nodes (**unverified inference**). Every passing smoke ran on 2 nodes.
+- Not tested: 20B on 2 nodes (does not fit, 12 bytes/param x 19.9B / 8 =
+  30 GB of fp32 state per rank before activations), replicate 1 on 4 nodes
+  (shard 48 is not a power of 2, padded `Shard(0)`), or the merged tree on
+  the `frameworks/2026.1.0` torch (it needs >= 2.16).
+- The cheapest next test: the same 4-node job with
+  `--parallelism.data-parallel-replicate-degree=1 --parallelism.data-parallel-shard-degree=48`
+  only to see whether the gather survives without the replica-aware plan (it
+  may OOM after the load instead), and an 8-node rep-3 run to see whether the
+  failure follows "nodes past the first two".
+
+The 20B fork (seat 5) was not run; it uses the same model, optimizer and
+load path as seat 0, so it would hit the same failure.
+
+### 20B load bisect (2026-12-04 evening)
+
+Driver knobs from `af157a50d`: `REP_BC` (replicate degree for 2B/20B), GBS =
+one sample per rank above 48 ranks, and `PROBE=1`, which first runs
+`scripts/oneoff/xccl_gather_probe.py` on the same ranks: it gathers each
+rank's `CCL_*`/`FI_*`/`ZE_*`/`MPICH_*`/`UR_*`/`SYCL_*`/`TORCH_*`/`PALS_*` env
+after `ezpz.setup_torch()` and runs `all_gather_object` three times each at
+8 B, 1 KiB, 1 MiB and 64 MiB per rank, checking every payload.
+`9167314` and `9167394` ran at `af157a50d` (queued before `b31863343`
+landed); `9167595` ran at `a8edc694c` (contains `b31863343`).
+
+| job | nodes / ranks | layout | probe: 8 B - 1 MiB | probe: 64 MiB | 20B-256 load | 
+|---|---|---|---|---|---|
+| `9167595` | 2 / 24 | (2B seat) rep 3 x 8 | pass | **pass** | n/a; 2B step 45901 loss 2.67957, same as `9162694`, load 785 s |
+| `9167314` (a) | 4 / 48 | rep 1 x 48 | pass | **fail**: `UnpicklingError: invalid load key, ''` on ranks 0, 4, 8, ..., 44 | OOM in `init_optim_state` (SophiaG dummy step, 63.18 GiB used): padded `Shard(0)` at shard 48, as in the 2026-11-16 note. Never reached the gather |
+| `9167394` (b) | 8 / 96 | rep 3 x 32 | pass | **fail**: same error on ranks 0, 4, ..., 92 | **fail**: `EOFError: Ran out of input` in DCP `all_gather_object` on ranks **24-95**; ranks 0-23 (nodes 0-1) did not fail |
+
+Verdict: **node count, not layout.** At 4N (`9165204`, `9167096`) the load
+failed on ranks 24-47, at 8N on ranks 24-95: every rank past the first two
+nodes, independent of replicate groups (rep 3 x 16 and rep 3 x 32 split the
+ranks differently). Layout (a) could not be tested past its own OOM, so
+"rep 1 also fails" is not shown; the replica-aware plan is not required to
+explain the failure.
+
+The probe isolates it from the checkpoint: on the same venv
+(`xpu-torch216-sync-5a7a622f16`, torch `2.16.0.dev20261015+xpu`, XCCL),
+`all_gather_object` of 64 MiB per rank is intact at 2 nodes and corrupt at 4
+and 8 nodes. Small payloads pass everywhere. The corrupted ranks differ
+between the probe (local ranks 0/4/8 on every node) and the DCP load (all
+ranks on nodes 2+), so the exact pattern depends on the call, but the class
+is the same: the size header or payload of a large object gather arrives
+wrong.
+
+- The bad size. `6155306277.47 GiB` = 6,609,209,789,649,288,192 bytes =
+  `0x5bb8a1495e147c00`. `all_gather_object` first all-gathers one int64 size
+  per rank and allocates `max(size)`; this value is not a plausible object
+  size, so the size header itself arrived as garbage on the failing ranks.
+  The `EOFError`/`UnpicklingError` runs are the same failure with a header
+  small enough to allocate. Ranks 0-23 meanwhile sit on oneCCL `2 pending
+  requests in pool 0`, consistent with the ranks having left the collective
+  out of step.
+- Env. In-process env is identical on every rank and node in all three
+  probe jobs (38 keys); only `PALS_LOCAL_RANKID`, `PALS_NODEID` and
+  `PALS_RANKID` differ. `mpiexec --envall` propagates the launch node's env,
+  and `ezpz.setup_torch()` sets no node-dependent CCL/FI variable. So there is
+  no per-node env difference to point at between failing and passing ranks.
+- Why 20B and not 2B/4B/10B: the passing smokes all ran at 2 nodes, where
+  the probe passes too. DCP load also exchanges per-rank plans through object
+  collectives, and 20B's are the largest (**unverified inference** for which
+  exchange first goes wrong).
+
+Next tests (not run): the probe with `CCL_OP_SYNC=0`, with a different
+`CCL_ALLGATHERV` algorithm, and on `frameworks/2026.1.0` torch at 4N to see
+whether the bug is this torch 2.16 / oneCCL build. Production 20B loads at
+256N succeed on the pinned trees under `frameworks/2026.1.0`, so the
+merged-tree 20B seats should not move to the torch216 runtime until the probe
+passes at >= 4 nodes there.
+
+### Root cause: oneCCL allgather, >= 32 MiB per rank, not 4-byte aligned (2026-12-05)
+
+Probe matrix jobs (`scripts/oneoff/xccl_gather_probe_matrix.sh`, 4N, no
+checkpoint, preflight-gated): `9167674`, `9167704`, `9167766`, `9171227`.
+Ticket-ready repro and full tables:
+`scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md` (not filed).
+
+**Verdict.** On Aurora, an XCCL `all_gather_into_tensor` corrupts data when
+the per-rank byte count is >= 32 MiB **and** not a multiple of 4, on more
+than 2 nodes. Chunks at unaligned output offsets (`src * bytes`, every
+`src % 4 != 0`) arrive wrong on local ranks 0, 4 and 8 of every node. 31.9
+MiB passes; 32 MiB + 4 or + 8 bytes passes; 32 MiB + 1, + 2 or + 47 fails. 1
+node passes; 2 nodes passed the ragged 64 MiB object probe (`9167595`). It is
+the system oneCCL (`/opt/aurora/26.181.0/oneapi/ccl/2022.1/lib/libccl.so.1.0`),
+loaded by both runtimes.
+
+`all_gather_object` hits it because both torch versions pad every rank to
+the largest pickle and all-gather `max_object_size` bytes per rank, an
+arbitrary (usually unaligned) length:
+
+- torch 2.13 (`frameworks/2026.1.0`, `distributed_c10d.py`
+  `all_gather_object` at L3439): `input_tensor.resize_(max_object_size)`
+  (L3516), then `all_gather(output_tensors, input_tensor)` into views at
+  `max_object_size * i` (L3521-3525).
+- torch 2.16 (venv, `all_gather_object` at L4441):
+  `input_tensor.resize_(max_object_size)` (L4527), then
+  `all_gather_single(coalesced_output_tensor, input_tensor)` (L4532).
+
+So 2.13 does **not** pad differently from 2.16, and the production runtime is
+not immune: the old-shape object probe failed at 32 MiB on
+`frameworks/2026.1.0` too (`9167704` `fw2026-old`, `FAIL bad_reports=12`), as
+did the torch-only repro (`9167766`, `9171227` `fw2026-repro`). The equal-size
+object probes (`9167674`) passed only because their pickles happened to be
+4-byte multiples.
+
+| test (4N, 32 MiB) | default | `CCL_OP_SYNC=0` | `CCL_ALLGATHERV`(+`_SCALEOUT`)=`direct` / `naive` / `ring` / `multi_bcast` |
+|---|---|---|---|
+| ragged object-gather shape (B, C) | FAIL | FAIL | PASS (all four) |
+| equal, n + 1 / + 2 / + 47 (E) | FAIL | FAIL | PASS (all four) |
+| equal, n + 4 / + 8, n = 2^25 | PASS | PASS | PASS |
+
+Versions (same in both runtimes unless noted): Level Zero loader 1.24.0,
+`libze_intel_gpu` 1.6.33578 (driver `1.6.33578+77`), libfabric 2.3.1, MPICH
+5.0.0 (`aurora_test.87e2045`), oneCCL 2022.1 (system); torch `2.13.0a0+gitcf30153`
+vs `2.16.0.dev20261015+xpu` (+ pip `oneccl` 2022.1.2 shim). Env differs only
+in `CCL_OP_SYNC=1` and `FI_MR_CACHE_MONITOR=userfaultfd` on the 2.16 side;
+`CCL_OP_SYNC` was ruled out.
+
+How this connects to the 20B load (**partly inference**): the load failed in
+DCP's `all_gather_object` with the same signatures (truncated pickle, garbage
+size header), only past 2 nodes, and only for 20B, whose per-rank planning
+objects at 16-32 ranks per replica are the largest of any seat. The DCP
+collective whose payload first crossed 32 MiB unaligned was not measured.
+
+**Is the live umbrella `9155162` exposed?** It runs on the same oneCCL, so the
+bug is present in its runtime. In practice it has not been hit: all six seats
+finished their DCP loads on 2026-12-05 (20B-512 2308 s, 20B-256 2427 s, 2B 625
+s then 286 s after a relaunch, 4B 1798 s, 10B 2164 s, fork 2214 s) and are
+training on their curves (e.g. 20B-256 step 24439 loss 2.38525, 2B 46353
+2.68211, 10B 28100 2.44806). At 256N/512N each rank's DCP objects are small,
+and FSDP all-gathers are far below 32 MiB per rank (20B shard 1024, 2B 256,
+v2 shard 12 = intra-node). Any new path that all-gathers >= 32 MiB per rank
+with a non-4-byte-aligned count across > 2 nodes would be corrupted on
+production too, and a raw tensor all-gather corrupts **silently**.
+
+Small-allocation runs are the exposed case: a 4N/8N merged-tree 20B smoke
+with shard 16-32 would all-gather multi-10s-of-MiB FSDP shards per rank; bf16
+shards with an odd element count are only 2-byte aligned. Treat any
+multi-node (> 2N) smoke with large shards as suspect until the workaround is
+in.
+
+Proposed workarounds (none applied):
+
+1. Env, for the draft umbrella and smokes: `CCL_ALLGATHERV=ring` (or
+   `direct`) with `CCL_ALLGATHERV_SCALEOUT` set the same. It fixes every case
+   in the repro, but it also changes the algorithm for every FSDP all-gather
+   in training. Needs a throughput A/B at production scale before use, and a
+   run with only one of the two variables set to learn which matters.
+   Not proposed for production `9155162` (not hit, and it would change the
+   training collective).
+2. Code, narrowest, in `experiments/ezpz` only: give DCP a gloo process group
+   for its coordination collectives in `replica_aware_load.py`
+   (`dcp.load(..., process_group=<gloo pg>)`), so plan and result object
+   gathers never go through XCCL. It leaves training collectives untouched.
+   Cost: a gloo PG over the world, created once at checkpoint-manager init.
+   Alternative: wrap DCP's object gathers to pad `max_object_size` up to a
+   multiple of 4 -- smaller blast radius per call but requires patching DCP's
+   `_DistWrapper`, which is shared core code. Not implemented yet.
+
+### Workaround 2 at 4N (2026-12-05)
+
+`48aa946e8` passes a gloo group to `dcp.load(process_group=...)` in
+`replica_aware_load.py`, created once on the first load. In torch 2.16 every
+DCP coordination collective goes through that group (`_DistWrapper` at
+`state_dict_loader.py` L213: plan `reduce_scatter` L295, `all_gather("read")`
+L314, `barrier` L317; `utils._all_gather_keys` uses the same group). The read
+path itself (`filesystem.py`, `default_planner.py`) has no collectives;
+metadata is read per rank. The replica broadcast after the load stays on XCCL.
+
+`9171318` (4N capacity, 20B-256 `step-24300`, rep 3 x shard 16, 48 ranks,
+read-only):
+
+- Planning passed on gloo: `Loading the checkpoint` 10:34:14, plan of 1737
+  replicated tensors 10:34:48. (The XCCL runs passed planning too.)
+- It then failed in `all_gather("read")` (L314): ranks 16-47 (the two
+  non-reading replicas) hit gloo's 30 min default timeout (`Timed out waiting
+  1800000ms for send/recv`). Ranks 0-15, the reading replica, never errored
+  and were still reading when the driver stopped the seat at 2,687 s. No
+  steps, nothing saved.
+- Both repro controls hung: the driver took `MASTER_ADDR` from a sorted
+  hostfile but launched on the unsorted `$PBS_NODEFILE`, so rank 0 was not on
+  that host (client connect timeouts to port 29511 in `repro-*.log`).
+
+This breaks the root-cause link to the 20B load. All three XCCL failures
+(`9165204`, `9167096`, `9167394`) were in this same `all_gather("read")`,
+27-38 min after `Loading the checkpoint`, and its payload is `read_data()`'s
+return value, `None` (L302-311): a few bytes, never >= 32 MiB. The oneCCL
+unaligned-allgather bug is real (repro above) but does not explain these
+failures. More likely the non-reading ranks
+sat in an XCCL collective for ~27 min waiting for the readers, which oneCCL
+did not survive (**unverified inference**). The read phase is the slow part
+at small allocations: 20B-256 loads took 2,427 s even at 256N on production.
+
+`7ed0d88bd` gives the gloo group a 2 h timeout and fixes the repro hostfile.
+Rerun: `9171491` (4N, `ARM_MAX=6000`, repro controls with default and ring).
+
+## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
+
+Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
+
+- One `MERGED_SHA` (default `b31863343` on `ezpz-followups-20261204`;
+  contains `269f12d37`, `29fadfb0f`, `6ca38fcef`, `696225a8a`, and
+  `b31863343`, which fixes the intermittent `OSError: [Errno 9]` in
+  `build_code_hash` that hit ~7% of torch-2.16 legs, e.g. 4B `9155226`,
+  10B `9163437`; `docs/guides/known-bugs/inductor-ebadf-build-code-hash.md`)
+  for every seat; one worktree per
+  seat at `torchtitan-merged-<sha9>-seat{0..5}` (not created yet). The pin
+  check compares each seat's `HEAD` to `MERGED_SHA`.
+- Runtime: `xpu-torch216-sync-5a7a622f16`, yeeted as
+  `<venv>.tar.gz` to `/tmp` on the healthy nodes after the host probe
+  (`ezpz yeet --src ... --hostfile healthy.nodefile`), `ezpz_setup` on the
+  node copy, pinned `utils.sh` (`f7deda79`, sha256-checked), launches via
+  `python3 -c 'from ezpz.cli import main; main()'` because the yeeted
+  `bin/ezpz` shebang points back at Lustre. The host probe also checks
+  `/tmp` has > 20 GiB free.
+- Flags: token-unit batch flags for every seat, `--optim.lr-scheduler.*`,
+  bare `--optimizer adamw` for v2, `--config=agpt_{20b,2b}_real` for 2B/20B,
+  `--hf-assets-path` for v2 from the `e106d3aac` worktree's OLMo-2 assets.
+- Layout: 20B `replicate ${REPLICATE_20B:-3} x shard nproc/3`, 2B
+  `replicate ${REPLICATE_2B:-24} x shard nproc/24` (power-of-2 shard for the
+  fused FFN rows); v2 unchanged HSDP.
+- Timeouts: `IDLE_TIMEOUT=3600`, `PG_INIT_TIMEOUT=3600`
+  (`--comm.init-timeout-seconds`). `TORCH_DDP_TIMEOUT=300` and `CCL_OP_SYNC=1`
+  are smoke-only; `CCL_OP_SYNC=1` is also exported in `setup_runtime_env`.
+  `TORCH_DDP_TIMEOUT` is not set in the umbrella because 256N 20B loads run
+  ~1,800 s.
+- Requeue log dir (`-runN`), NaN stop file, spare-budget logic: unchanged.
+- Gates: `bash -n` clean; `shellcheck` shows only the SC2034 warnings that
+  `umbrella-20261130.pbs` already has; `DRY_RUN=1` on the login node passes
+  for `MULTI_ONLY=1` and `MULTI_ONLY=3` (v2: 24,576 manifest files, 4 per
+  rank, dp 6144); `preflight.sh` job-script gates PASS (`--login` shebang, no
+  top-level `set -u`).
+
+Likely next pin: `ezpz-upstream-sync-20261204` (32 upstream commits merged on
+top of the followups branch; its gate passed on Aurora). Not reviewed or
+merged yet, so the draft does not pin it.
+
+## 6. Blockers before production uses the merged tree
+
+1. **20B resume unproven** (seats 0, 1, 5). Root cause found: the system
+   oneCCL 2022.1 allgather corrupts per-rank chunks >= 32 MiB that are not
+   4-byte aligned across > 2 nodes (repro `9167766`, `9171227`; both
+   runtimes, so it is not a torch 2.16 regression). The 20B DCP load at 4N/8N
+   hits it through `all_gather_object`. Unblock with workaround 2 (gloo PG for
+   DCP coordination in `replica_aware_load.py`) or 1 (`CCL_ALLGATHERV`, after
+   a throughput A/B), then rerun the 20B-256 smoke.
+2. No node-local torch 2.16. The draft yeets a ~GB tarball from flare; the
+   tarball (`ezpz tar-env` of `xpu-torch216-sync-5a7a622f16`) does not exist
+   yet and the yeet path is untested at 2346N. Without it, every rank imports
+   from Lustre (96 ranks took 26.5 min in `9095656`).
+3. 2B production layout `replicate 24 x shard 256` is untested; the smoke ran
+   `3 x 8`.
+4. Grain dataloader restore at dp 6144 on the merged tree is untested; the
+   v2 smokes excluded it.
+5. `--optimizer=adamw` is rejected by HEAD's `train.py`
+   (`_extract_optimizer_args` only takes bare `--optimizer <name>`):
+   `umbrella-20261130.pbs`'s v2 line and
+   `scripts/submit_agpt_*_autoretry.sh` use the `=` form. Fixed in the draft
+   only.
+6. ~~Resume is not bit-exact on Aurora~~ **resolved**: `29fadfb0f` (one
+   sync after the first microbatch fetch, on top of `269f12d37`) makes 10B
+   resume bit-exact on Aurora at float32 (`9163078`, `9163398`, and the
+   sync-gate 10B row `9163893`). The draft's `MERGED_SHA`
+   (`b31863343`) contains it; the earlier pin `6ca38fcef` did not.
+7. ~~Quota~~ **resolved** after the 2026-12-04 cleanup: flare at 1.945P of a
+   1.953P soft limit, ~8 TB headroom. Keep the seat worktrees and the
+   tarball small.
+8. `ezpz` optimizer wrappers needed `6ca38fcef`; it is on
+   `ezpz-followups-20261204` only, not on `origin/ezpz`.
+
+Artifacts: Aurora work dir
+`/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/umbrella-merged-20261204/`
+(`run-<job>/driver.log`, `<seat>.train.log`, `umbm-*.out`); pinned checkout
+`tt-umbrella-merged` at `696225a8a` (clean). W&B runs:
+`m0hl0b7k`, `sh2p6azo`, `b2f32932` (2B/4B/10B), `3kaotsqr`, `3fi2p2pk` (20B
+failures), project `aurora_gpt/torchtitan.ezpz.train`.
+
+## Proposed journal text (for `docs/journal.md`, not applied)
+
+```
+## 2026-12-04 -- merged-tree umbrella: resume smokes and draft
+
+- Draft `submit/aurora/umbrella-20261204-merged.pbs` (not submitted): one
+  MERGED_SHA (b31863343, has 29fadfb0f) for all six seats, torch216 tarball yeeted to /tmp,
+  token-unit flags, bare --optimizer, _real 2B/20B, replicate 3/24,
+  IDLE_TIMEOUT and PG_INIT_TIMEOUT 3600. Doc:
+  docs/production/2026-12-04-umbrella-on-merged-tree.md.
+- Merged tree broke every ezpz optimizer: core passes parallelism_context=
+  to optimizer builds (6def70fd6); fixed in 6ca38fcef (9162218/9162222 died
+  with TypeError before it).
+- Read-only load-and-continue, Aurora 2N: 2B step-45900 9162694 loss
+  2.67957 vs prod 2.68401, load 540 s; 4B step-43500 / 10B step-27100
+  9162218 load 166 s / 237 s, trained weights (dataloader excluded, data
+  differs from prod).
+- 20B-256 step-24300 fails in DCP all_gather_object on every rank past
+  node 1 (4N 9165204/9167096, 8N 9167394). xccl_gather_probe.py: 64 MiB
+  all_gather_object is corrupt at 4N/8N (9167314/9167394), intact at 2N
+  (9167595). Root cause (9167674/9167704/9167766/9171227): system oneCCL
+  2022.1 allgather corrupts per-rank counts >= 32 MiB not 4-byte aligned
+  across > 2 nodes, on BOTH torch 2.13 frameworks and torch 2.16;
+  CCL_ALLGATHERV=direct/naive/ring/multi_bcast avoids it, CCL_OP_SYNC does
+  not. Live 9155162 runs on the same oneCCL but its loads finished and it
+  trains on-curve. Repro: scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md.
+```

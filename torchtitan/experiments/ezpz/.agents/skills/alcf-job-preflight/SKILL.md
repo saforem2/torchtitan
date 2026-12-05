@@ -8,6 +8,36 @@ description: Use BEFORE submitting any PBS/Slurm job on Sunspot, Aurora, Polaris
 Nine jobs were burned in one session answering two questions. Eight failures
 were the script, not the system. Every one is checkable before `qsub`.
 
+## Relationship to upstream `/ezpz`
+
+The canonical cluster guidance is upstream ezpz's `/ezpz` skill
+(<https://github.com/saforem2/ezpz/blob/main/.agent/skills/ezpz/SKILL.md>) and its
+`/ezpz:preflight` sub-skill. This skill is the torchtitan-specific superset of
+that preflight: the same gates (`ZE_FLAT`, `--login`, `set -u`, shared FS,
+stale worktree, `ezpz.distributed` import) plus tokenizer, data-list,
+`blendcorpus`, the torch floor, and the pinned-SHA source guard. Last synced
+against upstream `baa93b79d` (2026-12-01). On each ezpz sync, diff
+`preflight.sh` against upstream's and port new gates.
+
+Upstream rules that apply here and are easy to miss:
+
+- Prefer `ezpz submit` (with `--dry-run` first) over a hand-written script; it
+  emits `--login`, the proxy, a workdir and `ezpz launch`. Use this skill for
+  the hand-written harnesses (sync smoke, umbrellas, eval jobs).
+- Launch with `ezpz launch`, not bare `mpiexec`: bare `mpiexec` supplies no CPU
+  binding and, under PALS, copies `python3` without `pyvenv.cfg` unless given
+  `--no-transfer`, so ranks run the base interpreter.
+- XPU FSDP + TP>1 on oneCCL 2022.x (`frameworks/2026.1.0`) needs
+  `CCL_OP_SYNC=1`: 20/20 completions with it, 2/20 without (ezpz #252). The
+  umbrellas set it; preflight prints a note when a job script does not.
+- In debug runs set `TORCH_DDP_TIMEOUT=300`; the 3600 s default lets a hang
+  burn the allocation silently.
+- Never pipe `module load` (`| grep` runs it in a subshell and discards its
+  exports); redirect instead.
+- `debug` / `debug-scaling` admit one queued job per user on Aurora and Polaris.
+- One SSH poller per cluster; a watcher exiting 255 means connection, not job
+  failure.
+
 ## Rule 0: copy the house script, do not write one
 
 `torchtitan/experiments/ezpz/scripts/sync_smoke_alcf.sh` (wrappers `sync_smoke_{sunspot,aurora,polaris,sirius}.sh`) already
@@ -19,6 +49,7 @@ reproduced the same five omissions repeatedly.
 | setting | symptom when missing |
 |---|---|
 | `#!/bin/bash --login` | `module: command not found` -- a PBS job has no `module` function otherwise |
+| no `set -u` (use `set -o pipefail`) | Lmod in `/etc/profile` references unset vars (`ZSH_EVAL_CONTEXT`); the job dies in `module load`. Preflight gates on it when given the job script. |
 | `export ZE_FLAT_DEVICE_HIERARCHY=FLAT` | `device index out of range [0, 6)`. Aurora/Sunspot = 6 GPUs x 2 tiles: torch sees **6** under COMPOSITE (the job default) and **12** under FLAT. `--ppn 12` needs FLAT. |
 | `activation-checkpoint:none` | `Unrecognized options: --activation-checkpoint.mode`. It is a tyro SUBCOMMAND, not `--flag=value`. Same for `:full`, `:selective`. |
 | `--training.max-context-length=512` and `--training.num-tokens-per-microbatch-per-dp-rank=512` | OOM at the vocab projection. Full-size defaults are 16384; `16384 x 256128 x 2B ~= 8.4 GiB` of bf16 logits on one tile. |
@@ -32,6 +63,30 @@ reproduced the same five omissions repeatedly.
 ```bash
 .agents/skills/alcf-job-preflight/submit.sh <worktree> <venv> <machine> <job.sh>
 ```
+
+`submit.sh` passes the job script to `preflight.sh` as its fourth argument, so
+the `--login`, `set -u` and tmpfs gates run on the script itself. To check a
+script without submitting: `preflight.sh <worktree> <venv> <machine> <job.sh>`.
+
+The `set -u` gate matches only unindented `set -...u` / `set -o nounset`
+lines: indented `bash -c` bodies run per rank under `mpiexec` and never call
+`module`. Every tracked job script (a file with `#PBS` on line 2 or 3) passes
+both job-script gates as of 2026-12-04. Re-check the whole repo with:
+
+```bash
+for f in $(git ls-files '*.sh' '*.pbs' '*.bash'); do
+  sed -n 2,3p "$f" | grep -q '^#PBS' || continue
+  head -1 "$f" | grep -Eq -- '--login|bash -l' || echo "NOLOGIN $f"
+  grep -Eq '^set[[:space:]]+(-[a-z]*u|-o[[:space:]]+nounset)' "$f" && echo "SETU $f"
+done
+```
+
+Submitters that run on the login node and write a job script from a heredoc
+(`scripts/submit_*scaling*.sh`, `scripts/eval/hf_ladder_p0p3_generator.sh`)
+are not job scripts; the scripts they write carry `--login` and no `set -u`.
+Helpers called as `bash helper.sh` from inside a job
+(`scripts/eval/convert_and_eval.sh`) ignore their shebang and never call
+`module`, so neither gate applies to them.
 
 `preflight.sh` exits non-zero, but that only helps if something acts on it.
 Running `bash preflight.sh ...; qsub job.sh` in one chain ignores the exit
@@ -53,7 +108,8 @@ arguments:
 
 ```python
 import inspect
-inspect.signature(ezpz.setup_torch).bind()          # raises if the kwarg is wrong
+# bind the EXACT kwargs the job passes; a bare bind() tests nothing
+inspect.signature(ezpz.distributed.setup_torch).bind(seed=42, timeout=3600)  # no `backend` kwarg
 inspect.signature(ParallelDims.from_config).bind(cfg.parallelism, world_size=24)
 ```
 

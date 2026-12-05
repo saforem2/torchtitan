@@ -23,4 +23,4 @@ TP=4 \
 LBS=2 \
 GAS=1 \
 CKPT_DIR=checkpoints/agpt-80b-adamw-olmo-mix-1124-n32-tp4-lbs2-gbs192 \
-bash torchtitan/experiments/ezpz/scripts/submit_agpt_80b_aurora_venv_failover.sh
+bash torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh

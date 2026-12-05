@@ -30,5 +30,5 @@ TP=2 \
 LBS=1 \
 GAS=1 \
 CKPT_DIR=checkpoints/agpt-80b-adamw-olmo-mix-1124-n32-gbs192-mp-fp32 \
-bash torchtitan/experiments/ezpz/scripts/submit_agpt_80b_aurora_venv_failover.sh \
+bash torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh \
     --training.mixed-precision-param=float32

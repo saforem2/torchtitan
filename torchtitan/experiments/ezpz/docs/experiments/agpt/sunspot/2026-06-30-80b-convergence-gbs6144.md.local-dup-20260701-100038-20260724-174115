@@ -15,7 +15,7 @@ exposes immediately.
 
 ## Setup
 
-- `scripts/submit_80b_convergence.sh` -> `scripts/run_80b_convergence.sh`,
+- `scripts/legacy/80b-2026-05/submit_80b_convergence.sh` -> `scripts/legacy/80b-2026-05/run_80b_convergence.sh`,
   one PBS job per optimizer, Sunspot `workq`, **64 nodes (dp_degree=186 at
   TP=4)**, LBS=1 / GAS=32 -> **GBS=6144**, seq_len=8192, compile=OFF, AC=full,
   pure FSDP -- the same validated stable corner the finder used.

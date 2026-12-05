@@ -92,7 +92,7 @@
 | Field | Value |
 |-------|-------|
 | Clone | `/flare/AuroraGPT/foremans/runs/agpt-2b-v2/torchtitan-ezpz/` |
-| Submit script | [`scripts/submit_agpt_2b_aurora_venv_failover.sh`](../../../../../scripts/submit_agpt_2b_aurora_venv_failover.sh) (failover wrapper: bad-node preflight + spare-swap retry; one script handles all node counts via env vars) |
+| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh) (failover wrapper: bad-node preflight + spare-swap retry; one script handles all node counts via env vars) |
 | Stack | torch 2.13 venv (yeet-env tarball mode) |
 | Optimizer | SophiaG, LR=2.28e-5 |
 | Compile | on |
@@ -185,7 +185,7 @@ shifts the four-metric vector by <1pp in any direction now that we're
   (<1 ckpt-interval to target) and never advanced the chain. No further
   base-run dispatches are needed or planned; additional tokens would be
   continued pre-training (CPT), not the base run.
-- Submit script: `scripts/submit_agpt_2b_aurora_venv_failover.sh`
+- Submit script: `scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh`
   with the same env (LBS=2, GBS=6144, SophiaG LR=2.28e-5, fp32 master,
   async ckpt mode, ckpt-interval=100, keep-latest-k=0).
 

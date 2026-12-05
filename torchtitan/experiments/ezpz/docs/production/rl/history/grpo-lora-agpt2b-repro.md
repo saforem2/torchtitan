@@ -2,7 +2,8 @@
 
 > [!WARNING]
 > **Historical reproduction.** The environment and launch commands below
-> predate the current production multi-host path and Aurora `next-eval` image.
+> predate the current production multi-host path and the Aurora `next-eval`
+> image (that queue is now retired).
 > Start from [`../monarch.md`](../monarch.md).
 
 **Goal:** repeat the reproduced Qwen3-0.6B alphabet_sort GRPO+LoRA smoke, but with

@@ -13,9 +13,9 @@
 | Machine / queue | Status | Validated contract |
 |---|---|---|
 | Sunspot `workq` | **Validated end to end** | Two physical hosts; one trainer actor on host 0; one vLLM generator actor on host 1; Monarch scheduler-SPMD mesh; TorchStore Gloo transport; three finite GRPO updates; pre/post generation; checkpoints; clean shutdown. Job `12478711`, PBS exit 0. |
-| Aurora `prod` (was `next-eval`) | **Runtime contract updated for `prod` routing; multi-host RL gate still required** | Aurora's RL gate now runs via `prod` (routes to `small`/`medium`/`large` by `nodect`; replaces `next-eval` as canonical). New trial `rl/xpu_trial/` (`Qwen3-0.6B`, 2N `xpu-smoke-*` queued) targets this queue; `next-eval` execution still exists but is no longer the entry point. Do not call Aurora production-ready until the same actor/weight-sync/optimizer gates pass on `prod`. |
+| Aurora `capacity` (was `next-eval`) | **Multi-host RL gate still required** | `next-eval` is retired: `qsub` still accepts jobs there, but they never run. A 2N RL gate goes to `capacity` (1-16 nodes, up to 168h); `prod` routes only >= 256 nodes. The runtime contract below was written for the `next-eval` TEST image and has not been revalidated on `capacity`. The `rl/xpu_trial/` trial (`Qwen3-0.6B`, 2N `xpu-smoke-*`) is separate and still pending. Do not call Aurora production-ready until the same actor/weight-sync/optimizer gates pass on `capacity`. |
 
-> **Update 2026-12-04 (Aurora):** Aurora has passed a two-host AGPT GRPO run. `9089138` (2026-11-14, `rl/scripts/grpo/multihost_grpo_e2e.pbs` at `3f34e7143`): trainer on host 0, vLLM generator on host 1, AGPT-2B LoRA GSM8K, 3 steps, exit `0`, loss `0.017`/`0.082`/`0.11`, validation generation at steps 0 and 3, checkpoints step-1..3, TorchStore weight push/fetch every step with the automatic policy resolving to Gloo across hosts ([upstream-sync.md](../../upstream-sync.md) "Monarch GRPO trains on XPU, both machines"; [journal 2026-11-14](../../journal.md)). `9092336` repeated the reference recipe on Aurora at sync tip `6aae5b6a`, 3 steps, exit 0 ([upstream-sync.md](../../upstream-sync.md) L706). That covers promotion steps 1-2 and most of step 3 below. Still open: (a) Gloo was selected by the automatic policy, not set explicitly as step 3 requires; (b) rollout-artifact retention is not recorded; (c) the queue is not recorded, so it is **unresolved** whether this ran on `prod` or `next-eval`. To settle: rerun `multihost_grpo_e2e.pbs` on `prod` with `TORCHTITAN_TORCHSTORE_TRANSPORT=gloo` and keep the rollout JSONL. Until then Aurora status is "two-host smoke passed, formal `prod` gate pending", not "gate not attempted". The `rl/xpu_trial/` Qwen3-0.6B `xpu-smoke-*` jobs are a separate, still-pending trial.
+> **Update 2026-12-04 (Aurora):** Aurora has passed a two-host AGPT GRPO run. `9089138` (2026-11-14, `rl/scripts/grpo/multihost_grpo_e2e.pbs` at `3f34e7143`): trainer on host 0, vLLM generator on host 1, AGPT-2B LoRA GSM8K, 3 steps, exit `0`, loss `0.017`/`0.082`/`0.11`, validation generation at steps 0 and 3, checkpoints step-1..3, TorchStore weight push/fetch every step with the automatic policy resolving to Gloo across hosts ([upstream-sync.md](../../upstream-sync.md) "Monarch GRPO trains on XPU, both machines"; [journal 2026-11-14](../../journal.md)). `9092336` repeated the reference recipe on Aurora at sync tip `6aae5b6a`, 3 steps, exit 0 ([upstream-sync.md](../../upstream-sync.md) L706). That covers promotion steps 1-2 and most of step 3 below. Still open: (a) Gloo was selected by the automatic policy, not set explicitly as step 3 requires; (b) rollout-artifact retention is not recorded; (c) the queue is not recorded, so it is **unresolved** whether this ran on `prod` or `next-eval`. To settle: rerun `multihost_grpo_e2e.pbs` on `capacity` with `TORCHTITAN_TORCHSTORE_TRANSPORT=gloo` and keep the rollout JSONL. Until then Aurora status is "two-host smoke passed, formal `capacity` gate pending", not "gate not attempted". The `rl/xpu_trial/` Qwen3-0.6B `xpu-smoke-*` jobs are a separate, still-pending trial.
 
 The merged implementation landed through PR #26. The authoritative Sunspot
 hardware report is
@@ -318,13 +318,20 @@ trainer XPU actor on the first host and one generator XPU actor on the second.
 The committed PBS script is a bounded production validation, not a long quality
 campaign; change training budget only after the unmodified gate passes.
 
-## Aurora `next-eval`: current runtime contract
+## Aurora runtime contract (written for the retired `next-eval` queue)
 
-Aurora `next-eval` uses the TEST compute image, not the ordinary production
-image. New RL work must use all of the following:
+> [!WARNING]
+> Aurora retired `next-eval` (`docs/journal.md`, 2026-09-29 section): `qsub`
+> still accepts jobs there, but they never run. The queue lines below now name
+> `capacity` (1-16 nodes). The rest of this contract (oneAPI 2026.1.0 module,
+> `.venv.next-eval` archive) was validated on the `next-eval` TEST image and
+> has not been revalidated on the production image that `capacity` runs.
+
+The contract was written for `next-eval`, which used the TEST compute image,
+not the ordinary production image. It lists:
 
 ```text
-queue: next-eval
+queue: capacity
 account: AuroraGPT
 filesystems: home:flare
 runtime module: oneapi/release/2026.1.0 (+ hdf5, pti-gpu as needed)
@@ -337,7 +344,7 @@ A representative allocation header is:
 
 ```bash
 #PBS -A AuroraGPT
-#PBS -q next-eval
+#PBS -q capacity
 #PBS -l select=2
 #PBS -l walltime=00:45:00
 #PBS -l filesystems=home:flare

@@ -4,7 +4,7 @@
 > **Pre-implementation design document.** The architecture and environment have
 > since changed. Follow
 > [`../monarch.md`](../monarch.md) for the
-> implemented production path and Aurora `next-eval` contract.
+> implemented production path and Aurora contract (`next-eval` is retired).
 
 **Date:** 2026-06-13
 **Author:** notes drafted from a feasibility survey

@@ -18,7 +18,7 @@
 | Sequence length | 1024 |
 | Hyperparameters | LR 2e-5 (cosine to 0), bf16, AdamW (TRL default), 3 epochs |
 | Scale | 32 nodes × 12 ranks = 384 ranks, GBS = 6144, FSDP `full_shard` |
-| Submit script | [`rl/scripts/sft/aurora2b_tulu_mix_32n_gbs6144.sh`](../../../../../../rl/scripts/sft/aurora2b_tulu_mix_32n_gbs6144.sh) |
+| Submit script | [`rl/scripts/legacy/sft-2026-07/aurora2b_tulu_mix_32n_gbs6144.sh`](../../../../../../rl/scripts/legacy/sft-2026-07/aurora2b_tulu_mix_32n_gbs6144.sh) |
 | Output dir | `outputs/sft/aurora2b-sophiag-tulu-mix-32n-gbs6144/` |
 | Final HF checkpoint | `<output_dir>/checkpoint-729-hf/` (7.5 GB safetensors + config + tokenizer) |
 | Wall time | ~2 h on-node, spread across 4 PBS jobs |

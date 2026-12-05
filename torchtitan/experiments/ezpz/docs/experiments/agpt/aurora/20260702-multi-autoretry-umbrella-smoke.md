@@ -84,7 +84,7 @@ Follow-ups:
 ## Production promotion: `submit_agpt_multi_autoretry.sh` (2026-07-06)
 
 Promoted the smoke into a production 4-chain umbrella
-`scripts/submit_agpt_multi_autoretry.sh` that advances all four canonical
+`scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh` that advances all four canonical
 chains (2B-512, 20B-512, 2B-256, 20B-256) in one allocation. Default layout
 1536 train (512+512+256+256) + 4*SPARES(10) = `select=1576`.
 

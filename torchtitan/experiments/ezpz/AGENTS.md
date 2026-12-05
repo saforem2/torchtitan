@@ -106,7 +106,8 @@
   node-local 2.16 runtime exists yet, which is why production seats run pinned
   worktrees.
 - **torch 2.13 dev venv (legacy):** `.venv/` in repo root, copied to compute with
-  `ezpz yeet-env`; used by the `*_autoretry.sh` / `*_aurora_venv_failover.sh` paths.
+  `ezpz yeet-env`; used by the `*_autoretry.sh` scripts and the archived
+  `scripts/legacy/failover-bash-2026-06/` wrappers.
 - **torch 2.10 conda env (evals, v1):** `source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup_env`
   Loads `frameworks/2025.3.1` module + user venv overlay. Has lm_eval, vllm, transformers.
 - **PBS scripts must NOT use `set -euo pipefail`** — venv activate has unbound vars,
@@ -190,14 +191,18 @@
   default, which NaNs at production GBS) and **warns when
   `dp_degree=NGPUS/TP > 186`** (the grad-path NaN trigger; safe corner
   validated only to ~62N). See `docs/guides/bad-node-failover.md`.
-- **Legacy (retained, not for new runs):** the bash `failover_lib.sh`
-  wrapper scripts `scripts/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh`
+- **Archived (2026-12-04, not maintained):** the bash `failover_lib.sh`
+  wrapper scripts
+  `scripts/legacy/failover-bash-2026-06/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh`
   (torch 2.13 `.venv/`, LBS=2, fp32 master, bash preflight + spare-swap
-  via `NHOSTS_TRAIN`/`FAILOVER_MAX_RETRIES`/...). Kept for reproducing
-  earlier Aurora production runs and as the fixture-tested reference for
-  the failure taxonomy; superseded by native auto-retry 2026-06-24. The
-  non-failover `submit_agpt_{2b,20b}_aurora_venv.sh` were REMOVED
-  2026-06-24 (recover from git history if ever needed).
+  via `NHOSTS_TRAIN`/`FAILOVER_MAX_RETRIES`/...; superseded by native
+  auto-retry 2026-06-24) and the earlier multi-chain umbrellas
+  (`submit_agpt_multi_autoretry.sh` and friends) in
+  `scripts/legacy/umbrella-2026-08-10/`. Old flags; kept to reproduce
+  earlier Aurora runs. `scripts/failover_lib.sh` stays in `scripts/`
+  as the fixture-tested failure-taxonomy reference
+  (`tests/failover/run_tests.sh`). The non-failover
+  `submit_agpt_{2b,20b}_aurora_venv.sh` were REMOVED 2026-06-24 (recover from git history if ever needed).
 - **Legacy torch-2.10 v1 scripts** live under `submit/{aurora,sunspot}/*.sh`
   with their own README. They produced every v1 (bf16-tainted)
   trajectory and are kept only for reproducing v1 numbers — nothing
@@ -286,9 +291,9 @@ so always build the tarball first via `ezpz tar-env`. See
   with `TypeError: LlamaForCausalLM.__init__() got unexpected kwarg 'dtype'`.
   Must also set `HF_HUB_ENABLE_HF_TRANSFER=0`.
 - **Device:** `--device xpu` for lm-eval HF backend. 2B fits on 1 tile.
-  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 OOMs on Aurora every step
-  (`UR_RESULT_ERROR_OUT_OF_RESOURCES`, journal 2026-12-03, `9b08e85a0a`);
-  MMLU runs on Sunspot (`scripts/eval/eval_cpt_fwe_mmlu_sunspot.sh`).
+  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 fits at `batch_size=1` (batch 8 overflows a
+  tile on the longest 5-shot contexts); `scripts/eval/prod-chain/eval-prod-chain.sh` sets `MMLU_BATCH=1`
+  and `mmlu5-per-tile.pbs` runs one checkpoint per tile (`docs/evals/2026-12-04-20b-mmlu-aurora-oom.md`).
 - **Tokenizer:** google/gemma-7b, vocab_size=256128, bos=2, eos=1.
 
 ## Key Paths
@@ -703,9 +708,10 @@ moved up to "Golden Rules".
 - **Production runs `submit/aurora/umbrella-*.pbs`** (multi-seat, frameworks
   overlays, pinned worktrees). `scripts/submit_agpt_*_autoretry.sh` (native
   `ezpz launch --auto-retry`, torch 2.13 venv, fp32-master) is the single-chain
-  path. The bash `*_aurora_venv_failover.sh` wrapper is legacy
-  but retained (reproducing earlier Aurora runs + failure-taxonomy
-  reference). The non-failover `submit_agpt_{2b,20b}_aurora_venv.sh`
+  path. The bash `*_aurora_venv_failover.sh` wrappers and the earlier
+  `submit_agpt_multi_*` umbrellas are archived under `scripts/legacy/`
+  (`failover-bash-2026-06/`, `umbrella-2026-08-10/`) for reproducing
+  earlier Aurora runs. The non-failover `submit_agpt_{2b,20b}_aurora_venv.sh`
   were removed 2026-06-24 (recover from git history if needed). The
   legacy `submit/{aurora,sunspot}/*.sh` (torch 2.10 conda) are kept only
   for reproducing v1 numbers — see `submit/README.md`.

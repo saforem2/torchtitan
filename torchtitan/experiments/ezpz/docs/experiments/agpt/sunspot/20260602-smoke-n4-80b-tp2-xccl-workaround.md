@@ -156,6 +156,6 @@ ticket for x4101c5/c6 bad nodes).
   run and would benefit from warmup before scaling out to 256N).
 - Mirror the `SUBMIT_DIR` + `ezpz yeet` fixes (this run also fixed
   `submit_80b_no_compile_t213.sh` — commit `03c6f8b4a`) into
-  `scripts/submit_agpt_80b_aurora_venv_failover.sh` for production.
+  `scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh` for production.
 - Cross-cluster validation: re-run the same smoke on Aurora 4N to
   confirm xccl workaround behaviour is identical there.

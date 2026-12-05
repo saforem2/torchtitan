@@ -40,6 +40,20 @@
 # Required: MODEL (2b|20b|80b). Optional: NHOSTS_TRAIN (default = this
 # job's node count), GAS, OPTIMIZER, TP, LBS, DFL_NAME, SEQ_LEN, CKPT_DIR
 # -- all must match the target run for the cache hash + path to align.
+#
+# Source tree and CLI dialect. The cache must be built by the same code that
+# later reads it, i.e. the target seat's checkout:
+#   PREWARM_SRC  checkout to run (default: the submit dir). For a production
+#                seat pass its pinned worktree (WORKDIR_* in
+#                submit/aurora/umbrella-20261130.pbs) and an ABSOLUTE CKPT_DIR,
+#                since a relative one resolves under PREWARM_SRC.
+#   CLI_DIALECT  tokens (default; HEAD, token-unit batch flags) or legacy
+#                (--training.local-batch-size/--global-batch-size/--seq-len,
+#                for the pre-#4121 pinned worktrees dc6c150 / 151f305). Same
+#                switch as umbrella-20261130.pbs.
+#   VENV_DIR     venv to yeet (default .venv). HEAD needs torch >= 2.16; the
+#                Aurora checkout's .venv is not that. On Aurora pass
+#                /lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16
 
 set -o pipefail
 
@@ -63,16 +77,35 @@ fi
 
 cd "${PBS_O_WORKDIR:-$(pwd)}"
 
+CLI_DIALECT="${CLI_DIALECT:-tokens}"
+case "$CLI_DIALECT" in legacy|tokens) ;; *) echo "FATAL: invalid CLI_DIALECT=$CLI_DIALECT"; exit 2;; esac
+PREWARM_SRC="${PREWARM_SRC:-$(pwd)}"
+if [[ ! -d "${PREWARM_SRC}/torchtitan/experiments/ezpz" ]]; then
+    echo "FATAL: PREWARM_SRC=${PREWARM_SRC} is not a torchtitan-ezpz checkout" >&2
+    exit 2
+fi
+
 ezpz_load_modules
 ezpz_setup_job
-source .venv/bin/activate
-if [[ -f .venv.tar.gz ]]; then
-    ezpz yeet --src .venv.tar.gz
+VENV_DIR="${VENV_DIR:-.venv}"
+if [[ ! -f "${VENV_DIR}/bin/activate" ]]; then
+    echo "FATAL: no venv at ${VENV_DIR}/bin/activate" >&2
+    exit 1
+fi
+source "${VENV_DIR}/bin/activate"
+if [[ -f "${VENV_DIR}.tar.gz" ]]; then
+    ezpz yeet --src "${VENV_DIR}.tar.gz"
 else
     ezpz yeet
 fi
 deactivate
-source /tmp/.venv/bin/activate
+# yeet keeps the venv's basename: /tmp/<basename>.
+# shellcheck source=/dev/null
+source "/tmp/$(basename "${VENV_DIR}")/bin/activate" || exit 1
+
+# Run the target checkout's code, not whatever the venv has installed.
+cd "${PREWARM_SRC}" || exit 2
+export PYTHONPATH="${PREWARM_SRC}${PYTHONPATH:+:${PYTHONPATH}}"
 
 PPN="${NGPU_PER_HOST:-12}"
 # Warm at the FULL node count of THIS (small) job -- a few ranks is enough
@@ -109,6 +142,14 @@ else
     GBS="${GBS:-$(( NGPUS_TARGET * LBS * GAS / (TP * PP * CP) ))}"
 fi
 NNODES="$NHOSTS_TRAIN"
+if [[ "$CLI_DIALECT" == "legacy" ]]; then
+    BATCH_ARGS=(--training.local-batch-size="$LBS" --training.global-batch-size="$GBS"
+        --training.seq-len="$SEQ_LEN")
+else
+    BATCH_ARGS=(--training.num-tokens-per-microbatch-per-dp-rank="$(( LBS * SEQ_LEN ))"
+        --training.num-tokens-per-train-step="$(( GBS * SEQ_LEN ))"
+        --training.max-context-length="$SEQ_LEN")
+fi
 
 MACHINE="$(ezpz_get_machine_name)"
 case "$MACHINE" in
@@ -127,6 +168,7 @@ log_message INFO "  machine: ${MACHINE}  warm ranks: ${NGPUS_WARM} (${NHOSTS_WAR
 log_message INFO "  target run: ${MODEL} n${NNODES} gbs${GBS} -> cache path:"
 log_message INFO "    ${DATA_CACHE_PATH}"
 log_message INFO "  data list: ${DFL}"
+log_message INFO "  source: ${PREWARM_SRC} ($(git -C "${PREWARM_SRC}" rev-parse --short HEAD 2>/dev/null))  dialect: ${CLI_DIALECT}"
 log_message INFO "==========================================="
 
 # Build the cache by running 1 training step at the warm (small) rank
@@ -153,7 +195,7 @@ ezpz launch python3 -m torchtitan.experiments.ezpz.train \
     --validator.steps=1 \
     --validator.dataloader.dataset-path="${DFL}" \
     --validator.dataloader.data-cache-path="${DATA_CACHE_PATH}" \
-    --training.seq-len="${SEQ_LEN}" \
+    "${BATCH_ARGS[@]}" \
     --training.steps="${TRAINING_STEPS}" \
     "$@"
 

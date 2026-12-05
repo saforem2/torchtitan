@@ -110,7 +110,7 @@ to the `medium` queue (1025-1999 band), which is far less contended than
 queued). NB: a literal 2048N would route to that jammed `large` queue --
 1536 is both the natural chain sum AND the better-scheduling size.
 
-`scripts/submit_agpt_multi_aurora_venv_failover.sh` (commit `b66ba7235`)
+`scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_aurora_venv_failover.sh` (commit `b66ba7235`)
 slices `PBS_NODEFILE` into 4 disjoint hostfiles and launches the existing
 per-chain submit scripts as 4 concurrent background subprocesses, each
 fully isolated via env (PBS_NODEFILE slice, FAILOVER_LOG_DIR,

@@ -319,7 +319,7 @@ server on another. No Monarch in the picture means no PMIx mismatch.
 
 - `torchtitan/experiments/ezpz/rl/xpu_overrides.py`
 - `torchtitan/experiments/ezpz/rl/train_upstream.py`
-- `torchtitan/experiments/ezpz/rl/scripts/grpo_qwen3_smoke.sh`
+- `torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/grpo_qwen3_smoke.sh`
 - `torchtitan/experiments/ezpz/rl/scripts/build_rl_vllm_venv.sh` (updated)
 - `torchtitan/experiments/rl/example_checkpoint/Qwen3-0.6B/` (HF download)
 
