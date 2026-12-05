@@ -4,7 +4,7 @@ Packages the two 2B post-training deliverables decided in
 [deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome)
 as self-contained Hugging Face directories on Sunspot. Background:
 [POST-TRAINING-2B.md "Two post-training lineages"](POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
-Nothing was uploaded or shared outside Sunspot.
+Both releases are uploaded to **private** HF repos in the `argonne-private` org (2026-12-05, from `mbph`; the Sunspot token lacks write access to that org): `argonne-private/AuroraGPT-2B-Math-alpha65` and `argonne-private/AuroraGPT-2B-Instruct-SFT600`. Files are byte-identical to the release dirs (`SHA256SUMS` verified before upload); `MODEL_CARD.md` is also uploaded as `README.md`. No public release.
 
 Release root (Sunspot, tegu):
 `/lus/tegu/projects/datascience/foremans/reproductions/deciding-evals-20261204/release-20261204/`
@@ -145,7 +145,7 @@ started here were running and writing to tegu (`12486515` `fw-agpt_2b_looped_fin
 ~5 TB) and `df` showed 2.1 TB free. The probe dir is kept as
 `reproductions/-20261204-181602.quota-probe-20261204` (zero-length files).
 
-## HF Hub upload: what it would need (not done)
+## HF Hub: what a public release would still need
 
 Nothing was pushed. To publish, someone has to decide:
 
@@ -172,7 +172,7 @@ Nothing was pushed. To publish, someone has to decide:
 
 ## Not done
 
-- No HF Hub push or external sharing (above).
+- No public HF release (private `argonne-private` repos only, above).
 - No release dir for the fallback `checkpoint-900`; it exists and is verified
   (SHA `001cccc6...`) but has no card.
 - No safety/toxicity/bias evaluation.
@@ -194,5 +194,5 @@ Nothing was pushed. To publish, someone has to decide:
 GSM8K full on lineage-B step 600 (`12486575`, stage-4 harness `65b7e175e5`, same settings as alpha65's `12486539`): 317/1,319 (24.03%), strict format 0 (all 317 from the \boxed fallback), 90 truncated. Paired vs alpha65 385: 123 vs 191, p=1.5e-4 (+5.16 pp for alpha65). Step 600 also beats B2 238 (192 vs 113, p=7e-6).
 Release dirs: reproductions/deciding-evals-20261204/release-20261204/{agpt2b-math-alpha65,agpt2b-instruct-step600}: weights 1e647d86... (copied; source is 0600) / 9c7cef38... (hardlinked), AGPT chat template bundled, generation_config eos [1,107], MODEL_CARD.md, SHA256SUMS verified. Smoke 6/6 stop on <end_of_turn> under apply_chat_template, no BOS.
 Env: tegu project 2297 was over its hard limit at 18:14 UTC (35.43e9 KB vs 35.43e9 limit; dd probe failed with EDQUOT), ~5 TB freed by 18:26.
-Doc: docs/production/2b-posttrain-release-20261204.md. Not uploaded anywhere.
+Doc: docs/production/2b-posttrain-release-20261204.md. Uploaded privately to `argonne-private` (see top).
 ```
