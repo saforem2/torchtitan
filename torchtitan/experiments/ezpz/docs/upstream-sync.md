@@ -14,6 +14,15 @@ Later, `ezpz-followups-20261204` was merged in again at `a5a9844b4` (`7dcfe6f12`
 conflicts: the Inductor EBADF fix `b31863343`, the gloo DCP-coordination group
 `48aa946e8`, XCCL repro scripts, docs). The CP=2 smoke below ran on that tree.
 
+On 2026-12-05 upstream `main` at `a6a82b012` (3 more commits) and `ezpz-followups-20261204`
+at `b6279935c` were merged in (`7fde02f3b`, `793e86229`), with no conflicts. Two of the commits are RL:
+#6560 and #6559. #6560 moves `stop_token_ids`, `num_topk_logprobs` and `seed` from
+`SamplingConfig` to a new controller-filled `RequestSampling`. The ezpz RL recipes
+(`rl/reason_agpt`, `rl/alphabet_sort_agpt`) set only `temperature` and `max_tokens`,
+so they need no change. The third is #6453, CPU-offload prefetch for flex_shard
+`DistMuon`, which ezpz does not use. None touch `llama3/` or `deepseek_v3/`, so
+there is nothing to replay. No smoke was rerun for these three.
+
 One conflict, a fork patch outside `experiments/ezpz/`:
 
 | File | Fork side | Upstream side | Resolution |
