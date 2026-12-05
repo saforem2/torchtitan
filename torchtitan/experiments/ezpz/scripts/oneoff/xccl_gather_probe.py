@@ -14,7 +14,11 @@ size header there showed up as a 6.16e9 GiB allocation (9165204) or a
 truncated pickle (9167096, 9167394).
 
 Usage: python xccl_gather_probe.py <out_dir>
-Env: PROBE_TAG (label for this run), PROBE_SIZES (comma list of bytes).
+Env: PROBE_TAG (label for this run), PROBE_SIZES (comma list of bytes),
+PROBE_RAGGED=1 (object payload nbytes + rank, unequal across ranks, as in the
+first probe runs 9167314/9167394), PROBE_ORDER=object_first (object gathers
+before the tensor gathers, so the first large collective is an object
+gather).
 """
 
 import importlib.metadata
@@ -61,6 +65,8 @@ def main() -> None:
     out_dir = sys.argv[1]
     tag = os.environ.get("PROBE_TAG", "default")
     sizes = [int(s) for s in os.environ.get("PROBE_SIZES", _DEFAULT_SIZES).split(",")]
+    ragged = os.environ.get("PROBE_RAGGED", "0") == "1"
+    object_first = os.environ.get("PROBE_ORDER", "tensor_first") == "object_first"
     rank = ezpz.setup_torch()
     world = dist.get_world_size()
     device = torch.device("xpu", torch.xpu.current_device())
@@ -89,38 +95,49 @@ def main() -> None:
             print(f"PROBE[{tag}] {kind} nbytes={nbytes} {'PASS' if total == 0 else f'FAIL bad_reports={total}'}")
         return total
 
-    # 1. Plain tensor allgathers: transport only, no pickling.
-    for nbytes in sizes:
-        mine = _pattern(rank, nbytes, device)
-        expected = [_pattern(r, nbytes, device) for r in range(world)]
-        outs = [torch.empty(nbytes, dtype=torch.uint8, device=device) for _ in range(world)]
-        dist.all_gather(outs, mine)
-        report("all_gather", nbytes, [r for r in range(world) if not torch.equal(outs[r], expected[r])])
-        flat = torch.empty(world * nbytes, dtype=torch.uint8, device=device)
-        dist.all_gather_into_tensor(flat, mine)
-        chunks = flat.view(world, nbytes)
-        report("all_gather_into_tensor", nbytes, [r for r in range(world) if not torch.equal(chunks[r], expected[r])])
-        del outs, flat, chunks, expected
+    def tensor_gathers() -> None:
+        # 1. Plain tensor allgathers: transport only, no pickling.
+        for nbytes in sizes:
+            mine = _pattern(rank, nbytes, device)
+            expected = [_pattern(r, nbytes, device) for r in range(world)]
+            outs = [torch.empty(nbytes, dtype=torch.uint8, device=device) for _ in range(world)]
+            dist.all_gather(outs, mine)
+            report("all_gather", nbytes, [r for r in range(world) if not torch.equal(outs[r], expected[r])])
+            flat = torch.empty(world * nbytes, dtype=torch.uint8, device=device)
+            dist.all_gather_into_tensor(flat, mine)
+            chunks = flat.view(world, nbytes)
+            report("all_gather_into_tensor", nbytes, [r for r in range(world) if not torch.equal(chunks[r], expected[r])])
+            del outs, flat, chunks, expected
 
-    # 2. Object gathers. A rank that fails to unpickle has finished both
-    # collectives inside all_gather_object, so all ranks still meet in
-    # report(); stop at the first failing size.
-    for nbytes in sizes:
-        payload = (rank, nbytes, bytes([rank % 251]) * nbytes)
-        got = [None] * world
-        bad: list[int] = []
-        try:
-            dist.all_gather_object(got, payload)
-            bad = [
-                r
-                for r, g in enumerate(got)
-                if g is None or g[0] != r or g[1] != nbytes or g[2] != bytes([r % 251]) * nbytes
-            ]
-        except Exception as e:  # noqa: BLE001
-            print(f"PROBE[{tag}] EXC all_gather_object nbytes={nbytes} rank={rank} host={host}: {type(e).__name__}: {e}"[:300])
-            bad = [-1]
-        if report("all_gather_object", nbytes, bad):
-            break
+    def object_gathers() -> None:
+        # 2. Object gathers. A rank that fails to unpickle has finished both
+        # collectives inside all_gather_object, so all ranks still meet in
+        # report(); stop at the first failing size.
+        for nbytes in sizes:
+            extra = rank if ragged else 0
+            payload = (rank, nbytes, bytes([rank % 251]) * (nbytes + extra))
+            got = [None] * world
+            bad: list[int] = []
+            try:
+                dist.all_gather_object(got, payload)
+                bad = [
+                    r
+                    for r, g in enumerate(got)
+                    if g is None or g[0] != r or g[1] != nbytes or g[2] != bytes([r % 251]) * (nbytes + (r if ragged else 0))
+                ]
+            except Exception as e:  # noqa: BLE001
+                print(f"PROBE[{tag}] EXC all_gather_object nbytes={nbytes} rank={rank} host={host}: {type(e).__name__}: {e}"[:300])
+                bad = [-1]
+            if report("all_gather_object", nbytes, bad):
+                return
+    if rank == 0:
+        print(f"PROBE[{tag}] ragged={ragged} object_first={object_first} sizes={sizes}")
+    if object_first:
+        object_gathers()
+        tensor_gathers()
+    else:
+        tensor_gathers()
+        object_gathers()
     dist.barrier()
     if rank == 0:
         print(f"PROBE[{tag}] done")

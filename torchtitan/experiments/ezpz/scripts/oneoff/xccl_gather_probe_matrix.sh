@@ -18,6 +18,10 @@
 #   t216-nosyclk       same as sync1, CCL_ENABLE_SYCL_KERNELS=0
 #   fw2026             frameworks/2026.1.0 + the production 20B overlay venv,
 #                      set up like umbrella-20261130.pbs setup_frameworks_env
+#   <base>-old         base variant (t216 or fw2026) with the first probe's
+#                      shape: ragged object payloads, object gathers first
+#   t216-ragged        ragged object payloads, tensor gathers first
+#   t216-objfirst      equal object payloads, object gathers first
 #
 #   qsub -l select=4 -v TREE=..,TREE_SHA=..,WORK=.. xccl_gather_probe_matrix.sh
 set -o pipefail
@@ -80,13 +84,17 @@ for V in $VARIANTS; do
   echo "=== VARIANT $V start $(date -u +%FT%TZ)"
   (
     export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
-    unset CCL_OP_SYNC CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_ENABLE_SYCL_KERNELS
+    unset CCL_OP_SYNC CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_ENABLE_SYCL_KERNELS PROBE_RAGGED PROBE_ORDER
     case "$V" in
       t216-sync1) setup_t216 || exit 2 ;;
       t216-sync0) setup_t216 || exit 2; export CCL_OP_SYNC=0 ;;
       t216-agv-*) setup_t216 || exit 2; export CCL_ALLGATHERV="${V#t216-agv-}" CCL_ALLGATHERV_SCALEOUT="${V#t216-agv-}" ;;
       t216-nosyclk) setup_t216 || exit 2; export CCL_ENABLE_SYCL_KERNELS=0 ;;
       fw2026) setup_fw2026 || exit 2 ;;
+      t216-old) setup_t216 || exit 2; export PROBE_RAGGED=1 PROBE_ORDER=object_first ;;
+      fw2026-old) setup_fw2026 || exit 2; export PROBE_RAGGED=1 PROBE_ORDER=object_first ;;
+      t216-ragged) setup_t216 || exit 2; export PROBE_RAGGED=1 ;;
+      t216-objfirst) setup_t216 || exit 2; export PROBE_ORDER=object_first ;;
       *) echo "unknown variant $V"; exit 2 ;;
     esac
     export PROBE_TAG="$V"
