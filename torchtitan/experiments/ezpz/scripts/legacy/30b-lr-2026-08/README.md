@@ -17,7 +17,7 @@ not maintained.
 Two scripts from this campaign stay in `scripts/`:
 `fixed_lr_30b_sunspot.pbs` (named by `scripts/submit_fixed_lr_sirius.sh`) and
 `submit_lr_finder_30b_aurora.sh` (pinned by
-`tests/unit_tests/ezpz/test_lr_finder_fail_closed.py`).
+`torchtitan/experiments/ezpz/tests/test_lr_finder_fail_closed.py`).
 
 Records:
 [`docs/experiments/optimizer-comparison/README.md`](../../../docs/experiments/optimizer-comparison/README.md),

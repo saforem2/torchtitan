@@ -18,7 +18,7 @@ post-training path is in
 
 `rl/scripts/stage3_star_generate.py` and `rl/scripts/stage3_star_verify.py`
 stay in `rl/scripts/`: unit tests import them as package modules
-(`tests/unit_tests/ezpz/test_stage3_star_*.py`), `rl/datasets_sft.py` names
+(`torchtitan/experiments/ezpz/tests/test_stage3_star_*.py`), `rl/datasets_sft.py` names
 the generator, and `stage3_star_sft_2n.sh` runs the verifier with `python -m`.
 
 `tests/test_grain_checkpoint.py` still reads the two `broad_sft` launchers

@@ -7,7 +7,7 @@
 from pathlib import Path
 
 SCRIPT = (
-    Path(__file__).parents[3]
+    Path(__file__).parents[4]
     / "torchtitan/experiments/ezpz/rl/scripts/grpo/agpt2b_multihost_torchstore_validate.pbs"
 )
 ENTRYPOINT = SCRIPT.with_name("multihost_train_upstream.py")

@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 SCRIPT = (
-    Path(__file__).parents[3]
+    Path(__file__).parents[4]
     / "torchtitan/experiments/ezpz/utils/refresh_docs_readme_table.py"
 )
 SPEC = importlib.util.spec_from_file_location("refresh_docs_readme_table", SCRIPT)

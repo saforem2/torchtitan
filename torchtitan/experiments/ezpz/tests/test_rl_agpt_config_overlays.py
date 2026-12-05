@@ -30,7 +30,7 @@ _OVERLAY_MODULES = (
 _OVERLAYS = tuple(
     f"{name.rsplit('.', 2)[-2]}/config_registry.py" for name in _OVERLAY_MODULES
 )
-_RL_ROOT = Path(__file__).parents[3] / "torchtitan/experiments/ezpz/rl"
+_RL_ROOT = Path(__file__).parents[4] / "torchtitan/experiments/ezpz/rl"
 
 
 def _rl_model_config() -> Any:

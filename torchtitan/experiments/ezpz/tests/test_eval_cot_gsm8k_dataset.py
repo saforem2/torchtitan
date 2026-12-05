@@ -10,7 +10,7 @@ from pathlib import Path
 
 def test_cot_gsm8k_eval_uses_canonical_dataset_id():
     path = (
-        Path(__file__).parents[3]
+        Path(__file__).parents[4]
         / "torchtitan/experiments/ezpz/scripts/eval/eval_cot_gsm8k.py"
     )
     tree = ast.parse(path.read_text(encoding="utf-8"))

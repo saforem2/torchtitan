@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).parents[3]
+REPO_ROOT = Path(__file__).parents[4]
 VALIDATION_PATH = REPO_ROOT / "torchtitan/experiments/ezpz/lr_finder_validation.py"
 SPEC = importlib.util.spec_from_file_location("lr_finder_validation", VALIDATION_PATH)
 assert SPEC is not None and SPEC.loader is not None

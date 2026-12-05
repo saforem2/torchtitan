@@ -8,7 +8,7 @@ import ast
 from pathlib import Path
 
 
-REPO_ROOT = Path(__file__).parents[3]
+REPO_ROOT = Path(__file__).parents[4]
 EZPZ_ROOT = REPO_ROOT / "torchtitan" / "experiments" / "ezpz"
 
 
