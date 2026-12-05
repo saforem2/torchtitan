@@ -349,6 +349,43 @@ Proposed workarounds (none applied):
    multiple of 4 -- smaller blast radius per call but requires patching DCP's
    `_DistWrapper`, which is shared core code. Not implemented yet.
 
+### Workaround 2 at 4N (2026-12-05)
+
+`48aa946e8` passes a gloo group to `dcp.load(process_group=...)` in
+`replica_aware_load.py`, created once on the first load. In torch 2.16 every
+DCP coordination collective goes through that group (`_DistWrapper` at
+`state_dict_loader.py` L213: plan `reduce_scatter` L295, `all_gather("read")`
+L314, `barrier` L317; `utils._all_gather_keys` uses the same group). The read
+path itself (`filesystem.py`, `default_planner.py`) has no collectives;
+metadata is read per rank. The replica broadcast after the load stays on XCCL.
+
+`9171318` (4N capacity, 20B-256 `step-24300`, rep 3 x shard 16, 48 ranks,
+read-only):
+
+- Planning passed on gloo: `Loading the checkpoint` 10:34:14, plan of 1737
+  replicated tensors 10:34:48. (The XCCL runs passed planning too.)
+- It then failed in `all_gather("read")` (L314): ranks 16-47 (the two
+  non-reading replicas) hit gloo's 30 min default timeout (`Timed out waiting
+  1800000ms for send/recv`). Ranks 0-15, the reading replica, never errored
+  and were still reading when the driver stopped the seat at 2,687 s. No
+  steps, nothing saved.
+- Both repro controls hung: the driver took `MASTER_ADDR` from a sorted
+  hostfile but launched on the unsorted `$PBS_NODEFILE`, so rank 0 was not on
+  that host (client connect timeouts to port 29511 in `repro-*.log`).
+
+This breaks the root-cause link to the 20B load. All three XCCL failures
+(`9165204`, `9167096`, `9167394`) were in this same `all_gather("read")`,
+27-38 min after `Loading the checkpoint`, and its payload is `read_data()`'s
+return value, `None` (L302-311): a few bytes, never >= 32 MiB. The oneCCL
+unaligned-allgather bug is real (repro above) but does not explain these
+failures. More likely the non-reading ranks
+sat in an XCCL collective for ~27 min waiting for the readers, which oneCCL
+did not survive (**unverified inference**). The read phase is the slow part
+at small allocations: 20B-256 loads took 2,427 s even at 256N on production.
+
+`7ed0d88bd` gives the gloo group a 2 h timeout and fixes the repro hostfile.
+Rerun: `9171491` (4N, `ARM_MAX=6000`, repro controls with default and ring).
+
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
