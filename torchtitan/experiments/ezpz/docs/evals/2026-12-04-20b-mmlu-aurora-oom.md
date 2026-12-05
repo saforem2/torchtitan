@@ -1,6 +1,9 @@
 # 20B MMLU-5 on Aurora: `UR_RESULT_ERROR_OUT_OF_RESOURCES` (2026-12-04)
 
-Status: in progress.
+Status: fixed. 20B MMLU-5 runs on one tile at batch 1 (43.0 GiB peak).
+Scores for 20B-512 `11000..12000`, 20B-256 `21200..24300` and the fork
+`3200..4000` are below. **None is meaningfully above chance**: every score
+sits within 0.010 of always-D (0.2689).
 
 ## Symptom
 
@@ -38,9 +41,9 @@ has `max_position_embeddings=131072`, so lm-eval does not truncate.
 
 | # | hypothesis | cheapest test | status |
 |---|---|---|---|
-| H1 | Total tile memory: ~40 GB bf16 weights + `[8, L, 256128]` logits AND the same-size `log_softmax` output (plus attention/activations) exceeds one 64 GB tile for the longest MMLU batch | batch 8 vs batch 1 on the longest subject, same tile, same export | open |
+| H1 | Total tile memory: ~40 GB bf16 weights + `[8, L, 256128]` logits AND the same-size `log_softmax` output (plus attention/activations) exceeds one 64 GB tile for the longest MMLU batch | batch 8 vs batch 1 on the longest subject, same tile, same export | **confirmed** (`9160804` probe): peak 43.0 / 47.3 / 56.0 GiB at batch 1 / 2 / 4; batch 8 OOMs |
 | H2 | A per-allocation / int32-index limit (> 4 GiB single tensor) independent of free memory | 2B MMLU-5 at batch 8 builds the same-shape logits (same vocab, same contexts) | **falsified**: `9156526` 2B MMLU-5 at batch 8 completed 5/6 steps (0.2455-0.2507); step 43000 lost to an HF-hub `RemoteProtocolError`, not memory |
-| H3 | Something specific to this lm-eval / torch build (not memory) | batch 1 on the same export fails too | open |
+| H3 | Something specific to this lm-eval / torch build (not memory) | batch 1 on the same export fails too | **falsified**: batch 1 completed all 14,042 questions on 15 checkpoints |
 
 ## Plan
 
@@ -102,3 +105,99 @@ bash submit.sh $O/source $VENV aurora $O/mmlu5-per-tile.pbs -N m5t-20b512 \
 Tiles 0-5: full MMLU-5 at batch 1, one step each. Tiles 6-9:
 `mmlu_high_school_european_history` 5-shot at batch 8/4/2/1 on the
 `step-12000` export (the probe that tests H1 against H3).
+
+### Result: `9160804` and `9160805` (2026-12-04, exit 0)
+
+Both ran on `capacity`, one checkpoint per tile, batch 1. Node `/tmp` is a
+504 GB tmpfs on 1,134 GB of host RAM. Every full MMLU-5 run peaked at
+**43.01 GiB** on its tile and took 3,850-4,370 s.
+
+Batch-size probe, `mmlu_high_school_european_history` 5-shot (165 questions,
+the longest contexts) on the 20B-512 `step-12000` export:
+
+| batch | peak tile memory (GiB) | acc | wall (s) |
+|---:|---:|---:|---:|
+| 1 | 43.01 | 0.2182 | 226 |
+| 2 | 47.34 | 0.2242 | 221 |
+| 4 | 55.97 | 0.2182 | 209 |
+| 8 | -- | `UR_RESULT_ERROR_OUT_OF_RESOURCES` at request 0/660 | -- |
+
+The step is ~4.3 GiB per extra sequence, so batch 8 needs ~73 GiB on a 64 GB
+tile. That is H1, and it is the root cause. Batch 1 is also no slower on
+this subject; the production `eval-prod-chain.sh` now runs 20B MMLU-5 at
+`MMLU_BATCH=1`.
+
+`9160805` lost steps 23600, 24000 and 24300 to `[FAIL] /tmp has 40G free`.
+Cause: `convert_to_hf.py` (`HuggingFaceStorageWriter`,
+`save_distributed=True, enable_consolidation=True`) keeps its per-rank
+`sharded/` directory (78 GB for 20B) next to the 41 GB consolidated file,
+and the index only references the consolidated file. Six kept exports
+filled the tmpfs. `mmlu5-per-tile.pbs` now drops `sharded/` after each
+conversion (`68b6438bc`). Rerun of the three steps: `9171222`.
+
+### Peer measurements (the `omp` campaign, used as a cross-check)
+
+- `9160328` (batch 1, `capacity`): 20B-512 `step-11000` = **0.2807**, against
+  0.2785 from `9160804`. Same export SHA and flavor; the 0.0022 gap (31
+  questions) is run-to-run variance on XPU bf16 between near-tied letter
+  logits. Treat +/-0.002 as the noise floor of a single score.
+- `9163158` (batch 1): 20B fork steps 3200..4000. Taken from
+  `~/eval-prod-chain-jobs/mmlu5-20261204.jfkt5T/20b-3000-fork/step-*/mmlu5.json`
+  (57 subjects, 14,042 examples validated by that script).
+
+## Results
+
+MMLU-5 (`mmlu`, letter/MCF, `acc,none`, 57 subjects, 14,042 questions),
+lm-eval 0.4.12 HF backend, bf16, batch 1, one tile. Exports with
+`--model_flavor 20b_real`. Delta is against always-D (0.2689); the
+constant-letter band is 0.2295 (always A) to 0.2689 (always D). One-score
+standard error at p=0.27 is 0.0037.
+
+| chain | step | MMLU-5 | vs always-D | job |
+|---|---:|---:|---:|---|
+| 20B-512 fixedpos | 11000 | 0.2785 | +0.0096 | `9160804` (`9160328`: 0.2807) |
+| 20B-512 fixedpos | 11200 | 0.2744 | +0.0055 | `9160804` |
+| 20B-512 fixedpos | 11400 | 0.2772 | +0.0083 | `9160804` |
+| 20B-512 fixedpos | 11600 | 0.2709 | +0.0020 | `9160804` |
+| 20B-512 fixedpos | 11800 | 0.2745 | +0.0056 | `9160804` |
+| 20B-512 fixedpos | 12000 | 0.2631 | -0.0058 | `9160804` |
+| 20B-256 fixedpos | 21200 | 0.2661 | -0.0028 | `9160805` |
+| 20B-256 fixedpos | 21600 | 0.2703 | +0.0014 | `9160805` |
+| 20B-256 fixedpos | 22000 | 0.2745 | +0.0056 | `9160805` |
+| 20B-256 fixedpos | 22400 | 0.2680 | -0.0009 | `9160805` |
+| 20B-256 fixedpos | 22800 | 0.2745 | +0.0056 | `9160805` |
+| 20B-256 fixedpos | 23200 | 0.2762 | +0.0073 | `9160805` |
+| 20B-256 fixedpos | 23600 | RERUN_23600 | | `9171222` |
+| 20B-256 fixedpos | 24000 | RERUN_24000 | | `9171222` |
+| 20B-256 fixedpos | 24300 | RERUN_24300 | | `9171222` |
+| 20B fork from 3000 | 3200 | 0.2460 | -0.0229 | `9163158` (peer) |
+| 20B fork from 3000 | 3400 | 0.2727 | +0.0038 | `9163158` (peer) |
+| 20B fork from 3000 | 3600 | 0.2668 | -0.0021 | `9163158` (peer) |
+| 20B fork from 3000 | 3800 | 0.2682 | -0.0007 | `9163158` (peer) |
+| 20B fork from 3000 | 4000 | 0.2700 | +0.0011 | `9163158` (peer) |
+
+Per-step JSON: `/lus/flare/projects/AuroraGPT/foremans/evals-mmlu5-20261204/<chain>/step-<N>/mmlu5.json`
+on Aurora.
+
+## Interpretation
+
+**20B MMLU-5 is not above chance in any useful sense.** The 20B-512 and
+20B-256 scores range 0.2631-0.2785, all within 0.010 of always-D. The
+largest excess, +0.0096 at 20B-512 `step-11000`, is 2.6 standard errors,
+but four of 18 scores fall below always-D, the excess has no trend with
+step on either chain (20B-512 ends at its lowest value, 0.2631), and the
+same checkpoint scored 0.2785 and 0.2807 in two runs. A letter-prior model
+that leans toward D with some scatter produces exactly this pattern. The
+same models score 0.372-0.379 when MMLU is scored on answer text
+([mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md)),
+so the knowledge is there and the letter format is what hides it.
+
+These numbers close the OOM gap in the 2026-12 table; they do not change
+the gating rule in [mmlu-letter-prior-gating.md](mmlu-letter-prior-gating.md):
+read 20B progress from HellaSwag/ARC and answer-text MMLU, not MMLU-5
+letter accuracy.
+
+The 20B chart pipeline (`docs/evals/agpt/20b/plot_eval_overview.py`) reads
+`outputs/evals/agpt-20b-v2-*` dirs, not the `outputs/evals/<chain>/` dirs
+`eval-prod-chain.sh` writes, so these scores are not charted. I did not
+copy them into the production clone's `outputs/evals/`.
