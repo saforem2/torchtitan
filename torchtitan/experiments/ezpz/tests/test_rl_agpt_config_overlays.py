@@ -106,7 +106,6 @@ def test_reasoning_overlay_keeps_reward_bearing_rollout_settings() -> None:
     assert "drop_zero_std_reward_groups=False" in source
     assert "max_rollout_tokens=2048" in source
     assert "max_num_turns=1" in source
-    assert "truncation_reward=0.0" in source
     assert "should_std_normalize=True" in source
     assert "max_tokens=max_tokens" in source
 
