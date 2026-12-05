@@ -31,6 +31,10 @@ export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
 VENV="${VENV:-/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
 NSTEPS="${NSTEPS:-5}"
 ARM_MAX="${ARM_MAX:-1500}"
+# PG timeout through load + step 1. 300 s (the default) killed the 20B-256 load
+# in 9165204: under the replica-aware load only dp_replicate rank 0 reads, the
+# other replicas wait in DCP's all_gather_object for the whole read.
+INIT_TIMEOUT="${INIT_TIMEOUT:-3600}"
 C=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints
 SS=/flare/AuroraGPT/foremans/scratch/umbrella-smoke-20261116
 OLMO_ASSETS=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac/assets/hf/OLMo-2-1124-7B
@@ -77,6 +81,36 @@ export TORCHINDUCTOR_CACHE_DIR="/tmp/${USER}-umbm-inductor" TRITON_CACHE_DIR="/t
 export WANDB_DIR="$OUT"
 echo "python: $(command -v python) torch: $(python -c 'import torch;print(torch.__version__)' 2>&1 | tail -1)"
 
+if [[ "${REPRO:-0}" == 1 ]]; then
+  # Control for the oneCCL unaligned-allgather bug
+  # (scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md): the torch-only repro
+  # with the default env and with CCL_ALLGATHERV(_SCALEOUT)=ring, each in a
+  # subshell so the seats below keep the default env.
+  for agv in default ring; do
+    (
+      [[ "$agv" == ring ]] && export CCL_ALLGATHERV=ring CCL_ALLGATHERV_SCALEOUT=ring
+      export MASTER_ADDR WORLD_SIZE=$NPROC MASTER_PORT=29511 REPRO_SIZES=33554432 REPRO_PADS=1:4
+      MASTER_ADDR=$(sort -u "$PBS_NODEFILE" | head -1)
+      echo "=== REPRO agv=$agv start $(date -u +%FT%TZ)"
+      timeout 600 mpiexec --envall -n "$NPROC" --ppn 12 --hostfile "$PBS_NODEFILE" \
+        --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+        python torchtitan/experiments/ezpz/scripts/oneoff/xccl_ragged_allgather_repro.py > "$OUT/repro-$agv.log" 2>&1
+      echo "=== REPRO agv=$agv end rc=$?"
+      grep -aE "^REPRO [A-F]|REPRO done" "$OUT/repro-$agv.log" | cut -c1-200
+    )
+  done
+fi
+
+if [[ "${PROBE:-0}" == 1 ]]; then
+  # Per-rank comm env and all_gather_object integrity on these nodes
+  # (scripts/oneoff/xccl_gather_probe.py), before any seat.
+  echo "=== PROBE start $(date -u +%FT%TZ)"
+  timeout 1200 python -c "from ezpz.cli import main; main()" launch --nproc "$NPROC" --nproc_per_node 12 -- \
+    python torchtitan/experiments/ezpz/scripts/oneoff/xccl_gather_probe.py "$OUT" > "$OUT/probe.log" 2>&1
+  echo "=== PROBE end rc=$?"
+  sed "s/\x1b\[[0-9;]*m//g" "$OUT/probe.log" | grep -aE "PROBE|Error|Traceback" | head -40
+fi
+
 last_step() { sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null | grep -aoE 'step: *[0-9]+ +loss' | tail -1 | grep -oE '[0-9]+' | head -1; }
 
 for SEAT in $SEATS; do
@@ -100,7 +134,10 @@ for SEAT in $SEATS; do
   if (( BC )); then
     # 2B/20B: fused w13 rows (11008, 14336) are not divisible by 12N, so the
     # shard degree must be a power of 2 (journal 2026-11-16): replicate 3.
-    REP=3; SHARD=$(( NPROC / 3 )); GBS=48
+    # REP_BC overrides it for the 20B load bisect (e.g. 1 x 48 at 4N). GBS stays
+    # 48 up to 48 ranks, then one sample per rank; 570,519,552 samples divide
+    # either way, so the index caches are reused.
+    REP=${REP_BC:-3}; SHARD=$(( NPROC / REP )); GBS=$(( NPROC > 48 ? NPROC : 48 ))
     DFL=torchtitan/experiments/ezpz/data-lists/aurora/olmo-mix-1124.txt
     ARGS=(--module=ezpz.agpt --config="$CFG" --hf-assets-path="$GEMMA_ASSETS"
       --dataloader.dataset=blendcorpus --dataloader.dataset-path="$DFL" --dataloader.data-cache-path="$CACHE"
@@ -130,6 +167,7 @@ for SEAT in $SEATS; do
     --optim.lr-scheduler.warmup-steps="$LRS_WARMUP" --optim.lr-scheduler.decay-ratio=0.0 --optim.lr-scheduler.min-lr-factor=1.0 \
     --checkpoint.enable --checkpoint.load-only --checkpoint.folder="$CK" --checkpoint.interval=100000 \
     --checkpoint.keep-latest-k=0 --checkpoint.async-mode=disabled "${XTRA[@]}" \
+    --comm.init-timeout-seconds="$INIT_TIMEOUT" \
     --dump-folder="$OUT/dump-$SEAT" --metrics.enable-wandb \
     > "$LOG" 2>&1 &
   pid=$!
