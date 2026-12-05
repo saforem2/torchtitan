@@ -209,10 +209,11 @@ class _LossParallelCrossEntropy(torch.autograd.Function):
             spmd.assert_local_type_like(
                 output,
                 logits,
-                {tp_group: spmd.I},
+                {tp_group: spmd.I},  # pyrefly: ignore [bad-argument-type]
             )
 
     @staticmethod
+    # pyrefly: ignore [bad-override]
     def forward(
         ctx,
         logits: torch.Tensor,
@@ -466,10 +467,11 @@ class _VocabParallelEntropy(torch.autograd.Function):
         spmd.assert_local_type_like(
             result,
             logits,
-            {tp_group: spmd.I},
+            {tp_group: spmd.I},  # pyrefly: ignore [bad-argument-type]
         )
 
     @staticmethod
+    # pyrefly: ignore [bad-override]
     def forward(
         ctx,
         logits: torch.Tensor,
@@ -753,10 +755,11 @@ class _VocabParallelGather(torch.autograd.Function):
         spmd.assert_local_type_like(
             result,
             logits,
-            {tp_group: spmd.I},
+            {tp_group: spmd.I},  # pyrefly: ignore [bad-argument-type]
         )
 
     @staticmethod
+    # pyrefly: ignore [bad-override]
     def forward(
         ctx,
         logits: torch.Tensor,
@@ -811,6 +814,7 @@ class _DecoderOutputGradientBackProp(torch.autograd.Function):
     """
 
     @staticmethod
+    # pyrefly: ignore [bad-override]
     def forward(ctx, num_predictions: int, *args: torch.Tensor) -> torch.Tensor:
         # args = (*model_outputs, *accumulated_grads, total_loss), with N
         # model outputs followed by N corresponding accumulated gradients.

@@ -334,6 +334,7 @@ class _BucketedRedistributionRuntime(Generic[_ItemT]):
         *,
         compute_device: torch.device | None,
     ) -> None:
+        # pyrefly: ignore [read-only]
         self._device = device
         self._context: _CommunicationContext | None = None
         self._local_slot = _BufferSlot()
@@ -952,6 +953,7 @@ class _HostComputeStager:
     _device: torch.device
 
     def __init__(self, device: torch.device) -> None:
+        # pyrefly: ignore [read-only]
         self._device = device
         self.handle = torch.get_device_module(device)
         with self.handle.device(device):

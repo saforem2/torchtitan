@@ -69,7 +69,7 @@ class BaseTokenizer(ABC, Configurable):
                 )
                 return jinja2.nodes.CallBlock(
                     # Supplied dynamically by jinja2.ext.Extension.
-                    self.call_method("_render"),
+                    self.call_method("_render"),  # pyrefly: ignore[missing-attribute]
                     [],
                     [],
                     body,

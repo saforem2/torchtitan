@@ -246,7 +246,7 @@ class KimiK3Model(Decoder):
         self.output_res_proj = config.output_res_proj.build()
         self.attention_residual = config.attention_residual.build()
 
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(  # pyrefly: ignore[bad-param-name-override, bad-override]
         self,
         tokens: torch.Tensor,
         block_residual_TND: torch.Tensor | None = None,
@@ -471,7 +471,7 @@ class KimiK3MultimodalModel(KimiK3Model, MultimodalModel):
             vision_positions=vision_positions,
         )
 
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(  # pyrefly: ignore[bad-param-name-override, bad-override]
         self,
         tokens: torch.Tensor,
         block_residual_TND: torch.Tensor | None = None,

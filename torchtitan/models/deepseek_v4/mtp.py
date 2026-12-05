@@ -41,7 +41,7 @@ class DeepSeekV4MTPBlock(DeepSeekV4TransformerBlock):
         self.mtp_norm = config.mtp_norm.build()
         self.hc_head = config.hc_head.build()
 
-    def forward(  # pyrefly: ignore[bad-override]
+    def forward(  # pyrefly: ignore[bad-param-name-override, bad-override]
         self,
         mtp_input_embed: torch.Tensor,
         prev_hc_hidden: torch.Tensor,

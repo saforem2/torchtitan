@@ -176,6 +176,7 @@ class _ReplayStateProvider:
         device: torch.device,
     ) -> None:
         self._modules = tuple(dict.fromkeys(modules))
+        # pyrefly: ignore [read-only]
         self._device = device
 
     def capture(self) -> _ReplayStateSnapshot:
@@ -339,6 +340,7 @@ class SDCReplayer(Configurable):
     ) -> None:
         self.config = config
         self._modules = tuple(dict.fromkeys(modules))
+        # pyrefly: ignore [read-only]
         self._device = device
         self._state_provider = _ReplayStateProvider(self._modules, device)
         self._steps_since_reset = 0

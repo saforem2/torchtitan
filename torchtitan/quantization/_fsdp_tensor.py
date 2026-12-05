@@ -308,6 +308,7 @@ class _ShardedFSDPTensor(_FSDPTensorBase):
         return self._tensor
 
     @classmethod
+    # pyrefly: ignore [bad-param-name-override]
     def __torch_dispatch__(cls, func, types, args, kwargs=None):
         del types
         template: _ShardedFSDPTensor | None = None
@@ -558,6 +559,7 @@ class _UnshardedFSDPTensor(_FSDPTensorBase):
         )
 
     @classmethod
+    # pyrefly: ignore [bad-param-name-override]
     def __torch_dispatch__(cls, func, types, args, kwargs=None):
         del types
         template = None
