@@ -21,6 +21,8 @@ This script separates the steps, without pickling, for each size:
   E  pad<k>    n + k bytes on EVERY rank (equal sizes, no resize), for each k
                in REPRO_PADS; separates per-rank byte alignment from ragged
                content
+  F  bcast<k>  dist.broadcast of n + k bytes from rank 5 (the replica-aware
+               load broadcasts replicated shards on the XCCL group)
 
 Every check is reduced with an all_reduce, so all ranks stay in step.
 
@@ -117,7 +119,14 @@ def main() -> None:
             dist.all_gather_into_tensor(out, eq)
             chunks = out.view(world, m).cpu()
             verdict(f"E_pad{k}", n, [r for r in range(world) if not torch.equal(chunks[r], _pattern(m, r))])
-        del t, src, buf, eq, out
+        # F: broadcast, n + k bytes from a non-zero source.
+        src_rank = 5 % world
+        for k in pads:
+            m = n + k
+            b = _pattern(m, src_rank).to(device) if rank == src_rank else torch.empty(m, dtype=torch.uint8, device=device)
+            dist.broadcast(b, src=src_rank)
+            verdict(f"F_bcast{k}", n, [] if torch.equal(b.cpu(), _pattern(m, src_rank)) else [src_rank])
+        del t, src, buf, eq, out, b
 
     dist.barrier()
     if rank == 0:

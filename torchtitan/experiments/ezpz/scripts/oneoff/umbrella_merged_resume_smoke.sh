@@ -81,6 +81,26 @@ export TORCHINDUCTOR_CACHE_DIR="/tmp/${USER}-umbm-inductor" TRITON_CACHE_DIR="/t
 export WANDB_DIR="$OUT"
 echo "python: $(command -v python) torch: $(python -c 'import torch;print(torch.__version__)' 2>&1 | tail -1)"
 
+if [[ "${REPRO:-0}" == 1 ]]; then
+  # Control for the oneCCL unaligned-allgather bug
+  # (scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md): the torch-only repro
+  # with the default env and with CCL_ALLGATHERV(_SCALEOUT)=ring, each in a
+  # subshell so the seats below keep the default env.
+  for agv in default ring; do
+    (
+      [[ "$agv" == ring ]] && export CCL_ALLGATHERV=ring CCL_ALLGATHERV_SCALEOUT=ring
+      export MASTER_ADDR WORLD_SIZE=$NPROC MASTER_PORT=29511 REPRO_SIZES=33554432 REPRO_PADS=1:4
+      MASTER_ADDR=$(sort -u "$PBS_NODEFILE" | head -1)
+      echo "=== REPRO agv=$agv start $(date -u +%FT%TZ)"
+      timeout 600 mpiexec --envall -n "$NPROC" --ppn 12 --hostfile "$PBS_NODEFILE" \
+        --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+        python torchtitan/experiments/ezpz/scripts/oneoff/xccl_ragged_allgather_repro.py > "$OUT/repro-$agv.log" 2>&1
+      echo "=== REPRO agv=$agv end rc=$?"
+      grep -aE "^REPRO [A-F]|REPRO done" "$OUT/repro-$agv.log" | cut -c1-200
+    )
+  done
+fi
+
 if [[ "${PROBE:-0}" == 1 ]]; then
   # Per-rank comm env and all_gather_object integrity on these nodes
   # (scripts/oneoff/xccl_gather_probe.py), before any seat.
