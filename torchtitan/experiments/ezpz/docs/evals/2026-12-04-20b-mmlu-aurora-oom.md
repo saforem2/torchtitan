@@ -133,7 +133,7 @@ Cause: `convert_to_hf.py` (`HuggingFaceStorageWriter`,
 `sharded/` directory (78 GB for 20B) next to the 41 GB consolidated file,
 and the index only references the consolidated file. Six kept exports
 filled the tmpfs. `mmlu5-per-tile.pbs` now drops `sharded/` after each
-conversion (`68b6438bc`). Rerun of the three steps: `9171222`.
+conversion (`68b6438bc`). Rerun of the three steps: `9171222` (exit 0, 2026-12-05, all three scored).
 
 ### Peer measurements (the `omp` campaign, used as a cross-check)
 
@@ -167,9 +167,9 @@ standard error at p=0.27 is 0.0037.
 | 20B-256 fixedpos | 22400 | 0.2680 | -0.0009 | `9160805` |
 | 20B-256 fixedpos | 22800 | 0.2745 | +0.0056 | `9160805` |
 | 20B-256 fixedpos | 23200 | 0.2762 | +0.0073 | `9160805` |
-| 20B-256 fixedpos | 23600 | RERUN_23600 | | `9171222` |
-| 20B-256 fixedpos | 24000 | RERUN_24000 | | `9171222` |
-| 20B-256 fixedpos | 24300 | RERUN_24300 | | `9171222` |
+| 20B-256 fixedpos | 23600 | 0.2661 | -0.0028 | `9171222` |
+| 20B-256 fixedpos | 24000 | 0.2624 | -0.0065 | `9171222` |
+| 20B-256 fixedpos | 24300 | 0.2696 | +0.0007 | `9171222` |
 | 20B fork from 3000 | 3200 | 0.2460 | -0.0229 | `9163158` (peer) |
 | 20B fork from 3000 | 3400 | 0.2727 | +0.0038 | `9163158` (peer) |
 | 20B fork from 3000 | 3600 | 0.2668 | -0.0021 | `9163158` (peer) |
@@ -182,9 +182,9 @@ on Aurora.
 ## Interpretation
 
 **20B MMLU-5 is not above chance in any useful sense.** The 20B-512 and
-20B-256 scores range 0.2631-0.2785, all within 0.010 of always-D. The
+20B-256 scores range 0.2624-0.2785, all within 0.010 of always-D. The
 largest excess, +0.0096 at 20B-512 `step-11000`, is 2.6 standard errors,
-but three of these 12 scores fall below always-D (and three of five fork scores), the excess has no trend with
+but five of these 15 scores fall below always-D (and three of five fork scores), the excess has no trend with
 step on either chain (20B-512 ends at its lowest value, 0.2631), and the
 same checkpoint scored 0.2785 and 0.2807 in two runs. A letter-prior model
 that leans toward D with some scatter produces exactly this pattern. The
