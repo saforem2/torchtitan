@@ -1,0 +1,77 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -N ccl-serialize-repro
+#PBS -l select=4
+#PBS -l place=scatter
+#PBS -l walltime=01:00:00
+#PBS -l filesystems=tegu:home
+#PBS -q workq
+#PBS -j oe
+# Repro-only: does CCL_OP_SYCL_SERIALIZE=1 (suggested on AuroraBugTracking#203)
+# fix the >= 32 MiB unaligned XCCL allgather corruption? Runs
+# xccl_ragged_allgather_repro.py (28 cases) on bare frameworks/2026.1.0, 4N.
+# Arms:
+#   D   default
+#   S   CCL_OP_SYCL_SERIALIZE=1
+#   SL  S + CCL_LOG_LEVEL=info (confirms oneCCL read the variable)
+#   SG  S + CCL_ALLGATHER=ring (cross-check; CCL_ALLGATHER=ring alone passes)
+# Also writes the allgather/threshold env knobs present in the system libccl.
+#
+#   qsub -v WORK=..,REPRO=<repro .py> ccl_sycl_serialize_repro_sunspot.pbs
+set -o pipefail
+ulimit -c 0
+: "${WORK:?}" "${REPRO:?}"
+ARMS="${ARMS:-D S SL SG}"; ARMS="${ARMS//+/ }"
+PPN=12
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/serialize-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+sort -u "$PBS_NODEFILE" > "$OUT/nodes.txt"
+NNODES=$(wc -l < "$OUT/nodes.txt")
+echo "job=$JOB nodes=$NNODES arms='$ARMS' $(date -u +%FT%TZ)"
+[[ -f "$REPRO" ]] || { echo "FATAL: $REPRO missing"; exit 2; }
+CLEAN_PATH="$PATH"; CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+
+LIBCCL=/opt/aurora/26.181.0/oneapi/ccl/2022.1/lib/libccl.so.1.0
+strings "$LIBCCL" | grep -E '^CCL_[A-Z0-9_]+$' \
+  | grep -iE 'ALLGATHER|THRESHOLD|SCALEOUT.*SIZE|SERIALIZE' | sort -u > "$OUT/libccl-knobs.txt"
+echo "libccl knobs: $(wc -l < "$OUT/libccl-knobs.txt") ($LIBCCL, sha256 $(sha256sum "$LIBCCL" | cut -c1-16))"
+
+arm_env() {
+  case "$1" in
+    D) ;;
+    S) echo CCL_OP_SYCL_SERIALIZE=1 ;;
+    SL) echo CCL_OP_SYCL_SERIALIZE=1; echo CCL_LOG_LEVEL=info ;;
+    SG) echo CCL_OP_SYCL_SERIALIZE=1; echo CCL_ALLGATHER=ring ;;
+    *) echo BADARM; return 1 ;;
+  esac
+}
+
+port=29600
+for arm in $ARMS; do
+  port=$(( port + 1 ))
+  (
+    export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+    unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX CCL_ALLGATHER CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_OP_SYCL_SERIALIZE
+    export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+    module load frameworks/2026.1.0 || exit 98
+    while read -r kv; do [[ -n "$kv" ]] && export "${kv?}"; done < <(arm_env "$arm")
+    export MASTER_ADDR; MASTER_ADDR=$(head -1 "$OUT/nodes.txt")
+    export MASTER_PORT="$port" WORLD_SIZE=$(( NNODES * PPN ))
+    export REPRO_SIZES=33449574:33554432 REPRO_PADS=1:2:4:8:47
+    echo "ARM=$arm"; env | grep -E '^CCL_' | sort
+    timeout -k 30 900 mpiexec --envall -n "$WORLD_SIZE" --ppn "$PPN" --hostfile "$OUT/nodes.txt" \
+      --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+      python3 "$REPRO"
+  ) > "$OUT/repro-$arm.log" 2>&1
+  rc=$?
+  echo "repro $arm rc=$rc: $(grep -c '^REPRO .* PASS' "$OUT/repro-$arm.log") PASS, $(grep -cE '^REPRO [A-Z]_[a-z0-9_]+ nbytes=[0-9]+ FAIL' "$OUT/repro-$arm.log") FAIL"
+  grep -E '^REPRO [A-Z]_.* FAIL' "$OUT/repro-$arm.log"
+  grep -q 'REPRO done' "$OUT/repro-$arm.log" || tail -n 15 "$OUT/repro-$arm.log"
+  if [[ "$arm" == SL ]]; then
+    echo "--- SL: oneCCL lines naming SERIALIZE / allgather (unique) ---"
+    grep -aiE 'SERIALIZE|allgather' "$OUT/repro-SL.log" | grep -av '^REPRO' | sed -E 's/^[^|]*\|//' | sort | uniq -c | sort -rn | head -20
+  fi
+done
+echo "DONE $(date -u +%FT%TZ)"

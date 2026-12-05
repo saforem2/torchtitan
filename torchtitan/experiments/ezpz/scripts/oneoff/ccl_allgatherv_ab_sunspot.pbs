@@ -1,0 +1,282 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -N ccl-agv-ab-ss
+#PBS -l select=8
+#PBS -l place=scatter
+#PBS -l walltime=08:00:00
+#PBS -l filesystems=tegu:home
+#PBS -q workq
+#PBS -j oe
+# Sunspot port of ccl_allgatherv_ab.pbs (the Aurora A/B of the oneCCL
+# allgather workaround, AuroraBugTracking#203). Same arms, plan, flags and
+# seat source SHA 151f305; differences from the Aurora script:
+#   - phase 0: a node gate (12 XPUs visible on every node), then the 4-node
+#     xccl_ragged_allgather_repro.py, default vs CCL_ALLGATHERV*=ring, on the
+#     bare frameworks/2026.1.0 module, plus the libccl the ranks actually map;
+#   - runtime: frameworks/2026.1.0 + FW20_VENV = a Sunspot overlay built with
+#     the same pins as Aurora's torchtitan-20b-frameworks-2026.1.0 (no torch in
+#     it, --no-deps; the module's torch 2.13.0a0+gitcf30153 is used);
+#   - data: data-lists/sunspot/books.txt (3 books files on /tegu);
+#   - a run that dies before its first logged step with Level Zero `ur_die`
+#     is retried up to twice (Sunspot-only intermittent, docs/journal.md
+#     2026-11-20); failed attempts are kept as <tag>.attemptN.log;
+#   - WANDB_RUN_TAGS is unset on purpose: at 151f305 torchtitan's WandBLogger
+#     passes it to wandb.init(tags=<str>) unsplit, which wandb turns into one
+#     tag per character. With it unset the logger passes tags=None and wandb
+#     reads the native comma-separated WANDB_TAGS.
+#   - VARIANT (required) picks the training runtime:
+#       eager        --compile.no-enable on every training run
+#       compiled-v2  compiled, SYCL_UR_USE_LEVEL_ZERO_V2=1 (exported, so
+#                    ezpz launch / mpiexec --envall carry it to every rank)
+#     Job 12486701 (compiled, no V2 adapter) segfaulted in an inductor kernel
+#     during step-1 backward on 2/2 runs. A segfault before the first logged
+#     step is retried once; `ur_die` before the first step up to MAX_TRIES-1.
+#   - repro arms: D default, R ring (+ _SCALEOUT), L = R + CCL_LOG_LEVEL=info
+#     (does oneCCL actually select ring?), G = CCL_ALLGATHER=ring alone,
+#     B = G + R. Training arms G and B are the same env.
+#     Job 12486702 found G is the only one that fixes the repro on Sunspot;
+#     the D/R/T/A/S plan only varies CCL_ALLGATHERV*. For D vs G, pass
+#     PLAN with G/B items and REPRO_ARMS="D G B".
+# Write-up: docs/production/2026-12-04-umbrella-on-merged-tree.md "Sunspot A/B".
+#
+#   qsub -v TREE=..,TREE_SHA=..,WORK=..,REPRO=<repro .py>,VARIANT=eager ccl_allgatherv_ab_sunspot.pbs
+set -o pipefail
+ulimit -c 0
+
+CLEAN_PATH="$PATH"
+CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+export http_proxy="${http_proxy:-http://proxy.alcf.anl.gov:3128}"
+export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
+
+: "${TREE:?}" "${TREE_SHA:?}" "${WORK:?}" "${REPRO:?}" "${VARIANT:?}"
+case "$VARIANT" in
+  eager) VARIANT_ARGS=(--compile.no-enable) ;;
+  compiled-v2) VARIANT_ARGS=(); export SYCL_UR_USE_LEVEL_ZERO_V2=1 ;;
+  *) echo "FATAL: VARIANT=$VARIANT (want eager or compiled-v2)"; exit 2 ;;
+esac
+FW20_VENV="${FW20_VENV:-/lus/tegu/projects/datascience/foremans/venvs/fw20-overlay-20261205}"
+V2_UTILS="${V2_UTILS:-/lus/tegu/projects/datascience/foremans/scratch/ezpz-utils-20261109.sh}"
+V2_UTILS_SHA="${V2_UTILS_SHA:-12c2e056d45c8a4ce15f5097f83eda86caa08353ac645cde0133c9087a3cc8cd}"
+HF_ASSETS="${HF_ASSETS:-/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-213/assets/hf/gemma-7b}"
+DATA_LIST="${DATA_LIST:-torchtitan/experiments/ezpz/data-lists/sunspot/books.txt}"
+PLAN="${PLAN:-2b:D:0 2b:D:1 2b:R:1 2b:R:2 2b:D:2 20b:D:1 20b:R:1 20b:R:2 20b:D:2 2b:T:1 2b:S:1 2b:A:1 2b:A:2 2b:S:2 2b:T:2 2b:D:3:det 2b:R:3:det}"
+STEPS_2B="${STEPS_2B:-50}"
+STEPS_20B="${STEPS_20B:-40}"
+STEPS_DET="${STEPS_DET:-20}"
+MAX_2B="${MAX_2B:-1500}"
+MAX_20B="${MAX_20B:-3000}"
+MAX_TRIES="${MAX_TRIES:-3}"
+REPRO_NODES="${REPRO_NODES:-4}"
+REPRO_ARMS="${REPRO_ARMS:-D R L G}"
+# qsub -v splits on commas and mangles spaces: PLAN / REPRO_ARMS also accept "+".
+PLAN="${PLAN//+/ }"; REPRO_ARMS="${REPRO_ARMS//+/ }"
+PPN=12
+LBS=2
+SEQ_LEN=8192
+
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/ab-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+NNODES=$(sort -u "$PBS_NODEFILE" | wc -l)
+NPROC=$(( NNODES * PPN ))
+GBS=$(( NPROC * LBS ))
+echo "job=$JOB variant=$VARIANT nodes=$NNODES nproc=$NPROC gbs=$GBS plan='$PLAN' $(date -u +%FT%TZ)"
+sort -u "$PBS_NODEFILE" > "$OUT/nodes.txt"
+
+cd "$TREE" || { echo "VERDICT: setup_failed (cd $TREE)"; exit 2; }
+head=$(git rev-parse HEAD)
+if [[ "$head" != "$TREE_SHA" || -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "VERDICT: dirty_source (HEAD=$head want=$TREE_SHA)"; exit 1
+fi
+utils_sum=$(sha256sum "$V2_UTILS") || exit 1
+[[ "${utils_sum%% *}" == "$V2_UTILS_SHA" ]] || { echo "FATAL: ezpz utils SHA mismatch: $utils_sum"; exit 16; }
+[[ -f "$REPRO" ]] || { echo "FATAL: repro script $REPRO missing"; exit 2; }
+
+# Same as umbrella-20261130.pbs setup_frameworks_env. Call inside a subshell.
+setup_frameworks_env() {  # <venv>
+  local venv="$1" py_prefix
+  export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+  unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+  unset CCL_PROCESS_LAUNCHER CCL_OP_SYNC CCL_ATL_SYNC_COLL CCL_KVS_MODE CCL_SYCL_KERNEL_SYNC
+  unset ONEAPI_DEVICE_SELECTOR TORCH_CPP_LOG_LEVEL BLENDCORPUS_RESUME_CONSUMED_SAMPLES AGPT_V2_DATA_MANIFEST
+  export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+  module load frameworks/2026.1.0 || { echo "FATAL: module load frameworks/2026.1.0"; return 98; }
+  # shellcheck disable=SC1091
+  source "$venv/bin/activate" || { echo "FATAL: activate $venv"; return 98; }
+  # shellcheck disable=SC1090
+  source "$V2_UTILS" && ezpz_setup_env || { echo "FATAL: ezpz_setup_env failed"; return 98; }
+  py_prefix=$(python3 -c 'import sys; print(sys.prefix)') || return 98
+  [[ "$(readlink -f "$py_prefix")" == "$(readlink -f "$venv")" ]] \
+    || { echo "FATAL: python is $py_prefix, expected $venv"; return 98; }
+  [[ "$VARIANT" == compiled-v2 ]] && export SYCL_UR_USE_LEVEL_ZERO_V2=1
+  hash -r
+}
+
+repro_env() {  # <repro arm>: print KEY=VALUE lines
+  case "$1" in
+    D) ;;
+    R) echo CCL_ALLGATHERV=ring; echo CCL_ALLGATHERV_SCALEOUT=ring ;;
+    L) echo CCL_ALLGATHERV=ring; echo CCL_ALLGATHERV_SCALEOUT=ring; echo CCL_LOG_LEVEL=info ;;
+    G) echo CCL_ALLGATHER=ring ;;
+    B) echo CCL_ALLGATHER=ring; echo CCL_ALLGATHERV=ring; echo CCL_ALLGATHERV_SCALEOUT=ring ;;
+    *) echo "BADARM"; return 1 ;;
+  esac
+}
+
+arm_env() {  # <arm>: print KEY=VALUE lines
+  unset CCL_ALLGATHER CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT
+  case "$1" in
+    D) ;;
+    R) echo CCL_ALLGATHERV=ring; echo CCL_ALLGATHERV_SCALEOUT=ring ;;
+    T) echo CCL_ALLGATHERV=direct; echo CCL_ALLGATHERV_SCALEOUT=direct ;;
+    A) echo CCL_ALLGATHERV=ring ;;
+    S) echo CCL_ALLGATHERV_SCALEOUT=ring ;;
+    G) echo CCL_ALLGATHER=ring ;;
+    B) echo CCL_ALLGATHER=ring; echo CCL_ALLGATHERV=ring; echo CCL_ALLGATHERV_SCALEOUT=ring ;;
+    *) echo "BADARM"; return 1 ;;
+  esac
+}
+
+# ---- Phase 0a: node gate + env check (one rank per node). ----
+(
+  setup_frameworks_env "$FW20_VENV" || exit 98
+  export CCL_ALLGATHERV=ring CCL_ALLGATHERV_SCALEOUT=ring MASTER_PORT=29400
+  echo "--- env after setup_frameworks_env (CCL/FI/MPICH/ZE) ---"
+  env | grep -E '^(CCL|FI|MPICH|ZE|ONEAPI|TORCH)_' | sort
+  timeout 300 ezpz launch --nproc "$NNODES" --nproc_per_node 1 --hostfile "$PBS_NODEFILE" -- \
+    python3 -c "import os,socket,torch;print('RANKENV',socket.gethostname(),os.environ.get('CCL_ALLGATHERV'),os.environ.get('CCL_ALLGATHERV_SCALEOUT'),torch.xpu.device_count(),flush=True)"
+) > "$OUT/envcheck.log" 2>&1
+rc=$?
+ok_nodes=$(tr -d '\r' < "$OUT/envcheck.log" | awk '{for(i=1;i<=NF-4;i++) if($i=="RANKENV" && $(i+2)=="ring" && $(i+3)=="ring" && $(i+4)=="12") print $(i+1)}' | sort -u | wc -l)
+echo "envcheck rc=$rc nodes with ring env and 12 XPUs: $ok_nodes/$NNODES"
+if (( ok_nodes != NNODES )); then
+  echo "VERDICT: node_gate_failed ($ok_nodes/$NNODES)"; tail -n 40 "$OUT/envcheck.log"; exit 3
+fi
+
+# ---- Phase 0b: 4-node XCCL unaligned allgather repro, per repro arm. ----
+head -n "$REPRO_NODES" "$OUT/nodes.txt" > "$OUT/repro_nodes.txt"
+rport=29510
+for rarm in $REPRO_ARMS; do
+  rport=$(( rport + 1 ))
+  (
+    export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+    unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+    export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+    module load frameworks/2026.1.0 || exit 98
+    [[ "$VARIANT" == compiled-v2 ]] && export SYCL_UR_USE_LEVEL_ZERO_V2=1
+    unset CCL_ALLGATHER CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT
+    while read -r kv; do [[ -n "$kv" ]] && export "${kv?}"; done < <(repro_env "$rarm")
+    export MASTER_ADDR; MASTER_ADDR=$(head -1 "$OUT/repro_nodes.txt")
+    export MASTER_PORT="$rport"
+    export WORLD_SIZE=$(( REPRO_NODES * PPN ))
+    export REPRO_SIZES=33449574:33554432 REPRO_PADS=1:2:4:8:47
+    echo "REPRO_ARM=$rarm nodes=$(paste -sd, "$OUT/repro_nodes.txt")"
+    env | grep -E '^(CCL_|SYCL_UR)' | sort
+    python3 -c 'import torch; print("module torch", torch.__version__, torch.version.xpu)'
+    timeout -k 30 900 mpiexec --envall -n "$WORLD_SIZE" --ppn "$PPN" --hostfile "$OUT/repro_nodes.txt" \
+      --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+      python3 -c "
+import os, runpy, sys
+sys.argv = ['$REPRO']
+runpy.run_path('$REPRO', run_name='__main__')
+if os.environ.get('PALS_RANKID', os.environ.get('PMI_RANK')) == '0':
+    libs = sorted({l.split()[-1] for l in open('/proc/self/maps') if 'libccl' in l or 'libfabric' in l or 'libze_' in l})
+    print('REPRO LOADED', ' '.join(libs), flush=True)
+"
+  ) > "$OUT/repro-$rarm.log" 2>&1
+  rc=$?
+  echo "repro $rarm rc=$rc: $(grep -c 'REPRO .* PASS' "$OUT/repro-$rarm.log") PASS, $(grep -cE '^REPRO [A-Z]_[a-z0-9_]+ nbytes=[0-9]+ FAIL' "$OUT/repro-$rarm.log") FAIL"
+  grep -E '^REPRO (world|[A-Z]_.* nbytes=33554432|LOADED)' "$OUT/repro-$rarm.log" | head -30
+  (( rc != 0 )) && tail -n 20 "$OUT/repro-$rarm.log"
+  if [[ "$rarm" == L ]]; then
+    echo "--- repro L: oneCCL log lines naming an allgather(v) algorithm (unique, first 20) ---"
+    grep -aiE 'allgather' "$OUT/repro-L.log" | grep -aivE '^REPRO' | sed -E 's/^[^|]*\|//' | sort | uniq -c | sort -rn | head -20
+  fi
+done
+
+JOB_START=$(date +%s)
+WALL=$(qstat -f "$PBS_JOBID" 2>/dev/null | tr -d '\n' | grep -oE 'Resource_List.walltime = [0-9:]+' | awk '{print $3}')
+IFS=: read -r wh wm ws <<< "${WALL:-08:00:00}"
+DEADLINE=$(( JOB_START + 10#$wh * 3600 + 10#$wm * 60 + 10#$ws - 300 ))
+
+port=29500
+for item in $PLAN; do
+  IFS=: read -r model arm rep det <<< "$item"
+  case "$model" in
+    2b) steps=$STEPS_2B; cap=$MAX_2B ;;
+    20b) steps=$STEPS_20B; cap=$MAX_20B ;;
+    *) echo "skip bad plan item $item"; continue ;;
+  esac
+  extra=()
+  if [[ "$det" == "det" ]]; then
+    steps=$STEPS_DET
+    extra+=(--debug.deterministic)
+  fi
+  extra+=("${VARIANT_ARGS[@]}")
+  segv_retries=0
+  tries_max=$MAX_TRIES
+  tag="${model}-${arm}-r${rep}${det:+-det}"
+  console="$OUT/${tag}.console.log"
+  for (( try = 1; try <= tries_max; try++ )); do
+    if (( $(date +%s) + cap > DEADLINE )); then
+      echo "[$(date +%T)] SKIP $item: not enough walltime for cap ${cap}s"; break
+    fi
+    port=$(( port + 1 ))
+    echo "[$(date +%T)] START $tag try=$try steps=$steps cap=${cap}s"
+    t0=$(date +%s)
+    (
+      cd "$TREE" || exit 97
+      setup_frameworks_env "$FW20_VENV" || exit 98
+      while read -r kv; do [[ -n "$kv" ]] && export "${kv?}"; done < <(arm_env "$arm")
+      export MASTER_PORT="$port"; unset MASTER_ADDR WANDB_RUN_TAGS
+      export WANDB_RUN_GROUP="ccl-agv-ab-ss-$VARIANT-$JOB" WANDB_RUN_NAME="ccl-agv-ab-ss-$JOB-$VARIANT-$tag"
+      export WANDB_TAGS="ccl-allgatherv-ab,sunspot,$VARIANT,arm-$arm,$model,n$NNODES${det:+,deterministic}"
+      echo "ARM=$arm TAG=$tag TRY=$try"
+      env | grep -E '^(CCL_|WANDB_|SYCL_UR)' | sort
+      timeout -k 60 "$cap" ezpz launch \
+        --nproc "$NPROC" \
+        --nproc_per_node "$PPN" \
+        --hostfile "$PBS_NODEFILE" \
+        -- \
+        python3 -m torchtitan.experiments.ezpz.train \
+        --module=ezpz.agpt \
+        --config="agpt_${model}_real" \
+        --hf-assets-path="$HF_ASSETS" \
+        --checkpoint.no-enable \
+        --dataloader.dataset=blendcorpus \
+        --dataloader.dataset-path="$DATA_LIST" \
+        --dataloader.data-cache-path="$WORK/index-cache" \
+        --dataloader.train-iters=50 \
+        --validator.no-enable \
+        --lr-scheduler.decay-ratio=0.0 --lr-scheduler.min-lr-factor=1.0 --lr-scheduler.warmup-steps=20 \
+        --optimizer sophiag \
+        --optimizer.lr=2.28e-5 \
+        --training.local-batch-size="$LBS" --training.global-batch-size="$GBS" --training.seq-len="$SEQ_LEN" \
+        --training.steps="$steps" \
+        --debug.seed=42 \
+        "${extra[@]}"
+    ) > "$console" 2>&1
+    rc=$?
+    nsteps=$(sed 's/\x1b\[[0-9;]*m//g' "$console" | grep -acE 'step: *[0-9]+ +loss:')
+    echo "[$(date +%T)] END $tag try=$try rc=$rc after $(( $(date +%s) - t0 ))s logged_steps=$nsteps"
+    if (( rc != 0 )); then
+      echo "--- tail $tag ---"; tail -n 25 "$console"
+    fi
+    sleep 20
+    if (( rc != 0 && nsteps == 0 )) && grep -aq 'ur_die' "$console" && (( try < tries_max )); then
+      mv "$console" "$OUT/${tag}.attempt${try}.log"
+      echo "[$(date +%T)] RETRY $tag: ur_die before the first step"
+      continue
+    fi
+    if (( rc != 0 && nsteps == 0 && segv_retries == 0 )) && grep -aq 'Fatal Python error: Segmentation fault' "$console"; then
+      segv_retries=1
+      mv "$console" "$OUT/${tag}.attempt${try}.log"
+      echo "[$(date +%T)] RETRY $tag: segfault before the first step (once)"
+      (( try < tries_max )) || tries_max=$(( tries_max + 1 ))
+      continue
+    fi
+    break
+  done
+done
+echo "DONE $(date -u +%FT%TZ)"
