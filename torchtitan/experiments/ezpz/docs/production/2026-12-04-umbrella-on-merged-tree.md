@@ -260,6 +260,95 @@ whether the bug is this torch 2.16 / oneCCL build. Production 20B loads at
 merged-tree 20B seats should not move to the torch216 runtime until the probe
 passes at >= 4 nodes there.
 
+### Root cause: oneCCL allgather, >= 32 MiB per rank, not 4-byte aligned (2026-12-05)
+
+Probe matrix jobs (`scripts/oneoff/xccl_gather_probe_matrix.sh`, 4N, no
+checkpoint, preflight-gated): `9167674`, `9167704`, `9167766`, `9171227`.
+Ticket-ready repro and full tables:
+`scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md` (not filed).
+
+**Verdict.** On Aurora, an XCCL `all_gather_into_tensor` corrupts data when
+the per-rank byte count is >= 32 MiB **and** not a multiple of 4, on more
+than 2 nodes. Chunks at unaligned output offsets (`src * bytes`, every
+`src % 4 != 0`) arrive wrong on local ranks 0, 4 and 8 of every node. 31.9
+MiB passes; 32 MiB + 4 or + 8 bytes passes; 32 MiB + 1, + 2 or + 47 fails. 1
+node passes; 2 nodes passed the ragged 64 MiB object probe (`9167595`). It is
+the system oneCCL (`/opt/aurora/26.181.0/oneapi/ccl/2022.1/lib/libccl.so.1.0`),
+loaded by both runtimes.
+
+`all_gather_object` hits it because both torch versions pad every rank to
+the largest pickle and all-gather `max_object_size` bytes per rank, an
+arbitrary (usually unaligned) length:
+
+- torch 2.13 (`frameworks/2026.1.0`, `distributed_c10d.py`
+  `all_gather_object` at L3439): `input_tensor.resize_(max_object_size)`
+  (L3516), then `all_gather(output_tensors, input_tensor)` into views at
+  `max_object_size * i` (L3521-3525).
+- torch 2.16 (venv, `all_gather_object` at L4441):
+  `input_tensor.resize_(max_object_size)` (L4527), then
+  `all_gather_single(coalesced_output_tensor, input_tensor)` (L4532).
+
+So 2.13 does **not** pad differently from 2.16, and the production runtime is
+not immune: the old-shape object probe failed at 32 MiB on
+`frameworks/2026.1.0` too (`9167704` `fw2026-old`, `FAIL bad_reports=12`), as
+did the torch-only repro (`9167766`, `9171227` `fw2026-repro`). The equal-size
+object probes (`9167674`) passed only because their pickles happened to be
+4-byte multiples.
+
+| test (4N, 32 MiB) | default | `CCL_OP_SYNC=0` | `CCL_ALLGATHERV`(+`_SCALEOUT`)=`direct` / `naive` / `ring` / `multi_bcast` |
+|---|---|---|---|
+| ragged object-gather shape (B, C) | FAIL | FAIL | PASS (all four) |
+| equal, n + 1 / + 2 / + 47 (E) | FAIL | FAIL | PASS (all four) |
+| equal, n + 4 / + 8, n = 2^25 | PASS | PASS | PASS |
+
+Versions (same in both runtimes unless noted): Level Zero loader 1.24.0,
+`libze_intel_gpu` 1.6.33578 (driver `1.6.33578+77`), libfabric 2.3.1, MPICH
+5.0.0 (`aurora_test.87e2045`), oneCCL 2022.1 (system); torch `2.13.0a0+gitcf30153`
+vs `2.16.0.dev20261015+xpu` (+ pip `oneccl` 2022.1.2 shim). Env differs only
+in `CCL_OP_SYNC=1` and `FI_MR_CACHE_MONITOR=userfaultfd` on the 2.16 side;
+`CCL_OP_SYNC` was ruled out.
+
+How this connects to the 20B load (**partly inference**): the load failed in
+DCP's `all_gather_object` with the same signatures (truncated pickle, garbage
+size header), only past 2 nodes, and only for 20B, whose per-rank planning
+objects at 16-32 ranks per replica are the largest of any seat. The DCP
+collective whose payload first crossed 32 MiB unaligned was not measured.
+
+**Is the live umbrella `9155162` exposed?** It runs on the same oneCCL, so the
+bug is present in its runtime. In practice it has not been hit: all six seats
+finished their DCP loads on 2026-12-05 (20B-512 2308 s, 20B-256 2427 s, 2B 625
+s then 286 s after a relaunch, 4B 1798 s, 10B 2164 s, fork 2214 s) and are
+training on their curves (e.g. 20B-256 step 24439 loss 2.38525, 2B 46353
+2.68211, 10B 28100 2.44806). At 256N/512N each rank's DCP objects are small,
+and FSDP all-gathers are far below 32 MiB per rank (20B shard 1024, 2B 256,
+v2 shard 12 = intra-node). Any new path that all-gathers >= 32 MiB per rank
+with a non-4-byte-aligned count across > 2 nodes would be corrupted on
+production too, and a raw tensor all-gather corrupts **silently**.
+
+Small-allocation runs are the exposed case: a 4N/8N merged-tree 20B smoke
+with shard 16-32 would all-gather multi-10s-of-MiB FSDP shards per rank; bf16
+shards with an odd element count are only 2-byte aligned. Treat any
+multi-node (> 2N) smoke with large shards as suspect until the workaround is
+in.
+
+Proposed workarounds (none applied):
+
+1. Env, for the draft umbrella and smokes: `CCL_ALLGATHERV=ring` (or
+   `direct`) with `CCL_ALLGATHERV_SCALEOUT` set the same. It fixes every case
+   in the repro, but it also changes the algorithm for every FSDP all-gather
+   in training. Needs a throughput A/B at production scale before use, and a
+   run with only one of the two variables set to learn which matters.
+   Not proposed for production `9155162` (not hit, and it would change the
+   training collective).
+2. Code, narrowest, in `experiments/ezpz` only: give DCP a gloo process group
+   for its coordination collectives in `replica_aware_load.py`
+   (`dcp.load(..., process_group=<gloo pg>)`), so plan and result object
+   gathers never go through XCCL. It leaves training collectives untouched.
+   Cost: a gloo PG over the world, created once at checkpoint-manager init.
+   Alternative: wrap DCP's object gathers to pad `max_object_size` up to a
+   multiple of 4 -- smaller blast radius per call but requires patching DCP's
+   `_DistWrapper`, which is shared core code. Not implemented yet.
+
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:
@@ -303,13 +392,13 @@ merged yet, so the draft does not pin it.
 
 ## 6. Blockers before production uses the merged tree
 
-1. **20B resume unproven** (seats 0, 1, 5): section 4. Large
-   `all_gather_object` payloads are corrupted on the torch216 venv at >= 4
-   nodes (probe `9167314`, `9167394`; passes at 2N `9167595`), and the 20B
-   DCP load dies there on every rank past node 1. This hits any seat at
-   production scale on this runtime, not only 20B; 2B/4B/10B passed only
-   because their smokes ran at 2N. Do not move any seat to the torch216
-   runtime until the probe passes at >= 4 nodes.
+1. **20B resume unproven** (seats 0, 1, 5). Root cause found: the system
+   oneCCL 2022.1 allgather corrupts per-rank chunks >= 32 MiB that are not
+   4-byte aligned across > 2 nodes (repro `9167766`, `9171227`; both
+   runtimes, so it is not a torch 2.16 regression). The 20B DCP load at 4N/8N
+   hits it through `all_gather_object`. Unblock with workaround 2 (gloo PG for
+   DCP coordination in `replica_aware_load.py`) or 1 (`CCL_ALLGATHERV`, after
+   a throughput A/B), then rerun the 20B-256 smoke.
 2. No node-local torch 2.16. The draft yeets a ~GB tarball from flare; the
    tarball (`ezpz tar-env` of `xpu-torch216-sync-5a7a622f16`) does not exist
    yet and the yeet path is untested at 2346N. Without it, every rank imports
@@ -361,6 +450,10 @@ failures), project `aurora_gpt/torchtitan.ezpz.train`.
 - 20B-256 step-24300 fails in DCP all_gather_object on every rank past
   node 1 (4N 9165204/9167096, 8N 9167394). xccl_gather_probe.py: 64 MiB
   all_gather_object is corrupt at 4N/8N (9167314/9167394), intact at 2N
-  (9167595). Node count, not layout. No seat moves to the torch216 runtime
-  until the probe passes at >= 4 nodes.
+  (9167595). Root cause (9167674/9167704/9167766/9171227): system oneCCL
+  2022.1 allgather corrupts per-rank counts >= 32 MiB not 4-byte aligned
+  across > 2 nodes, on BOTH torch 2.13 frameworks and torch 2.16;
+  CCL_ALLGATHERV=direct/naive/ring/multi_bcast avoids it, CCL_OP_SYNC does
+  not. Live 9155162 runs on the same oneCCL but its loads finished and it
+  trains on-curve. Repro: scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md.
 ```
