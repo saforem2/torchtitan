@@ -1129,6 +1129,7 @@ queued `9155162` (inference from the pins in 2.2.3).
   - The 10b difference is the first-step sync, not the merge. Sunspot `12486741`: two reruns of `b830fc453` disagree from step 1, and every tree from `269f12d37` through both merge parents gives the same 10 losses.
   - Polaris `7953991`, `7953998`, `7954022`, `7954388`: 2b, moeep, tp2, cp2 all ok, resume bit-exact, losses identical to 2026-12-03. The first cp2 try, `7954055`, lost its resume leg to a node port conflict (`EADDRINUSE`).
   - 20B bisect `9172766` (communicators warmed before the load): the load did not finish within 6,625 s and the job was SIGTERMed; inconclusive.
+- **20B step-1 segfault, narrowed (`9173081`):** after the 5,658 s gloo load, memory is fine (20 of 64 GiB allocated). Then a **2 KB** `all_gather_into_tensor` on `dp_shard` segfaults on 26 ranks. The crash is the first XCCL collective on that group after ~94 min with no XCCL traffic, not FSDP or memory. A standalone Aurora repro is queued to separate "idle communicator breaks" from "communicator created after the idle crashes". The merged tree does not run 20B in production, so this gates a 20B pin move only.
 
 ---
 

@@ -1,5 +1,19 @@
 # Development Journal
 
+## 2026-12-05: the 20B step-1 segfault is the first XCCL collective after the long gloo load
+
+- Aurora 4N `9173081` (20B-256 `step-24300`, gloo DCP coordination, `EZPZ_POSTLOAD_DIAG=1`): load 19:54:12 -> 21:29:05
+  (5,658 s; earlier gloo loads 4,065 s and 3,990 s). Right after the load, device memory is fine: allocated 20.24 GiB,
+  reserved 30.88 GiB (22.67 after `empty_cache`), max used over ranks 32.22 of 63.98 GiB. Two small world-group
+  `all_reduce`s for that report completed.
+- Then `all_gather_into_tensor` of **2,048 B/rank** on the `dp_shard` subgroup segfaulted on 26 ranks
+  (`replica_aware_load.py` `_postload_diag`). Seat SIGTERMed at 6,490 s, rc=143.
+- So the step-1 crash in `9171491`/`9171801` is not FSDP, device memory or message size. It is the first XCCL
+  collective on the `dp_shard` group after ~94 min with no XCCL traffic. FRESH (no load) trains, so the long idle
+  is the variable. Whether an idle communicator breaks, or a communicator created after the idle crashes, is
+  untested: a standalone Aurora repro (XCCL mesh, gloo-only idle, then a 2 KB gather) is queued.
+- The bisect hooks (`EZPZ_WARM_COMM_BEFORE_LOAD`, `EZPZ_POSTLOAD_DIAG`, `FRESH=1`) are removed in `42c154fce`.
+
 ## 2026-12-05: the 10B smoke shift at `2cf5f180c` is `269f12d37`, not the upstream merge
 
 - Sunspot 2N `12486741` (`workq`, 14 min, exit 0): the 10b row alone (phase 2: 10 seeded steps, compile on, W&B on,
