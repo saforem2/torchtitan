@@ -713,6 +713,47 @@ Each arm runs in its own launch:
 - The first attempt, `9174829`, is void. A repro-script bug (gloo group built while `bound_device_id` was set) killed every arm in the 60 s control, before any XCCL collective. It was fixed in `e8bfb1fed`.
 - Run dir: `/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/xccl-idle-repro-20261205/run-9174906/` (`driver.log`, `{control,main}-<arm>.log`).
 
+### Load-phase probes: `dcp.load` breaks `dp_shard`, not the broadcast (2026-12-06)
+
+Aurora 4N `capacity` `9175992`, scratch branch `ezpz-20b-xccl-diag` at
+`eaff5e64a` (not for merge), fresh worktree `tt-20b-xccl-diag` with the SHA
+asserted (`source OK`), torch 2.16 venv, mesh `dp_replicate 3 x dp_shard 16`,
+20B-256 `step-24300`, default oneCCL env. `EZPZ_LOAD_PROBES=1` runs a 2 KB
+`all_gather_into_tensor` on the world group and then on `dp_shard` after each
+load phase, with a log line on every rank. There is also a world-only probe
+before the load, so `dp_shard` is still first used after `dcp.load`.
+
+| arm | replica broadcast | `dcp.load` | world probe after `dcp.load` | `dp_shard` probe after `dcp.load` |
+|---|---|---|---|---|
+| `20b256` | XCCL (as `9173081`) | 09:47:31 -> 10:27:04, 2,373 s | 48/48 ok | 16/48 done (ranks 16-31, 0.169 s); rank 13 signal 11 |
+| `20b256gloo` | gloo `dp_replicate` groups over `hsn0` | 10:30:14 -> 10:41:54, 700 s | 48/48 ok | 16/48 done (ranks 16-31); rank 34 signal 11 |
+
+- **The first probe that fails is the `dp_shard` gather right after
+  `dcp.load` returns.** That is before `broadcast_replicas()`, so the XCCL
+  replica broadcast is ruled out: it never ran in either arm (16 ranks logged
+  `broadcast start`, then the launcher stopped the seat).
+- The segfault stack is `all_gather_single` <- `_load_probe` <-
+  `replica_aware_dcp_load` (`replica_aware_load.py` line 313, the
+  after-`dcp.load` probe). That is the same crash as `9173081`, one phase
+  earlier.
+- The same `dp_shard` group passes in both arms: ranks 16-31 (`dp_replicate`
+  index 1). The reading replica (ranks 0-15) and index 2 (ranks 32-47) do not
+  complete. The first signal 11 came from group 0-15 in one arm and from group
+  32-47 in the other, so the readers are not the only ranks that fail.
+- The second load took 700 s, against 2,373 s for the first and 5,658 s for
+  `9173081` (warm Lustre cache, inference). A 700 s load still breaks
+  `dp_shard`, so the gap without XCCL traffic is not the variable either,
+  in line with `9174906`.
+- The gloo-broadcast arm could not test the fix: it fails at the same probe,
+  before its broadcast.
+- What is left is `dcp.load` itself: the read, the device copies on the
+  reading ranks, the host allocations, or something DCP does on the default
+  group even though `process_group` is gloo. None of these has been tested
+  separately.
+- Run dir: `/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/umbrella-merged-20261204/run-9175992/`
+  (`driver.log`, `20b256.train.log`, `20b256gloo.train.log`; grep `XPROBE`).
+  PBS output `umbm-20b256-xdiag.out` in the parent. Job exit 0, 1:02 walltime.
+
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
 Committed, not submitted. Copied from `umbrella-20261130.pbs`; changes:

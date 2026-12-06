@@ -14,6 +14,21 @@
 - Relaunch `9176081` (`Q`, `large`), same command from `torchtitan-ezpz/logs`, same scratch script (sha256 `951a7de2...`); continuation `9176087` (`H`, `afterany:9176081`). In `9176081` the 2B seat will load `step-46429` and exit, leaving its 522 nodes idle.
 - Write-up: [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md).
 
+## 2026-12-06: `dcp.load` breaks the `dp_shard` XCCL group; the replica broadcast is ruled out
+
+- Aurora 4N `capacity` `9175992` (scratch `ezpz-20b-xccl-diag` `eaff5e64a`, not for merge; SHA asserted; submitted
+  through `alcf-job-preflight/submit.sh`, PREFLIGHT PASS). 20B-256 `step-24300`, `dp_replicate 3 x dp_shard 16`. 2 KB
+  `all_gather_into_tensor` probes on world and `dp_shard` after each load phase, logged on every rank.
+- Arm `20b256` (XCCL broadcast): `dcp.load` 2,373 s. The world probe after it passed 48/48. The `dp_shard` probe
+  completed only on ranks 16-31; rank 13 died from signal 11 in `all_gather_single`. `broadcast_replicas()` never ran.
+- Arm `20b256gloo` (broadcast on gloo `dp_replicate` groups): `dcp.load` 700 s, same result. Ranks 16-31 passed and
+  rank 34 died from signal 11. The fix could not be tested because the arm dies before its broadcast.
+- So the phase is `dcp.load` itself, not the XCCL replica broadcast, and not the length of the gap (700 s also breaks
+  it). The reading replica (0-15) and replica index 2 (32-47) fail; index 1 (16-31) passes in both arms.
+- Logs: `umbrella-merged-20261204/run-9175992/{driver,20b256.train,20b256gloo.train}.log` (grep `XPROBE`). Write-up:
+  [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md)
+  "Load-phase probes".
+
 ## 2026-12-06: a gloo-only idle does not reproduce the 20B step-1 segfault
 
 - Aurora 12N `capacity` `9174906` (`e8bfb1fed`, `xccl_idle_comm_repro.{py,pbs}`). Three arms ran at the same time, 4N each, mesh `dp_replicate 3 x dp_shard 16`, 5,700 s of gloo-only traffic, then 2 KB XCCL gathers.
