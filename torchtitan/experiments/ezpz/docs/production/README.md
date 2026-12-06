@@ -4,7 +4,10 @@
 > Run `scripts/refresh_all.sh` to regenerate the tables/charts below from
 > disk + W&B.
 >
-> Last updated: 2026-12-04 (consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
+> Last updated: 2026-12-06 (umbrella `9155162` outcome, relaunch `9176081`/`9176087`; earlier: 2026-12-04 consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
+
+> [!IMPORTANT]
+> **2026-12-06 status:** umbrella `9155162` ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime. Heads: 20B-512 `step-12300`, 20B-256 `step-25200`, 2B fork `step-46429` (**complete**, exited 0), 4B `step-56100`, 10B `step-32500`, 20B fork `step-4300`. Seats 0, 4 and 5 died mid-run; all three 20B seats logged one ~1000x loss step and recovered. Empty `step-25300` (20B-256) and `step-56152` (4B) moved to `outputs/checkpoints-quarantine-20261206/`. Relaunch `9176081` queued on `large`; continuation `9176087` held on `afterany:9176081`. Write-up: [2026-12-06-umbrella-9155162.md](2026-12-06-umbrella-9155162.md).
 
 > [!IMPORTANT]
 > **2026-12-03 status, verified against logs and `qstat` that day:**
@@ -90,7 +93,9 @@ each job.
 | `9143762` | 11-30 14:14 -> 16:58 | `umbrella-20261130.pbs` | `-14` (node down), 2h42m | `step-11400` | `step-22800` (finite) | `step-43300` | `step-35600` | `step-14800` | `step-3400` | [9143762](2026-11-30-umbrella-9143762.md) |
 | `9144388` | 11-30 19:52 -> 12-01 05:06 | same | `-14` (node power), 9h12m | `step-11600` | `step-23200` | `step-43300` (NaN-stopped) | `step-41100` | `step-18200` | `step-3600` | [9144388](2026-12-01-umbrella-9144388.md) |
 | `9146603` | 12-01 -> 12-03 | same, `-r y -W tolerate_node_failures=all` | walltime | `step-12000` | `step-24300` | `step-45900` | `step-43500` (CXI errors) | `step-27100` | `step-4000` | section above; [journal](../journal.md) 2026-12-03 |
-| `9155162` | queued 12-03 05:25 | same | -- | -- | -- | -- | -- | -- | -- | [journal](../journal.md) 2026-12-03 |
+| `9155162` | 12-05 12:10 -> 12-06 12:13 | same, `-r y -W tolerate_node_failures=all` | walltime (`-29`); seats 0, 4, 5 died mid-run | `step-12300` | `step-25200` | `step-46429` (**complete**) | `step-56100` | `step-32500` | `step-4300` | [9155162](2026-12-06-umbrella-9155162.md) |
+| `9176081` | queued 12-06 | same | -- | -- | -- | -- | -- | -- | -- | [9155162](2026-12-06-umbrella-9155162.md#relaunch) |
+| `9176087` | held, `afterany:9176081` | same | -- | -- | -- | -- | -- | -- | -- | same |
 
 Per-chain job results: table below. Seat details and pins: each write-up.
 The 20B-512 seat runs on 256N from `9107532` on; that, not the `fixedpos` fork,
@@ -196,12 +201,12 @@ chain total); it is an artifact, so the 4B loss shown is the 43,500 row.
 |------------|-------|---------------:|-----------:|-----:|---------:|-------|
 | [**2B 256N**](agpt/2b/n256/README.md) async | **COMPLETE** ✅ | **92,859** | 92,859 | 2.652 | **100.0%** | Finished 2026-06-29 (umbrella 8558531). Chain done; stage-2 continues below. |
 | [2B 512N](agpt/2b/n512/README.md) sync | **COMPLETE** | 46,429 | 46,429 | **2.687** | **100.0%** | Finished 2026-08-13 19:11 UTC (umbrella 8744247 t0). Full 4.674T budget. |
-| [20B 256N](agpt/20b/n256/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **24,300** | 24,393 | 2.388 | 26.2% (1.223T) | GBS 6144 x 8192. |
-| [20B 512N](agpt/20b/n512/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **12,000** | 12,075 | 2.418 | 25.8% (1.208T) | `fixedpos` fork, GBS 12288 x 8192, run on 256N since `9107532`. The 6144-rank save segfault (#115) is avoided by the 256N move, not by the fork ([guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)). |
-| [2B 512N `-REAL-fixedpos` fork](agpt/2b/n512/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **45,900** | 45,953 | 2.683 | n/a (fork; 4.620T at head) | Branched from step-39,900 after the `-REAL` NaN. |
+| [20B 256N](agpt/20b/n256/README.md) | **idle** (walltime `9155162`); relaunch `9176081` queued | **25,200** | 25,300 | 2.373 | 27.1% (1.268T) | GBS 6144 x 8192. |
+| [20B 512N](agpt/20b/n512/README.md) | **idle** (seat died in `9155162`); relaunch `9176081` queued | **12,300** | 12,320 | 2.413 | 26.5% (1.238T) | `fixedpos` fork, GBS 12288 x 8192, run on 256N since `9107532`. The 6144-rank save segfault (#115) is avoided by the 256N move, not by the fork ([guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)). |
+| [2B 512N `-REAL-fixedpos` fork](agpt/2b/n512/README.md) | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC) | **46,429** | 46,429 | 2.682 | n/a (fork; 4.674T at head) | Branched from step-39,900 after the `-REAL` NaN. |
 | [2B 512N `from9200` fork](agpt/2b/n512/README.md) | **idle** | **38,300** | 38,363 | 2.693 | n/a (fork) | Constant-LR branch at LR 2.28e-5. |
-| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (`9146603` seat 3 died on CXI errors); in relaunch `9155162` | **43,500** | 43,522 | 2.496 (step 43,500) | 23.4% (1.095T) | GBS 6144 x 4096. Empty `step-43522` quarantined. |
-| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle** (walltime `9146603`); in relaunch `9155162` | **27,100** | 27,173 | 2.455 | 14.6% (0.682T) | GBS 6144 x 4096. Empty `step-27173` quarantined. |
+| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (walltime `9155162`); relaunch `9176081` queued | **56,100** | 56,151 | 2.472 (step 56,100) | 30.2% (1.412T) | GBS 6144 x 4096. Empty `step-56152` quarantined (`checkpoints-quarantine-20261206`). |
+| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle** (seat died in `9155162`); relaunch `9176081` queued | **32,500** | 32,500 | 2.422 | 17.5% (0.818T) | GBS 6144 x 4096. |
 | [**80B**](agpt/80b/README.md) | **blocked** (high-dp NaN) | — | — | nan | — | 🔴 NaN at dp >~186, optimizer-independent, **not** an overflow; root cause unknown ([what we know](../guides/known-bugs/80b-nan-what-we-know.md)) |
 | [2B 512N stage-2 dolmino](cpt/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
 | [2B 256N stage-2 dolmino](cpt/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29) | **41,300** | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); tail eval `8880873` exit 0. The store stops at 28,032; it lacks the `8870515` leg. |
@@ -331,7 +336,7 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 
 ## Active Runs
 
-> **Nothing is running right now.** Umbrella `9146603` (2346N) hit its 24h walltime on 2026-12-03. Its relaunch, `9155162`, is queued behind the `large` queue (`Not enough free nodes available` as of 2026-12-03 14:00 UTC). `2b` and all 20B/4b/10b seats resume from their last persisted `step-*` dirs via `consumed_samples`.
+> **Nothing is training right now (2026-12-06 ~16:30 UTC).** Umbrella `9155162` (2346N) hit its 24h walltime on 2026-12-06 12:13 UTC ([write-up](2026-12-06-umbrella-9155162.md)). Relaunch `9176081` is queued on `large`; continuation `9176087` is held on `afterany:9176081`. Seats resume from their last persisted `step-*` dirs via `consumed_samples`; the 2B fork seat is complete and will exit at load.
 >
 > Aurora eval jobs on `capacity` (not training), per [journal](../journal.md) 2026-12-03: `9156526` (2b), `9156527` (4b), `9156528` (10b), `9156529` (20b-512) done; `9156530` (20b-256) and `9157499` (20b `step-3000` fork) running as of 2026-12-04. 20B MMLU-5 OOMs (`UR_RESULT_ERROR_OUT_OF_RESOURCES`) on every step.
 >

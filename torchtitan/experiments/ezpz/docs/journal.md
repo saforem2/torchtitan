@@ -1,5 +1,19 @@
 # Development Journal
 
+## 2026-12-06: umbrella `9155162` ended at walltime; relaunch `9176081` and continuation `9176087` queued
+
+- `9155162` (2346N, `large`, `-r y -W tolerate_node_failures=all`) ran 2026-12-05 12:10:33 -> 12-06 12:13 UTC, `Exit_status=-29`. No continuation had been queued.
+- Heads (newest `step-*` with `.metadata`): 20B-512 `step-12300` (loss 2.413), 20B-256 `step-25200` (2.373), 2B `-REAL-fixedpos` fork `step-46429` (2.682, `Training completed`, rc 0 at 16:38 UTC: the fork is done), 4B `step-56100` (2.472), 10B `step-32500` (2.422), 20B `step-3000` fork `step-4300` (2.573).
+- Seats 4 (10B, mass segfault + `pmrt_kvs_get` errors, ~03:30 UTC), 5 (20B fork, `stuck_pre_training`, 02:49 UTC) and 0 (20B-512, XPU OOM on restart, 09:50 UTC) died mid-run; the supervisor gave up after two quick deaths each. 1 and 3 ran to walltime.
+- No NaN loss, no `nan-stop` marker. One `grad_norm: nan` on 10B step 27,294 (loss finite).
+- All three 20B seats logged one step at ~1000x loss after a 22-27 min stall: seat 0 step 12,245 (2442.25, grad_norm 318.7), seat 5 step 4,284 (2554.91), seat 1 step 25,091 (2462.07). Each recovered within about five steps. Seat 0 had run 12,245 at loss 2.411 before an inner retry, so the data is not the cause. Cause open.
+- After the supervisor gave up on seat 5, a process it no longer tracked loaded `step-4200`, trained 4201 -> 4300 and saved a complete `step-4300` (09:26 UTC). Seen only in the rank-0 JSON log; the console log stops at 02:49. `step-4300` kept as the head.
+- Longest load 2,427 s (20B-256), under `IDLE_TIMEOUT=3600`.
+- Quarantined (moved) to `outputs/checkpoints-quarantine-20261206/`: empty 20B-256 `step-25300` and 4B `step-56152`.
+- Preflight `preflight.sh` per seat (pins as `PREFLIGHT_SOURCE_SHA`): exit 1 on every seat, all on known non-blockers (untracked runtime `logs/`, default tokenizer path vs the script's `--hf-assets-path`, no `blendcorpus` in the Grain v2 venv). Seat HEADs match the pins exactly, no tracked edits.
+- Relaunch `9176081` (`Q`, `large`), same command from `torchtitan-ezpz/logs`, same scratch script (sha256 `951a7de2...`); continuation `9176087` (`H`, `afterany:9176081`). In `9176081` the 2B seat will load `step-46429` and exit, leaving its 522 nodes idle.
+- Write-up: [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md).
+
 ## 2026-12-06: a gloo-only idle does not reproduce the 20B step-1 segfault
 
 - Aurora 12N `capacity` `9174906` (`e8bfb1fed`, `xccl_idle_comm_repro.{py,pbs}`). Three arms ran at the same time, 4N each, mesh `dp_replicate 3 x dp_shard 16`, 5,700 s of gloo-only traffic, then 2 KB XCCL gathers.

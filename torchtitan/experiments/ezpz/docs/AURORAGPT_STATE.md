@@ -57,26 +57,27 @@ date: 2026-12-04
 
 ### 0.1 Production chains at a glance
 
-Heads are the last checkpoint dir with `.metadata` on Aurora as of 2026-12-03.
+Heads are the last checkpoint dir with `.metadata` on Aurora as of 2026-12-06 (after umbrella `9155162`).
 Every chain's budget is the olmo-mix-1124 token count, 4.674T. Sources:
 [production/README.md](./production/README.md) "Status at a glance" and the
 umbrella `9146603` table; details in sections 1.1 and 2.1.
 
-| Chain | Generation | Head | Loss | Tokens (% of 4.67T) | State 2026-12-04 |
+| Chain | Generation | Head | Loss | Tokens (% of 4.67T) | State 2026-12-06 |
 |---|---|---:|---:|---|---|
 | [2B 256N](./production/agpt/2b/n256/README.md) | 2B/20B family, fp32 restart | `step-92859` | 2.652 | 4.674T (100%) | COMPLETE 2026-06-29 |
 | [2B 512N](./production/agpt/2b/n512/README.md) | same | `step-46429` | 2.687 | 4.674T (100%) | COMPLETE 2026-08-13 |
-| [2B 512N `-REAL-fixedpos` fork](./production/agpt/2b/n512/README.md) | same | `step-45900` | 2.683 | fork | idle, in relaunch `9155162` |
-| [20B 256N `fixedpos`](./production/agpt/20b/n256/README.md) | same | `step-24300` | 2.388 | 1.228T (26.3%) | idle, in relaunch `9155162` |
-| [20B 512N `fixedpos`](./production/agpt/20b/n512/README.md) | same | `step-12000` | 2.418 | 1.216T (26.0%) | idle, in relaunch `9155162` |
-| [4B (agpt-v2, OLMo tokenizer, 4K)](./production/agpt/4b/README.md) | agpt-v2 | `step-43500` | 2.496 | 1.095T (23.5%) | idle; seat died on CXI/OFI I/O errors |
-| [10B (agpt-v2)](./production/agpt/10b/README.md) | agpt-v2 | `step-27100` | 2.455 | 0.684T (14.6%) | idle, in relaunch `9155162` |
+| [2B 512N `-REAL-fixedpos` fork](./production/agpt/2b/n512/README.md) | same | `step-46429` | 2.682 | fork (4.674T at head) | **COMPLETE** 2026-12-05 (`9155162`) |
+| [20B 256N `fixedpos`](./production/agpt/20b/n256/README.md) | same | `step-25200` | 2.373 | 1.268T (27.1%) | idle (walltime `9155162`); relaunch `9176081` queued |
+| [20B 512N `fixedpos`](./production/agpt/20b/n512/README.md) | same | `step-12300` | 2.413 | 1.238T (26.5%) | idle (seat died in `9155162`); relaunch `9176081` queued |
+| [4B (agpt-v2, OLMo tokenizer, 4K)](./production/agpt/4b/README.md) | agpt-v2 | `step-56100` | 2.472 | 1.412T (30.2%) | idle (walltime `9155162`); relaunch `9176081` queued |
+| [10B (agpt-v2)](./production/agpt/10b/README.md) | agpt-v2 | `step-32500` | 2.422 | 0.818T (17.5%) | idle (seat died in `9155162`); relaunch `9176081` queued |
 | [80B](./production/agpt/80b/README.md) | 2B/20B family | -- | NaN | -- | **blocked**: high-dp NaN, root cause unknown (section 1.3.3) |
 | [2B stage-2 dolmino (256N / 512N seeds)](./production/agpt/2b/README.md) | CPT | 28,032 / 22,384 | 2.469 / 2.481 | -- | idle since 2026-08-26 (section 3.1) |
 | [Polaris 20B (A100)](./production/polaris/README.md) | 2B/20B family | `step-6800` | -- | -- | idle, nothing queued (section 2.8) |
 
-Relaunch umbrella `9155162` (2346 nodes, `large` queue) was queued
-2026-12-03T05:25Z ([production/README.md](./production/README.md)).
+Umbrella `9155162` (2346 nodes, `large`) ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime
+([write-up](./production/2026-12-06-umbrella-9155162.md)). 20B `step-3000` fork head: `step-4300`.
+Relaunch `9176081` is queued on `large`; continuation `9176087` is held on `afterany:9176081`.
 
 Post-training (section 3): the 2B deliverables are lineage B's
 `agpt2b-stage4-metamath-alpha65` for math (385/1,319 = 29.19% full GSM8K vs B2
@@ -264,17 +265,18 @@ Tokens = step x GBS x 8,192.
 | [**2B 256N** (async)](./production/agpt/2b/n256/README.md) | `agpt-2b-sophiag-olmo-mix-1124-n256-gbs6144` | **COMPLETE** 2026-06-29 | `step-92859` | 92,859 / 2.652 | 4.674T (100%) | `8558531` (cont12), exit 0 | [production/agpt/2b/n256/README.md](./production/agpt/2b/n256/README.md) |
 | [**2B 512N** (sync, canonical)](./production/agpt/2b/n512/README.md) | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288` | **COMPLETE** 2026-08-13 19:11 UTC | `step-46429` (6,144 shards + `.metadata`) | 46,429 / 2.68687 | 4.6737T (100%) | umbrella `8744247` t0, `FAILOVER STOP: success` | [production/agpt/2b/n512/README.md](./production/agpt/2b/n512/README.md) header |
 | [2B 512N const-LR `from9200`](./production/agpt/2b/n512/README.md) | `...-n512-gbs12288-constlr-from9200` | idle | `step-38300` | 38,363 / 2.693 | 3.86T (fork) | umbrella seats, Aug-Sep | [production/README.md](./production/README.md) footnote `[^head]`, "256N / forks" |
-| [2B 512N const-LR `-REAL-fixedpos`](./production/agpt/2b/n512/README.md) | `...-constlr-from9200-REAL-fixedpos` | idle (walltime `9146603`) | `step-45900` | 45,953 / 2.683 | 4.63T (fork) | `9146603` seat 2 | [production/README.md](./production/README.md) "Umbrella 9146603" |
+| [2B 512N const-LR `-REAL-fixedpos`](./production/agpt/2b/n512/README.md) | `...-constlr-from9200-REAL-fixedpos` | **COMPLETE** 2026-12-05 16:38 UTC (`Training completed`, rc 0) | `step-46429` | 46,429 / 2.682 | 4.674T (fork) | `9155162` seat 2 | [2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
 | [2B 512N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n512-gbs12288` | idle since 08-26 | 22,384 | 22,384 / 2.481 | 2.253T = 94.3% of a 2.39T stage-2 | umbrellas `8756070`/`8756957` | [production/README.md](./production/README.md) "Status at a glance" |
 | [2B 256N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n256-gbs6144` | idle since 08-26 | 28,032 (store tip) | 28,032 / 2.469 | n/a | same | same; **conflict**: [production/agpt/2b/README.md](./production/agpt/2b/README.md) says persisted head 41,300 (verified 2026-09-30) -- see Section 7 |
-| [**20B 512N** (canonical; `fixedpos`)](./production/agpt/20b/n512/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | idle (walltime `9146603`) | `step-12000` | 12,075 / 2.418 | 1.216T (26.0%) | `9146603` t0; relaunch `9155162` queued | [production/README.md](./production/README.md) L53, L168 |
-| [**20B 256N** (`fixedpos`)](./production/agpt/20b/n256/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | idle (walltime `9146603`) | `step-24300` | 24,393 / 2.388 | 1.228T (26.3%) | `9146603` t1; `9155162` queued | [production/README.md](./production/README.md) L54, L167 |
-| [20B `from3000` fork](./production/agpt/20b/README.md) | `...-n256-gbs12288-from3000-fixedpos` | idle (walltime) | `step-4000` | n/a | ~0.40T at step 4,000 **(inference: 4,000 x 12,288 x 8,192)** | `9146603` t5 | [journal.md](./journal.md) 2026-12-03 and 2026-11-20 |
+| [**20B 512N** (canonical; `fixedpos`)](./production/agpt/20b/n512/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | idle (seat died in `9155162`: XPU OOM on restart) | `step-12300` | 12,320 / 2.411 | 1.238T (26.5%) | `9155162` t0; relaunch `9176081` queued | [production/README.md](./production/README.md) L53, L168 |
+| [**20B 256N** (`fixedpos`)](./production/agpt/20b/n256/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | idle (walltime `9155162`) | `step-25200` | 25,300 / 2.373 | 1.268T (27.1%) | `9155162` t1; `9176081` queued | [production/README.md](./production/README.md) L54, L167 |
+| [20B `from3000` fork](./production/agpt/20b/README.md) | `...-n256-gbs12288-from3000-fixedpos` | idle (seat given up in `9155162`; untracked ranks then saved `step-4300`) | `step-4300` | 4,300 / 2.573 | ~0.43T at step 4,300 **(inference: 4,300 x 12,288 x 8,192)** | `9155162` t5; `9176081` queued | [journal.md](./journal.md) 2026-12-03 and 2026-11-20 |
 | [2B](./production/agpt/2b/n1024/README.md) / [20B 1024N](./production/agpt/20b/n1024/README.md) | `...-n1024-gbs24576` (never created) | crashed at init 2026-05-04, never retried | -- | -- | -- | `8463182` / `8463183` | [production/agpt/2b/n1024/README.md](./production/agpt/2b/n1024/README.md), [production/agpt/20b/n1024/README.md](./production/agpt/20b/n1024/README.md) |
 | [**80B**](./production/agpt/80b/README.md) | none viable | **blocked** (high-dp NaN, Section 4) | -- | nan | -- | `8574385` (SophiaG, 510N, NaN step 18) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
-Nothing is training as of 2026-12-03: umbrella `9146603` (2346N, `large`, 24h)
-hit walltime; relaunch `9155162` is queued, resuming each seat from its last
+Nothing is training as of 2026-12-06: umbrella `9155162` (2346N, `large`, 24h)
+hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176081` is queued
+(continuation `9176087` on `afterany:9176081`), resuming each seat from its last
 `.metadata`-bearing `step-*` dir and from the checkpoint's stored
 `consumed_samples`, not the `RESUME_SAMPLES_*` constants
 ([production/README.md](./production/README.md) "Active Runs", L12-14).
@@ -807,12 +809,12 @@ The 4B is also called "5B" in some places: `5b_olmo2tok` is its geometry name, a
 
 ---
 
-### 2.1 Status at a glance (as of 2026-12-03/04)
+### 2.1 Status at a glance (Aurora rows as of 2026-12-06)
 
 | Chain | Machine | Config | Shape | Head on disk (`.metadata`) | Logged tip / loss | Tokens (% of 4.67T) | Latest job | State |
 |---|---|---|---|---|---|---|---|---|
-| [4B](./production/agpt/4b/README.md) | Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-43500` | 43,500 / **2.496** | 1.095T (23.5%) | umbrella `9146603` seat 3 | idle; seat died on CXI errors; relaunch `9155162` queued |
-| [10B](./production/agpt/10b/README.md) | Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-27100` | 27,173 / **2.455** | 0.684T (14.6%) | umbrella `9146603` seat 4 | idle (walltime); relaunch `9155162` queued |
+| [4B](./production/agpt/4b/README.md) | Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-56100` | 56,151 / **2.468** | 1.412T (30.2%) | umbrella `9155162` seat 3 | idle (walltime); relaunch `9176081` queued |
+| [10B](./production/agpt/10b/README.md) | Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-32500` | 32,500 / **2.422** | 0.818T (17.5%) | umbrella `9155162` seat 4 | idle (seat died: mass segfault); relaunch `9176081` queued |
 | [4B](./production/agpt/4b/README.md) | Sirius (H100) | `agpt_5b_olmo3_polaris` | 2N/8 GPU, GBS 8 | `step-7400` per 4B README; store tip 9,200 | ~5.85-6.07, not converging | ~0.24-0.30B | `33525` | finished (walltime); Sirius unreachable since |
 | [10B](./production/agpt/10b/README.md) | Sirius (H100) | `agpt_10b_olmo3_polaris` | 8N/32 GPU, GBS 32 | `step-100` (corrupt) | 200 / ~6.3 | -- | `33537` | dead: every attempt stops at step 200 |
 | [4B](./production/agpt/4b/README.md) / [10B](./production/agpt/10b/README.md) | Polaris (A100) | `agpt_{5b,10b}_olmo3_polaris` | 16N / 32N | none | -- | -- | `7832130`-`7832133` | queued since 2026-11-09 |
@@ -1024,7 +1026,8 @@ later `qvoynx28`; 10B `21detr4f`, later `tygtm2rs`; failed 768N 10B `12fv8yur`, 
 | Nov 22-23 | umbrella `9107532` (2346N, 24h) | `20701 -> 34557` (walltime) | `4901 -> 14200` (walltime) | v2 seats on [`e106d3aac`](https://github.com/saforem2/torchtitan/commit/e106d3aac). [journal.md](./journal.md) 2026-11-30 (L44-L58) |
 | Nov 30 | umbrella `9143762` queued ([`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs)) | resume `step-34500` (`step-34558` quarantined) | resume `step-14100` (`step-14200` quarantined) | [journal.md](./journal.md) L74-L80; commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36) |
 | Dec 1-3 | umbrella `9146603` (2346N, `large`, 24h) | died on CXI `cxi0` I/O errors (`OFI poll failed`, rank 6132 aborted); retries 2-4 crashed in `torch.compile`/DCP load; head `step-43500` | walltime, head `step-27100` | [production/README.md](./production/README.md) "Umbrella `9146603`"; [journal.md](./journal.md) L9-L19 |
-| Dec 3 | umbrella `9155162` (2346N, `large`) | queued | queued | "Not enough free nodes available" ~14:00Z Dec 3 ([production/README.md](./production/README.md) "Active Runs") |
+| Dec 5-6 | umbrella `9155162` (2346N, `large`, 24h) | `43501 -> 56151` (walltime), head `step-56100`; empty `step-56152` quarantined | `27101 -> 32500`, seat died ~03:30 UTC (mass segfault), head `step-32500` | [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
+| Dec 6 | umbrella `9176081` queued; `9176087` held (`afterany`) | queued | queued | same |
 
 Gap: no doc records what `9143762` did. The metrics store has a 4B gap 20,800 -> 41,101 and a 10B gap
 5,000 -> 18,201 ([journal.md](./journal.md) L28), and `9146603`'s 4B console fallback covers 41,101-43,522
@@ -1258,7 +1261,7 @@ Umbrella lineage for the v2 seats:
 | per-seat `9076330/46/58/71` (Nov 14-15) | [../submit/aurora/seat-autoretry-20261111.pbs](../submit/aurora/seat-autoretry-20261111.pbs) + [submit-seats-20261111.sh](../submit/aurora/submit-seats-20261111.sh) (dry-run, `SUBMIT=1`, 300 s apart) | 520-522 each | [4B](./production/agpt/4b/README.md), [10B](./production/agpt/10b/README.md) (512N) |
 | `9094039` (Nov 16-17) | [../submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs) | 2346 | 5 seats |
 | `9107532` (Nov 22-23) | [`umbrella-20261120.pbs`](../submit/aurora/umbrella-20261120.pbs) (commit [`6440648685`](https://github.com/saforem2/torchtitan/commit/6440648685), merged via [PR #119](https://github.com/saforem2/torchtitan/pull/119) [`0d0ad90f74`](https://github.com/saforem2/torchtitan/commit/0d0ad90f74)) | 2346 | 6 seats incl. [20B `from3000` fork](./production/agpt/20b/README.md) |
-| `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (queued) | [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) (commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36), same branch) | 2346 | 6 seats |
+| `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (Dec 5-6) / `9176081` + `9176087` (queued Dec 6) | [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) (commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36), same branch) | 2346 | 6 seats |
 
 The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, not in the `ezpz` tree
 (`git merge-base --is-ancestor` false for both commits). The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" still names
