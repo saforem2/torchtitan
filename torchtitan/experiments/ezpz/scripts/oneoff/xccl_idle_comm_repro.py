@@ -175,7 +175,9 @@ def main() -> None:
         dist.all_reduce(probe, group=gloo)
         probe.fill_(1)
         if i % 10 == 9 or i == n_ticks - 1:
-            log(f"XIDLE {arm} idle tick {i + 1}/{n_ticks} t={time.monotonic() - t_idle:.0f}s")
+            log(
+                f"XIDLE {arm} idle tick {i + 1}/{n_ticks} t={time.monotonic() - t_idle:.0f}s"
+            )
     log(f"XIDLE {arm} idle end t={time.monotonic() - t_idle:.0f}s")
 
     # After the idle.
