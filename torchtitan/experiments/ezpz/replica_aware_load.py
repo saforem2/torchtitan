@@ -50,6 +50,7 @@ from torchtitan.tools import filesystem
 
 _REPLICATE_AXIS = "dp_replicate"
 
+
 def _replicated_over_axis(value: Any, axis: str) -> bool:
     """True for a DTensor replicated over a multi-rank ``axis`` of its mesh."""
     if not isinstance(value, DTensor):
