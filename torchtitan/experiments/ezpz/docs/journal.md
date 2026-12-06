@@ -23,6 +23,28 @@
   the upstream merge. Not bisected.
 - Checkpoints from this job use ~430 GB under the worktree's `logs/` (10B 252 GB, 4B 124 GB, 2B 52 GB).
 
+## 2026-12-05: `2cf5f180c` passes the Polaris smoke (4/4 rows); warm-comm 20B bisect inconclusive
+
+- Polaris, tree `2cf5f180c`, worktree `/eagle/AuroraGPT/foremans/projects/saforem2/torchtitan-smoke-2cf5f180c`
+  (SHA asserted, `source OK`), venv `cuda-torch215-cu132-attngym755691f` (torch `2.15.0+cu132`), compile on, W&B on.
+  `prod_smoke.sh` byte-identical to 2026-12-03; submitted through `alcf-job-preflight/submit.sh`. Logs in
+  `/eagle/AuroraGPT/foremans/scratch/prod-smoke-20261205-polaris/s05-<row>.out`.
+
+| row | job | queue | steps 1 -> 10 | vs 2026-12-03 | resume |
+|---|---|---|---|---|---|
+| `2b` | `7953991` | debug | 12.94489 -> 9.57615 | identical (`7911685`) | `max_abs_diff=0`, 7/7 |
+| `moeep` | `7953998` | debug-scaling | 12.98223 -> 10.54844 | identical (`7911715`) | `max_abs_diff=0`, 7/7 |
+| `tp2` | `7954022` | debug | 10.86842 -> 9.50705 | identical (`7911713`) | `max_abs_diff=0`, 7/7 |
+| `cp2` | `7954388` | debug | 10.85987 -> 9.51827 | identical (`7911714`) | `max_abs_diff=0`, 7/7 |
+
+- First `cp2` attempt `7954055`: steps 1-10 identical, but the resume leg died at rendezvous with
+  `DistNetworkError ... EADDRINUSE` (port 49717 in use on the node); rerun `7954388` passed unchanged.
+- Aurora 20B-256 WARM-COMM bisect `9172766` (`EZPZ_WARM_COMM_BEFORE_LOAD=1`, gloo coordination, `step-24300`):
+  comms warmed at 18:08:26, replica-aware plan at 18:09:12, then no `Finished loading` line; the seat was
+  SIGTERMed (rc=143) at 6,625 s seat time. The two earlier gloo loads finished in 4,065 s and 3,990 s. It never
+  reached step 1, so it says nothing about the step-1 segfault. Whether warming the comms slowed or hung the load
+  is unverified.
+
 ## 2026-12-05: 20B MMLU-5 runs on Aurora at batch 1; scores are at chance
 
 Write-up: [`evals/2026-12-04-20b-mmlu-aurora-oom.md`](evals/2026-12-04-20b-mmlu-aurora-oom.md).
