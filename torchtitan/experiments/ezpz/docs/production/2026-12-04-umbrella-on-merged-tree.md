@@ -560,7 +560,37 @@ Bisect (`988863d08`, default oneCCL env, 4N capacity, read-only):
 Results:
 
 - (a) FRESH `9172765` **trains**: steps 1-5 loss 12.93217, 12.78688, 12.48666, 11.97006, 11.33904 (grad_norm 3.20 -> 6.56, 47.77 GiB / 74.65% peak), seat stopped by the driver at step 5 (rc=143, 936 s). The 20B FSDP all-gather at 4N works from init on this tree, so the step-1 segfault needs the checkpoint load or the ~66 min idle wait before step 1.
-- (b) WARM-COMM `9172766`: pending.
+- (b) WARM-COMM `9172766`: inconclusive. Comms warmed at 18:08:26 and the replica-aware plan logged at 18:09:12, but there was no `Finished loading` line. The seat was SIGTERMed (rc=143) at 6,625 s seat time, so it never reached step 1.
+- (c) POSTLOAD-DIAG `9173081` (`2e0192831`, `EZPZ_POSTLOAD_DIAG=1`):
+  - The load ran 19:54:12 -> 21:29:05 (5,658 s).
+  - Right after it, device memory is fine: allocated 20.24 GiB; reserved 30.88 GiB, or 22.67 after `empty_cache`; max used over ranks 32.22 of 63.98 GiB.
+  - Two world-group `all_reduce`s (the memory report) completed.
+  - Then a **2,048 B/rank** `all_gather_into_tensor` on `dp_shard` segfaulted on 26 ranks.
+  - So the step-1 crash is not FSDP, device memory or message size. It is the first `dp_shard` XCCL collective after the load.
+
+### Standalone repro: XCCL after a gloo-only idle (2026-12-06)
+
+`scripts/oneoff/xccl_idle_comm_repro.{py,pbs}` reproduces the conditions of `9173081` without the checkpoint:
+- 4N x 12 ranks, torch 2.16 venv, mesh `dp_replicate 3 x dp_shard 16`.
+- 5,700 s with only gloo traffic (a barrier plus a 1-element `all_reduce` every 60 s).
+- Then 2 KB `all_gather_into_tensor`s.
+
+Each arm runs in its own launch:
+
+| arm | before the idle | after the idle | `9174906` |
+|---|---|---|---|
+| `warm` (idle communicator breaks) | tiny gathers on world, `dp_replicate`, `dp_shard` | 2 KB on `dp_shard`, then world | 48/48 ranks pass, 0 segfaults |
+| `newgroup` (communicator created after the idle crashes) | world only | new `dp_shard` subgroup first, then the mesh `dp_shard`, then world | 48/48 pass, 0 segfaults |
+| `prod` (`9173081`'s order) | world only | two world `all_reduce`s, then 2 KB on `dp_shard`, then world | 48/48 pass, 0 segfaults |
+
+- The 60 s control phase passed in every arm. Idle 22:35 -> 00:10 (5,702-5,704 s).
+- **A gloo-only idle does not reproduce the segfault**, whether the communicators exist before the idle or are created after it.
+- So something the 20B DCP load itself does breaks the next `dp_shard` XCCL collective. Candidates, all untested:
+  - the replica broadcast (`planner.broadcast_replicas()`, which runs on the default XCCL group after `dcp.load`);
+  - the large device and host allocations during the read;
+  - the read I/O itself.
+- The first attempt, `9174829`, is void. A repro-script bug (gloo group built while `bound_device_id` was set) killed every arm in the 60 s control, before any XCCL collective. It was fixed in `e8bfb1fed`.
+- Run dir: `/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/xccl-idle-repro-20261205/run-9174906/` (`driver.log`, `{control,main}-<arm>.log`).
 
 ## 5. Draft umbrella `submit/aurora/umbrella-20261204-merged.pbs`
 
@@ -605,13 +635,11 @@ merged yet, so the draft does not pin it.
 
 ## 6. Blockers before production uses the merged tree
 
-1. **20B resume unproven** (seats 0, 1, 5). Root cause found: the system
-   oneCCL 2022.1 allgather corrupts per-rank chunks >= 32 MiB that are not
-   4-byte aligned across > 2 nodes (repro `9167766`, `9171227`; both
-   runtimes, so it is not a torch 2.16 regression). The 20B DCP load at 4N/8N
-   hits it through `all_gather_object`. Unblock with workaround 2 (gloo PG for
-   DCP coordination in `replica_aware_load.py`) or 1 (`CCL_ALLGATHERV`, after
-   a throughput A/B), then rerun the 20B-256 smoke.
+1. **20B resume unproven** (seats 0, 1, 5). The load now finishes on the gloo
+   DCP group (`9171491`, `9171801`, `9173081`). The first `dp_shard` XCCL
+   collective after it segfaults, even a 2 KB one, and a gloo-only idle alone
+   does not reproduce it (`9174906`). Next: test whether the replica broadcast
+   or the read itself breaks XCCL (section 4, "Standalone repro").
 2. No node-local torch 2.16. The draft yeets a ~GB tarball from flare; the
    tarball (`ezpz tar-env` of `xpu-torch216-sync-5a7a622f16`) does not exist
    yet and the yeet path is untested at 2346N. Without it, every rank imports

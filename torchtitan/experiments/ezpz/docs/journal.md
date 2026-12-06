@@ -1,5 +1,16 @@
 # Development Journal
 
+## 2026-12-06: a gloo-only idle does not reproduce the 20B step-1 segfault
+
+- Aurora 12N `capacity` `9174906` (`e8bfb1fed`, `xccl_idle_comm_repro.{py,pbs}`). Three arms ran at the same time, 4N each, mesh `dp_replicate 3 x dp_shard 16`, 5,700 s of gloo-only traffic, then 2 KB XCCL gathers.
+  - `warm`: communicators used before the idle.
+  - `newgroup`: a subgroup created after the idle.
+  - `prod`: `9173081`'s order.
+  - All 48/48 ranks completed every collective in every arm, 0 segfaults; the 60 s controls passed.
+- So it is the 20B load itself, not the time without XCCL traffic, that breaks the next `dp_shard` collective in `9173081`. Candidates, untested: the XCCL replica broadcast after `dcp.load`, the allocations during the read, the read I/O.
+- `9174829` is void: a repro-script bug (gloo group built with `bound_device_id` set) killed every arm in the 60 s control. Fixed in `e8bfb1fed`.
+- Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md) "Standalone repro: XCCL after a gloo-only idle".
+
 ## 2026-12-05: `ezpz-followups-20261204` at `42c154fce` passes the Sunspot smoke, identical to `12486731`
 
 - Sunspot 2N `12486744` (`workq`, 23 min, exit 0): fresh worktree
