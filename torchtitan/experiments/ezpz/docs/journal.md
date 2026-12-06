@@ -1,5 +1,28 @@
 # Development Journal
 
+## 2026-12-05: `ezpz-followups-20261204` at `2cf5f180c` passes the Sunspot smoke
+
+- Sunspot 2N `12486731` (`workq`, 27 min, exit 0): tree `2cf5f180c` (upstream `a6a82b012` merged in), fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-2cf5f180c`, SHA asserted in the job
+  (`source OK`). Same driver, matrix and venv as `12486354` (`smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`
+  copied byte-identical to `scratch/prod-smoke-20261205/`; `xpu-torch216-sync-5a7a622f16`, torch
+  `2.16.0.dev20261015+xpu`); compile on, W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS).
+- All six rows `VERDICT: ok`, resume `max_abs_diff=0` (5/5 steps compared):
+
+| row | steps 1-10 vs `12486354` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | step 1 identical (`11.99998`); differs from step 2 (`15.24256` vs `15.24179`), step 10 `10.48621` vs `10.47456` | bit-exact |
+
+- 10B is deterministic within the job: phase-2, `cont` and `r2` agree on every step. The step-2 shift from
+  `12486354` (tree `b830fc453`) is not explained; candidates are the first-step syncs (`269f12d37`, `29fadfb0f`) or
+  the upstream merge. Not bisected.
+- Checkpoints from this job use ~430 GB under the worktree's `logs/` (10B 252 GB, 4B 124 GB, 2B 52 GB).
+
 ## 2026-12-05: 20B MMLU-5 runs on Aurora at batch 1; scores are at chance
 
 Write-up: [`evals/2026-12-04-20b-mmlu-aurora-oom.md`](evals/2026-12-04-20b-mmlu-aurora-oom.md).
