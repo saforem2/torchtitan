@@ -1,5 +1,27 @@
 # Development Journal
 
+## 2026-12-05: the 10B smoke shift at `2cf5f180c` is `269f12d37`, not the upstream merge
+
+- Sunspot 2N `12486741` (`workq`, 14 min, exit 0): the 10b row alone (phase 2: 10 seeded steps, compile on, W&B on,
+  no checkpoint) on 8 pinned clean worktrees `torchtitan-smoke-nd10b-<sha>`, each asserted with `check_source.sh`.
+  Same `prod_smoke.sh`, venv, manifest and harness (the `2cf5f180c` copy of `sync_smoke_alcf.sh`) as `12486731`.
+  Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS on all 8 trees). Driver:
+  `scratch/nd10b-20261205/`.
+
+| tree | step 1 | step 2 | step 10 |
+|---|---|---|---|
+| `b830fc453` (`12486354`, 2026-12-03) | 11.99998 | 15.24179 | 10.47456 |
+| `b830fc453` run a / b | 11.99999 / 11.99993 | 15.24324 / 15.24218 | 10.48205 / 10.49001 |
+| `420fe327d` (parent of `269f12d37`) run a / b | 11.99991 / 11.99998 | 15.24253 / 15.23778 | 10.49274 / 10.48858 |
+| `269f12d37`, `6ca38fcef`, `29fadfb0f`, merge base `b6279935c`, `2cf5f180c^1`, `2cf5f180c^2` | 11.99998 | 15.24256 | 10.48621 |
+| `2cf5f180c` (`12486731`) | 11.99998 | 15.24256 | 10.48621 |
+
+- Before `269f12d37` the 10B first step is nondeterministic: two runs of the same tree differ from step 1. The
+  `12486354` numbers were one sample of that, and they do not reproduce. From `269f12d37` (the sync before the first
+  step) on, every tree gives the same 10 losses to 5 digits, on both sides of the merge. Neither merge side changes 10B
+  numerics. Expected, and no upstream PR is involved.
+- Disk: no checkpoints; 27 MB of logs plus about 4.3 GB of worktrees (8 x 535 MB, mostly the copied blendcorpus cache).
+
 ## 2026-12-05: `ezpz-followups-20261204` at `2cf5f180c` passes the Sunspot smoke
 
 - Sunspot 2N `12486731` (`workq`, 27 min, exit 0): tree `2cf5f180c` (upstream `a6a82b012` merged in), fresh worktree
