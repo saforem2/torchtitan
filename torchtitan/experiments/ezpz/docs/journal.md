@@ -10,7 +10,9 @@
 - Sunspot 2N `12486774` (28 min, exit 0), fresh worktree `torchtitan-smoke-ceb743072`, SHA asserted: tp2, cp2, moeep,
   2b, 4b, 10b all `VERDICT: ok`, resume bit-exact, all 10 losses identical to `12486771` on every row.
 - Aurora login-node unit tests: 87 passed, 2 skipped on the 15 moved files (same as the base).
-- Polaris rows pending (`7956150` 2b, `7956172` moeep queued).
+- Polaris rows pass, losses identical to 2026-12-05: 2b `7956150` (12.94489 -> 9.57615, resume bit-exact 7/7),
+  moeep `7956172` (12.98223 -> 10.54844, bit-exact 7/7), tp2 `7956271` (10.86842 -> 9.50705, bit-exact 7/7). cp2 not run:
+  the Polaris queue allows one of our `debug` jobs at a time and the other three rows took priority.
 
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
