@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import os
+import socket
 
 from dataclasses import dataclass
 from typing import Any
@@ -60,6 +62,110 @@ _REPLICATE_AXIS = "dp_replicate"
 # (https://github.com/argonne-lcf/AuroraBugTracking/issues/203). Drop once a
 # 20B load completes on XCCL coordination.
 _dcp_coordination_group: dist.ProcessGroup | None = None
+
+
+# TODO: temporary diagnostics for the 20B-256 4N step-1 segfault (merged-tree
+# doc, "20B loads at 4N, then segfaults at step 1"). Scratch branch
+# ezpz-20b-xccl-diag only; never merge.
+#   EZPZ_LOAD_PROBES=1: a 2 KB XCCL all_gather_into_tensor on the world group
+#     and then on dp_shard after each load phase, logged on every rank.
+#   EZPZ_REPLICA_BCAST_GLOO=1: broadcast_replicas() stages each shard to host
+#     and broadcasts it on gloo dp_replicate groups instead of XCCL. The groups
+#     are built before dcp.load, so a bad interface fails in minutes, with
+#     GLOO_SOCKET_IFNAME set to EZPZ_REPLICA_BCAST_GLOO_IFNAME (if given) for
+#     these groups only: the DCP coordination group keeps the default.
+_PROBES = os.environ.get("EZPZ_LOAD_PROBES") == "1"
+_BCAST_GLOO = os.environ.get("EZPZ_REPLICA_BCAST_GLOO") == "1"
+_gloo_replicate_groups: dict[tuple, dist.ProcessGroup] = {}
+
+
+def _probe_log(msg: str) -> None:
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    print(
+        f"[{ts}] XPROBE r{dist.get_rank():02d} {socket.gethostname().split('.')[0]} {msg}",
+        flush=True,
+    )
+
+
+def _load_probe(tag: str, mesh: Any) -> None:
+    """2 KB all_gather_into_tensor on world, then on dp_shard; every rank logs."""
+    if not _PROBES or not dist.is_initialized():
+        return
+    acc = torch.accelerator.current_accelerator()
+    device = (
+        torch.device(acc.type, torch.accelerator.current_device_index())
+        if acc is not None
+        else torch.device("cpu")
+    )
+    groups = [("world", dist.group.WORLD)]
+    names = (mesh.mesh_dim_names or ()) if mesh is not None else ()
+    if "dp_shard" in names:
+        groups.append(("dp_shard", mesh.get_group("dp_shard")))
+    elif tag != "pre-load":
+        _probe_log(f"{tag} no dp_shard axis in mesh {list(names)}")
+    for name, group in groups:
+        n = dist.get_world_size(group)
+        me = dist.get_rank(group)
+        x = torch.full((1024,), float(me), device=device, dtype=torch.bfloat16)
+        out = torch.empty(1024 * n, device=device, dtype=torch.bfloat16)
+        _probe_log(f"{tag} {name} start n={n} 2048 B/rank")
+        t0 = datetime.datetime.now()
+        dist.all_gather_into_tensor(out, x, group=group)
+        if acc is not None:
+            torch.accelerator.synchronize()
+        want = torch.arange(n, device=device, dtype=torch.bfloat16)
+        want = want.repeat_interleave(1024)
+        ok = bool(torch.equal(out, want))
+        dt = (datetime.datetime.now() - t0).total_seconds()
+        _probe_log(f"{tag} {name} done ok={ok} {dt:.3f}s")
+
+
+def _gloo_replicate_group(value: DTensor) -> dist.ProcessGroup:
+    """Gloo group over this rank's ``dp_replicate`` slice of ``value``'s mesh."""
+    mesh = value.device_mesh
+    index = mesh.mesh_dim_names.index(_REPLICATE_AXIS)
+    ranks_per_group = tuple(
+        tuple(r)
+        for r in mesh.mesh.movedim(index, -1)
+        .reshape(-1, mesh.mesh.size(index))
+        .tolist()
+    )
+    if ranks_per_group not in _gloo_replicate_groups:
+        # Every rank creates every group, in the same order. bound_device_id
+        # cleared: with it set, new_group(backend="gloo") asks for an xpu
+        # backend and raises (9174829).
+        pg = dist.distributed_c10d._get_default_group()
+        saved = getattr(pg, "bound_device_id", None)
+        pg.bound_device_id = None
+        ifname = os.environ.get("EZPZ_REPLICA_BCAST_GLOO_IFNAME")
+        saved_ifname = os.environ.get("GLOO_SOCKET_IFNAME")
+        if ifname:
+            os.environ["GLOO_SOCKET_IFNAME"] = ifname
+        try:
+            mine = None
+            for ranks in ranks_per_group:
+                g = dist.new_group(
+                    ranks=list(ranks),
+                    backend="gloo",
+                    timeout=datetime.timedelta(hours=2),
+                )
+                if dist.get_rank() in ranks:
+                    mine = g
+        finally:
+            pg.bound_device_id = saved
+            if ifname:
+                if saved_ifname is None:
+                    os.environ.pop("GLOO_SOCKET_IFNAME", None)
+                else:
+                    os.environ["GLOO_SOCKET_IFNAME"] = saved_ifname
+        assert mine is not None
+        if _PROBES:
+            _probe_log(
+                f"gloo replicate groups built: {len(ranks_per_group)} x "
+                f"{len(ranks_per_group[0])}, ifname={ifname or 'default'}"
+            )
+        _gloo_replicate_groups[ranks_per_group] = mine
+    return _gloo_replicate_groups[ranks_per_group]
 
 
 def _replicated_over_axis(value: Any, axis: str) -> bool:
@@ -118,8 +224,24 @@ class ReplicaAwareLoadPlanner(DefaultLoadPlanner):
         if not self._replicated_fqns:
             return
         num_bytes = 0
+        t0 = datetime.datetime.now()
+        if _PROBES:
+            _probe_log(f"broadcast start backend={'gloo' if _BCAST_GLOO else 'xccl'}")
         for fqn in self._replicated_fqns:
             value = self.state_dict[fqn]
+            if _BCAST_GLOO:
+                group = _gloo_replicate_group(value)
+                local = value.to_local()
+                host = local.detach().to("cpu").contiguous()
+                # Bytes, so gloo never sees a dtype it lacks a broadcast for.
+                dist.broadcast(
+                    host.view(-1).view(torch.uint8),
+                    src=dist.get_global_rank(group, 0),
+                    group=group,
+                )
+                local.copy_(host)
+                num_bytes += host.numel() * host.element_size()
+                continue
             group = value.device_mesh.get_group(_REPLICATE_AXIS)
             local = value.to_local()
             buffer = local if local.is_contiguous() else local.contiguous()
@@ -127,6 +249,11 @@ class ReplicaAwareLoadPlanner(DefaultLoadPlanner):
             if buffer is not local:
                 local.copy_(buffer)
             num_bytes += buffer.numel() * buffer.element_size()
+        if _PROBES:
+            _probe_log(
+                f"broadcast loop done {num_bytes / 1e9:.2f} GB "
+                f"{(datetime.datetime.now() - t0).total_seconds():.1f}s"
+            )
         if dist.get_rank() == 0:
             logger.info(
                 "replica-aware load: %d tensors read once per %s group and "
@@ -163,18 +290,42 @@ def replica_aware_dcp_load(
     stateful = {k: v for k, v in state_dict.items() if isinstance(v, Stateful)}
     plain = {k: (v.state_dict() if k in stateful else v) for k, v in state_dict.items()}
     planner = ReplicaAwareLoadPlanner(allow_partial_load=allow_partial_load)
+    mesh = _model_mesh(plain)
+    # World only: dp_shard stays first-used after the load, as in 9173081.
+    _load_probe("pre-load", None)
+    if _BCAST_GLOO:
+        first = next(
+            (v for v in plain.values() if _replicated_over_axis(v, _REPLICATE_AXIS)),
+            None,
+        )
+        if first is not None:
+            _gloo_replicate_group(first)
+    if _PROBES:
+        _probe_log("dcp.load start")
     dcp.load(
         plain,
         storage_reader=storage_reader,
         planner=planner,
         process_group=_dcp_coordination_group,
     )
+    if _PROBES:
+        _probe_log("dcp.load returned")
+    _load_probe("after-dcp-load", mesh)
     planner.broadcast_replicas()
+    _load_probe("after-broadcast", mesh)
     for key, value in state_dict.items():
         if key in stateful:
             value.load_state_dict(plain[key])
         else:
             state_dict[key] = plain[key]
+    _load_probe("after-stateful", mesh)
+
+
+def _model_mesh(state_dict: dict[str, Any]) -> Any:
+    return next(
+        (v.device_mesh for v in state_dict.values() if isinstance(v, DTensor)),
+        None,
+    )
 
 
 def _storage_reader(checkpoint_id: str) -> StorageReader:
@@ -238,3 +389,4 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
             state_dict = finish_load(state_dict)
         if MODEL in states:
             states[MODEL].load_state_dict(state_dict)
+        _load_probe("after-model-load", _model_mesh(state_dict))

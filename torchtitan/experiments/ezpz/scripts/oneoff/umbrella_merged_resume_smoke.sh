@@ -117,13 +117,21 @@ fi
 last_step() { sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null | grep -aoE 'step: *[0-9]+ +loss' | tail -1 | grep -oE '[0-9]+' | head -1; }
 
 for SEAT in $SEATS; do
+  # TODO(ezpz-20b-xccl-diag, scratch only): seat 20b256gloo = 20b256 with the
+  # replica broadcast on gloo dp_replicate groups over hsn0
+  # (replica_aware_load.py EZPZ_REPLICA_BCAST_GLOO).
+  unset EZPZ_REPLICA_BCAST_GLOO EZPZ_REPLICA_BCAST_GLOO_IFNAME
+  if [[ "$SEAT" == 20b256gloo ]]; then
+    export EZPZ_REPLICA_BCAST_GLOO=1 EZPZ_REPLICA_BCAST_GLOO_IFNAME=hsn0
+  fi
+  echo "arm env: EZPZ_LOAD_PROBES=${EZPZ_LOAD_PROBES:-} EZPZ_REPLICA_BCAST_GLOO=${EZPZ_REPLICA_BCAST_GLOO:-} IFNAME=${EZPZ_REPLICA_BCAST_GLOO_IFNAME:-}"
   BC=1; LRS_WARMUP=20; OPT=(--optimizer sophiag --optimizer.lr=2.28e-5); XTRA=()
   case "$SEAT" in
     20b512) STEP=12000; CFG=agpt_20b_real; SRC=$C/agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos
             CACHE=$SS/cache/20b512; TOK_MB=8192 ;;
     20b3k)  STEP=4000; CFG=agpt_20b_real; SRC=$C/agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos
             CACHE=$SS/cache/20b512; TOK_MB=8192 ;;
-    20b256) STEP=24300; CFG=agpt_20b_real; SRC=$C/agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos
+    20b256|20b256gloo) STEP=24300; CFG=agpt_20b_real; SRC=$C/agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos
             CACHE=$SS/cache/20b256; TOK_MB=8192 ;;
     2b)     STEP=45900; CFG=agpt_2b_real; SRC=$C/agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos
             CACHE=$SS/cache/2b; TOK_MB=16384 ;;
