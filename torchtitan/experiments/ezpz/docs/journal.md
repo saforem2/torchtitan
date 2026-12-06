@@ -1,5 +1,29 @@
 # Development Journal
 
+## 2026-12-06: 2B const-LR fork final evals (`9176241`): step 46,429 ties the canonical 2B-512 chain
+
+- Job `9176241` (`capacity`, 1 node, 17:47 -> 18:49 UTC, 1h02m, `Exit_status=0`). `eval-2b-constlr-final.pbs` ran three `eval-prod-chain.sh` instances on tiles 0-2: fork `step-46000` + `step-46429` (`outputs/evals/2b-real`), canonical `step-46429` (`outputs/evals/2b-512-prodchain`, ckpt in the `runs/agpt-2b-v2` clone), and fork `step-43000` again (`outputs/evals/2b-real-rerun`). All three logged `DONE, 0 failure(s)`. Scripts and logs are in `/lus/flare/projects/AuroraGPT/foremans/evals-2b-constlr-20261206/`. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS against the `af46f8a2b` source clone, `PREFLIGHT_SOURCE_SHA` pinned). The main clone's preflight fails on its own tracked edits (`prod_dash.py`, `trajectories.py`), which this job left alone.
+- Flavor `2b_real` for both chains. `rope_flavor_for_step.py` (W&B argv) returns `2b_real` for step 46,429 of `2b_v2_512_constlr_real_fixedpos` (run `wtp546ga`, 46,301-46,429) and of `2b_v2_512` (run `ud8t6d3t`). The fork's `9155162` console log launches `--config=agpt_2b_real`. The registry puts canonical steps >= 30,401 in cos_sin. `wtp546ga` / `w1snwha2` / `cn4ucp4c` were not in `trajectories.py`, so the resolver could not place 46,429 until they were added.
+
+| Task | Canonical 46,429 | Fork 46,429 | fork - canonical |
+|---|---:|---:|---:|
+| HellaSwag acc_norm | 0.5395 | 0.5499 | +0.0104 |
+| ARC-Easy acc / acc_norm | 0.6511 / 0.6120 | 0.6439 / 0.5833 | -0.0072 / -0.0287 |
+| Winogrande | 0.5185 | 0.5485 | +0.0300 |
+| PIQA acc_norm | 0.7214 | 0.7242 | +0.0028 |
+| OpenBookQA acc_norm | 0.3260 | 0.3320 | +0.0060 |
+| BoolQ | 0.5688 | 0.5465 | -0.0223 |
+| ARC-C 25-shot acc_norm | 0.3558 | 0.3669 | +0.0111 |
+| MMLU 5-shot | 0.2515 | 0.2537 | +0.0022 |
+| GSM8K 5-shot strict / flex | 0.0053 / 0.0114 | 0.0030 / 0.0121 | -- |
+
+- Largest gap in paired stderr: ARC-Easy acc_norm 2.0. The rest are 1.8 or under. Train loss 2.682 (fork) vs 2.687 (canonical).
+- Noise check, fork `step-43000` rerun vs `9156526`: HellaSwag 0.5482 vs 0.5492, ARC-E acc 0.6334 vs 0.6368, Winogrande 0.5335 vs 0.5383, ARC-C-25 0.3652 both, MMLU 0.2428 vs 0.2424. The canonical export matches the August `-ropefix` numbers (HS 0.5395 vs 0.5384, Wino 0.5185 vs 0.5201, ARC-E and BoolQ identical).
+- Fork `step-46000`: HS 0.5480, ARC-C-25 0.3549, MMLU 0.2394.
+- Step-43,000 MMLU was already in `2b-real/step-43000/results/results.json` (0.2424, mtime 2026-12-04 17:14 UTC). No doc records the job that wrote it.
+- Docs: [evals/agpt/2b/README.md](evals/agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429) has the table and fork curve. `plot_eval_overview.py` gained the fork series. `eval_overview.svg` was regenerated on Aurora from a worktree at `b68dba19a` plus the plotter edit, ambivalent style + Iosevka. Also updated: `evals/README.md` and the `AURORAGPT_STATE.md` 6.1.1 row (gap #3 and E4 closed). `eval-prod-chain.sh` now has a `2b-512` chain that refuses steps <= 30,400.
+- Open: none for this chain. The Aurora worktree `evals-2b-constlr-20261206/plot-src` (detached at `b68dba19a` off `torchtitan-upstream-sync-20261204`) and the `2b-512-prodchain` / `2b-real-rerun` result dirs stay in place.
+
 ## 2026-12-06: umbrella seat 2 -> 4B v2 cooldown fork; `9176336` + `9176337` replace `9176081` + `9176087`
 
 - Seat 2 (2B const-LR fork) was complete, so it would have idled 522 nodes in `9176081`. It now runs a 4B v2 WSD cooldown fork: seed 4B `step-56100`, AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, `CKPT_INTERVAL_2B=250`, `--checkpoint.no-last-save-model-only`, into `outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`. Seat 3 continues constant LR from the same step.

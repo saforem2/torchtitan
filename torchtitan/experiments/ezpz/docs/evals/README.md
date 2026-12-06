@@ -20,15 +20,20 @@ in the journal entry.
 
 | Chain | Job | Steps | Last step | HellaSwag | ARC-C | ARC-E | Winogrande | PIQA | OBQA | MMLU-5 | GSM8K-5 strict / flex |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 2B 512N `REAL` fixedpos | `9156526` | 41000..45900 | 45,900 | 0.550 | 0.352 | 0.576 | -- | -- | -- | 0.2457 | 0.0106 / 0.0167 |
+| 2B 512N `REAL` fixedpos (const-LR fork, DONE) | `9156526`, `9176241` | 41000..46429 | 46,429 | 0.550 | 0.367 | 0.583 | 0.549 | 0.724 | 0.332 | 0.2537 | 0.0030 / 0.0121 |
+| 2B 512N canonical (same harness, reference) | `9176241` | 46429 | 46,429 | 0.540 | 0.356 | 0.612 | 0.519 | 0.721 | 0.326 | 0.2515 | 0.0053 / 0.0114 |
 | 4B v2 512N | `9156527` | 5000..35000 | 35,000 | 0.661 | 0.445 | 0.679 | 0.643 | 0.760 | 0.388 | 0.2522 | 0.0258 / 0.0311 |
 | 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.254 | 0.0265 / 0.0425 |
 | 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | -- | 0.779 | 0.380 | 0.2631 | 0.0220 / 0.0235 |
 | 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | 0.2661 | pending |
 | 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | 0.2727 | pending |
 
-- 2B MMLU-5 is missing at step 43,000 (HF-hub proxy `RemoteProtocolError`
-  while loading task definitions). 20B-512 also has BoolQ (0.655 at 12,000).
+- 2B: fork vs canonical at step 46,429 is in
+  [agpt/2b/README.md](agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429)
+  (ARC-C here is 25-shot for both 2B rows). The 2B MMLU-5 at step 43,000 that
+  `9156526` lost to an HF-hub `RemoteProtocolError` is in `results.json`
+  (0.2424, written 2026-12-04 17:14 UTC by an unrecorded job); the `9176241`
+  rerun gives 0.2428. 20B-512 also has BoolQ (0.655 at 12,000).
 - **20B MMLU-5** crashed in these jobs (`UR_RESULT_ERROR_OUT_OF_RESOURCES`):
   batch 8 needs ~73 GiB on a 64 GB tile. Backfilled at batch 1 (43 GiB) by
   `9160804`/`9160805`/`9171222` and the peer job `9163158` (fork); all 20B
