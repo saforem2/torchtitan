@@ -8,6 +8,7 @@
 
 > [!IMPORTANT]
 > **2026-12-06 status:** umbrella `9155162` ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime. Heads: 20B-512 `step-12300`, 20B-256 `step-25200`, 2B fork `step-46429` (**complete**, exited 0), 4B `step-56100`, 10B `step-32500`, 20B fork `step-4300`. Seats 0, 4 and 5 died mid-run; all three 20B seats logged one ~1000x loss step and recovered. Empty `step-25300` (20B-256) and `step-56152` (4B) moved to `outputs/checkpoints-quarantine-20261206/`. Relaunch `9176081` queued on `large`; continuation `9176087` held on `afterany:9176081`. Write-up: [2026-12-06-umbrella-9155162.md](2026-12-06-umbrella-9155162.md).
+> Seat 2 replacement (planning, nothing applied): [2026-12-06-seat2-replacement-options.md](2026-12-06-seat2-replacement-options.md). It recommends a 4B v2 WSD cooldown fork from `step-56100`, and notes that AuroraGPT is over its `/lus/flare` soft quota (1.961P of 1.953P, grace 6d4h).
 
 > [!IMPORTANT]
 > **2026-12-03 status, verified against logs and `qstat` that day:**
