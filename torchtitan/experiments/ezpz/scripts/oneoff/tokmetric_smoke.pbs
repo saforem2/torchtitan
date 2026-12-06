@@ -1,0 +1,165 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N tokmetric-smoke
+#PBS -l select=2
+#PBS -l place=scatter
+#PBS -l walltime=01:00:00
+#PBS -l filesystems=home:flare
+#PBS -q debug
+#PBS -j oe
+# Control-vs-patched smoke of the token-count metric backport (PR #130 /
+# 5881b61ae) on the pinned 20B trees, on the PRODUCTION runtime:
+# frameworks/2026.1.0 + the 20B overlay venv (FW20_VENV), set up like
+# umbrella-20261206.pbs setup_frameworks_env (copied from ccl_allgatherv_ab.pbs).
+# agpt_20b_real, compiled, LBS 2, seq SEQ_LEN (2048), SophiaG, seed 42, deterministic,
+# W&B on (group tokmetric-smoke-<job>), TensorBoard on for full-precision
+# loss/grad_norm. Data: blendcorpus books list, scratch index cache.
+#
+# PLAN items <arm>:<gas>:<mode>, arm ctl|pat (CTL_TREE / PAT_TREE), mode:
+#   plain   no checkpoint
+#   save    checkpoint every CKPT_AT steps (full), model-only last save
+#   resume  new folder holding a symlink to the save row's step-CKPT_AT;
+#           trains CKPT_AT+1..STEPS. Must follow a save row of the same arm/gas.
+# GBS = nodes * 12 * LBS * gas, so gas is the grad-accumulation count.
+#
+#   qsub -v CTL_TREE=..,CTL_SHA=..,PAT_TREE=..,PAT_SHA=..,WORK=..,PLAN=ctl:2:plain+pat:2:save+pat:2:resume tokmetric_smoke.pbs
+set -o pipefail
+ulimit -c 0
+
+CLEAN_PATH="$PATH"
+CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+export http_proxy="${http_proxy:-http://proxy.alcf.anl.gov:3128}"
+export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
+
+: "${CTL_TREE:?}" "${CTL_SHA:?}" "${PAT_TREE:?}" "${PAT_SHA:?}" "${WORK:?}" "${PLAN:?}"
+FW20_VENV="${FW20_VENV:-/flare/AuroraGPT/foremans/venvs/torchtitan-20b-frameworks-2026.1.0}"
+V2_UTILS="${V2_UTILS:-/flare/AuroraGPT/foremans/scratch/diagnostics/runtime-artifacts/ezpz-utils-20261109.sh}"
+V2_UTILS_SHA="${V2_UTILS_SHA:-12c2e056d45c8a4ce15f5097f83eda86caa08353ac645cde0133c9087a3cc8cd}"
+HF_ASSETS="${HF_ASSETS:-/flare/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/assets/hf/gemma-7b}"
+DATA_LIST="${DATA_LIST:-torchtitan/experiments/ezpz/data-lists/aurora/books.txt}"
+STEPS="${STEPS:-6}"
+CKPT_AT="${CKPT_AT:-3}"
+MAX_RUN="${MAX_RUN:-1500}"
+PLAN="${PLAN//+/ }"
+PPN=12
+LBS=2
+# Deterministic mode forces math SDPA, which materializes (LBS*heads, seq, seq)
+# fp32 scores: 20 GiB per tile at seq 8192 (OOM at 24 ranks, job 9176457).
+SEQ_LEN="${SEQ_LEN:-2048}"
+
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/smoke-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+NNODES=$(sort -u "$PBS_NODEFILE" | wc -l)
+NPROC=$(( NNODES * PPN ))
+echo "job=$JOB nodes=$NNODES nproc=$NPROC plan='$PLAN' steps=$STEPS ckpt_at=$CKPT_AT $(date -u +%FT%TZ)"
+
+for pair in "$CTL_TREE:$CTL_SHA" "$PAT_TREE:$PAT_SHA"; do
+  t="${pair%%:*}"; want="${pair##*:}"
+  head=$(git -C "$t" rev-parse HEAD) || { echo "VERDICT: setup_failed ($t)"; exit 2; }
+  if [[ "$head" != "$want" || -n "$(git -C "$t" status --porcelain --untracked-files=no)" ]]; then
+    echo "VERDICT: dirty_source ($t HEAD=$head want=$want)"; exit 1
+  fi
+  echo "source OK: $t HEAD=$head"
+done
+utils_sum=$(sha256sum "$V2_UTILS") || exit 1
+[[ "${utils_sum%% *}" == "$V2_UTILS_SHA" ]] || { echo "FATAL: ezpz utils SHA mismatch: $utils_sum"; exit 16; }
+
+# Same as umbrella-20261206.pbs setup_frameworks_env. Call inside a subshell.
+setup_frameworks_env() {  # <venv>
+  local venv="$1" py_prefix
+  export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+  unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+  unset CCL_PROCESS_LAUNCHER CCL_OP_SYNC CCL_ATL_SYNC_COLL CCL_KVS_MODE CCL_SYCL_KERNEL_SYNC
+  unset ONEAPI_DEVICE_SELECTOR TORCH_CPP_LOG_LEVEL BLENDCORPUS_RESUME_CONSUMED_SAMPLES AGPT_V2_DATA_MANIFEST
+  export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+  module load frameworks/2026.1.0 || { echo "FATAL: module load frameworks/2026.1.0"; return 98; }
+  # shellcheck disable=SC1091
+  source "$venv/bin/activate" || { echo "FATAL: activate $venv"; return 98; }
+  # shellcheck disable=SC1090
+  source "$V2_UTILS" && ezpz_setup_env || { echo "FATAL: ezpz_setup_env failed"; return 98; }
+  py_prefix=$(python3 -c 'import sys; print(sys.prefix)') || return 98
+  [[ "$(readlink -f "$py_prefix")" == "$(readlink -f "$venv")" ]] \
+    || { echo "FATAL: python is $py_prefix, expected $venv"; return 98; }
+  hash -r
+}
+
+JOB_START=$(date +%s)
+WALL=$(qstat -f "$PBS_JOBID" 2>/dev/null | tr -d '\n' | grep -oE 'Resource_List.walltime = [0-9:]+' | awk '{print $3}')
+IFS=: read -r wh wm ws <<< "${WALL:-01:00:00}"
+DEADLINE=$(( JOB_START + 10#$wh * 3600 + 10#$wm * 60 + 10#$ws - 120 ))
+
+port=29500
+for item in $PLAN; do
+  IFS=: read -r arm gas mode <<< "$item"
+  case "$arm" in
+    ctl) tree="$CTL_TREE" ;;
+    pat) tree="$PAT_TREE" ;;
+    *) echo "skip bad plan item $item"; continue ;;
+  esac
+  gbs=$(( NPROC * LBS * gas ))
+  tag="${arm}-g${gas}-${mode}"
+  console="$OUT/${tag}.console.log"
+  save_dir="$OUT/ckpt-${arm}-g${gas}-save"
+  ckpt=()
+  case "$mode" in
+    plain) ckpt=(--checkpoint.no-enable) ;;
+    save) ckpt=(--checkpoint.enable --checkpoint.folder="$save_dir" --checkpoint.interval="$CKPT_AT"
+                --checkpoint.keep-latest-k=0 --checkpoint.async-mode=disabled --checkpoint.last-save-model-only) ;;
+    resume)
+      [[ -f "$save_dir/step-$CKPT_AT/.metadata" ]] || { echo "SKIP $tag: no $save_dir/step-$CKPT_AT/.metadata"; continue; }
+      rdir="$OUT/ckpt-${arm}-g${gas}-resume"
+      mkdir -p "$rdir" && ln -sfn "$save_dir/step-$CKPT_AT" "$rdir/step-$CKPT_AT"
+      ckpt=(--checkpoint.enable --checkpoint.folder="$rdir" --checkpoint.interval=1000
+            --checkpoint.keep-latest-k=0 --checkpoint.async-mode=disabled --checkpoint.last-save-model-only) ;;
+    *) echo "skip bad mode $item"; continue ;;
+  esac
+  cap=$MAX_RUN
+  left=$(( DEADLINE - $(date +%s) ))
+  (( left < cap )) && cap=$left
+  if (( cap < 300 )); then echo "[$(date +%T)] SKIP $tag: ${left}s left"; continue; fi
+  port=$(( port + 1 ))
+  echo "[$(date +%T)] START $tag tree=$tree gbs=$gbs cap=${cap}s"
+  t0=$(date +%s)
+  (
+    cd "$tree" || exit 97
+    setup_frameworks_env "$FW20_VENV" || exit 98
+    export MASTER_PORT="$port"; unset MASTER_ADDR WANDB_RUN_TAGS
+    export WANDB_RUN_GROUP="tokmetric-smoke-$JOB" WANDB_RUN_NAME="tokmetric-smoke-$JOB-$tag"
+    export WANDB_TAGS="tokmetric-smoke,$arm,gas$gas,$mode,n$NNODES"
+    timeout -k 60 "$cap" ezpz launch \
+      --nproc "$NPROC" \
+      --nproc_per_node "$PPN" \
+      --hostfile "$PBS_NODEFILE" \
+      -- \
+      python3 -m torchtitan.experiments.ezpz.train \
+      --module=ezpz.agpt \
+      --config=agpt_20b_real \
+      --hf-assets-path="$HF_ASSETS" \
+      --dump-folder="$OUT/dump-$tag" \
+      --metrics.enable-tensorboard \
+      "${ckpt[@]}" \
+      --dataloader.dataset=blendcorpus \
+      --dataloader.dataset-path="$DATA_LIST" \
+      --dataloader.data-cache-path="$WORK/index-cache" \
+      --dataloader.train-iters=50 \
+      --validator.no-enable \
+      --lr-scheduler.decay-ratio=0.0 --lr-scheduler.min-lr-factor=1.0 --lr-scheduler.warmup-steps=20 \
+      --optimizer sophiag \
+      --optimizer.lr=2.28e-5 \
+      --training.local-batch-size="$LBS" --training.global-batch-size="$gbs" --training.seq-len="$SEQ_LEN" \
+      --training.steps="$STEPS" \
+      --debug.seed=42 \
+      --debug.deterministic
+  ) > "$console" 2>&1
+  rc=$?
+  nsteps=$(sed 's/\x1b\[[0-9;]*m//g' "$console" | grep -acE 'step: *[0-9]+ +loss:')
+  echo "[$(date +%T)] END $tag rc=$rc after $(( $(date +%s) - t0 ))s logged_steps=$nsteps"
+  sed 's/\x1b\[[0-9;]*m//g' "$console" | grep -aE 'Trainer is initialized|Training starts|step: *[0-9]+ +(loss|global_valid_tokens)' | sed -E 's/^\[[^]]*\]\[[^]]*\]\[[^]]*\] //'
+  if (( rc != 0 )); then
+    echo "--- tail $tag ---"; tail -n 30 "$console"
+  fi
+  sleep 15
+done
+echo "DONE $(date -u +%FT%TZ)"
