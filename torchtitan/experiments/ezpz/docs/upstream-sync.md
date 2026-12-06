@@ -1,5 +1,68 @@
 # Upstream Sync Log
 
+## 2026-12-06: upstream `67069600`, 21 commits
+
+Merge of `pytorch/torchtitan` `main` at `6706960065` onto `ezpz-followups-20261204`
+`587f2e4ad` (PR #128, merged into `ezpz` as `2e5f5edeb` while this sync ran), on branch
+`ezpz-upstream-sync-20261206`; merge commit `ceb743072`. Merge base `a6a82b012`, the head
+of the last sync. `git diff --shortstat a6a82b012..6706960065`: 53 files, +1,340/-443.
+No conflicts. Most of it is `qwen3_8_flash_next`, `muse_spark`, Qwen4-MoE, RL test
+updates and CI goldens.
+
+No commit touches `llama3/` or `deepseek_v3/` code (only `deepseek_v3/MTP.md` and the A10G
+llama3 goldens), so there is nothing to replay onto `ezpz/agpt/` or `ezpz/moe/`. No ezpz
+file changes in this sync beyond docs. The fork's core patches are untouched: `git diff
+upstream/main HEAD -- . ':!torchtitan/experiments/ezpz'` lists the same files as before
+the merge.
+
+### What the 21 commits change for us
+
+| Upstream (PR) | Effect on ezpz |
+|---|---|
+| XPU device checks (#6561, `c5133351f`): `_init_real_pp_fake_spmd` takes the device's default backend instead of hardcoded `"nccl"`; new `tools.utils.flash_attention_accepts_num_splits()` (CUDA and not HIP) gates `num_splits=1` in `VarlenInnerAttention` and `DeterministicVarlenInnerAttention`, and the RL `batch_invariant` guard | No ezpz workaround becomes redundant: nothing under `experiments/ezpz/` sets `num_splits`, checks `torch.version.hip`, or uses the `real_pp_fake_spmd` backend. ezpz runs SDPA on XPU (`agpt/__init__.py`: XPU has no Varlen kernel), so it never reached the `num_splits=1` call that #6561 fixes; `debugmodel_varlen_attn` is CUDA-only and still needs intel/torch-xpu-ops#6022 on XPU |
+| `combo_kernels` on `CosSinRoPE.forward` (#6565, `670696006`), off on ROCm | Applies only when the `"rope"` `@local_compile` region is enabled. ezpz never enables it: `compile.components` defaults to `["loss"]`, `ALLOWED_COMPONENTS` does not include `"rope"`, and the moe model's default regions are `loss`, `fused_binary_activation`, `fp32_to_bf16_split`, `moe_aux_loss`. `EZPZ_AGPT_COMPILE_BLOCKS` compiles whole blocks with `torch.compile`, which traces the uncompiled reference and ignores the region's `options`. So the `_real` (cos_sin) seats compile exactly as before; the 2B `_real` smoke row is bit-identical. XPU Inductor with `combo_kernels` is untested here |
+| `MTPCrossEntropyLoss` -> `MTPLossWrapper` (#6518) | ezpz has no MTP; no references |
+| Dist-MoE `output_postprocess` passed as the module (#6537); `to_dist_moe_postprocess` hook and its `TypeError` checks removed | ezpz moe does not use Dist-MoE. `EzpzRoutedExperts` subclasses `RoutedExperts`, not `DistMoeRoutedExperts`; `test_moe_expert_backends.py` (which covers `output_postprocess`) passes |
+| deepseek_v4/kimi_k3 `InnerIndexer` gather (#6549) | Not used by ezpz moe (DeepSeek-V3 MLA + MoE, no indexer) |
+| `fp32_to_bf16_split` gets a `cols % 16 == 0` guard (#6563) | ezpz moe enables this region (router gate `HiMidLoLinear`). The guard adds a Dynamo branch; the math is unchanged. moeep loss identical on Sunspot |
+| `combo_kernels` on `gdn_gate` (#6564), `muse_spark_attention_qk` (#6562); `qwen3_8_flash_next` / `muse_spark` perf (#6544-#6548, #6554, #6555); Qwen4-MoE (#6542); RL vLLM 0.34 test and `max_logprobs` (#6592, #6531); CI goldens and tests (#6543, #6593, #6594) | Not used by ezpz |
+
+### Smoke results
+
+Tree `ceb743072` (the merge commit itself; no ezpz edits on top).
+
+Sunspot 2N `12486774` (`workq`, 28 min, exit 0): fresh worktree
+`/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-ceb743072`, SHA asserted in
+the job (`source OK` on every row). Same `smoke_matrix.sh` / `prod_smoke.sh` /
+`sunspot-2n.txt`, venv `xpu-torch216-sync-5a7a622f16` and harness (`sync_smoke_alcf.sh`
+sha256 `4a9e736a...`) as `12486771`; compile on, W&B on. Submitted through
+`alcf-job-preflight/submit.sh` (PREFLIGHT PASS) via `scratch/prod-smoke-20261205/sub-ceb.sh`.
+
+| row | steps 1-10 vs `12486771` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact, 5/5 |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact, 5/5 |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact, 5/5 |
+| `2b` (`agpt_2b_real`, cos_sin RoPE) | identical (12.88247 -> 12.45318) | bit-exact, 5/5 |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact, 5/5 |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact, 5/5 |
+
+All six rows `VERDICT: ok`, `max_abs_diff=0`, `loaded_step_5=1`. W&B project
+`aurora_gpt/torchtitan.ezpz.train`, 18 runs (3 per row).
+
+Polaris (2b, moeep, tp2, cp2): pending. 2b `7956150` (`debug`) and moeep `7956172`
+(`debug-scaling`) queued behind a reservation; tp2 and cp2 go to `debug` one at a time
+after 2b.
+
+Unit tests (Aurora login node, worktree `tt-sync-20261206-ceb743072`, venv
+`xpu-torch216-sync-5a7a622f16`): the 15 files moved in `75055b135`, 87 passed, 2 skipped
+(same as the base); `tests/moe/test_moe_expert_backends.py` and
+`test_agpt_compile_blocks.py`, 12 passed.
+
+### Not run
+
+RL (`rl/alphabet_sort_agpt`, `rl/reason_agpt`); Aurora and Sirius smokes; 20B.
+
 ## 2026-12-04: upstream `11d5e404`, 32 commits
 
 Merge of `pytorch/torchtitan` `main` at `11d5e404e` onto `ezpz-followups-20261204`

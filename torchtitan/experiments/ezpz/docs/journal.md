@@ -1,5 +1,17 @@
 # Development Journal
 
+## 2026-12-06: upstream sync `6706960065` (21 commits) passes the Sunspot smoke, identical to `12486771`
+
+- PR #128 merged into `ezpz` as `2e5f5edeb`, so the 2026-12-05 sync (`a6a82b012`) is now in `ezpz`.
+- Branch `ezpz-upstream-sync-20261206` from `587f2e4ad`; merge commit `ceb743072`, no conflicts. No commit touches
+  `llama3/` or `deepseek_v3/` code, so nothing is replayed. #6561 (XPU device checks) makes no ezpz workaround
+  redundant. #6565 (`combo_kernels` on `CosSinRoPE`) does not reach ezpz: the `"rope"` region is never enabled.
+  Details in [upstream-sync.md](./upstream-sync.md).
+- Sunspot 2N `12486774` (28 min, exit 0), fresh worktree `torchtitan-smoke-ceb743072`, SHA asserted: tp2, cp2, moeep,
+  2b, 4b, 10b all `VERDICT: ok`, resume bit-exact, all 10 losses identical to `12486771` on every row.
+- Aurora login-node unit tests: 87 passed, 2 skipped on the 15 moved files (same as the base).
+- Polaris rows pending (`7956150` 2b, `7956172` moeep queued).
+
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
 - Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree

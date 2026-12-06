@@ -5,7 +5,7 @@ date: 2026-12-04
 
 # AuroraGPT: State of the Project and Onboarding Guide
 
-> Snapshot: **2026-12-04**, `ezpz` branch HEAD [`0548cdd830`](https://github.com/saforem2/torchtitan/commit/0548cdd830). One page covering
+> Snapshot: **2026-12-06**, `ezpz` branch HEAD [`2e5f5edeb`](https://github.com/saforem2/torchtitan/commit/2e5f5edeb) (PR #128 merged). One page covering
 > pre-training, post-training, running, evals, performance, and open work.
 > **Updated 2026-12-05** for: the merged-tree resume fixes (2.6), 20B MMLU-5 on
 > Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
@@ -1127,7 +1127,7 @@ queued `9155162` (inference from the pins in 2.2.3).
     `9171318` passed planning but hit gloo's default 30 min timeout. With the 2 h timeout, `9171491` (4N) **loaded `step-24300` in 4,065 s**, then segfaulted at step 1 in the FSDP pre-forward all-gather on 24 ranks; no step logged. The FSDP groups are >= 32 MiB but 4-byte aligned (35.4 MB per block, 164 MB embeddings per rank at shard 16, computed), so the unaligned bug probably isn't the cause. Diagnostic rerun with the oneCCL ring overrides: `9171801`.
   - Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md).
 - **Upstream sync:** upstream `main` at `a6a82b012` is merged into the followups branch
-  ([PR #129](https://github.com/saforem2/torchtitan/pull/129) -> [`2cf5f180c`](https://github.com/saforem2/torchtitan/commit/2cf5f180c), PR #128). Smoke at `2cf5f180c`:
+  ([PR #129](https://github.com/saforem2/torchtitan/pull/129) -> [`2cf5f180c`](https://github.com/saforem2/torchtitan/commit/2cf5f180c), PR #128), and landed in `ezpz` with PR #128 on 2026-12-06 (merge [`2e5f5edeb`](https://github.com/saforem2/torchtitan/commit/2e5f5edeb)). The next sync (upstream `6706960065`, 21 commits) is on `ezpz-upstream-sync-20261206`; see [upstream-sync.md](./upstream-sync.md). Smoke at `2cf5f180c`:
   - Sunspot 2N `12486731`: tp2, cp2, moeep, 2b, 4b, 10b all `VERDICT: ok`, resume bit-exact. All rows except 10b match `12486354` loss for loss.
   - The 10b difference is the first-step sync, not the merge. Sunspot `12486741`: two reruns of `b830fc453` disagree from step 1, and every tree from `269f12d37` through both merge parents gives the same 10 losses.
   - Polaris `7953991`, `7953998`, `7954022`, `7954388`: 2b, moeep, tp2, cp2 all ok, resume bit-exact, losses identical to 2026-12-03. The first cp2 try, `7954055`, lost its resume leg to a node port conflict (`EADDRINUSE`).
