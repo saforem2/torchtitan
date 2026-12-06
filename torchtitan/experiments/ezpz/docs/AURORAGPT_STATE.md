@@ -1123,7 +1123,7 @@ queued `9155162` (inference from the pins in 2.2.3).
     `all_gather`. That gather moves a few bytes, so the oneCCL unaligned-allgather bug (7.5)
     does not explain them; the likelier cause is ranks waiting 27+ min in one XCCL
     collective for the replica that reads (inference).
-  - Fix in test: DCP coordination on a gloo group with a 2 h timeout ([`48aa946e8`](https://github.com/saforem2/torchtitan/commit/48aa946e8), [`7ed0d88bd`](https://github.com/saforem2/torchtitan/commit/7ed0d88bd)).
+  - Tested, then reverted on the followups branch (`4e6728763`, 2026-12-06; independent PR #128 review): it replaced the XCCL path that loads at 64N-512N in production, and has only loaded and continued at 2N. It continues on `ezpz-20b-xccl-diag`. Was: DCP coordination on a gloo group with a 2 h timeout ([`48aa946e8`](https://github.com/saforem2/torchtitan/commit/48aa946e8), [`7ed0d88bd`](https://github.com/saforem2/torchtitan/commit/7ed0d88bd)).
     `9171318` passed planning but hit gloo's default 30 min timeout. With the 2 h timeout, `9171491` (4N) **loaded `step-24300` in 4,065 s**, then segfaulted at step 1 in the FSDP pre-forward all-gather on 24 ranks; no step logged. The FSDP groups are >= 32 MiB but 4-byte aligned (35.4 MB per block, 164 MB embeddings per rank at shard 16, computed), so the unaligned bug probably isn't the cause. Diagnostic rerun with the oneCCL ring overrides: `9171801`.
   - Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md).
 - **Upstream sync:** upstream `main` at `a6a82b012` is merged into the followups branch
