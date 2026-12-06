@@ -107,11 +107,12 @@ print("[ok]", out_path, flush=True)
 PY
 }
 
+nfail=0
 for step in $STEPS; do
   DCP="$CKPT_ROOT/$CKPT_NAME/step-$step"
   HF_DIR="$MAIN/outputs/evals/$LABEL/step-$step/hf"
   RES="$MAIN/outputs/evals/$LABEL/step-$step/results"
-  if [[ ! -d "$DCP" ]]; then echo "[skip] no DCP step-$step"; continue; fi
+  if [[ ! -d "$DCP" ]]; then echo "[FAIL] no DCP step-$step"; nfail=$(( nfail + 1 )); continue; fi
   mkdir -p "$RES"
   echo "=== [$CHAIN] step $step: convert ($FLAVOR) ==="
   if [[ ! -f "$HF_DIR/model.safetensors.index.json" && ! -f "$HF_DIR/model.safetensors" ]]; then
@@ -119,7 +120,7 @@ for step in $STEPS; do
     if ! ( cd "$MAIN" && PYTHONPATH=".:${PYTHONPATH:-}" python torchtitan/experiments/ezpz/eval/convert_to_hf.py \
         "$DCP" "$HF_DIR" --model_name experiments.ezpz.agpt \
         --model_flavor "$FLAVOR" --export_dtype bfloat16 --hf_assets_path "$HF_ASSETS" ); then
-      echo "[FAIL] convert step-$step"; rm -rf "$HF_DIR"; continue
+      echo "[FAIL] convert step-$step"; rm -rf "$HF_DIR"; nfail=$(( nfail + 1 )); continue
     fi
     if [ -f "$CFG_DIR/$CFG" ]; then
       cp "$CFG_DIR/$CFG" "$HF_DIR/config.json" || exit 1
@@ -136,14 +137,15 @@ for step in $STEPS; do
   fi
   if [[ "${SKIP_EVAL:-0}" == "1" ]]; then echo "[skip-eval] HF_DIR=$HF_DIR"; continue; fi
   echo "=== [$CHAIN] step $step: commonsense+ARC-C25 ==="
-  run_eval "$HF_DIR" "$RES" '0:hellaswag,arc_easy,winogrande,piqa,openbookqa,boolq;25:arc_challenge'
+  run_eval "$HF_DIR" "$RES" '0:hellaswag,arc_easy,winogrande,piqa,openbookqa,boolq;25:arc_challenge' || { echo "[FAIL] eval step-$step"; nfail=$(( nfail + 1 )); }
   echo "=== [$CHAIN] step $step: MMLU-5 ==="
-  BATCH="$MMLU_BATCH" run_eval "$HF_DIR" "$RES" '5:mmlu'
+  BATCH="$MMLU_BATCH" run_eval "$HF_DIR" "$RES" '5:mmlu' || { echo "[FAIL] mmlu step-$step"; nfail=$(( nfail + 1 )); }
   if [[ "$step" == "$GSM8K_STEP" ]]; then
     echo "=== [$CHAIN] step $step: gsm8k-5 ==="
-    run_eval "$HF_DIR" "$RES" '5:gsm8k'
+    run_eval "$HF_DIR" "$RES" '5:gsm8k' || { echo "[FAIL] gsm8k step-$step"; nfail=$(( nfail + 1 )); }
   fi
   if [[ "$KEEP_HF" != "1" ]]; then rm -rf "$HF_DIR"; fi
   echo "[done] step $step"
 done
-echo "=== [$CHAIN] DONE ==="
+echo "=== [$CHAIN] DONE, $nfail failure(s) ==="
+(( nfail == 0 )) || exit 1

@@ -157,13 +157,17 @@ if (( n_probe )); then
 fi
 
 fail=0
+missing=0
 for p in "${pids[@]}"; do wait "$p" || fail=$(( fail + 1 )); done
 for step in "${STEPS[@]}"; do
   f="$OUT_ROOT/$CHAIN/step-$step/mmlu5.json"
   if [[ -s "$f" ]]; then
     python -c "import json,sys; d=json.load(open(sys.argv[1])); print('[result] step-$step', d['results']['mmlu']['acc,none'], d['peak_xpu_gib'], 'GiB', d['seconds'], 's')" "$f"
   else
+    missing=$(( missing + 1 ))
     echo "[missing] step-$step -- tail of run.log:"; tail -25 "$OUT_ROOT/$CHAIN/step-$step/run.log"
   fi
 done
-echo "=== [$CHAIN] DONE, $fail failed subprocess(es) (probe OOMs count) ==="
+echo "=== [$CHAIN] DONE, $missing missing result(s); $fail failed subprocess(es) (probe OOMs count) ==="
+# Probe OOMs are expected; a step without mmlu5.json is a real failure.
+(( missing == 0 )) || exit 1
