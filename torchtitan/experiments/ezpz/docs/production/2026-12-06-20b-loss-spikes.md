@@ -176,3 +176,74 @@ stalls had normal loss.
    death) and check the step after.
 
 No action is needed on the checkpoints. Every head saved after a spike is at the pre-spike loss.
+
+## Appendix: analyzer output (2026-12-06)
+
+Loss-spike scan with the committed analyzer `torchtitan/experiments/ezpz/scripts/analysis/analyze_20b_spikes.py`
+(`05e635866`, branch `ezpz-followups-20261204`; working-tree copy unmodified). The logs were copied
+read-only from the Aurora Lustre login node (`aurora-uan-0012`) from
+`torchtitan-ezpz/logs/logs/multi-autoretry-9155162/` to a scratch dir on the analysis host
+(`/tmp/spike_check/`, not committed): `trainer-0-20b-n256-attempt-{1,2,3,4}.console.log`,
+`trainer-1-20b-n256-attempt-1.console.log`, `trainer-5-20b-n256-attempt-{1,2,3}.console.log`.
+No compute node was touched; no files were modified on Aurora. Other seats (2/3/4) and everything
+outside `multi-autoretry-9155162/` were not copied.
+
+Commands used:
+
+```
+python3 torchtitan/experiments/ezpz/scripts/analysis/analyze_20b_spikes.py --help
+python3 torchtitan/experiments/ezpz/scripts/analysis/analyze_20b_spikes.py --threshold 20 \
+    trainer-0-20b-n256-attempt-{1,2,3,4}.console.log \
+    trainer-1-20b-n256-attempt-1.console.log \
+    trainer-5-20b-n256-attempt-{1,2,3}.console.log
+python3 torchtitan/experiments/ezpz/scripts/analysis/analyze_20b_spikes.py --json --threshold 20 ... (same file list)
+```
+
+`--threshold 20` flags steps whose loss exceeds 20x the neighbouring-step median. Analyzer output,
+verbatim:
+
+```
+== trainer-0-20b-n256-attempt-1.console.log: 320 steps, 1 spike candidate(s)
+  step 12245: loss=2442.25000 grad_norm=318.6702 vs neighbours 2.41678  (no token-count metric logged)
+== trainer-0-20b-n256-attempt-2.console.log: 0 steps, 0 spike candidate(s)
+== trainer-0-20b-n256-attempt-3.console.log: 0 steps, 0 spike candidate(s)
+== trainer-0-20b-n256-attempt-4.console.log: 0 steps, 0 spike candidate(s)
+== trainer-1-20b-n256-attempt-1.console.log: 1000 steps, 2 spike candidate(s)
+  step 24935: loss=2300.69263 grad_norm=212.6152 vs neighbours 2.38535  (no token-count metric logged)
+  step 25091: loss=2462.07397 grad_norm=186.8681 vs neighbours 2.38649  (no token-count metric logged)
+== trainer-5-20b-n256-attempt-1.console.log: 268 steps, 0 spike candidate(s)
+== trainer-5-20b-n256-attempt-2.console.log: 0 steps, 0 spike candidate(s)
+== trainer-5-20b-n256-attempt-3.console.log: 0 steps, 0 spike candidate(s)
+```
+
+JSON (`--json`, three records total):
+
+```
+{"file": "trainer-0-20b-n256-attempt-1.console.log", "step": 12245, "loss": 2442.25, "grad_norm": 318.6702, "neighbour_median_loss": 2.41678, "global_valid_tokens": null, "global_valid_tokens_min": null, "global_valid_tokens_max": null, "global_valid_tokens_min_ratio": null}
+{"file": "trainer-1-20b-n256-attempt-1.console.log", "step": 24935, "loss": 2300.69263, "grad_norm": 212.6152, "neighbour_median_loss": 2.38535, "global_valid_tokens": null, "global_valid_tokens_min": null, "global_valid_tokens_max": null, "global_valid_tokens_min_ratio": null}
+{"file": "trainer-1-20b-n256-attempt-1.console.log", "step": 25091, "loss": 2462.07397, "grad_norm": 186.8681, "neighbour_median_loss": 2.3864850000000004, "global_valid_tokens": null, "global_valid_tokens_min": null, "global_valid_tokens_max": null, "global_valid_tokens_min_ratio": null}
+```
+
+Reading of the output:
+
+- The analyzer recovers exactly the three spikes that landed in these console logs: seat 0 step 12,245
+  (12,245) and seat 1 steps 24,935 and 25,091. Neighbour-median losses (2.417 / 2.385 / 2.386) match the
+  pre-spike neighbourhood quoted above.
+- **Seat 5 gap (confirmed, not found by the analyzer):** no occurrence of step 4,284 exists in any of the
+  eight files. `trainer-5-20b-n256-attempt-1.console.log` contains 268 unique step keys spanning 4,001-4,268;
+  its final pass ends at step 4,245 (loss 2.56241, grad_norm 0.1591, 02:09:49 UTC) when the launcher died.
+  The W2 spike at step 4,284 lives in the orphaned process's rank-0 JSON log
+  (`torchtitan-20b-from3000-fixedpos-20261120/logs/torchtitan.experiments.ezpz.train/2026-12-05-062014-rank0.jsonl`),
+  which is not one of these seat console logs and was not analyzed here. Seat 5 attempts 2 and 3 contain
+  zero step lines (both died at startup, exits 127 and 143).
+- Seat 0 attempts 2, 3 and 4 also contain zero step lines (exits 143, 127 and 127); all three spikes the
+  analyzer found are in attempt-1 logs.
+- `grep -c global_valid_tokens` is 0 in all eight files. Every spike record above reports "no
+  token-count metric logged" and `global_valid_tokens: null`. **This measures loss spikes only.** The
+  token-count metric (`global_valid_tokens`) is what the backport adds, and none of these logs contain it,
+  so this scan cannot confirm or refute the token-divisor mechanism from section 5; it only locates the
+  loss events.
+- Unique step coverage: seat 0 attempt 1 = 320 steps (12,001-12,320); seat 1 attempt 1 = 1,000 steps
+  (24,301-25,300); seat 5 attempt 1 = 268 steps (4,001-4,268).
+- The analyzer is a detector, not a proof of cause. The seat-0 and seat-1 spikes it reports are the
+  same events documented in sections 1-3; no new spike candidates appeared.
