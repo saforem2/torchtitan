@@ -1,8 +1,11 @@
 # Seat 2 replacement options for the 2346N umbrella (2026-12-06)
 
 > [!IMPORTANT]
-> Planning only. Nothing below was submitted, killed, edited or moved on Aurora. All Aurora facts come from
-> read-only `ls`, `du`, `qstat` and `myquota` on `aurora-uan-0012`, 2026-12-06 17:27 UTC.
+> **Executed 2026-12-06 18:23 UTC** (option A): umbrella `9176336` (`Q`) and continuation `9176337`
+> (`H`, `afterany:9176336`) run [`umbrella-20261206.pbs`](../../submit/aurora/umbrella-20261206.pbs);
+> `9176081` and `9176087` were deleted after both were queued. See [section 5](#5-what-was-done-2026-12-06).
+> Sections 1-4 are the plan as written at 17:27 UTC, from read-only `ls`, `du`, `qstat` and `myquota` on
+> `aurora-uan-0012`.
 
 Seat 2 (the 2B `-REAL-fixedpos` const-LR fork) finished in `9155162`: `step-46429`, loss 2.682, rc 0. In the queued
 relaunch `9176081`, and in its held continuation `9176087`, that seat loads `step-46429` and exits, so 522 nodes sit
@@ -128,7 +131,7 @@ answers an open production decision. It also runs on a config, scale, venv and p
 umbrella this week. B is the fallback if the decay question is already settled. C and D are not worth the seat
 (C) or cannot save (D).
 
-### Steps (not executed)
+### Steps (as planned; executed with the changes in section 5)
 
 1. Create the worktree: `git -C <torchtitan-ezpz> worktree add .../torchtitan-v2-olmomix-e106d3aac-4bcool
    e106d3aac1056134357be9c0dd8b932d3f49865a`, then copy `assets/hf/OLMo-2-1124-7B/` from
@@ -319,6 +322,56 @@ The 4B dir alone holds 562 `step-*` dirs at 54 GB each (~30 TB), and seat 3 adds
 `CKPT_INTERVAL=100`. The diff above keeps seat 2 at 250 steps (~41 checkpoints, ~2.2 TB). The project total covers
 every AuroraGPT user, not only these chains. Freeing space is an irreversible deletion outside scratch, so it needs
 an explicit decision (archive or thin old `step-*` dirs); it is not part of this plan.
+
+## 5. What was done (2026-12-06)
+
+All on `aurora-uan-0012`.
+
+1. **Quota.** `myquota` at 18:10 UTC: AuroraGPT on `/lus/flare` **1.927P against the 1.953P soft quota**
+   (hard 2.148P), 26T under. The 17:27 reading was 1.961P. Seat 2 at `CKPT_INTERVAL_2B=250` adds ~41 x 54 GB
+   (~2.2 TB) over the full cooldown; seats 3 and 4 still add ~6.8 TB each per 24 h job at interval 100.
+2. **Worktree.** The v2 "worktrees" are not `git worktree`s: each is a clone of
+   `projects/saforem2/ralo4b-fix-e106d3aac` with `objects/info/alternates` pointing at
+   `torchtitan-ezpz/.git/objects`, detached at `e106d3aac`. The new one was made the same way:
+   `git clone --reference torchtitan-ezpz ralo4b-fix-e106d3aac torchtitan-v2-olmomix-e106d3aac-4bcool`
+   (HEAD `e106d3aac1056134357be9c0dd8b932d3f49865a`, same alternates line as the siblings), then
+   `assets/hf/OLMo-2-1124-7B/` copied from `torchtitan-v2-olmomix-e106d3aac` (sha256 of all three files
+   matches). `git status --short` is empty; `assets/hf/` is ignored.
+3. **Script.** The diff in section 3 applied cleanly to the scratch `umbrella-20261130.pbs` (sha256
+   `951a7de2...987884f`, unchanged) and the result was byte-identical to the agent-written copy. The only
+   change on top: `#PBS -N umbrella-20261206`, so `qstat` tells the two scripts apart. The quarantine of seat 1's
+   `step-25300` and the 4B `step-56152` needed no script change: every seat resumes from the newest `step-*` in its
+   own dir, and no row names those steps. On-disk heads at submission: 20B-512 `step-12300`, 20B-256 `step-25200`,
+   4B `step-56100` (`.metadata` 17,165,337 B), 10B `step-32500`, 20B fork `step-4300`, all with `.metadata`.
+   The cooldown dir did not exist (the script seeds it with a `step-56100` symlink at job start).
+   Scratch: `scratch/umbrella-20261206/umbrella-20261206.pbs`, sha256 `77f01a18...26aa6c8`; committed byte-identical
+   as [`submit/aurora/umbrella-20261206.pbs`](../../submit/aurora/umbrella-20261206.pbs).
+4. **Validation.**
+   - `bash -n` passes. `shellcheck` (mbph, `/opt/homebrew/bin/shellcheck`): 28 findings, 12 at warning or
+     above, all SC2034. The finding set is identical to the 20261130 script's.
+   - `DRY_RUN=1` with the 2346-line fake nodefile: rc 0, `v2 seat 2 OK: HEAD=e106d3aac... manifest=24576 files
+     (4/rank) dp=6144 gbs=6144`, slices disjoint (`scratch/umbrella-20261206/dryrun.log`).
+   - Login-node parse check (`scratch/umbrella-20261206/parse_check_seat2.py`, log next to it): seat 2's exact
+     argv through the pinned `train.py` parse path in the new worktree, v2 venv on `frameworks/2026.1.0`.
+     `PARSE_OK`; `training.steps=66100`; AdamW lr 1e-4; checkpoint `interval=250`, `keep_latest_k=0`,
+     **`last_save_model_only=False`** (the flag is accepted); scheduler `warmup=2000`, `decay_ratio=0.15128593`,
+     `decay_type=linear`, `min_lr_factor=0.0`, `total_steps=None`. LR from the built lambda: 1e-4 at 56,100,
+     9.999e-5 at 56,101, 5e-5 at 61,100, 1e-8 at 66,099, 0 at 66,100.
+   - `alcf-job-preflight/preflight.sh` per seat with `PREFLIGHT_SOURCE_SHA` = each pin, the job script as the
+     fourth argument, `frameworks/2026.1.0` loaded (`scratch/umbrella-20261206/preflight/preflight-all.log`). The
+     BADs are the known benign ones from the `9176081` relaunch: seats 0, 1, 5 untracked `logs/` (seat 0 also
+     `hostfile`); seats 2, 3, 4 `blendcorpus` not importable in the v2 venv (Grain seats). Seat 2's new worktree
+     passes the clean-source check. Tokenizer, torch, mpi4py, ezpz, `DataParallelMeshDims`, data list, `--login`,
+     no `set -u` pass for all six. (Without `module load frameworks/2026.1.0` the overlay venvs report torch
+     missing; that is the check's environment, not the venv.)
+5. **Submission**, from `torchtitan-ezpz/logs`, with `9176081`'s arguments:
+   `qsub -l select=2346 -r y -W tolerate_node_failures=all -o .../torchtitan-ezpz/logs/ .../scratch/umbrella-20261206/umbrella-20261206.pbs`
+   gave **`9176336`** (`Q`, `large`, qtime 18:23:28 UTC); the same plus `-W depend=afterany:9176336` gave
+   **`9176337`** (`H`). With both queued, `qdel 9176087` and `qdel 9176081` returned 0; both are `F`.
+   `9176060` (MMLU) and `9176241` (eval) were not touched.
+
+Seat 2 in `9176337`: if `9176336` finishes the cooldown (`step-66100`), the seat loads it and exits rc 0 and its
+522 nodes idle. Change seat 2 again before `9176337` starts if that happens (section 2, risks).
 
 ## Sources
 

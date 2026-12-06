@@ -1,5 +1,16 @@
 # Development Journal
 
+## 2026-12-06: umbrella seat 2 -> 4B v2 cooldown fork; `9176336` + `9176337` replace `9176081` + `9176087`
+
+- Seat 2 (2B const-LR fork) was complete, so it would have idled 522 nodes in `9176081`. It now runs a 4B v2 WSD cooldown fork: seed 4B `step-56100`, AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, `CKPT_INTERVAL_2B=250`, `--checkpoint.no-last-save-model-only`, into `outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`. Seat 3 continues constant LR from the same step.
+- Worktree `torchtitan-v2-olmomix-e106d3aac-4bcool`: clone of `ralo4b-fix-e106d3aac` with `--reference torchtitan-ezpz` (the siblings' layout), HEAD `e106d3aac`, OLMo tokenizer copied from `torchtitan-v2-olmomix-e106d3aac`; clean.
+- Script: scratch `umbrella-20261206/umbrella-20261206.pbs` (sha256 `77f01a18...`) = 20261130 scratch (`951a7de2...`, untouched) + the planned diff + `#PBS -N umbrella-20261206`. Committed as `submit/aurora/umbrella-20261206.pbs`.
+- `myquota`: AuroraGPT `/lus/flare` **1.927P / 1.953P soft** (26T under; 1.961P at 17:27).
+- Validation: `bash -n` ok; shellcheck finding set identical to 20261130 (28, 12 warnings, all SC2034); `DRY_RUN=1` rc 0 (`v2 seat 2 OK`); parse check of seat 2's argv at the pin: `PARSE_OK`, `last_save_model_only=False`, `training.steps=66100`, LR 1e-4 at 56,100 -> 5e-5 at 61,100 -> 0 at 66,100; `preflight.sh` per seat: only the known benign BADs (untracked `logs/`/`hostfile` on 0, 1, 5; no `blendcorpus` in the v2 venv on 2, 3, 4).
+- `9176336` (`Q`, `large`, qtime 18:23:28 UTC) and `9176337` (`H`, `afterany:9176336`), same arguments as `9176081`, from `torchtitan-ezpz/logs`. Then `qdel 9176087` and `qdel 9176081` (rc 0, both `F`).
+- Next gate: seat 2's first load and step 56,101 LR in `9176336`; change seat 2 before `9176337` starts if the cooldown finishes in `9176336`.
+- Write-up: [production/2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md#5-what-was-done-2026-12-06).
+
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
 - Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree
