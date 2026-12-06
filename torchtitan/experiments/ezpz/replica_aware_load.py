@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import os
 
 from dataclasses import dataclass
 from typing import Any
@@ -188,94 +187,6 @@ def _storage_reader(checkpoint_id: str) -> StorageReader:
     return dcp.FileSystemReader(checkpoint_id)
 
 
-def _model_mesh(state_dict: dict[str, Any]):
-    return next(
-        (v.device_mesh for v in state_dict.values() if isinstance(v, DTensor)),
-        None,
-    )
-
-
-def _postload_diag(mesh) -> None:
-    """Device memory and dp_shard all-gathers right after the checkpoint load.
-
-    TODO: temporary diagnostic for the 20B-256 4N bisect (merged-tree doc,
-    "20B loads at 4N, then segfaults at step 1"): tests whether the load leaves
-    device memory resident so the step-1 FSDP unshard runs out. Remove with
-    the bisect.
-    """
-    device = torch.device(
-        torch.accelerator.current_accelerator().type,
-        torch.accelerator.current_device_index(),
-    )
-    mod = torch.get_device_module(device)
-    gib = 2**30
-
-    def mem(tag: str) -> None:
-        free, total = mod.mem_get_info()
-        v = torch.tensor(
-            [
-                mod.memory_allocated() / gib,
-                mod.memory_reserved() / gib,
-                (total - free) / gib,
-            ],
-            device=device,
-            dtype=torch.float64,
-        )
-        vmax = v.clone()
-        dist.all_reduce(vmax, op=dist.ReduceOp.MAX)
-        logger.info(
-            f"postload-diag {tag}: rank0-local allocated/reserved/used GiB = "
-            f"{[round(x, 2) for x in v.tolist()]}, max over ranks = "
-            f"{[round(x, 2) for x in vmax.tolist()]}, total {total / gib:.2f} GiB"
-        )
-
-    mem("after load")
-    mod.empty_cache()
-    mem("after empty_cache")
-    names = (mesh.mesh_dim_names or ()) if mesh is not None else ()
-    axis = next((n for n in names if "shard" in n), None)
-    logger.info(f"postload-diag mesh axes {list(names)}, all-gather axis {axis}")
-    if axis is None:
-        return
-    group = mesh.get_group(axis)
-    world = dist.get_world_size(group)
-    # 163,921,920 B per rank = tok_embeddings / lm_head bf16 shard at shard 16.
-    for numel in (1024, 163_921_920 // 2):
-        x = torch.ones(numel, device=device, dtype=torch.bfloat16)
-        out = torch.empty(numel * world, device=device, dtype=torch.bfloat16)
-        logger.info(f"postload-diag all_gather_into_tensor start: {numel * 2} B/rank")
-        dist.all_gather_into_tensor(out, x, group=group)
-        torch.accelerator.synchronize()
-        ok = bool((out == 1).all())
-        logger.info(
-            f"postload-diag all_gather_into_tensor done: {numel * 2} B/rank ok={ok}"
-        )
-        del x, out
-    mem("after all-gathers")
-
-
-def _warm_comms_before_load(state_dict: dict[str, Any]) -> None:
-    """One tiny all_reduce on the world and on every axis of the model mesh.
-
-    TODO: temporary diagnostic for the 20B-256 4N bisect (merged-tree doc,
-    "20B step-1 segfault"): the first FSDP all-gather after a ~66 min load
-    segfaults; this checks whether creating the XCCL communicators before the
-    load changes that. Remove with the bisect.
-    """
-    mesh = _model_mesh(state_dict)
-    device = torch.device(
-        torch.accelerator.current_accelerator().type,
-        torch.accelerator.current_device_index(),
-    )
-    x = torch.ones(1, device=device)
-    dist.all_reduce(x)
-    axes = (mesh.mesh_dim_names or ()) if mesh is not None else ()
-    for axis in axes:
-        dist.all_reduce(x, group=mesh.get_group(axis))
-    torch.accelerator.synchronize()
-    logger.info(f"warm-comm before load: world + mesh axes {list(axes)}")
-
-
 class ReplicaAwareCheckpointManager(CheckpointManager):
     """``CheckpointManager`` whose native checkpoint load is replica-aware.
 
@@ -310,8 +221,6 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
             )
             return
         state_dict = self._flattened_model_states_sd(states)
-        if os.environ.get("EZPZ_WARM_COMM_BEFORE_LOAD") == "1":
-            _warm_comms_before_load(state_dict)
         storage_reader = _storage_reader(checkpoint_id)
         if self.sd_adapter is None:
             replica_aware_dcp_load(state_dict, storage_reader=storage_reader)
@@ -329,5 +238,3 @@ class ReplicaAwareCheckpointManager(CheckpointManager):
             state_dict = finish_load(state_dict)
         if MODEL in states:
             states[MODEL].load_state_dict(state_dict)
-        if os.environ.get("EZPZ_POSTLOAD_DIAG") == "1":
-            _postload_diag(_model_mesh(state_dict))
