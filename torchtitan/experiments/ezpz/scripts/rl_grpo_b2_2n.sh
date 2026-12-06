@@ -49,7 +49,8 @@
 #   qsub -v EXPECTED_COMMIT=<sha> torchtitan/experiments/ezpz/scripts/rl_grpo_b2_2n.sh  # pinned worktree
 # Override N (not recommended -- GRPO validated at 2N):
 #   qsub -l select=3 -v EXPECTED_COMMIT=<sha> torchtitan/experiments/ezpz/scripts/rl_grpo_b2_2n.sh
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 module load oneapi/release/2025.3.1 hdf5 pti-gpu >/dev/null 2>&1
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
@@ -244,7 +245,7 @@ set +e
   --async-loop.num-samples-per-prompt="${GROUP_SIZE}" \
   --async-loop.target-offpolicy-steps=0 \
   --async-loop.validation.steps=20 \
-  --async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups \
+  --async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups \
   --generator.sampling.max-tokens=700 \
   --generator.parallelism.data-parallel-degree=1 \
   --generator.parallelism.tensor-parallel-degree=1 \

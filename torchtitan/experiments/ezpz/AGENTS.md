@@ -106,7 +106,8 @@
   node-local 2.16 runtime exists yet, which is why production seats run pinned
   worktrees.
 - **torch 2.13 dev venv (legacy):** `.venv/` in repo root, copied to compute with
-  `ezpz yeet-env`; used by the `*_autoretry.sh` / `*_aurora_venv_failover.sh` paths.
+  `ezpz yeet-env`; used by the `*_autoretry.sh` scripts and the archived
+  `scripts/legacy/failover-bash-2026-06/` wrappers.
 - **torch 2.10 conda env (evals, v1):** `source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup_env`
   Loads `frameworks/2025.3.1` module + user venv overlay. Has lm_eval, vllm, transformers.
 - **PBS scripts must NOT use `set -euo pipefail`** — venv activate has unbound vars,
@@ -190,14 +191,18 @@
   default, which NaNs at production GBS) and **warns when
   `dp_degree=NGPUS/TP > 186`** (the grad-path NaN trigger; safe corner
   validated only to ~62N). See `docs/guides/bad-node-failover.md`.
-- **Legacy (retained, not for new runs):** the bash `failover_lib.sh`
-  wrapper scripts `scripts/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh`
+- **Archived (2026-12-04, not maintained):** the bash `failover_lib.sh`
+  wrapper scripts
+  `scripts/legacy/failover-bash-2026-06/submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh`
   (torch 2.13 `.venv/`, LBS=2, fp32 master, bash preflight + spare-swap
-  via `NHOSTS_TRAIN`/`FAILOVER_MAX_RETRIES`/...). Kept for reproducing
-  earlier Aurora production runs and as the fixture-tested reference for
-  the failure taxonomy; superseded by native auto-retry 2026-06-24. The
-  non-failover `submit_agpt_{2b,20b}_aurora_venv.sh` were REMOVED
-  2026-06-24 (recover from git history if ever needed).
+  via `NHOSTS_TRAIN`/`FAILOVER_MAX_RETRIES`/...; superseded by native
+  auto-retry 2026-06-24) and the earlier multi-chain umbrellas
+  (`submit_agpt_multi_autoretry.sh` and friends) in
+  `scripts/legacy/umbrella-2026-08-10/`. Old flags; kept to reproduce
+  earlier Aurora runs. `scripts/failover_lib.sh` stays in `scripts/`
+  as the fixture-tested failure-taxonomy reference
+  (`tests/failover/run_tests.sh`). The non-failover
+  `submit_agpt_{2b,20b}_aurora_venv.sh` were REMOVED 2026-06-24 (recover from git history if ever needed).
 - **Legacy torch-2.10 v1 scripts** live under `submit/{aurora,sunspot}/*.sh`
   with their own README. They produced every v1 (bf16-tainted)
   trajectory and are kept only for reproducing v1 numbers — nothing
@@ -286,9 +291,9 @@ so always build the tarball first via `ezpz tar-env`. See
   with `TypeError: LlamaForCausalLM.__init__() got unexpected kwarg 'dtype'`.
   Must also set `HF_HUB_ENABLE_HF_TRANSFER=0`.
 - **Device:** `--device xpu` for lm-eval HF backend. 2B fits on 1 tile.
-  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 OOMs on Aurora every step
-  (`UR_RESULT_ERROR_OUT_OF_RESOURCES`, journal 2026-12-03, `9b08e85a0a`);
-  MMLU runs on Sunspot (`scripts/eval/eval_cpt_fwe_mmlu_sunspot.sh`).
+  20B (~40GB bf16) may need multi-tile. 20B MMLU-5 fits at `batch_size=1` (batch 8 overflows a
+  tile on the longest 5-shot contexts); `scripts/eval/prod-chain/eval-prod-chain.sh` sets `MMLU_BATCH=1`
+  and `mmlu5-per-tile.pbs` runs one checkpoint per tile (`docs/evals/2026-12-04-20b-mmlu-aurora-oom.md`).
 - **Tokenizer:** google/gemma-7b, vocab_size=256128, bos=2, eos=1.
 
 ## Key Paths
@@ -505,13 +510,15 @@ that touches one of these areas.
 ## Production Training Status (Aurora)
 
 Tracking in `docs/production/` (index: `docs/production/README.md`). Status as
-of 2026-12-04, from `docs/journal.md` 2026-12-03 and the on-disk audit that day.
+of 2026-12-06, from the on-disk audit after umbrella `9155162` (`docs/production/2026-12-06-umbrella-9155162.md`).
 
 **Production path:** one multi-seat umbrella PBS job,
 `submit/aurora/umbrella-*.pbs` (current: `umbrella-20261130.pbs`). Last job
-`9146603` (2346N, `large`, 24h, Dec 1-3, first with `-r y -W
-tolerate_node_failures=all`) ended at walltime; relaunch **`9155162` is queued**
-(2346N, `large`). Before it: `9143762` and `9144388` each died to one node
+`9155162` (2346N, `large`, 24h, Dec 5-6, `-r y -W tolerate_node_failures=all`)
+ended at walltime; seats 0, 4 and 5 died mid-run and the 2B fork finished. Relaunch
+**`9176081` is queued** (2346N, `large`, same scratch script and arguments, submitted
+from `torchtitan-ezpz/logs`), with continuation **`9176087`** held on
+`afterany:9176081`. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
 (PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
 The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
 replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
@@ -529,12 +536,12 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 
 | Chain | Checkpoint dir (under `outputs/checkpoints/`) | Head | State |
 |---|---|---|---|
-| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12000` | idle (walltime `9146603`, logged 12,075, loss 2.418); runs on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
-| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-24300` | idle (walltime, logged 24,393, loss 2.388); passed the old 22,740 NaN; the NaN `step-22800` from `9092662` stays in `outputs/checkpoints-quarantine-20261130/` |
-| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-45900` | idle (walltime, logged 45,953, loss 2.683). The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
-| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-43500` | idle; seat died on CXI `cxi0` I/O errors (`OFI poll failed`), 4 attempts. Empty `step-43522` quarantined to `outputs/checkpoints-quarantine-20261203/` |
-| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-27100` | idle (walltime, logged 27,173, loss 2.455). Empty `step-27173` quarantined (same dir) |
-| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4000` | idle (walltime) |
+| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12300` | queued (`9176081`); seat died in `9155162` (XPU OOM on restart), logged 12,320, loss 2.411; runs on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
+| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-25200` | queued (`9176081`); walltime `9155162`, logged 25,300, loss 2.373; empty `step-25300` in `outputs/checkpoints-quarantine-20261206/`; passed the old 22,740 NaN; the NaN `step-22800` from `9092662` stays in `outputs/checkpoints-quarantine-20261130/` |
+| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-46429` | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC, loss 2.682); in `9176081` the seat loads and exits, its 522 nodes idle. The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
+| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-56100` | queued (`9176081`); walltime `9155162`, logged 56,151, loss 2.468. Empty `step-56152` quarantined to `outputs/checkpoints-quarantine-20261206/` |
+| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-32500` | queued (`9176081`); seat died in `9155162` (mass segfault ~03:30 UTC), logged 32,500, loss 2.422 |
+| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4300` | queued (`9176081`); supervisor gave up on the seat in `9155162`, then ranks it no longer tracked saved `step-4300` (loss 2.573) |
 
 Operational facts:
 - `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. The Aurora scratch copy that queued `9155162` defaults to 3600 (checked 2026-12-04); git now matches it (it was 1800 at `422adebb36`). Set it explicitly and check the last job's `Finished loading the checkpoint in N seconds` before submitting.
@@ -542,6 +549,7 @@ Operational facts:
 - 6144-rank checkpoint loads print nothing. With the replica-aware load the 4B 512N load takes 614 s (`9107456`); without it (`9094039`) they exceeded the 3600 s idle watchdog and slowed every other seat to ~4% MFU.
 - oneCCL `N pending requests in pool 0` warning dumps keep a seat's log fresh,
   so the idle watchdog never fires on a seat hung in a collective.
+- `9155162`: the longest load was 2,427 s (20B-256). All three 20B seats logged one step at ~1000x loss (~2450) after a 22-27 min stall and recovered within ~5 steps; cause open.
 - The merged-tree Aurora smoke `9155226` did not prove 4B/10B resume (4B died in torch.compile; 10B `max_abs_diff=0.21546`); Sunspot `12486354` passed all six rows bit-exact (journal 2026-12-03).
 
 Finished or historical (one line each):
@@ -703,9 +711,10 @@ moved up to "Golden Rules".
 - **Production runs `submit/aurora/umbrella-*.pbs`** (multi-seat, frameworks
   overlays, pinned worktrees). `scripts/submit_agpt_*_autoretry.sh` (native
   `ezpz launch --auto-retry`, torch 2.13 venv, fp32-master) is the single-chain
-  path. The bash `*_aurora_venv_failover.sh` wrapper is legacy
-  but retained (reproducing earlier Aurora runs + failure-taxonomy
-  reference). The non-failover `submit_agpt_{2b,20b}_aurora_venv.sh`
+  path. The bash `*_aurora_venv_failover.sh` wrappers and the earlier
+  `submit_agpt_multi_*` umbrellas are archived under `scripts/legacy/`
+  (`failover-bash-2026-06/`, `umbrella-2026-08-10/`) for reproducing
+  earlier Aurora runs. The non-failover `submit_agpt_{2b,20b}_aurora_venv.sh`
   were removed 2026-06-24 (recover from git history if needed). The
   legacy `submit/{aurora,sunspot}/*.sh` (torch 2.10 conda) are kept only
   for reproducing v1 numbers — see `submit/README.md`.

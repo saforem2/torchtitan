@@ -726,7 +726,8 @@ TRAJECTORIES: list[dict] = [
         # continuation of stage-1 would be wrong; it is a sibling curve.
         #
         # token_target is the STAGE-2 INCREMENT (2.390T), not MDS's cumulative
-        # 7.064T -- see the note in submit_agpt_multi_autoretry.sh, where using
+        # 7.064T -- see the note in
+        # scripts/legacy/umbrella-2026-08-10/submit_agpt_multi_autoretry.sh, where using
         # the cumulative figure produced a 2.96x-too-large step budget.
         #
         # hllpaq4g = 8756070 t0 (steps 1..3312, killed by the PBS -14)

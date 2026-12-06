@@ -199,7 +199,7 @@ done
 > results are published: [`scaling/agpt-2b.md`](./scaling/agpt-2b.md) carries
 > a 4N -> 512N Aurora weak-scaling table on torch 2.13 with the yeet-env
 > tarball, and [`scaling/agpt-20b.md`](./scaling/agpt-20b.md) has an Aurora
-> section of its own. `scripts/run_scaling_study_aurora.sh` is the script
+> section of its own. `scripts/legacy/scaling-2026-04/run_scaling_study_aurora.sh` is the script
 > item 4 of the plan asked for.
 >
 > What is NOT done: the 1,024N / 2,048N / 4,096N rows are still blocked on
@@ -223,7 +223,7 @@ weak and strong scaling efficiency.
 3. **Metrics**: TPS, TFLOPS, MFU, memory per node, weak scaling
    efficiency (TPS * N_nodes / TPS_1node)
 
-4. **Script**: Extend `scripts/run_scaling_study.sh` or create a new
+4. **Script**: Extend `scripts/legacy/scaling-2026-04/run_scaling_study.sh` or create a new
    one that submits jobs at each node count and collects results.
 
 5. **Output**: Scaling curves (TPS vs nodes), efficiency table,

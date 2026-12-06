@@ -7,7 +7,7 @@
 > but did not establish improvement on its broader mixed FIRST/LAST task and is
 > rejected as a policy advance. Robust-SFT-v3 remains the accepted artifact.
 >
-> **Context 2026-12-04:** the full-weight SFT campaign that followed from MDS `154391` produced the accepted 2B math model `agpt2b-stage4-metamath-alpha65` ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../../../experiments/2026-09-26-agpt2b-stage4-metamath.md)). The `checkpoint-900` rejection below concerns that artifact's reconstructed HF interface and native-vLLM generation. The lineage-A docs still list it as the general-instruct deliverable on the strength of a July IFEval; the reconciliation is in [POST-TRAINING-2B.md "Two post-training lineages"](../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
+> **Context 2026-12-04:** the full-weight SFT campaign that followed from MDS `154391` produced the accepted 2B math model `agpt2b-stage4-metamath-alpha65` ([experiments/2026-09-26-agpt2b-stage4-metamath.md](../../../experiments/2026-09-26-agpt2b-stage4-metamath.md)). The `checkpoint-900` rejection below concerns that artifact's reconstructed HF interface and native-vLLM generation. On 2026-12-04 the same weights (SHA `001cccc6...`) scored IFEval 0.2551 raw, reproducing July's 0.253, and 0.2736 with the AGPT chat template; under that template it answered 5/5 sanity prompts briefly and correctly ([deciding evals](../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#ifeval-12486545), `12486542`, `12486545`). The "malformed" verdict below holds for the alphabet-sort task, not general instruction following. `checkpoint-900` is now the general-instruct fallback behind lineage-B step 600; the reconciliation is in [POST-TRAINING-2B.md "Two post-training lineages"](../../POST-TRAINING-2B.md#two-post-training-lineages-read-first-2026-12-04).
 
 ## Executive conclusion
 
@@ -753,7 +753,7 @@ export QWEN=/path/to/Qwen3-0.6B-hf-control
 export OUT=/path/to/qwen-direct-control.jsonl
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 "$VENV/bin/python" \
-  torchtitan/experiments/ezpz/rl/scripts/qwen_direct_control.py \
+  torchtitan/experiments/ezpz/rl/scripts/legacy/mds154391-2026-09/qwen_direct_control.py \
   "$QWEN" "$OUT"
 ```
 
@@ -807,7 +807,7 @@ export MDS_OUT="$MDS_HF/direct-generation.jsonl"
 
 sha256sum "$MDS_SOURCE"
 sha256sum "$MDS_HF/model-00001-of-00001.safetensors"
-python -u torchtitan/experiments/ezpz/rl/scripts/mds_stage3_direct.py \
+python -u torchtitan/experiments/ezpz/rl/scripts/legacy/mds154391-2026-09/mds_stage3_direct.py \
   "$MDS_HF" "$MDS_OUT"
 ```
 

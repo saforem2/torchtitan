@@ -1,0 +1,125 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N xccl-idle
+#PBS -l select=12
+#PBS -l place=scatter
+#PBS -l walltime=03:00:00
+#PBS -l filesystems=home:flare
+#PBS -q capacity
+#PBS -j oe
+# Standalone repro for the 20B merged-tree step-1 segfault (9171491, 9171801,
+# 9173081): the first XCCL collective after a ~94 min gloo-only checkpoint load.
+# Write-up: docs/production/2026-12-04-umbrella-on-merged-tree.md
+# "Standalone repro: XCCL after a gloo-only idle".
+#
+# Runtime copied from umbrella_merged_resume_smoke.sh (the 9173081 driver):
+# torch 2.16 venv, pinned ezpz utils, ezpz_setup, venv SYCL/UR libs first,
+# ZE_FLAT, CCL_OP_SYNC=1, TORCH_DDP_TIMEOUT=300. Launch like its REPRO block
+# (mpiexec --envall, same cpu-bind).
+#
+# The ARMS of xccl_idle_comm_repro.py (warm, newgroup, prod) run CONCURRENTLY,
+# NODES_PER_ARM nodes each, on disjoint hostfiles. Phase 1: IDLE=CONTROL_IDLE.
+# If any arm fails it, stop. Phase 2: IDLE=MAIN_IDLE (9173081's load time).
+#
+#   qsub -v TREE=..,TREE_SHA=..,WORK=.. xccl_idle_comm_repro.pbs
+set -o pipefail
+ulimit -c 0
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT CCL_OP_SYNC=1 TORCH_DDP_TIMEOUT=300
+export http_proxy="${http_proxy:-http://proxy.alcf.anl.gov:3128}"
+export https_proxy="${https_proxy:-http://proxy.alcf.anl.gov:3128}"
+
+: "${TREE:?}" "${TREE_SHA:?}" "${WORK:?}"
+VENV="${VENV:-/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
+ARMS="${ARMS:-warm+newgroup+prod}"
+ARMS="${ARMS//+/ }"   # qsub -v splits on commas and mangles spaces
+NODES_PER_ARM="${NODES_PER_ARM:-4}"
+CONTROL_IDLE="${CONTROL_IDLE:-60}"
+MAIN_IDLE="${MAIN_IDLE:-5700}"
+REPLICATE="${REPLICATE:-3}"   # 9173081: dp_replicate 3 x dp_shard 16
+# Allowance on top of IDLE for imports from Lustre, init and the collectives.
+SLACK="${SLACK:-1200}"
+PPN=12
+REPRO="$TREE/torchtitan/experiments/ezpz/scripts/oneoff/xccl_idle_comm_repro.py"
+
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/run-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+NNODES=$(sort -u "$PBS_NODEFILE" | wc -l)
+read -ra arms <<< "$ARMS"
+need=$(( ${#arms[@]} * NODES_PER_ARM ))
+echo "job=$JOB nodes=$NNODES arms='${arms[*]}' nodes/arm=$NODES_PER_ARM idle=$CONTROL_IDLE,$MAIN_IDLE replicate=$REPLICATE host=$(hostname) $(date -u +%FT%TZ)"
+(( NNODES >= need )) || { echo "VERDICT: setup_failed (need $need nodes, have $NNODES)"; exit 2; }
+
+cd "$TREE" || { echo "VERDICT: setup_failed (cd $TREE)"; exit 2; }
+head=$(git rev-parse HEAD)
+if [[ "$head" != "$TREE_SHA" || -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "VERDICT: dirty_source (HEAD=$head want=$TREE_SHA)"; exit 1
+fi
+[[ -f "$REPRO" ]] || { echo "VERDICT: setup_failed (no $REPRO)"; exit 2; }
+echo "source OK: $TREE @ $TREE_SHA"
+
+export EZPZ_UTILS_CACHE_ROOT="$WORK/ezpz-utils"
+source "$TREE/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh"
+load_pinned_ezpz_utils || { echo "VERDICT: setup_failed (ezpz utils)"; exit 2; }
+ezpz_setup "$VENV" || { echo "VERDICT: setup_failed (ezpz_setup)"; exit 2; }
+cd "$TREE" || exit 2
+LDF="$WORK/xpu-ld-first/$(basename "$VENV")"
+if [[ ! -e "$LDF/.complete" ]]; then
+  mkdir -p "$LDF"
+  for l in "$VENV"/lib/libur_* "$VENV"/lib/libsycl.so* "$VENV"/lib/libumf* "$VENV"/lib/libtcm*; do
+    [[ -e "$l" ]] && ln -sf "$l" "$LDF/"
+  done
+  touch "$LDF/.complete"
+fi
+export LD_LIBRARY_PATH="$LDF:${LD_LIBRARY_PATH:-}"
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT CCL_OP_SYNC=1 TORCH_DDP_TIMEOUT=300
+echo "python: $(command -v python) torch: $(python -c 'import torch;print(torch.__version__)' 2>&1 | tail -1)"
+env | grep -E '^(CCL_|FI_|ZE_|TORCH_)' | sort
+
+sort -u "$PBS_NODEFILE" > "$OUT/nodes.txt"
+for i in "${!arms[@]}"; do
+  sed -n "$(( i * NODES_PER_ARM + 1 )),$(( (i + 1) * NODES_PER_ARM ))p" "$OUT/nodes.txt" > "$OUT/hosts-${arms[$i]}.txt"
+  echo "arm ${arms[$i]}: $(paste -sd, "$OUT/hosts-${arms[$i]}.txt")"
+done
+
+run_phase() {  # <phase name> <idle seconds>; returns 0 iff every arm printed done
+  local phase="$1" idle="$2" i arm pids=() bad=0 log rc nproc
+  nproc=$(( NODES_PER_ARM * PPN ))
+  echo "=== PHASE $phase idle=${idle}s start $(date -u +%FT%TZ)"
+  for i in "${!arms[@]}"; do
+    arm="${arms[$i]}"
+    (
+      export MASTER_ADDR WORLD_SIZE=$nproc MASTER_PORT=$(( 29611 + i ))
+      MASTER_ADDR=$(head -1 "$OUT/hosts-$arm.txt")
+      export REPRO_ARM="$arm" REPRO_IDLE="$idle" REPRO_REPLICATE="$REPLICATE"
+      timeout -k 30 $(( idle + SLACK )) mpiexec --envall -n "$nproc" --ppn "$PPN" --hostfile "$OUT/hosts-$arm.txt" \
+        --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+        python "$REPRO"
+    ) > "$OUT/$phase-$arm.log" 2>&1 &
+    pids[$i]=$!
+  done
+  for i in "${!arms[@]}"; do
+    arm="${arms[$i]}"; log="$OUT/$phase-$arm.log"
+    wait "${pids[$i]}"; rc=$?
+    echo "--- $phase $arm rc=$rc end $(date -u +%FT%TZ)"
+    # Per-op before/after rank counts; a crashed op has before > after.
+    grep -aoE 'XIDLE [a-z]+ [a-z_0-9A-Z]+ (before|after)' "$log" | awk '{print $3, $4}' | sort | uniq -c
+    grep -aE 'XIDLE [a-z]+ (start|idle (begin|end)|done)|ok=False' "$log" | cut -c1-200 | head -8
+    echo "segfault lines: $(grep -ac 'Fatal Python error: Segmentation fault' "$log")"
+    if ! grep -aq "XIDLE $arm done" "$log"; then
+      bad=1
+      echo "----- tail $phase $arm"; tail -n 25 "$log"
+    fi
+  done
+  echo "=== PHASE $phase end $(date -u +%FT%TZ) $([[ $bad == 0 ]] && echo ALL_DONE || echo SOME_FAILED)"
+  return $bad
+}
+
+if ! run_phase control "$CONTROL_IDLE"; then
+  echo "VERDICT: control_failed (an arm failed with idle=${CONTROL_IDLE}s; main phase skipped)"
+  exit 3
+fi
+sleep 30   # let PALS release the ranks
+run_phase main "$MAIN_IDLE"
+echo "DONE $(date -u +%FT%TZ)"

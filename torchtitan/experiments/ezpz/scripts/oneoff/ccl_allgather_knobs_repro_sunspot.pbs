@@ -1,0 +1,110 @@
+#!/bin/bash --login
+#PBS -A datascience
+#PBS -N ccl-agknobs-repro
+#PBS -l select=4
+#PBS -l place=scatter
+#PBS -l walltime=01:00:00
+#PBS -l filesystems=tegu:home
+#PBS -q workq
+#PBS -j oe
+# Repro-only search for a cheaper oneCCL env fix than CCL_ALLGATHER=ring
+# (which costs ~2x 2B step time, Sunspot 12486704). Bare frameworks/2026.1.0,
+# 4N, xccl_ragged_allgather_repro.py (28 cases), every arm with
+# CCL_LOG_LEVEL=info so the log shows which knob oneCCL accepted and which
+# kernel/algorithm ran. Then xccl_allgather_bench.py (median ms of
+# all_gather_into_tensor) for D, G and every arm that passed 28/28.
+# Arms (single change from default):
+#   D  default            G  CCL_ALLGATHER=ring
+#   A1 CCL_ALLGATHER_SCALEOUT=ring
+#   A2 CCL_ALLGATHER=direct      A3 CCL_ALLGATHER=naive
+#   A4 CCL_ALLGATHER=multi_bcast
+#   A5 CCL_SYCL_ALLGATHERV_MEDIUM_THRESHOLD=67108864
+#   A6 CCL_SYCL_ALLGATHERV_CHUNKING_THRESHOLD=16777216
+#   A7 CCL_SYCL_ALLGATHERV_SCALEOUT_THRESHOLD=16777216
+#   A8 CCL_SYCL_ALLGATHERV_LL_ENABLE=0
+#
+#   qsub -v WORK=..,REPRO=<repro .py>,BENCH=<bench .py> ccl_allgather_knobs_repro_sunspot.pbs
+set -o pipefail
+ulimit -c 0
+: "${WORK:?}" "${REPRO:?}" "${BENCH:?}"
+ARMS="${ARMS:-D G A1 A2 A3 A4 A5 A6 A7 A8}"; ARMS="${ARMS//+/ }"
+BENCH_SIZES="${BENCH_SIZES:-33554432:33554434:134217728}"
+PPN=12
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/agknobs-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+sort -u "$PBS_NODEFILE" > "$OUT/nodes.txt"
+NNODES=$(wc -l < "$OUT/nodes.txt")
+echo "job=$JOB nodes=$NNODES arms='$ARMS' bench_sizes=$BENCH_SIZES $(date -u +%FT%TZ)"
+[[ -f "$REPRO" && -f "$BENCH" ]] || { echo "FATAL: repro or bench script missing"; exit 2; }
+CLEAN_PATH="$PATH"; CLEAN_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+
+arm_env() {
+  case "$1" in
+    D) ;;
+    G) echo CCL_ALLGATHER=ring ;;
+    A1) echo CCL_ALLGATHER_SCALEOUT=ring ;;
+    A2) echo CCL_ALLGATHER=direct ;;
+    A3) echo CCL_ALLGATHER=naive ;;
+    A4) echo CCL_ALLGATHER=multi_bcast ;;
+    A5) echo CCL_SYCL_ALLGATHERV_MEDIUM_THRESHOLD=67108864 ;;
+    A6) echo CCL_SYCL_ALLGATHERV_CHUNKING_THRESHOLD=16777216 ;;
+    A7) echo CCL_SYCL_ALLGATHERV_SCALEOUT_THRESHOLD=16777216 ;;
+    A8) echo CCL_SYCL_ALLGATHERV_LL_ENABLE=0 ;;
+    *) echo BADARM; return 1 ;;
+  esac
+}
+
+run_arm() {  # <arm> <script> <log> <port> <log level>
+  local arm="$1" script="$2" log="$3" port="$4" level="$5"
+  (
+    export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD_LIBRARY_PATH"
+    unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+    unset CCL_ALLGATHER CCL_ALLGATHER_SCALEOUT CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_OP_SYCL_SERIALIZE
+    unset CCL_SYCL_ALLGATHERV_MEDIUM_THRESHOLD CCL_SYCL_ALLGATHERV_CHUNKING_THRESHOLD
+    unset CCL_SYCL_ALLGATHERV_SCALEOUT_THRESHOLD CCL_SYCL_ALLGATHERV_LL_ENABLE
+    export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+    module load frameworks/2026.1.0 || exit 98
+    while read -r kv; do [[ -n "$kv" ]] && export "${kv?}"; done < <(arm_env "$arm")
+    [[ -n "$level" ]] && export CCL_LOG_LEVEL="$level"
+    export MASTER_ADDR; MASTER_ADDR=$(head -1 "$OUT/nodes.txt")
+    export MASTER_PORT="$port" WORLD_SIZE=$(( NNODES * PPN ))
+    export REPRO_SIZES=33449574:33554432 REPRO_PADS=1:2:4:8:47 BENCH_SIZES
+    echo "ARM=$arm script=$(basename "$script")"; env | grep -E '^CCL_' | sort
+    timeout -k 30 900 mpiexec --envall -n "$WORLD_SIZE" --ppn "$PPN" --hostfile "$OUT/nodes.txt" \
+      --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+      python3 "$script"
+  ) > "$log" 2>&1
+}
+
+port=29700
+passed=()
+for arm in $ARMS; do
+  port=$(( port + 1 ))
+  log="$OUT/repro-$arm.log"
+  run_arm "$arm" "$REPRO" "$log" "$port" info
+  rc=$?
+  npass=$(grep -c '^REPRO .* PASS' "$log"); nfail=$(grep -cE '^REPRO [A-Z]_[a-z0-9_]+ nbytes=[0-9]+ FAIL' "$log")
+  echo "repro $arm rc=$rc: $npass PASS, $nfail FAIL"
+  grep -E '^REPRO [A-Z]_.* FAIL' "$log"
+  grep -q 'REPRO done' "$log" || { echo "--- tail $arm (did not finish)"; tail -n 12 "$log" | cut -c1-300; }
+  echo "--- $arm: oneCCL accepted / rejected / selected (unique) ---"
+  grep -aiE 'changed to be|unknown|invalid|unsupported|not supported|selects|invoking|algo' "$log" \
+    | grep -av '^REPRO' | sed -E 's/^[^|]*\|//; s/[0-9]{3,}/N/g' | sort | uniq -c | sort -rn | head -12
+  (( rc == 0 && npass == 28 && nfail == 0 )) && passed+=("$arm")
+done
+echo "PASSED 28/28: ${passed[*]:-none}"
+
+bench_arms=(D G)
+for a in "${passed[@]}"; do [[ " ${bench_arms[*]} " == *" $a "* ]] || bench_arms+=("$a"); done
+for arm in "${bench_arms[@]}"; do
+  port=$(( port + 1 ))
+  log="$OUT/bench-$arm.log"
+  run_arm "$arm" "$BENCH" "$log" "$port" ""
+  rc=$?
+  echo "bench $arm rc=$rc"
+  grep -E '^BENCH ' "$log" | sed "s/^/  $arm /"
+  (( rc != 0 )) && tail -n 12 "$log" | cut -c1-300
+done
+echo "DONE $(date -u +%FT%TZ)"

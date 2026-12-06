@@ -7,7 +7,8 @@
 #PBS -N tt-dsv3-moe-128n
 #PBS -j oe
 
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 if [[ -n "${PBS_O_WORKDIR:-}" ]]; then
   cd "${PBS_O_WORKDIR}"

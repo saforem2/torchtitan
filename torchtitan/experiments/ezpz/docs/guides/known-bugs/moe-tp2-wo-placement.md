@@ -497,7 +497,7 @@ mesh resolution is the shape to look for.
 
 The instrumentation is in `moe/model.py` behind
 `EZPZ_MLA_PLACEMENT_PROBE=1` (rank 0, no output when unset). Re-run with
-`scripts/moe-tp2-probe.sh`. **Remove it once this is fixed.**
+`scripts/legacy/probes-2026-10/moe-tp2-probe.sh`. **Remove it once this is fixed.**
 
 ## Jobs
 

@@ -1,0 +1,199 @@
+{
+ "task": "mmlu, 5-shot, letter format, acc,none",
+ "always_d": 0.2689,
+ "sources": {
+  "agent": "Aurora jobs 9160804, 9160805, 9171222 (batch 1); /lus/flare/projects/AuroraGPT/foremans/evals-mmlu5-20261204/<chain>/step-N/mmlu5.json",
+  "peer": "peer omp session, Aurora jobs 9160328, 9163158; ~/eval-prod-chain-jobs/mmlu5-20261204.jfkt5T/<chain>/step-N/mmlu5.json"
+ },
+ "rows": [
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 21200,
+   "acc": 0.26613,
+   "stderr": 0.003715,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 21600,
+   "acc": 0.270332,
+   "stderr": 0.003738,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 22000,
+   "acc": 0.274534,
+   "stderr": 0.003763,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 22400,
+   "acc": 0.267982,
+   "stderr": 0.003733,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 22800,
+   "acc": 0.274534,
+   "stderr": 0.003758,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 23200,
+   "acc": 0.276171,
+   "stderr": 0.003766,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 23600,
+   "acc": 0.266059,
+   "stderr": 0.003719,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 24000,
+   "acc": 0.262427,
+   "stderr": 0.003702,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-256-fixedpos",
+   "step": 24300,
+   "acc": 0.26962,
+   "stderr": 0.003737,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11000,
+   "acc": 0.278522,
+   "stderr": 0.003776,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11200,
+   "acc": 0.274391,
+   "stderr": 0.003758,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11400,
+   "acc": 0.27724,
+   "stderr": 0.003768,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11600,
+   "acc": 0.270902,
+   "stderr": 0.003743,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11800,
+   "acc": 0.274534,
+   "stderr": 0.003761,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 12000,
+   "acc": 0.263068,
+   "stderr": 0.003705,
+   "n": 14042,
+   "batch_size": 1,
+   "source": "agent"
+  },
+  {
+   "chain": "20b-3000-fork",
+   "step": 3200,
+   "acc": 0.245976,
+   "stderr": 0.003628,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  },
+  {
+   "chain": "20b-3000-fork",
+   "step": 3400,
+   "acc": 0.272682,
+   "stderr": 0.003743,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  },
+  {
+   "chain": "20b-3000-fork",
+   "step": 3600,
+   "acc": 0.266771,
+   "stderr": 0.003724,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  },
+  {
+   "chain": "20b-3000-fork",
+   "step": 3800,
+   "acc": 0.268195,
+   "stderr": 0.003724,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  },
+  {
+   "chain": "20b-3000-fork",
+   "step": 4000,
+   "acc": 0.270047,
+   "stderr": 0.003743,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  },
+  {
+   "chain": "20b-512-fixedpos",
+   "step": 11000,
+   "acc": 0.280658,
+   "stderr": 0.003785,
+   "n": 14042,
+   "batch_size": null,
+   "source": "peer"
+  }
+ ]
+}

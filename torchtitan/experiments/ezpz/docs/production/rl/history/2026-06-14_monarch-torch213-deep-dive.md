@@ -3,7 +3,8 @@
 > [!WARNING]
 > **Deprecated runtime/launch instructions.** This is a historical bring-up
 > record. Use [`../monarch.md`](../monarch.md)
-> for current Sunspot production and Aurora `next-eval` requirements.
+> for current Sunspot production and Aurora requirements (`next-eval` is
+> retired).
 
 End-of-session writeup. Burned ~16 PBS jobs (12468799 → 12468815)
 adding layer after layer of XPU compatibility patches. Got past
@@ -180,5 +181,5 @@ honest path forward is one of:
   `apply_all_xpu_patches`.
 - `torchtitan/experiments/ezpz/rl/train_upstream.py` — wires
   `bootstrap_command=` in the single-host spawn branch.
-- `torchtitan/experiments/ezpz/rl/scripts/grpo_monarch_torch213_smoke.sh` —
+- `torchtitan/experiments/ezpz/rl/scripts/legacy/bringup-2026-06/grpo_monarch_torch213_smoke.sh` —
   new PBS smoke script, encodes the final working env + CLI overrides.

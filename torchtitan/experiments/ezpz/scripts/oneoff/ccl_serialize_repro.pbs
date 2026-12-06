@@ -1,0 +1,79 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N ccl-serialize-repro
+#PBS -l select=4
+#PBS -l place=scatter
+#PBS -l walltime=00:45:00
+#PBS -l filesystems=home:flare
+#PBS -q debug-scaling
+#PBS -j oe
+# Repro-only check of CCL_OP_SYCL_SERIALIZE=1 (suggested on
+# AuroraBugTracking#203) against xccl_ragged_allgather_repro.py (28 cases) on
+# the production runtime, bare frameworks/2026.1.0 module, 4 nodes x 12 ranks.
+# Arms: D default, S CCL_OP_SYCL_SERIALIZE=1, SL S + CCL_LOG_LEVEL=info (to
+# confirm oneCCL read the variable), G CCL_ALLGATHER=ring. Rank 0 prints the
+# libccl / libfabric / libze it mapped. Write-up:
+# docs/production/2026-12-04-umbrella-on-merged-tree.md "Aurora A/B".
+#
+#   qsub -v WORK=..,REPRO=<repro .py> ccl_serialize_repro.pbs
+set -o pipefail
+ulimit -c 0
+: "${WORK:?}" "${REPRO:?}"
+ARMS="${ARMS:-D S SL G}"; ARMS="${ARMS//+/ }"
+PPN=12
+JOB="${PBS_JOBID%%.*}"; JOB="${JOB:-nojob}"
+OUT="$WORK/repro-$JOB"
+mkdir -p "$OUT" || exit 2
+exec > >(tee -a "$OUT/driver.log") 2>&1
+sort -u "$PBS_NODEFILE" > "$OUT/nodes.txt"
+NNODES=$(wc -l < "$OUT/nodes.txt")
+echo "job=$JOB nodes=$NNODES arms='$ARMS' $(date -u +%FT%TZ)"
+[[ -f "$REPRO" ]] || { echo "FATAL: repro $REPRO missing"; exit 2; }
+
+arm_env() {
+  case "$1" in
+    D) ;;
+    S) echo CCL_OP_SYCL_SERIALIZE=1 ;;
+    SL) echo CCL_OP_SYCL_SERIALIZE=1; echo CCL_LOG_LEVEL=info ;;
+    G) echo CCL_ALLGATHER=ring ;;
+    *) echo BADARM; return 1 ;;
+  esac
+}
+
+port=29510
+for arm in $ARMS; do
+  port=$(( port + 1 ))
+  (
+    unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+    export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+    module load frameworks/2026.1.0 || exit 98
+    unset CCL_ALLGATHER CCL_ALLGATHERV CCL_ALLGATHERV_SCALEOUT CCL_OP_SYCL_SERIALIZE CCL_LOG_LEVEL
+    while read -r kv; do [[ -n "$kv" ]] && export "${kv?}"; done < <(arm_env "$arm")
+    export MASTER_ADDR; MASTER_ADDR=$(head -1 "$OUT/nodes.txt")
+    export MASTER_PORT="$port"
+    export WORLD_SIZE=$(( NNODES * PPN ))
+    export REPRO_SIZES=33449574:33554432 REPRO_PADS=1:2:4:8:47
+    echo "ARM=$arm"
+    env | grep -E '^CCL_' | sort
+    python3 -c 'import torch; print("module torch", torch.__version__, torch.version.xpu)'
+    timeout -k 30 600 mpiexec --envall -n "$WORLD_SIZE" --ppn "$PPN" --hostfile "$OUT/nodes.txt" \
+      --cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:53-60:61-68:69-76:77-84:85-92:93-100 \
+      python3 -c "
+import os, runpy, sys
+sys.argv = ['$REPRO']
+runpy.run_path('$REPRO', run_name='__main__')
+if os.environ.get('PALS_RANKID', os.environ.get('PMI_RANK')) == '0':
+    libs = sorted({l.split()[-1] for l in open('/proc/self/maps') if 'libccl' in l or 'libfabric' in l or 'libze_' in l})
+    print('REPRO LOADED', ' '.join(libs), flush=True)
+"
+  ) > "$OUT/repro-$arm.log" 2>&1
+  rc=$?
+  echo "repro $arm rc=$rc: $(grep -c 'REPRO .* PASS' "$OUT/repro-$arm.log") PASS, $(grep -cE '^REPRO [A-Z]_[a-z0-9_]+ nbytes=[0-9]+ FAIL' "$OUT/repro-$arm.log") FAIL"
+  grep -E '^REPRO (world|LOADED)' "$OUT/repro-$arm.log" | head -5
+  (( rc != 0 )) && tail -n 20 "$OUT/repro-$arm.log"
+  if [[ "$arm" == SL ]]; then
+    echo "--- SL: oneCCL log lines naming SYCL_SERIALIZE (unique, first 10) ---"
+    grep -aiE 'SERIALIZE' "$OUT/repro-SL.log" | grep -av '^CCL_OP' | sed -E 's/^[^|]*\|//' | sort | uniq -c | sort -rn | head -10
+  fi
+done
+echo "DONE $(date -u +%FT%TZ)"

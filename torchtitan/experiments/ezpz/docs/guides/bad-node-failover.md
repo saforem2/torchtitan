@@ -18,10 +18,11 @@
 > **Status (2026-06-26): the current path is native `ezpz launch
 > --auto-retry`.** New runs should use the portable
 > `submit_agpt_{2b,20b,80b}_autoretry.sh` scripts. The older bash
-> `failover_lib.sh` wrapper (`*_aurora_venv_failover.sh`) is **retained
-> but legacy** -- kept for reproducing earlier Aurora production runs and
-> as the original reference for the failure taxonomy, not recommended for
-> new work. See [Evolution](#evolution) for how we got here.
+> `failover_lib.sh` wrapper (`*_aurora_venv_failover.sh`) is **archived**
+> in [`scripts/legacy/failover-bash-2026-06/`](../../scripts/legacy/failover-bash-2026-06/README.md)
+> (2026-12-04) -- kept for reproducing earlier Aurora production runs; the
+> library itself stays in `scripts/` as the reference for the failure
+> taxonomy. See [Evolution](#evolution) for how we got here.
 
 ALCF compute nodes go bad mid-run: a node dies (`signal 9`), a gloo
 connection drops, init OOMs, or training silently hangs. On a 256/512N
@@ -181,11 +182,12 @@ two-week window (April-May 2026):
 | 8479581 | 20B 256N v2 | gloo TCP timeout during DCP ckpt save at step 500 |
 | 8479579 | 20B 512N v2 | **silent hang** at step 803 (no exit, killed manually) |
 
-## Legacy: bash `failover_lib.sh` wrapper (retained)
+## Legacy: bash `failover_lib.sh` wrapper (archived)
 
 Before native auto-retry, the retry loop lived in a bash library that the
-`*_aurora_venv_failover.sh` scripts sourced. It is **retained but not
-recommended for new runs** -- kept for reproducing earlier Aurora
+`*_aurora_venv_failover.sh` scripts sourced. The scripts are **archived**
+in `scripts/legacy/failover-bash-2026-06/` (2026-12-04; old flags, not
+maintained) -- kept for reproducing earlier Aurora
 production trajectories (which all ran under it) and as the
 fixture-tested reference implementation of the failure taxonomy above.
 
@@ -223,12 +225,12 @@ fixture-tested reference implementation of the failure taxonomy above.
 ```bash
 # 2B canonical chain at 512 active + 10 spare nodes
 qsub -q prod -l select=522 -l walltime=12:00:00 -v NHOSTS_TRAIN=512 \
-    torchtitan/experiments/ezpz/scripts/submit_agpt_2b_aurora_venv_failover.sh
+    torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh
 
 # 80B at 512 active + 10 spare with reduced retry budget
 qsub -q prod -l select=522 -l walltime=12:00:00 \
     -v NHOSTS_TRAIN=512,FAILOVER_MAX_RETRIES=2 \
-    torchtitan/experiments/ezpz/scripts/submit_agpt_80b_aurora_venv_failover.sh
+    torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh
 ```
 
 Before any edit to `failover_lib.sh`, run `bash tests/failover/run_tests.sh`
@@ -257,7 +259,8 @@ attempt.
    path, dropped the manual nodefile split, and became portable across
    Sunspot/Aurora. The non-failover `submit_agpt_{2b,20b}_aurora_venv.sh`
    were removed; the `*_aurora_venv_failover.sh` scripts were kept as
-   legacy.
+   legacy (archived to `scripts/legacy/failover-bash-2026-06/` on
+   2026-12-04).
 3. **80B default corrected (2026-06-24)**: the 80B native script defaults
    to the validated TP=4/LBS=1/AdamW corner with a `dp_degree>186` NaN
    warning, superseding the legacy TP=2 default.
@@ -272,15 +275,15 @@ attempt.
 | [`scripts/submit_agpt_20b_autoretry.sh`](../../scripts/submit_agpt_20b_autoretry.sh) | 20B native auto-retry (adds the `DATASET` blendcorpus/HF knob). |
 | [`scripts/submit_agpt_80b_autoretry.sh`](../../scripts/submit_agpt_80b_autoretry.sh) | 80B native auto-retry (TP=4/LBS=1/AdamW default; `dp_degree>186` NaN warning). |
 
-### Legacy (retained)
+### Legacy (library retained, wrappers archived)
 
 | Path | Purpose |
 |---|---|
 | [`scripts/failover_lib.sh`](../../scripts/failover_lib.sh) | Bash library: `failover_init`, `failover_yeet_all`, `failover_swap_in`, `failover_swap_one_blind`, `failover_run`. |
 | [`scripts/scrape_bad_nodes.py`](../../scripts/scrape_bad_nodes.py) | Extracts bad-node hostnames from a training log. |
-| [`scripts/submit_agpt_2b_aurora_venv_failover.sh`](../../scripts/submit_agpt_2b_aurora_venv_failover.sh) | 2B production submit script with the bash failover wrapper. |
-| [`scripts/submit_agpt_20b_aurora_venv_failover.sh`](../../scripts/submit_agpt_20b_aurora_venv_failover.sh) | 20B production submit script with failover. |
-| [`scripts/submit_agpt_80b_aurora_venv_failover.sh`](../../scripts/submit_agpt_80b_aurora_venv_failover.sh) | 80B production submit script with failover (AdamW LR=1e-6, TP=2, AC=full, compile=OFF). |
+| [`scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh`](../../scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh) | 2B production submit script with the bash failover wrapper. |
+| [`scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh`](../../scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh) | 20B production submit script with failover. |
+| [`scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh`](../../scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh) | 80B production submit script with failover (AdamW LR=1e-6, TP=2, AC=full, compile=OFF). |
 | [`scripts/FAILOVER.md`](../../scripts/FAILOVER.md) | Brief code-adjacent quickref. **This page is the canonical reference.** |
 
 ## See also

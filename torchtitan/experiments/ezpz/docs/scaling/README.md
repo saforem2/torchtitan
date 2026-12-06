@@ -40,7 +40,7 @@ workarounds live on the per-model pages.
 qsub -A AuroraGPT -q debug-scaling -l walltime=01:00:00 -l select=<N> \
     -l filesystems=home:flare -N 2b-scale-n<N> -k doe -j oe \
     -v SCALING_GROUP=light,SCALING_DATASET=eliplutchok/fineweb-small-sample \
-    torchtitan/experiments/ezpz/scripts/run_scaling_study_aurora.sh
+    torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/run_scaling_study_aurora.sh
 
 # Aggregate results across runs
 python3 torchtitan/experiments/ezpz/utils/aggregate_scaling.py \

@@ -26,7 +26,8 @@
 # docs/upstream-sync.md, 2026-11-12 entry). CUDA uses upstream's
 # scripts/install_rl_env.sh. After an actor fails, the controller can hang
 # until LAUNCH_TIMEOUT; read the first traceback, not the exit code.
-set -uo pipefail
+# no set -u: Lmod's module function references unset variables
+set -o pipefail
 
 WT="${PBS_O_WORKDIR:-$(pwd)}"
 : "${V:?submit with -v V=/path/to/rl-venv}"
@@ -152,7 +153,7 @@ echo "E2E_START $(date -Is)"
   --async-loop.num-samples-per-prompt=4 \
   --async-loop.target-offpolicy-steps=0 \
   --async-loop.validation.steps=8 \
-  --async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups \
+  --async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups \
   --generator.sampling.max-tokens=700 \
   --generator.parallelism.data-parallel-degree=1 \
   --generator.parallelism.tensor-parallel-degree=1 \

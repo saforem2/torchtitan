@@ -22,7 +22,8 @@
 #   qsub torchtitan/experiments/ezpz/scripts/eval/hf_batch_convert_cpt_fwe.sh
 #
 
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 SUBMIT_DIR=${PBS_O_WORKDIR:-$(pwd)}
 cd $SUBMIT_DIR

@@ -166,7 +166,7 @@ CHECKPOINT_ASYNC_MODE=async  # 2B uses async (matches production)
 # Walltime caps the spend at 1h regardless.
 ```
 
-Script: `torchtitan/experiments/ezpz/scripts/submit_agpt_2b_aurora_venv_failover.sh`
+Script: `torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh`
 Library: `torchtitan/experiments/ezpz/scripts/failover_lib.sh`
 
 ## Logs

@@ -14,7 +14,7 @@ Per-test job:
 - Each job: time yeet-env, then 10 training steps of agpt_2b to verify
   the broadcast venv is functional.
 
-Submit script: `torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh`
+Submit script: `torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh`
 Results CSV: `.yeet-env-scaling-results.csv` (in repo root).
 Plots: `figures/yeet_env_seconds.png`, `figures/yeet_env_per_node.png`.
 
@@ -26,21 +26,21 @@ Plots: `figures/yeet_env_seconds.png`, `figures/yeet_env_per_node.png`.
 for N in 8 16 32 64 128 256; do
     qsub -q debug-scaling -l select=$N -l walltime=00:30:00 \
         -N yeet-n$N \
-        torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh
+        torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh
 done
 
 # 512/1024 → prod (auto-routes to small)
 for N in 512 1024; do
     qsub -q prod -l select=$N -l walltime=01:00:00 \
         -N yeet-n$N \
-        torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh
+        torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh
 done
 
 # 2048/4096 → prod (auto-routes to prod-large)
 for N in 2048 4096; do
     qsub -q prod -l select=$N -l walltime=01:00:00 \
         -N yeet-n$N \
-        torchtitan/experiments/ezpz/scripts/yeet_env_scaling_test.sh
+        torchtitan/experiments/ezpz/scripts/legacy/scaling-2026-04/yeet_env_scaling_test.sh
 done
 
 # Plot results once ≥3 points have landed:

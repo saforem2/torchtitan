@@ -455,7 +455,7 @@ sweep: a static 100-step probe cannot see a failure that arms after ~1,000
 steps. And the three minima sit within 1.8x of each other, far tighter than
 the spread the same optimizers show ACROSS batch sizes.
 
-Regenerate with `python3 torchtitan/experiments/ezpz/scripts/plot_lrfind_30b.py`.
+Regenerate with `python3 torchtitan/experiments/ezpz/scripts/legacy/30b-lr-2026-08/plot_lrfind_30b.py`.
 Full writeup: [2026-08-23-30b-gbs960-three-optimizers.md](../lr-finder/agpt/2026-08-23-30b-gbs960-three-optimizers.md).
 
 All three swept 1e-6 -> 1e-1 over 100 steps at GBS=960 on fineweb-edu, and all
@@ -587,7 +587,7 @@ during this run ranged from -0.064 to -0.154 and each looked like the gap
 collapsing or widening, while the binned trend moved smoothly from -0.138 to
 -0.079. Every claim in this document rests on the solid line.
 
-Regenerate with `python3 torchtitan/experiments/ezpz/scripts/plot_optcmp.py`.
+Regenerate with `python3 torchtitan/experiments/ezpz/scripts/legacy/30b-lr-2026-08/plot_optcmp.py`.
 It reads the arms' `train.log` files directly rather than W&B, so the figures
 rebuild from a checkout with no network and no run-id bookkeeping. Chained
 jobs re-log steps they resumed over, so the reader keys by step with

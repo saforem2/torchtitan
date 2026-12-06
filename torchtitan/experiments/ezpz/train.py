@@ -598,7 +598,33 @@ def main(args: list[str] | None = None) -> None:
         logger.info("Process group destroyed")
 
 
+def _finish_inductor_cache_key_hash() -> None:
+    """Block until Inductor's background torch/triton source hash is done.
+
+    torch >= 2.16 starts hashing every torch and triton source file on a
+    background thread at the first ``torch.compile()`` call
+    (``torch._inductor.codecache.prefetch_cache_keys``), and torchtitan makes
+    that call at import (``compile(create_block_mask)`` in
+    ``models/common/attention/attention.py``). oneCCL's first collective
+    re-initializes Level Zero (``zesInit``), and the Aurora GPU driver then
+    closes fds it has already closed. When one of those stale ``close()``
+    calls lands on a source file the hashing thread just opened, that rank
+    dies in ``build_code_hash`` with ``OSError: [Errno 9] Bad file
+    descriptor``. Finish the hash before any collective runs.
+    See docs/guides/known-bugs/inductor-ebadf-build-code-hash.md.
+    TODO: drop once the stale close in the Level Zero driver is fixed
+    (https://github.com/argonne-lcf/AuroraBugTracking/issues/204).
+    """
+    from torch._inductor import codecache
+
+    if not hasattr(codecache, "prefetch_cache_keys"):
+        return  # older torch hashes synchronously at the first compile
+    codecache.torch_key()
+    codecache.triton_key()
+
+
 if __name__ == "__main__":
+    _finish_inductor_cache_key_hash()
     ezpz.distributed.setup_torch()
     # Upstream's dist_utils.init_distributed() disables autograd multithreading
     # (#3565) so activation-checkpoint recompute runs on the thread that holds

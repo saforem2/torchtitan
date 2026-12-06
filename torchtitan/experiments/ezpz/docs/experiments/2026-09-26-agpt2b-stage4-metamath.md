@@ -159,8 +159,8 @@ its own accepted lineage, not parity with larger instruction models.
 ## Reproduction code
 
 - `rl/datasets_sft.py`: `metamath-gsm-distill` dataset.
-- `rl/scripts/sft/agpt2b_metamath_gsm_pretokenize_1n.pbs`.
-- `rl/scripts/sft/agpt2b_metamath_gsm_distill_2n.pbs`.
+- `rl/scripts/legacy/sft-2026-07/agpt2b_metamath_gsm_pretokenize_1n.pbs`.
+- `rl/scripts/legacy/sft-2026-07/agpt2b_metamath_gsm_distill_2n.pbs`.
 - `scripts/eval/eval_cot_gsm8k.py`: canonical `openai/gsm8k` dataset ID.
 - `scripts/eval/agpt_general_sanity.py`.
 - `scripts/eval/interpolate_hf_checkpoints.py`.

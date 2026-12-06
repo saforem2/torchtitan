@@ -1051,12 +1051,35 @@ class FaultTolerantTrainer(TorchFTTrainer):
         self, data_iterable: Iterable[TrainingMicrobatch | dict[str, Any]]
     ) -> Iterator[TrainingMicrobatch]:
         data_iterator = iter(data_iterable)
+        first_fetch = True
         while True:
             data_load_start = time.perf_counter()
             try:
                 microbatch = next(data_iterator)
             except StopIteration as ex:
                 raise DataloaderExhaustedError() from ex
+            if first_fetch:
+                # Drain device work once more after the first fetch. The sync
+                # before the training loop makes fresh starts exact but not
+                # resume: loading the same step-5 checkpoint (10B v2, 96-file
+                # olmo-mix, Aurora 9162564) gives steps 6-10 that differ run
+                # to run without this sync (2/2) and with only a sync after
+                # load_checkpoint (2/2). With this sync, 4/4 runs are
+                # bit-identical at step 10 and match the uninterrupted run at
+                # printed precision (loss 5 dp, grad_norm 4 dp) on steps 6-10.
+                # Verified as committed (no hook, Aurora 9163078 + 9163398):
+                # 3 resumed runs and 2 fresh runs have identical float32 loss
+                # and grad_norm (TensorBoard) on steps 6-10.
+                # TODO: the producer runs between the pre-loop sync and the
+                # end of the first next(): dataloader iterator creation and
+                # state restore, the first collate into pinned host buffers
+                # (BlendCorpus: torch DataLoader pin_memory, blendcorpus/;
+                # Grain: TextCollator -> pack_microbatch_fields in
+                # components/data/padding.py), and the train_step prologue.
+                # Narrow it and fix it there.
+                # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
+                torch.accelerator.synchronize()
+                first_fetch = False
             ntokens_microbatch = (
                 self.config.training.num_tokens_per_microbatch_per_dp_rank
             )
@@ -1179,12 +1202,19 @@ class FaultTolerantTrainer(TorchFTTrainer):
         if parallelism_context.dp_cp_enabled:
             loss_mesh = parallelism_context.get_optional_mesh("loss")
             ft_pg = engine.ft_manager.loss_sync_pg
-            local_avg_loss = (
-                accumulated_loss * global_valid_tokens / local_valid_tokens_tensor
+            # global_max_loss is the max of the DP-local average losses, as in
+            # upstream Trainer (#6497): local_valid_tokens counts the whole CP
+            # group's tokens, so the DP-local loss sum also sums over CP.
+            dp_local_loss = dist_utils.dist_sum_tensor(
+                accumulated_loss, parallelism_context.get_optional_mesh("cp")
             )
+            dp_local_avg_loss = (
+                dp_local_loss * global_valid_tokens / local_valid_tokens_tensor
+            )
+            dp_mesh = parallelism_context.get_optional_mesh("dp")
             global_avg_loss, global_max_loss, global_ntokens_seen = (
                 dist_utils.dist_sum_tensor(accumulated_loss, loss_mesh, ft_pg),
-                dist_utils.dist_max_tensor(local_avg_loss, loss_mesh, ft_pg),
+                dist_utils.dist_max_tensor(dp_local_avg_loss, dp_mesh, ft_pg),
                 dist_utils.dist_sum_tensor(
                     torch.tensor(engine.ntokens_seen, dtype=torch.int64).to(
                         engine.device, non_blocking=True
@@ -1193,7 +1223,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
                     ft_pg,
                 ),
             )
-            dp_mesh = parallelism_context.get_optional_mesh("dp")
             if dp_mesh is not None or ft_pg is not None:
                 mean_num_flops = dist_utils.dist_sum_tensor(
                     torch.tensor(mean_num_flops, dtype=torch.float64).to(
@@ -1316,6 +1345,19 @@ class FaultTolerantTrainer(TorchFTTrainer):
                     maxlen=max(2, config.grad_norm_abort_window)
                 )
                 numerics_capture = self._maybe_start_numerics_capture()
+                # Drain device work from init / checkpoint load before the
+                # first step. Without it the first step after process start
+                # is not reproducible on XPU (10B v2, 96-file olmo-mix: fresh
+                # runs differ at step 1). With it, 4 fresh runs are
+                # bit-identical on Sunspot 12486573 and Aurora 9161703.
+                # This sync alone does not make resume exact; see the second
+                # sync in microbatch_generator.
+                # TODO: find the unsynchronized producer and fix it there. A
+                # sync right after EzpzTrainingEngine._initialize_model is
+                # enough for fresh runs (Sunspot 12486574, one pair), so it is
+                # inside model build / fully_shard / init_weights.
+                # docs/experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md
+                torch.accelerator.synchronize()
                 data_iterator = self.microbatch_generator(self.dataloader)
                 try:
                     while self.should_continue_training():

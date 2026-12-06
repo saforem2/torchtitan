@@ -31,7 +31,8 @@ ulimit -c 0
 # to move between them.
 #
 # Submit (Aurora):
-#   qsub -l select=522 -l walltime=12:00:00 -v NHOSTS_TRAIN=512 \
+#   qsub -l select=522 -l walltime=12:00:00 \
+#     -v NHOSTS_TRAIN=512,VENV_DIR=/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16 \
 #     torchtitan/experiments/ezpz/scripts/submit_agpt_2b_autoretry.sh
 #
 # Sunspot: override the #PBS directives at submit time -- qsub flags beat
@@ -65,8 +66,8 @@ ulimit -c 0
 #   - --optim.lr-scheduler.* (upstream #5718, 8e4990d8c6, moved lr_scheduler
 #     under optim): --lr-scheduler.* is "Unrecognized options" on HEAD.
 #   - Post-sync ezpz needs torch >= 2.16 (journal 2026-11-16: the torch 2.13
-#     .venv crashes on torch.distributed.set_timeout). The .venv (and its
-#     .venv.tar.gz) this script yeets must be a torch >= 2.16 venv.
+#     .venv crashes on torch.distributed.set_timeout). Pass a torch >= 2.16
+#     venv as -v VENV_DIR=... (see the venv block below).
 #   - The 2B w13 rows (11008 = 2^8 * 43) do not divide a 12*N FSDP shard
 #     degree, so pure FSDP falls back to padded Shard(0) (agpt/parallelize.py
 #     divisible_linear_param_shard_placements; journal 2026-11-16). Pass
@@ -123,24 +124,51 @@ cd "${PBS_O_WORKDIR:-$(pwd)}"
 #
 # CRITICAL: `ezpz launch --auto-retry` does NOT broadcast the venv to spare
 # nodes itself -- it only splits the nodelist + runs the retry loop. So we
-# still yeet .venv.tar.gz to the FULL allocation here, exactly like the old
+# still yeet ${VENV_DIR}.tar.gz to the FULL allocation here, exactly like the old
 # failover_yeet_all did. Because we leave PBS_NODEFILE whole (we do NOT
 # pre-split it -- ezpz does that internally from --nproc), a plain
 # `ezpz yeet` covers active + spare automatically, so any swapped-in spare
-# already has /tmp/.venv ready.
+# already has the node-local venv ready.
 ezpz_load_modules
 ezpz_setup_job
-source .venv/bin/activate
-# .venv.tar.gz -> extracted to /tmp/.venv on every node in PBS_NODEFILE.
-if [[ -f .venv.tar.gz ]]; then
-    ezpz yeet --src .venv.tar.gz
+# VENV_DIR (same block as submit_agpt_20b_autoretry.sh): HEAD needs a torch
+# >= 2.16 venv and the Aurora checkout's .venv is torch 2.13. On Aurora pass
+#   -v VENV_DIR=/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16
+# (Sunspot: /lus/tegu/projects/datascience/foremans/venvs/xpu-torch216-sync-5a7a622f16).
+VENV_DIR="${VENV_DIR:-.venv}"
+if [[ ! -f "${VENV_DIR}/bin/activate" ]]; then
+    echo "ERROR: no venv at ${VENV_DIR}/bin/activate" >&2
+    exit 1
+fi
+source "${VENV_DIR}/bin/activate"
+# Clear a stale node-local copy first so ranks cannot import an old venv.
+# `timeout` because this fan-out can hang on a contended filesystem.
+_nnodes_all=$(wc -l < "${PBS_NODEFILE}")
+timeout 300 mpiexec -n "${_nnodes_all}" --ppn 1 \
+    bash -c "rm -rf /tmp/$(basename "${VENV_DIR}")" 2>/dev/null || true
+unset _nnodes_all
+# Tarball name tracks VENV_DIR (`ezpz tar-env --src X` writes `X.tar.gz`);
+# without one, yeet falls back to the slower per-file rsync mode.
+_venv_tarball="${VENV_DIR}.tar.gz"
+if [[ -f "${_venv_tarball}" ]]; then
+    log_message INFO "yeet: broadcasting ${_venv_tarball}"
+    ezpz yeet --src "${_venv_tarball}"
 else
+    log_message INFO "yeet: no ${_venv_tarball}, falling back to rsync mode"
     ezpz yeet
 fi
+unset _venv_tarball
 deactivate
-# The driver must run from the broadcast venv so mpiexec points ranks at
-# /tmp/.venv (node-local), not the Lustre .venv.
-source /tmp/.venv/bin/activate
+# The driver must run from the broadcast venv so mpiexec points ranks at the
+# node-local copy. yeet keeps VENV_DIR's basename: /tmp/<basename>, not
+# always /tmp/.venv.
+_node_venv="/tmp/$(basename "${VENV_DIR}")"
+if [[ ! -f "${_node_venv}/bin/activate" ]]; then
+    echo "ERROR: yeet did not produce ${_node_venv}/bin/activate" >&2
+    exit 1
+fi
+source "${_node_venv}/bin/activate"
+unset _node_venv
 
 # Kill stale palsd processes from previous runs.
 _my_pids=$(ps -o pid= --ppid $$ 2>/dev/null | tr '\n' '|')

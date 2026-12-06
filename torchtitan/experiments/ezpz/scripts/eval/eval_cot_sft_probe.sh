@@ -68,8 +68,7 @@
 # qsub loop over SFT HF dirs (Tegu)
 # ============================================================================
 #   for ckpt in \
-#     /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-sft-checkpoint-900-hf \
-#     /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-sft-checkpoint-93-hf \
+#     /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf \
 #     /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-b2v2-distill-cot-2n-ep3/final \
 #     /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/sft/agpt2b-b2v2-distill-cot-2n-ep6/final; do
 #     qsub -v CKPT="$ckpt" torchtitan/experiments/ezpz/scripts/eval/eval_cot_sft_probe.sh

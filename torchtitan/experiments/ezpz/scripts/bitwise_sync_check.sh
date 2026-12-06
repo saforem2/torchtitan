@@ -40,6 +40,13 @@
 #   STEPS             default: 20  (cheap; enough to surface drift)
 #   MODEL             default: 2b
 #   SEED              default: 42  (matches AGENTS.md convention)
+#   SMOKE_VENV        venv for BOTH phases (default: the torch 2.16 venv
+#                      sync_smoke_sunspot.sh uses; HEAD needs torch >= 2.16).
+#                      Both commits must import under it.
+#   CLI_DIALECT       auto (default), tokens or legacy. auto picks per phase:
+#                      tokens when that commit's torchtitan/config/configs.py
+#                      has num_tokens_per_microbatch_per_dp_rank (post-#4121),
+#                      else the legacy --training.local-batch-size flags.
 #
 # Output: logs/bitwise-sync-check-${PBS_JOBID}/
 #   head.log         post-merge run output
@@ -82,6 +89,12 @@ JOBID_SHORT="${PBS_JOBID%%.*}"
 LOG_DIR="${SUBMIT_DIR}/logs/bitwise-sync-check-${JOBID_SHORT}"
 mkdir -p "${LOG_DIR}"
 
+SMOKE_VENV="${SMOKE_VENV:-/lus/tegu/projects/datascience/foremans/venvs/xpu-torch216-sync-5a7a622f16}"
+if [[ ! -f "${SMOKE_VENV}/bin/activate" ]]; then
+    echo "FATAL: no venv at ${SMOKE_VENV}/bin/activate"
+    exit 1
+fi
+
 # Ephemeral worktrees — one per commit. Detached HEAD so we don't
 # need to mint or clean up branch refs. Keep them outside the checkout but on
 # the same shared filesystem by default: PBS compute-node /tmp is node-local.
@@ -100,10 +113,10 @@ echo "==================================================" | tee -a "${LOG_DIR}/r
 git worktree add --detach "${WT_HEAD}" "${HEAD_COMMIT}" 2>&1 | tee -a "${LOG_DIR}/run.log"
 git worktree add --detach "${WT_PRE}" "${PRE_MERGE_SHA}" 2>&1 | tee -a "${LOG_DIR}/run.log"
 
-# Share the .venv from the main repo so we don't re-tar / re-yeet
-# (8.6 GB venv). Symlink instead of copy.
-ln -sf "${SUBMIT_DIR}/.venv" "${WT_HEAD}/.venv"
-ln -sf "${SUBMIT_DIR}/.venv" "${WT_PRE}/.venv"
+# One shared venv for both phases, sourced in place (no re-tar / re-yeet).
+# Symlink instead of copy.
+ln -sf "${SMOKE_VENV}" "${WT_HEAD}/.venv"
+ln -sf "${SMOKE_VENV}" "${WT_PRE}/.venv"
 
 # `assets/hf/*` is gitignored (HF tokenizer dirs are too big to track),
 # so each worktree has an empty `assets/hf/` but training needs
@@ -131,9 +144,32 @@ cleanup() {
 }
 trap cleanup EXIT
 
-source "${SUBMIT_DIR}/.venv/bin/activate"
+# shellcheck source=/dev/null
+source "${SMOKE_VENV}/bin/activate"
+# A torch wheel newer than the loaded oneAPI module needs its UR/SYCL libs
+# first (`libsycl.so.9: undefined symbol: urGraphGetIdExp` otherwise). Same
+# selective set as sync_smoke_alcf.sh; the whole venv lib/ would shadow MPI.
+if [[ -d "${SMOKE_VENV}/lib" ]]; then
+    _ld_first="${SUBMIT_DIR}/.cache/xpu-ld-first/$(basename "${SMOKE_VENV}")"
+    if [[ ! -e "${_ld_first}/.complete" ]]; then
+        mkdir -p "${_ld_first}"
+        for _lib in "${SMOKE_VENV}"/lib/libur_* "${SMOKE_VENV}"/lib/libsycl.so* \
+                    "${SMOKE_VENV}"/lib/libumf* "${SMOKE_VENV}"/lib/libtcm*; do
+            [[ -e "${_lib}" ]] && ln -sf "${_lib}" "${_ld_first}/"
+        done
+        touch "${_ld_first}/.complete"
+    fi
+    export LD_LIBRARY_PATH="${_ld_first}:${LD_LIBRARY_PATH:-}"
+fi
 python3 -c "import torch; print('torch', torch.__version__)" \
     | tee -a "${LOG_DIR}/run.log"
+# The Sunspot torch 2.16 venv has no `ezpz` entrypoint; fall back to the
+# DIST_LAUNCH that ezpz_setup_job exported, as sync_smoke_alcf.sh does.
+if command -v ezpz >/dev/null 2>&1; then
+    LAUNCH=(ezpz launch)
+else
+    read -ra LAUNCH <<< "${DIST_LAUNCH:?no ezpz entrypoint and no DIST_LAUNCH}"
+fi
 
 # Data cache shared between both phases — index built once on phase 1,
 # phase 2 hits the warm cache. Keeps both phases hermetic w.r.t. each
@@ -154,6 +190,24 @@ run_one() {
 
     local NGPUS_LOCAL="${NHOSTS:-$NNODES}"
     local GBS=$(( NGPUS_LOCAL * 12 ))
+    local dialect="${CLI_DIALECT:-auto}"
+    if [[ "${dialect}" == auto ]]; then
+        if grep -q num_tokens_per_microbatch_per_dp_rank "${wt}/torchtitan/config/configs.py"; then
+            dialect=tokens
+        else
+            dialect=legacy
+        fi
+    fi
+    local batch_args=()
+    if [[ "${dialect}" == legacy ]]; then
+        batch_args=(--training.local-batch-size=1 --training.global-batch-size="${GBS}"
+            --training.seq-len=8192)
+    else
+        batch_args=(--training.num-tokens-per-microbatch-per-dp-rank=8192
+            --training.num-tokens-per-train-step="$(( GBS * 8192 ))"
+            --training.max-context-length=8192)
+    fi
+    echo "batch flags: ${dialect}" | tee -a "${LOG_DIR}/run.log"
 
     # Memory-fit overrides for the bitwise smoke:
     #   - `agpt_${MODEL}_chunkedce`         vs `agpt_${MODEL}`: chunks the
@@ -166,7 +220,7 @@ run_one() {
     #     more workspace than the default kernels) OOM in SDPA forward at
     #     the first training step (jobs 12468306, 12468308). 57th sync
     #     (PR #3674): AC is now a positional tyro subcommand, passed last.
-    ezpz launch python3 -m torchtitan.experiments.ezpz.train \
+    "${LAUNCH[@]}" python3 -m torchtitan.experiments.ezpz.train \
         --module=ezpz.agpt \
         --config="agpt_${MODEL}_chunkedce" \
         --compile.no-enable \
@@ -176,9 +230,7 @@ run_one() {
         --dataloader.data-cache-path="${SHARED_CACHE}" \
         --debug.seed="${SEED}" \
         --debug.deterministic \
-        --training.local-batch-size=1 \
-        --training.global-batch-size="${GBS}" \
-        --training.seq-len=8192 \
+        "${batch_args[@]}" \
         --training.steps="${STEPS}" \
         --optimizer=sophiag \
         --optimizer.lr=2.28e-5 \

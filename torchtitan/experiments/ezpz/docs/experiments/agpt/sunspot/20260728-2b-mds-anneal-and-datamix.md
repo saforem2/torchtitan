@@ -136,7 +136,7 @@ above. Consider committing the holdout jsonls so this cannot recur.
   `agpt_2b_{mds,olmo}_anneal_*`, `agpt_2b_mds_mix_{owm,edu}`,
   `agpt_2b_mds_mix_owm_edu_{7525,5050}` (Interleaved weighted blends, first ezpz
   use of `InterleavedHuggingFaceTextDataLoader`).
-- **Launchers:** `scripts/anneal_ab.sh`, `scripts/mix_ab.sh` (per-arm data-source
+- **Launchers:** `scripts/legacy/datamix-2026-07/anneal_ab.sh`, `scripts/legacy/datamix-2026-07/mix_ab.sh` (per-arm data-source
   preflight + `MIX_FOLDER_SUFFIX` to isolate smoke vs prod checkpoints).
 - **Eval:** `scripts/eval/build_math_holdout.py` (FineMath + owm + `--wikitext`
   frozen holdouts), `scripts/eval/held_out_math_valloss.py` (deterministic per-ckpt

@@ -1,5 +1,213 @@
 # Development Journal
 
+## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
+
+- Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-5c18146ff`, SHA asserted in the job
+  (`source OK` on every row). Same `smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`, venv
+  (`xpu-torch216-sync-5a7a622f16`) and harness (`sync_smoke_alcf.sh` sha256 `4a9e736a...`) as `12486744`; compile on,
+  W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS) via `scratch/prod-smoke-20261205/sub-5c1.sh`.
+- Code change since `42c154fce`: `4e6728763` only. `replica_aware_dcp_load` calls `dcp.load` on the default XCCL
+  group again, so every resume leg loads through XCCL coordination. The rest is eval scripts and docs.
+
+| row | steps 1-10 vs `12486744` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact |
+
+- All six rows `VERDICT: ok`, `max_abs_diff=0` (5/5), `loaded_step_5=1`. All 10 losses match `12486744` on every row.
+- Disk: 433 GB of checkpoints under the new worktree's `logs/`; tegu quota 28.37T of 30T soft, was 27.95T before
+  submission. Not deleted yet.
+
+## 2026-12-06: umbrella `9155162` ended at walltime; relaunch `9176081` and continuation `9176087` queued
+
+- `9155162` (2346N, `large`, `-r y -W tolerate_node_failures=all`) ran 2026-12-05 12:10:33 -> 12-06 12:13 UTC, `Exit_status=-29`. No continuation had been queued.
+- Heads (newest `step-*` with `.metadata`): 20B-512 `step-12300` (loss 2.413), 20B-256 `step-25200` (2.373), 2B `-REAL-fixedpos` fork `step-46429` (2.682, `Training completed`, rc 0 at 16:38 UTC: the fork is done), 4B `step-56100` (2.472), 10B `step-32500` (2.422), 20B `step-3000` fork `step-4300` (2.573).
+- Seats 4 (10B, mass segfault + `pmrt_kvs_get` errors, ~03:30 UTC), 5 (20B fork, `stuck_pre_training`, 02:49 UTC) and 0 (20B-512, XPU OOM on restart, 09:50 UTC) died mid-run; the supervisor gave up after two quick deaths each. 1 and 3 ran to walltime.
+- No NaN loss, no `nan-stop` marker. One `grad_norm: nan` on 10B step 27,294 (loss finite).
+- All three 20B seats logged one step at ~1000x loss after a 22-27 min stall: seat 0 step 12,245 (2442.25, grad_norm 318.7), seat 5 step 4,284 (2554.91), seat 1 step 25,091 (2462.07). Each recovered within about five steps. Seat 0 had run 12,245 at loss 2.411 before an inner retry, so the data is not the cause. Cause open.
+- After the supervisor gave up on seat 5, a process it no longer tracked loaded `step-4200`, trained 4201 -> 4300 and saved a complete `step-4300` (09:26 UTC). Seen only in the rank-0 JSON log; the console log stops at 02:49. `step-4300` kept as the head.
+- Longest load 2,427 s (20B-256), under `IDLE_TIMEOUT=3600`.
+- Quarantined (moved) to `outputs/checkpoints-quarantine-20261206/`: empty 20B-256 `step-25300` and 4B `step-56152`.
+- Preflight `preflight.sh` per seat (pins as `PREFLIGHT_SOURCE_SHA`): exit 1 on every seat, all on known non-blockers (untracked runtime `logs/`, default tokenizer path vs the script's `--hf-assets-path`, no `blendcorpus` in the Grain v2 venv). Seat HEADs match the pins exactly, no tracked edits.
+- Relaunch `9176081` (`Q`, `large`), same command from `torchtitan-ezpz/logs`, same scratch script (sha256 `951a7de2...`); continuation `9176087` (`H`, `afterany:9176081`). In `9176081` the 2B seat will load `step-46429` and exit, leaving its 522 nodes idle.
+- Write-up: [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md).
+
+## 2026-12-06: `dcp.load` breaks the `dp_shard` XCCL group; the replica broadcast is ruled out
+
+- Aurora 4N `capacity` `9175992` (scratch `ezpz-20b-xccl-diag` `eaff5e64a`, not for merge; SHA asserted; submitted
+  through `alcf-job-preflight/submit.sh`, PREFLIGHT PASS). 20B-256 `step-24300`, `dp_replicate 3 x dp_shard 16`. 2 KB
+  `all_gather_into_tensor` probes on world and `dp_shard` after each load phase, logged on every rank.
+- Arm `20b256` (XCCL broadcast): `dcp.load` 2,373 s. The world probe after it passed 48/48. The `dp_shard` probe
+  completed only on ranks 16-31; rank 13 died from signal 11 in `all_gather_single`. `broadcast_replicas()` never ran.
+- Arm `20b256gloo` (broadcast on gloo `dp_replicate` groups): `dcp.load` 700 s, same result. Ranks 16-31 passed and
+  rank 34 died from signal 11. The fix could not be tested because the arm dies before its broadcast.
+- So the phase is `dcp.load` itself, not the XCCL replica broadcast, and not the length of the gap (700 s also breaks
+  it). The reading replica (0-15) and replica index 2 (32-47) fail; index 1 (16-31) passes in both arms.
+- Logs: `umbrella-merged-20261204/run-9175992/{driver,20b256.train,20b256gloo.train}.log` (grep `XPROBE`). Write-up:
+  [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md)
+  "Load-phase probes".
+
+## 2026-12-06: a gloo-only idle does not reproduce the 20B step-1 segfault
+
+- Aurora 12N `capacity` `9174906` (`e8bfb1fed`, `xccl_idle_comm_repro.{py,pbs}`). Three arms ran at the same time, 4N each, mesh `dp_replicate 3 x dp_shard 16`, 5,700 s of gloo-only traffic, then 2 KB XCCL gathers.
+  - `warm`: communicators used before the idle.
+  - `newgroup`: a subgroup created after the idle.
+  - `prod`: `9173081`'s order.
+  - All 48/48 ranks completed every collective in every arm, 0 segfaults; the 60 s controls passed.
+- So it is the 20B load itself, not the time without XCCL traffic, that breaks the next `dp_shard` collective in `9173081`. Candidates, untested: the XCCL replica broadcast after `dcp.load`, the allocations during the read, the read I/O.
+- `9174829` is void: a repro-script bug (gloo group built with `bound_device_id` set) killed every arm in the 60 s control. Fixed in `e8bfb1fed`.
+- Write-up: [production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md) "Standalone repro: XCCL after a gloo-only idle".
+
+## 2026-12-05: `ezpz-followups-20261204` at `42c154fce` passes the Sunspot smoke, identical to `12486731`
+
+- Sunspot 2N `12486744` (`workq`, 23 min, exit 0): fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-42c154fce`, SHA asserted in the job
+  (`source OK`) and by `check_source.sh`. Same `smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`, venv
+  (`xpu-torch216-sync-5a7a622f16`) and harness (`sync_smoke_alcf.sh` sha256 `4a9e736a...`, unchanged) as `12486731`;
+  compile on, W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS) via
+  `scratch/prod-smoke-20261205/sub-42c.sh`.
+- Changes since `2cf5f180c`: bisect hooks removed from `replica_aware_load.py`, ufmt/lint, comments, `lr_finder.py`
+  cleanup, tests moved to `torchtitan/experiments/ezpz/tests/`.
+
+| row | steps 1-10 vs `12486731` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact |
+
+- All six rows `VERDICT: ok`, `max_abs_diff=0` (5/5). The 10b row matches `12486731` and `12486741` on every step.
+- Disk: checkpoints add another 433 GB under the new worktree's `logs/`; tegu `datascience` project quota 28.79T of
+  30T soft (33T hard), was 28.37T before submission. Both smoke checkpoint sets (`2cf5f180c`, `42c154fce`) are
+  still on disk, not yet approved for deletion.
+
+## 2026-12-05: the 20B step-1 segfault is the first XCCL collective after the long gloo load
+
+- Aurora 4N `9173081` (20B-256 `step-24300`, gloo DCP coordination, `EZPZ_POSTLOAD_DIAG=1`): load 19:54:12 -> 21:29:05
+  (5,658 s; earlier gloo loads 4,065 s and 3,990 s). Right after the load, device memory is fine: allocated 20.24 GiB,
+  reserved 30.88 GiB (22.67 after `empty_cache`), max used over ranks 32.22 of 63.98 GiB. Two small world-group
+  `all_reduce`s for that report completed.
+- Then `all_gather_into_tensor` of **2,048 B/rank** on the `dp_shard` subgroup segfaulted on 26 ranks
+  (`replica_aware_load.py` `_postload_diag`). Seat SIGTERMed at 6,490 s, rc=143.
+- So the step-1 crash in `9171491`/`9171801` is not FSDP, device memory or message size. It is the first XCCL
+  collective on the `dp_shard` group after ~94 min with no XCCL traffic. FRESH (no load) trains, so the long idle
+  is the variable. Whether an idle communicator breaks, or a communicator created after the idle crashes, is
+  untested: a standalone Aurora repro (XCCL mesh, gloo-only idle, then a 2 KB gather) is queued.
+- The bisect hooks (`EZPZ_WARM_COMM_BEFORE_LOAD`, `EZPZ_POSTLOAD_DIAG`, `FRESH=1`) are removed in `42c154fce`.
+
+## 2026-12-05: the 10B smoke shift at `2cf5f180c` is `269f12d37`, not the upstream merge
+
+- Sunspot 2N `12486741` (`workq`, 14 min, exit 0): the 10b row alone (phase 2: 10 seeded steps, compile on, W&B on,
+  no checkpoint) on 8 pinned clean worktrees `torchtitan-smoke-nd10b-<sha>`, each asserted with `check_source.sh`.
+  Same `prod_smoke.sh`, venv, manifest and harness (the `2cf5f180c` copy of `sync_smoke_alcf.sh`) as `12486731`.
+  Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS on all 8 trees). Driver:
+  `scratch/nd10b-20261205/`.
+
+| tree | step 1 | step 2 | step 10 |
+|---|---|---|---|
+| `b830fc453` (`12486354`, 2026-12-03) | 11.99998 | 15.24179 | 10.47456 |
+| `b830fc453` run a / b | 11.99999 / 11.99993 | 15.24324 / 15.24218 | 10.48205 / 10.49001 |
+| `420fe327d` (parent of `269f12d37`) run a / b | 11.99991 / 11.99998 | 15.24253 / 15.23778 | 10.49274 / 10.48858 |
+| `269f12d37`, `6ca38fcef`, `29fadfb0f`, merge base `b6279935c`, `2cf5f180c^1`, `2cf5f180c^2` | 11.99998 | 15.24256 | 10.48621 |
+| `2cf5f180c` (`12486731`) | 11.99998 | 15.24256 | 10.48621 |
+
+- Before `269f12d37` the 10B first step is nondeterministic: two runs of the same tree differ from step 1. The
+  `12486354` numbers were one sample of that, and they do not reproduce. From `269f12d37` (the sync before the first
+  step) on, every tree gives the same 10 losses to 5 digits, on both sides of the merge. Neither merge side changes 10B
+  numerics. Expected, and no upstream PR is involved.
+- Disk: no checkpoints; 27 MB of logs plus about 4.3 GB of worktrees (8 x 535 MB, mostly the copied blendcorpus cache).
+
+## 2026-12-05: `ezpz-followups-20261204` at `2cf5f180c` passes the Sunspot smoke
+
+- Sunspot 2N `12486731` (`workq`, 27 min, exit 0): tree `2cf5f180c` (upstream `a6a82b012` merged in), fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-2cf5f180c`, SHA asserted in the job
+  (`source OK`). Same driver, matrix and venv as `12486354` (`smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`
+  copied byte-identical to `scratch/prod-smoke-20261205/`; `xpu-torch216-sync-5a7a622f16`, torch
+  `2.16.0.dev20261015+xpu`); compile on, W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS).
+- All six rows `VERDICT: ok`, resume `max_abs_diff=0` (5/5 steps compared):
+
+| row | steps 1-10 vs `12486354` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | step 1 identical (`11.99998`); differs from step 2 (`15.24256` vs `15.24179`), step 10 `10.48621` vs `10.47456` | bit-exact |
+
+- 10B is deterministic within the job: phase-2, `cont` and `r2` agree on every step. The step-2 shift from
+  `12486354` (tree `b830fc453`) is not explained; candidates are the first-step syncs (`269f12d37`, `29fadfb0f`) or
+  the upstream merge. Not bisected.
+- Checkpoints from this job use ~430 GB under the worktree's `logs/` (10B 252 GB, 4B 124 GB, 2B 52 GB).
+
+## 2026-12-05: `2cf5f180c` passes the Polaris smoke (4/4 rows); warm-comm 20B bisect inconclusive
+
+- Polaris, tree `2cf5f180c`, worktree `/eagle/AuroraGPT/foremans/projects/saforem2/torchtitan-smoke-2cf5f180c`
+  (SHA asserted, `source OK`), venv `cuda-torch215-cu132-attngym755691f` (torch `2.15.0+cu132`), compile on, W&B on.
+  `prod_smoke.sh` byte-identical to 2026-12-03; submitted through `alcf-job-preflight/submit.sh`. Logs in
+  `/eagle/AuroraGPT/foremans/scratch/prod-smoke-20261205-polaris/s05-<row>.out`.
+
+| row | job | queue | steps 1 -> 10 | vs 2026-12-03 | resume |
+|---|---|---|---|---|---|
+| `2b` | `7953991` | debug | 12.94489 -> 9.57615 | identical (`7911685`) | `max_abs_diff=0`, 7/7 |
+| `moeep` | `7953998` | debug-scaling | 12.98223 -> 10.54844 | identical (`7911715`) | `max_abs_diff=0`, 7/7 |
+| `tp2` | `7954022` | debug | 10.86842 -> 9.50705 | identical (`7911713`) | `max_abs_diff=0`, 7/7 |
+| `cp2` | `7954388` | debug | 10.85987 -> 9.51827 | identical (`7911714`) | `max_abs_diff=0`, 7/7 |
+
+- First `cp2` attempt `7954055`: steps 1-10 identical, but the resume leg died at rendezvous with
+  `DistNetworkError ... EADDRINUSE` (port 49717 in use on the node); rerun `7954388` passed unchanged.
+- Aurora 20B-256 WARM-COMM bisect `9172766` (`EZPZ_WARM_COMM_BEFORE_LOAD=1`, gloo coordination, `step-24300`):
+  comms warmed at 18:08:26, replica-aware plan at 18:09:12, then no `Finished loading` line; the seat was
+  SIGTERMed (rc=143) at 6,625 s seat time. The two earlier gloo loads finished in 4,065 s and 3,990 s. It never
+  reached step 1, so it says nothing about the step-1 segfault. Whether warming the comms slowed or hung the load
+  is unverified.
+
+## 2026-12-05: 20B MMLU-5 runs on Aurora at batch 1; scores are at chance
+
+Write-up: [`evals/2026-12-04-20b-mmlu-aurora-oom.md`](evals/2026-12-04-20b-mmlu-aurora-oom.md).
+
+- Root cause of the 20B MMLU-5 `UR_RESULT_ERROR_OUT_OF_RESOURCES`: lm-eval's
+  first batch is the 8 longest 5-shot contexts (~3,000 gemma tokens); with
+  ~40 GB of weights that needs ~73 GiB on a 64 GB tile. Probe on 20B-512
+  `step-12000` (`9160804`): 43.0 / 47.3 / 56.0 GiB at batch 1 / 2 / 4, batch 8
+  OOM. 2B at batch 8 (same vocab) completed, ruling out a per-tensor limit.
+- Fix: `scripts/eval/prod-chain/eval-prod-chain.sh` (now in git, from
+  `~/eval-prod-chain-jobs`) runs 20B MMLU-5 at batch 1;
+  `scripts/eval/prod-chain/mmlu5-per-tile.pbs` runs one checkpoint per tile.
+- Backfill (`capacity`): `9160804` 20B-512 11000..12000, `9160805` 20B-256
+  21200..23200, `9171222` 20B-256 23600..24300; fork 3200..4000 from the
+  peer job `9163158`. Scores 0.246-0.281, all within 0.010 of always-D
+  (0.2689): not above chance. Answer-text MMLU (0.372-0.379) remains the
+  20B knowledge signal.
+- `next-eval` is retired; `9160741`/`9160753` were withdrawn before running.
+
+## 2026-12-04: 10B resume narrowed to a first-step race; 2B post-training deliverable decided: lineage B
+
+### Item 2: merged-tree 10B resume
+- Not an Aurora problem and not #118. The 10B `RESUME_MISMATCH` (`9155226`) reproduces on Sunspot with the same 96-file olmo-mix manifest (`12486537`); the 2026-12-03 split was the manifest, not the machine. Data (per-microbatch SHA-256, `12486548`) and checkpoint contents (param and optimizer checksums, `12486561`) round-trip exactly.
+- Cause, narrowed: the first training step after process start is nondeterministic on XPU (identical fresh runs differ at step 1 by ~1e-5; the unstable 10-step 10B trajectory amplifies that to 0.2-1.1). Every failing resume diverged at its first step.
+- `269f12d37` (+ TODO `c12066a6a`): one `torch.accelerator.synchronize()` before the loop. Fresh starts are bit-identical (4 runs each, Sunspot `12486573`, Aurora `9161703`, 12.00498 -> 10.90381). Resume still differs on Aurora `9161703` (step 6 `12.41395` vs `12.41403`, max diff 0.24128 by step 10). Resume bisect (`9162564`, 2 repeats per row): a sync after `load_checkpoint` does not help; a sync after the first microbatch fetch does. `29fadfb0f` adds it in `microbatch_generator`; as committed code it resumes bit-exactly at float32 (3 resumed + 2 fresh runs identical on steps 6-10, TensorBoard, `9163078`/`9163398`). The producer inside the first-fetch window is not yet named. One resume run died in inductor with `EBADF` in `build_code_hash` (same signature as 4B `9155226`) and was rerun.
+- PR #127 gate at `48b3a0552b`: pass. 2b, tp2 (reruns `12486550`, `9160837`), cp2, moeep, 4b, 4b-r2, 10b-r2 all `max_abs_diff=0` on Aurora and Sunspot; replica-aware N=873 (10B) / 729 (4B) on `dp_replicate=2`.
+- The pinned 4B/10B production trees take the same unsynchronized first step on every resume, so their resumes were never bit-exact either (~1e-5 in loss).
+- Smoke checkpoints filled the Sunspot `datascience` quota (5.1 TiB deleted with approval; logs kept). A 10B row with `PS_DET=1` writes about 0.5 TB; save one checkpoint per resume test.
+- Doc: [experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md](experiments/agpt/aurora/2026-12-04-merged-tree-resume-4b-10b.md)
+
+### Item 3: 2B post-training deliverable
+
+- GSM8K full (stage-4 harness `65b7e175e5`, stop IDs [1,107], fp32 vLLM): B2 `checkpoint-93-hf` 238/1,319 (18.04%, `12486538`); alpha65 control reproduced 385/1,319 exactly (`12486539`, 1,305/1,319 generations byte-identical to Sep). Paired: 229 vs 82, p=3e-17.
+- `checkpoint-900` re-exported from its 96 DCP shards (`12486542`): SHA `001cccc6...`, the same as the 2026-11-04 `checkpoint-900-hf` (which still exists). Coherent and bounded under the AGPT template.
+- IFEval (`12486545`, lm-eval 0.4.12 HF backend, July args + fp32): controls base 0.170 and `checkpoint-900` 0.255 reproduce July's 0.179/0.253. `checkpoint-900` 0.274 vs lineage-B step 600 0.268 with the template (p=0.85); alpha65 0.203, B2 0.159.
+- Deliverables: alpha65 (math), lineage-B step 600 (general instruct). Doc: [experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md](experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)
+- Step 600 full GSM8K (`12486575`, same harness): 317/1,319 (24.03%); alpha65 leads 191 vs 123, p=1.5e-4. Release dirs `agpt2b-math-alpha65` and `agpt2b-instruct-step600` built with AGPT chat template, stop IDs [1,107], model cards, SHA256SUMS; smoke 6/6 stop on `<end_of_turn>`. No HF upload (needs org/repo names and a license). Doc: [production/2b-posttrain-release-20261204.md](production/2b-posttrain-release-20261204.md)
+- Env: every core.py was purged from venvs/rl-monarch-torch214, xpu-torch214 and the frameworks-2025.3.1 venv, apparently on 2026-09-27 per directory mtimes (torch import fails); the tegu frameworks-2026.1.0 overlay venv cannot import transformers (hub 2.2.0).
+
 ## 2026-12-03: #125 and #126 merged; umbrella `9146603` walltime; smoke green on Sunspot and CP2/2B, not on Aurora 4B/10B resume
 
 ### Upstream syncs merged (`ezpz`)
@@ -7500,7 +7708,7 @@ success and today's 50B_wide failure: node count (2N → 4N) AND torch
 version (`aurora_frameworks-2025.3.1` torch 2.10 → torch 2.13 venv).
 
 To pin the variable I submitted job 12465962 (2N + torch 2.13,
-[`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)).
+[`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)).
 Result: same assertion, 57 s. **torch 2.13 alone is the trigger;
 node count is a non-factor.**
 
@@ -7520,8 +7728,8 @@ This means:
   2026-05-05 correction beneath the original 2026-05-03 finding so
   the meeting can show both.
 - The new `agpt_70b_wide` config and the
-  [`submit_80b_bisect.sh`](../scripts/submit_80b_bisect.sh) +
-  [`submit_50b_wide_2n_t213.sh`](../scripts/submit_50b_wide_2n_t213.sh)
+  [`submit_80b_bisect.sh`](../scripts/legacy/80b-2026-05/submit_80b_bisect.sh) +
+  [`submit_50b_wide_2n_t213.sh`](../scripts/legacy/80b-2026-05/submit_50b_wide_2n_t213.sh)
   scripts are now part of the bisect-tooling.
 
 ### Validator small-batch + global-state bug
@@ -7594,7 +7802,7 @@ compiling — though that'll change once `compile=ON` works again
 upstream and the inductor optimizations actually kick in.
 
 Submit script:
-[`scripts/submit_80b_no_compile_t213.sh`](../scripts/submit_80b_no_compile_t213.sh).
+[`scripts/submit_80b_no_compile_t213.sh`](../scripts/legacy/80b-2026-05/submit_80b_no_compile_t213.sh).
 Per-step log:
 `logs/agpt-80b-no-compile-t213-12466025/run.log`.
 

@@ -29,7 +29,7 @@
 | Field | Value |
 |-------|-------|
 | Clone | `/flare/AuroraGPT/foremans/runs/agpt-80b-v2/torchtitan-ezpz/` |
-| Submit script | [`scripts/submit_agpt_80b_aurora_venv_failover.sh`](../../../../../scripts/submit_agpt_80b_aurora_venv_failover.sh) (failover wrapper, requests N+spare nodes) |
+| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_80b_aurora_venv_failover.sh) (failover wrapper, requests N+spare nodes) |
 | Stack | torch 2.13 venv (yeet-env tarball mode, **shared with `agpt-2b-v2`** via symlinks) |
 | Optimizer | **AdamW**, LR=**1e-6** (the 80B NaN is an OPTIMIZER-INDEPENDENT bf16 forward-activation overflow at scale, NOT a SophiaG Hessian / Newton-Schulz bug -- see banner) |
 | Compile | **off** (compile + AC + TP=2 crashes on torch 2.13 with `tensors_saved_with_vc_check` AOT autograd assertion) |

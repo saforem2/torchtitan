@@ -52,7 +52,7 @@ LLAMA2 DECODE: '\section{Introduction}\r\nWith the explosive growth of
                 networks (WCNs) are increasingly facing the challenge of
                 allocating finite transmit power and bandwidth...'
 
-GEMMA  DECODE: 'gvityheitsskin instal<unused6>aring= ... vegetation attribute
+GEMMA  DECODE: 'gvityheitsskin instal<unused6>aring= ... vegetation attribute  # codespell:ignore instal
                 abundance ... gres attitudesgres histó ...'
 ```
 
@@ -126,7 +126,7 @@ eval/export path changes:
    the vocab-size overhang is harmless.
 
 Reference implementation:
-`scripts/eval/polaris_20b_eval_llama2tok_verify.sh` (reuses the existing
+`scripts/legacy/polaris-eval-2026-08/polaris_20b_eval_llama2tok_verify.sh` (reuses the existing
 faithful safetensors via a `hf-llama2/` sibling dir with symlinked weights
 + Llama2 tokenizer + corrected config).
 

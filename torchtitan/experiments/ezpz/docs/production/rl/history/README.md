@@ -7,7 +7,8 @@ today, see
 
 > [!WARNING]
 > Every page in this directory is historical. Environment snippets here predate
-> the current Aurora `next-eval` runtime. Start from
+> the current Aurora runtime (Aurora's `next-eval` queue is now retired). Start
+> from
 > [`../monarch.md`](../monarch.md), not from a
 > command copied out of `history/`.
 

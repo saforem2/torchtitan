@@ -37,4 +37,4 @@ FAILOVER_MAX_RETRIES=2 \
 TRAINING_STEPS=20 \
 CKPT_INTERVAL=999999 \
 CKPT_DIR=outputs/checkpoints/agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-SCALING-PROBE \
-bash torchtitan/experiments/ezpz/scripts/submit_agpt_2b_aurora_venv_failover.sh
+bash torchtitan/experiments/ezpz/scripts/legacy/failover-bash-2026-06/submit_agpt_2b_aurora_venv_failover.sh

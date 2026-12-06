@@ -6,7 +6,8 @@
 #PBS -l select=1
 #PBS -q workq
 #PBS -j oe
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 WT=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-sync-416e12cb8
 V=/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214

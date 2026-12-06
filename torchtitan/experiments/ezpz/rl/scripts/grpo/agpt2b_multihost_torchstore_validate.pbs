@@ -6,7 +6,8 @@
 #PBS -l select=2
 #PBS -q workq
 #PBS -j oe
-set -euo pipefail
+# no set -u: Lmod's module function references unset variables
+set -eo pipefail
 
 WT="${PBS_O_WORKDIR:-$(pwd)}"
 V="${V:-/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch214}"
@@ -99,7 +100,7 @@ set +e
   --async-loop.num-samples-per-prompt=4 \
   --async-loop.target-offpolicy-steps=0 \
   --async-loop.validation.steps=8 \
-  --async-loop.batcher.training-sample-builder.no-drop-zero-std-reward-groups \
+  --async-loop.training-batch-builder.training-sample-builder.no-drop-zero-std-reward-groups \
   --generator.sampling.max-tokens=700 \
   --generator.parallelism.data-parallel-degree=1 \
   --generator.parallelism.tensor-parallel-degree=1 \

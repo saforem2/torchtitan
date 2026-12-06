@@ -16,7 +16,7 @@
 # BASE AVAILABILITY (2026-11-18): This smoke requires an HF safetensors base
 # plus a DCP counterpart (MDS154391_SFT_BASE / MDS154391_SFT_DCP). On Sunspot
 # the canonical base is step-136800 HF 3.7G 9/9 (job 12484888) at
-#   /lus/tegu/projects/datasets/datasets/outputs/evals/cpt-fwe/step-136800/hf
+#   /lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/outputs/evals/cpt-fwe/step-136800/hf
 #   /home/foremans/torchtitan/outputs/checkpoints/agpt-2b-cpt-fineweb-edu-n4-gbs64/step-136800
 #   /flare/AuroraGPT/AuroraGPT-v1/Experiments/AuroraGPT-2B/public/sophiag/hf/global_step138650
 # which ships pytorch_model.bin (MDS Megatron format, no safetensors) and has

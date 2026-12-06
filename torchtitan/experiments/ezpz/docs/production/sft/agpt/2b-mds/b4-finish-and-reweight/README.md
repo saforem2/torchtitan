@@ -3,6 +3,8 @@
 Date: 2026-07-24
 Verdict: NEITHER B4 path recovered B2's 0.205. Do not pursue single-stage rebuilds further.
 
+> Superseded 2026-12-04: B2 is no longer the deliverable; see [deciding evals](../../../../../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md#outcome).
+
 ## TL;DR
 
 Teaching chain-of-thought in **two separate SFT stages** (general math, then

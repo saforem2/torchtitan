@@ -15,6 +15,7 @@ import torch
 import torch.nn as nn
 
 from torchtitan.components.optim import AdamW, BaseOptimizer, OptimizersContainer
+from torchtitan.distributed import ParallelismContext
 from torchtitan.experiments.ezpz.optimizer.adopt import ADOPT
 from torchtitan.experiments.ezpz.optimizer.mano import Mano
 from torchtitan.experiments.ezpz.optimizer.muon import Muon, MuonClip, QKInputRecorder
@@ -65,7 +66,16 @@ class ADOPTOptimizer(ADOPT, BaseOptimizer):
         clip_lambda: Callable[[int], float] | None = None
         foreach: bool | None = True
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         ADOPT.__init__(
             self,
             params,
@@ -93,7 +103,16 @@ class SophiaGOptimizer(SophiaG, BaseOptimizer):
         rho: float = 0.04
         weight_decay: float = 0.1
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         SophiaG.__init__(
             self,
             params,
@@ -130,7 +149,16 @@ class MuonOptimizer(Muon, BaseOptimizer):
         adjuster_lr_ref: bool = True
         muon_max_dim: int = 10000
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         Muon.__init__(
             self,
             params,
@@ -160,7 +188,16 @@ class MuonClipOptimizer(MuonClip, BaseOptimizer):
         alpha: float = 0.5
         use_sqrt_d: bool = True
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         MuonClip.__init__(
             self,
             params,
@@ -194,7 +231,16 @@ class ManoOptimizer(Mano, BaseOptimizer):
         adamw_betas: tuple[float, float] = (0.9, 0.95)
         adamw_eps: float = 1e-8
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         Mano.__init__(
             self,
             params,
@@ -223,7 +269,16 @@ class ScheduleFreeOptimizer(AdamWScheduleFree, BaseOptimizer):
         r: float = 0.0
         weight_lr_power: float = 2.0
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         AdamWScheduleFree.__init__(
             self,
             params,
@@ -270,7 +325,16 @@ class SPAMOptimizer(SPAM, BaseOptimizer):
         delta_t: int = 100
         ema_beta: float = 0.999
 
-    def __init__(self, config: Config, *, params) -> None:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        params,
+        parallelism_context: ParallelismContext | None = None,
+    ) -> None:
+        # Core OptimizersContainer passes parallelism_context to every
+        # optimizer build (6def70fd6); these optimizers do not use it.
+        del parallelism_context
         SPAM.__init__(
             self,
             params,

@@ -118,6 +118,19 @@ python3 torchtitan/experiments/ezpz/docs/evals/agpt/20b/plot_eval_overview.py
 
 ![20B benchmark accuracy overview](figures/eval_overview.svg)
 
+### MMLU-5, letter format (Aurora backfill, 2026-12-04/05)
+
+All 20 checkpoints score 0.246-0.281, within 0.023 of answering "D" every time
+(0.2689), with no trend over training. The same models score 0.372-0.379 when
+MMLU is scored on answer text, so the letter format hides what they know. Data:
+[`mmlu5-20261204.json`](mmlu5-20261204.json), collected from the per-step
+`mmlu5.json` files. Write-up:
+[`2026-12-04-20b-mmlu-aurora-oom.md`](../../2026-12-04-20b-mmlu-aurora-oom.md).
+Re-render (reads the tracked JSON, so it runs off-cluster):
+`python3 torchtitan/experiments/ezpz/docs/evals/agpt/20b/plot_mmlu5.py`.
+
+![20B MMLU-5 letter format vs tokens](figures/mmlu5_letter.svg)
+
 ## 🏁 Headline finding (2026-06-10)
 
 > **Current (2026-07-24):** 20B-512 is now at step-6,050 (loss ~2.44) and

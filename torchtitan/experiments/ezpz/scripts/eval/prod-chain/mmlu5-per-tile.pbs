@@ -1,0 +1,173 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -q capacity
+#PBS -l select=1
+#PBS -l walltime=12:00:00
+#PBS -l filesystems=home:flare
+#PBS -N mmlu5-tiles
+#PBS -j oe
+# MMLU-5 (lm-eval HF backend) for up to 12 checkpoints of one 20B production
+# chain on ONE Aurora node: one checkpoint per tile, batch_size=1.
+#
+# Why batch 1: eval-prod-chain.sh runs MMLU-5 at batch 8; lm-eval sorts
+# requests longest-first, so batch 0 is 8 x ~L tokens of 5-shot
+# high_school_european_history (~3,000 gemma tokens each) and the [8, L, 256128]
+# logits plus their log_softmax copy
+# on top of ~40 GB of bf16 weights exhaust a 64 GB tile
+# (UR_RESULT_ERROR_OUT_OF_RESOURCES). See
+# docs/evals/2026-12-04-20b-mmlu-aurora-oom.md.
+#
+# HF exports go to node-local /tmp (freed when the job ends); results go to
+# $OUT_ROOT/<chain>/step-<N>/mmlu5.json (never into the production clone).
+#
+# PROBE=1 additionally runs mmlu_high_school_european_history (5-shot, the
+# longest MMLU contexts, max 3,064 gemma tokens) at batch 8/4/2/1 on
+# spare tiles against the last step's export and records peak tile memory.
+#
+# Usage (from the dir holding this script, on a login node):
+#   qsub -v CHAIN=20b-512-fixedpos,STEPS="11000 11200",PROBE=1 mmlu5-per-tile.pbs
+set -o pipefail
+
+MAIN=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz
+CKPT_ROOT=${CKPT_ROOT:-$MAIN/outputs/checkpoints}
+OUT_ROOT=${OUT_ROOT:-/lus/flare/projects/AuroraGPT/foremans/evals-mmlu5-20261204}
+# Conversion code: a clean clone of the production checkout pinned to the SHA
+# the 2026-12 ladder converted with (preflight check_source.sh asserts it).
+SRC=${SRC:-$OUT_ROOT/source}
+SRC_SHA=${SRC_SHA:-af46f8a2bff02c4955e7a5e387a7af99ed7664cb}
+HF_ROOT=${HF_ROOT:-/tmp/mmlu5-hf-${PBS_JOBID%%.*}}
+CONV_PAR=${CONV_PAR:-3}        # concurrent DCP->HF conversions (each ~100+ GB host RAM)
+MMLU_BATCH=${MMLU_BATCH:-1}
+PROBE=${PROBE:-0}
+
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export HF_HUB_ENABLE_HF_TRANSFER=0 HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
+export PYTHONDONTWRITEBYTECODE=1
+export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
+ulimit -c 0
+
+module load frameworks/2026.1.0 || exit 1
+source "$MAIN/venvs/aurora/torchtitan-ezpz-aurora_frameworks-2026.1.0/bin/activate" || exit 1
+# spmd_types + torch_remat (meta-pytorch/remat@6c05e8d) for convert_to_hf.py
+export PYTHONPATH="$HOME/eval-prod-chain-jobs/pylibs${PYTHONPATH:+:$PYTHONPATH}"
+python -c 'import torch, lm_eval; n = torch.xpu.device_count(); print("xpu tiles", n, "lm_eval", lm_eval.__version__); assert n == 12' || exit 1
+
+case "${CHAIN:?set CHAIN}" in
+  20b-512-fixedpos) CKPT_NAME=agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos;;
+  20b-256-fixedpos) CKPT_NAME=agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos;;
+  20b-3000-fork)    CKPT_NAME=agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos;;
+  *) echo "FATAL: unknown CHAIN=$CHAIN" >&2; exit 2;;
+esac
+# All 2026-12 fixedpos seats train agpt_20b_real (cos_sin); see
+# docs/guides/known-bugs/rope-flavor-mismatch.md and umbrella-20261130.pbs.
+FLAVOR=20b_real
+HF_ASSETS="$MAIN/assets/hf/gemma-7b"
+HF_CFG="$SRC/torchtitan/experiments/ezpz/eval/configs/agpt_20b_config.json"
+
+read -r -a STEPS <<< "${STEPS:?set STEPS}"
+n_probe=0; [[ "$PROBE" == "1" ]] && n_probe=4
+(( ${#STEPS[@]} + n_probe <= 12 )) || { echo "FATAL: ${#STEPS[@]} steps + $n_probe probes > 12 tiles" >&2; exit 2; }
+for step in "${STEPS[@]}"; do
+  [[ -s "$CKPT_ROOT/$CKPT_NAME/step-$step/.metadata" ]] || { echo "FATAL: missing DCP step-$step" >&2; exit 2; }
+done
+mkdir -p "$HF_ROOT" "$OUT_ROOT/$CHAIN" || exit 1
+echo "host=$(hostname) job=$PBS_JOBID CHAIN=$CHAIN STEPS=${STEPS[*]} MMLU_BATCH=$MMLU_BATCH PROBE=$PROBE"
+[[ "$(git -C "$SRC" rev-parse HEAD)" == "$SRC_SHA" ]] || { echo "FATAL: $SRC is not at $SRC_SHA" >&2; exit 2; }
+[[ -z "$(git -C "$SRC" status --porcelain)" ]] || { echo "FATAL: $SRC has local changes" >&2; exit 2; }
+echo "source=$SRC @ $SRC_SHA"
+df -h /tmp; free -g
+
+convert () {  # $1=step $2=conversion slot; writes $HF_ROOT/step-$1
+  local step=$1 hf="$HF_ROOT/step-$1"
+  exec 9>"$HF_ROOT/.conv-$2.lock"; flock 9
+  local free_gb; free_gb=$(df -BG --output=avail /tmp | tail -1 | tr -dc 0-9)
+  (( free_gb >= 60 )) || { echo "[FAIL] step-$step: /tmp has ${free_gb}G free"; return 1; }
+  # /tmp is tmpfs: exports and conversion share host RAM. Wait for headroom.
+  while (( $(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo) < 200 )); do sleep 60; done
+  echo "[convert] step-$step start $(date +%T)"
+  ( cd "$SRC" && PYTHONPATH=".:$PYTHONPATH" python torchtitan/experiments/ezpz/eval/convert_to_hf.py \
+      "$CKPT_ROOT/$CKPT_NAME/step-$step" "$hf.partial" --model_name experiments.ezpz.agpt \
+      --model_flavor "$FLAVOR" --export_dtype bfloat16 --hf_assets_path "$HF_ASSETS" ) \
+    > "$OUT_ROOT/$CHAIN/step-$step/convert.log" 2>&1 || { echo "[FAIL] convert step-$step"; return 1; }
+  # HuggingFaceStorageWriter(save_distributed=True, enable_consolidation=True)
+  # leaves its per-rank shards in sharded/ (~78 GB for 20B) next to the 41 GB
+  # consolidated file; the index only references the consolidated file. On a
+  # 504 GB tmpfs, six kept exports with sharded/ filled /tmp (9160805).
+  # Job-local tmpfs intermediate, freed here rather than at job end.
+  rm -r -- "$hf.partial/sharded" || return 1
+  cp "$HF_CFG" "$hf.partial/config.json" || return 1
+  for f in tokenizer.json tokenizer_config.json special_tokens_map.json tokenizer.model; do
+    [[ ! -f "$HF_ASSETS/$f" ]] || cp "$HF_ASSETS/$f" "$hf.partial/$f"
+  done
+  mv -T "$hf.partial" "$hf" && echo "[convert] step-$step done $(date +%T)"
+}
+
+run_mmlu () {  # $1=hf dir $2=output json $3=tile $4=batch $5=task
+  ZE_AFFINITY_MASK=$3 HF_DIR="$1" OUT_JSON="$2" BATCH="$4" TASK="$5" python - <<'PY'
+import json, math, os, time
+from pathlib import Path
+import torch
+import transformers.modeling_utils as mu
+mu.caching_allocator_warmup = lambda *a, **k: None
+from lm_eval import evaluator
+hf, out_json, batch, task = os.environ["HF_DIR"], Path(os.environ["OUT_JSON"]), int(os.environ["BATCH"]), os.environ["TASK"]
+print(f"[lm-eval] {task} 5-shot batch={batch} tile={os.environ['ZE_AFFINITY_MASK']} hf={hf}", flush=True)
+t0 = time.time()
+out = evaluator.simple_evaluate(
+    model="hf", model_args=f"pretrained={hf},dtype=bfloat16,trust_remote_code=True",
+    tasks=[task], device="xpu:0", batch_size=batch, num_fewshot=5, log_samples=False,
+)
+res = out["results"]
+peak_gib = torch.xpu.max_memory_allocated() / 2**30
+if task == "mmlu":
+    subjects = {t for t in out["configs"] if t.startswith("mmlu_")}
+    agg = res["mmlu"]
+    if (len(subjects) != 57 or any(out["n-shot"].get(t) != 5 for t in subjects)
+            or sum(res[t]["sample_len"] for t in subjects) != 14042
+            or not math.isfinite(agg["acc,none"])):
+        raise ValueError("expected 57 MMLU subjects, 14042 examples, 5 shots, finite acc")
+summary = {"task": task, "batch_size": batch, "hf": hf, "peak_xpu_gib": round(peak_gib, 2),
+           "seconds": round(time.time() - t0), "results": res, "n-shot": out["n-shot"]}
+tmp = out_json.with_suffix(".tmp")
+tmp.write_text(json.dumps(summary, indent=2))
+tmp.replace(out_json)
+print(f"[ok] {out_json} acc={res[task]['acc,none']:.4f} peak_xpu_gib={peak_gib:.2f}", flush=True)
+PY
+}
+
+pids=()
+for i in "${!STEPS[@]}"; do
+  step=${STEPS[$i]}; d="$OUT_ROOT/$CHAIN/step-$step"; mkdir -p "$d"
+  ( convert "$step" $(( i % CONV_PAR )) && run_mmlu "$HF_ROOT/step-$step" "$d/mmlu5.json" "$i" "$MMLU_BATCH" mmlu ) \
+    > "$d/run.log" 2>&1 &
+  pids+=($!)
+done
+
+if (( n_probe )); then
+  last=${STEPS[-1]}; pd="$OUT_ROOT/$CHAIN/probe-step-$last"; mkdir -p "$pd"
+  tile=${#STEPS[@]}; last_pid=${pids[-1]}
+  for b in 8 4 2 1; do
+    ( while [[ ! -d "$HF_ROOT/step-$last" ]]; do
+        sleep 30; kill -0 "$last_pid" 2>/dev/null || [[ -d "$HF_ROOT/step-$last" ]] || exit 1
+      done
+      run_mmlu "$HF_ROOT/step-$last" "$pd/hs_euro_history-b$b.json" "$tile" "$b" mmlu_high_school_european_history ) \
+      > "$pd/hs_euro_history-b$b.log" 2>&1 &
+    pids+=($!); tile=$(( tile + 1 ))
+  done
+fi
+
+fail=0
+missing=0
+for p in "${pids[@]}"; do wait "$p" || fail=$(( fail + 1 )); done
+for step in "${STEPS[@]}"; do
+  f="$OUT_ROOT/$CHAIN/step-$step/mmlu5.json"
+  if [[ -s "$f" ]]; then
+    python -c "import json,sys; d=json.load(open(sys.argv[1])); print('[result] step-$step', d['results']['mmlu']['acc,none'], d['peak_xpu_gib'], 'GiB', d['seconds'], 's')" "$f"
+  else
+    missing=$(( missing + 1 ))
+    echo "[missing] step-$step -- tail of run.log:"; tail -25 "$OUT_ROOT/$CHAIN/step-$step/run.log"
+  fi
+done
+echo "=== [$CHAIN] DONE, $missing missing result(s); $fail failed subprocess(es) (probe OOMs count) ==="
+# Probe OOMs are expected; a step without mmlu5.json is a real failure.
+(( missing == 0 )) || exit 1

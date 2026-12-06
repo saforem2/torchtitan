@@ -15,7 +15,7 @@ from pathlib import Path
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
-    / "scripts/aurora/smoke_20b_fixedpos_restart.pbs"
+    / "scripts/legacy/20b-restart-2026-10/smoke_20b_fixedpos_restart.pbs"
 )
 
 

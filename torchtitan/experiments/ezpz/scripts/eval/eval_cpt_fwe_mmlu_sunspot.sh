@@ -29,7 +29,7 @@ unset ZSH_EVAL_CONTEXT 2>/dev/null || true
 source /usr/share/lmod/lmod/init/bash 2>/dev/null || true
 module load frameworks/2026.1.0
 module load pti-gpu
-set -u
+# no set -u: Lmod's module function references unset variables
 
 if [ -d /opt/intel/pti-gpu/lib64 ]; then
     export LD_LIBRARY_PATH="/opt/intel/pti-gpu/lib64:${LD_LIBRARY_PATH:-}"

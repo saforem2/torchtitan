@@ -113,7 +113,7 @@ workaround's `new_group` fallback path without raising.
 ## Submission script fixes
 
 This run also fixed two latent bugs in
-`scripts/submit_moe_smoke.sh`:
+`scripts/legacy/datamix-2026-07/submit_moe_smoke.sh`:
 
 1. **`ezpz_setup_job` overwrites `$PBS_O_WORKDIR` with the script's
    initial cwd** (`$HOME` by default under `qsub`), so the subsequent
