@@ -1,5 +1,28 @@
 # Development Journal
 
+## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
+
+- Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-5c18146ff`, SHA asserted in the job
+  (`source OK` on every row). Same `smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`, venv
+  (`xpu-torch216-sync-5a7a622f16`) and harness (`sync_smoke_alcf.sh` sha256 `4a9e736a...`) as `12486744`; compile on,
+  W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS) via `scratch/prod-smoke-20261205/sub-5c1.sh`.
+- Code change since `42c154fce`: `4e6728763` only. `replica_aware_dcp_load` calls `dcp.load` on the default XCCL
+  group again, so every resume leg loads through XCCL coordination. The rest is eval scripts and docs.
+
+| row | steps 1-10 vs `12486744` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact |
+
+- All six rows `VERDICT: ok`, `max_abs_diff=0` (5/5), `loaded_step_5=1`. All 10 losses match `12486744` on every row.
+- Disk: 433 GB of checkpoints under the new worktree's `logs/`; tegu quota 28.37T of 30T soft, was 27.95T before
+  submission. Not deleted yet.
+
 ## 2026-12-06: umbrella `9155162` ended at walltime; relaunch `9176081` and continuation `9176087` queued
 
 - `9155162` (2346N, `large`, `-r y -W tolerate_node_failures=all`) ran 2026-12-05 12:10:33 -> 12-06 12:13 UTC, `Exit_status=-29`. No continuation had been queued.
