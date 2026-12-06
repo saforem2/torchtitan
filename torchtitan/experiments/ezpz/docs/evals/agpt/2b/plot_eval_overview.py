@@ -48,6 +48,17 @@ V2_CORRECTED = {
     512: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n-ropefix", 30401),
 }
 
+# 2B-512 constant-LR fork, -REAL-fixedpos lineage (branched from the
+# canonical chain at step-9200, re-forked from its own step-39900; done at
+# step-46429). Same corpus and GBS as the canonical 512N chain, so it shares
+# its token axis. cos_sin throughout (rope_flavor_for_step.py -> 2b_real).
+# Written by scripts/eval/prod-chain/eval-prod-chain.sh (CHAIN=2b-real), which
+# tags every task with its shot count, so it is read through _task_metrics:
+# its bare `arc_challenge` key is 25-shot and must not land on a 0-shot curve.
+FORK_TRAJECTORIES = {
+    "512c": (REPO_ROOT / "outputs" / "evals" / "2b-real", 12_288),
+}
+
 # Pin every number to one shot count -- the eval scripts write a bare `<task>`
 # alias for whichever shot group ran LAST, so mixing sources can splice two
 # different measurements into one curve.
@@ -157,7 +168,9 @@ def load_v2_trajectory(
     return merged
 
 
-def _load_one(results_base: Path) -> dict[int, dict[str, float]]:
+def _load_one(
+    results_base: Path, *, pin_shots: bool = False
+) -> dict[int, dict[str, float]]:
     out: dict[int, dict[str, float]] = {}
     if not results_base.exists():
         return out
@@ -174,7 +187,8 @@ def _load_one(results_base: Path) -> dict[int, dict[str, float]]:
         scores: dict[str, float] = {}
         results = payload.get("results", payload)
         for task in TASKS:
-            if task in results and (acc := _acc(results[task])) is not None:
+            m = _task_metrics(results, task) if pin_shots else results.get(task)
+            if isinstance(m, dict) and (acc := _acc(m)) is not None:
                 scores[task] = acc
         if scores:
             out[step] = scores
@@ -215,6 +229,7 @@ V2_STYLE = {
     # Canonical palette shared across all production charts.
     256: {"color": "#ef5350", "marker": "s", "label_prefix": "v2 256N"},
     512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v2 512N"},
+    "512c": {"color": "#ff9800", "marker": "o", "label_prefix": "v2 512N const-LR fork"},
 }
 
 
@@ -300,7 +315,7 @@ def print_table(
     print("\n## v2 — by training step\n")
     print("| Run | Step | Tokens (B) | HellaSwag | ARC-Easy | ARC-Chall | Winogrande |")
     print("|-----|-----:|-----------:|----------:|---------:|----------:|-----------:|")
-    for nodes in sorted(v2_by_nodes):
+    for nodes in v2_by_nodes:
         v2 = v2_by_nodes[nodes]
         gbs = v2_gbs[nodes]
         for step in sorted(v2):
@@ -310,7 +325,7 @@ def print_table(
             # Use {tok:.1f} (no width) so we don't get leading-space-in-bold
             # rendering like `** 10.1**`.
             print(
-                f"| **v2 {nodes}N** | **{step:,}** | **{tok:.1f}** | "
+                f"| **{V2_STYLE[nodes]['label_prefix']}** | **{step:,}** | **{tok:.1f}** | "
                 + " | ".join(f"**{c}**" for c in cells)
                 + " |"
             )
@@ -325,6 +340,10 @@ def main() -> None:
         v2_by_nodes[nodes] = traj
         v2_gbs[nodes] = gbs
         print(f"loaded v2 {nodes}N: {len(traj)} steps from {path}")
+    for key, (path, gbs) in FORK_TRAJECTORIES.items():
+        v2_by_nodes[key] = _load_one(path, pin_shots=True)
+        v2_gbs[key] = gbs
+        print(f"loaded {V2_STYLE[key]['label_prefix']}: {len(v2_by_nodes[key])} steps from {path}")
     mds = load_mds()
     print(f"loaded MDS reference: {len(mds)} steps from {MDS_RESULTS_BASE}")
 
