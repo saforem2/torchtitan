@@ -1,5 +1,36 @@
 # Development Journal
 
+## 2026-12-06: `5881b61ae` logs the token-count divisor; Sunspot smoke identical to `12486771`
+
+- New metric for the 20B ~1000x spikes ([spikes doc](production/2026-12-06-20b-loss-spikes.md)), ezpz trainer only
+  (`trainer.py`, branch `ezpz-token-count-metric-20261206`). On logging steps it logs `global_valid_tokens` (the
+  tensor each rank divides loss and grads by), its min and max over DP ranks, and `global_valid_tokens_min_ratio` =
+  min / (tokens per microbatch x PP microbatches x dp x effective GAS). The ratio is 1.0 for packed data with no
+  masked labels. A bad all-reduce shows as ~1e-3.
+- No extra collective and no new device-to-host sync. The DP min/max go into the existing `global_max_loss`
+  all-reduce as a 3-element float64 tensor, and the values are read in `MetricsProcessor.flush()` with the loss. A
+  small console logger prints them next to the step line. No config knob, no behavior change.
+- Sunspot 2N `12486776` (`workq`, exit 0): fresh worktree `torchtitan-smoke-5881b61ae`, SHA asserted (`source OK`),
+  same harness, rows, venv (`xpu-torch216-sync-5a7a622f16`) as `12486771`; compile on, W&B on; through
+  `alcf-job-preflight/submit.sh` via `scratch/prod-smoke-20261205/sub-588.sh`.
+
+| row | steps 1-10 vs `12486771` | resume | `global_valid_tokens` (expected) |
+|---|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact | 6144 (512 x dp 12) |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact | 6144 (512 x dp 12, CP group counts once) |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact | 12288 (512 x dp 24) |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact in rerun `12486777` | 12288 |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact | 12288 |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact | 12288 |
+
+- Every logged step of every run (main, resume-cont, resume-r2) shows the expected value with DP min = max and
+  ratio 1.000000, in the console and in W&B (`global_valid_tokens*` keys).
+- `12486776` `2b`: `resume-cont` trained all 10 steps (step 10 12.45318) and saved, then PALS
+  `ping failed on x1922c7s2b0n0: Application ... not found` at teardown gave rc 127, so r2 never ran
+  (`VERDICT: failed (resume=127/99)`). The 2b row alone in `12486777` (`sub-588-2b.sh`): `VERDICT: ok`,
+  `max_abs_diff=0` (5/5), `loaded_step_5=1`.
+- Checkpoints of both jobs (459 GB) deleted after recording; text logs kept.
+
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
 - Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree

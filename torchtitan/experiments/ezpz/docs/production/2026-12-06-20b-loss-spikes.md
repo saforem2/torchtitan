@@ -176,3 +176,14 @@ stalls had normal loss.
    death) and check the step after.
 
 No action is needed on the checkpoints. Every head saved after a spike is at the pre-spike loss.
+
+## Addendum: the divisor is now logged (2026-12-06)
+
+Test 1 is built, detection only. From `5881b61ae` (branch `ezpz-token-count-metric-20261206`) the ezpz trainer logs
+`global_valid_tokens`, its DP min/max, and `global_valid_tokens_min_ratio` (min over the step's token capacity) on
+every logging step. They go to W&B and to a console line next to the loss. The min/max ride the existing
+`global_max_loss` all-reduce, so it adds no collective and no host sync. Sunspot `12486776`/`12486777` gave losses
+identical to `12486771` on all 6 rows and a ratio of exactly 1.0 on every step. If the mechanism is right, the next
+spike shows a ratio near 1e-3 and min < max. A ratio of 1.0 at a spike step kills it. This does not reach the
+running 20B worktrees until they are rebased onto it, which needs Sam's go-ahead. No optimizer-skip guard was
+added.
