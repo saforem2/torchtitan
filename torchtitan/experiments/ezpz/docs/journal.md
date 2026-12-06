@@ -1,5 +1,30 @@
 # Development Journal
 
+## 2026-12-05: `ezpz-followups-20261204` at `42c154fce` passes the Sunspot smoke, identical to `12486731`
+
+- Sunspot 2N `12486744` (`workq`, 23 min, exit 0): fresh worktree
+  `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan-smoke-42c154fce`, SHA asserted in the job
+  (`source OK`) and by `check_source.sh`. Same `smoke_matrix.sh` / `prod_smoke.sh` / `sunspot-2n.txt`, venv
+  (`xpu-torch216-sync-5a7a622f16`) and harness (`sync_smoke_alcf.sh` sha256 `4a9e736a...`, unchanged) as `12486731`;
+  compile on, W&B on. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS) via
+  `scratch/prod-smoke-20261205/sub-42c.sh`.
+- Changes since `2cf5f180c`: bisect hooks removed from `replica_aware_load.py`, ufmt/lint, comments, `lr_finder.py`
+  cleanup, tests moved to `torchtitan/experiments/ezpz/tests/`.
+
+| row | steps 1-10 vs `12486731` | resume |
+|---|---|---|
+| `tp2` | identical (10.86006 -> 9.02420) | bit-exact |
+| `cp2` | identical (10.88189 -> 9.09735) | bit-exact |
+| `moeep` | identical (12.93532 -> 10.48273) | bit-exact |
+| `2b` | identical (12.88247 -> 12.45318) | bit-exact |
+| `4b` | identical (12.01617 -> 10.14911) | bit-exact |
+| `10b` | identical (11.99998 -> 10.48621) | bit-exact |
+
+- All six rows `VERDICT: ok`, `max_abs_diff=0` (5/5). The 10b row matches `12486731` and `12486741` on every step.
+- Disk: checkpoints add another 433 GB under the new worktree's `logs/`; tegu `datascience` project quota 28.79T of
+  30T soft (33T hard), was 28.37T before submission. Both smoke checkpoint sets (`2cf5f180c`, `42c154fce`) are
+  still on disk, not yet approved for deletion.
+
 ## 2026-12-05: the 20B step-1 segfault is the first XCCL collective after the long gloo load
 
 - Aurora 4N `9173081` (20B-256 `step-24300`, gloo DCP coordination, `EZPZ_POSTLOAD_DIAG=1`): load 19:54:12 -> 21:29:05
