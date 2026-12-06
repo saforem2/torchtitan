@@ -118,8 +118,10 @@ def main() -> None:
         timeout=timedelta(seconds=3600),
         device_id=device,
     )
-    gloo = dist.new_group(backend="gloo", timeout=timedelta(seconds=7200))
     with _UnboundDevice():
+        # Unbound: with bound_device_id set, new_group(backend="gloo") asks
+        # the gloo PG for an xpu backend and raises (9174829).
+        gloo = dist.new_group(backend="gloo", timeout=timedelta(seconds=7200))
         mesh = init_device_mesh(
             "xpu", (replicate, shard), mesh_dim_names=("dp_replicate", "dp_shard")
         )
