@@ -30,7 +30,6 @@ through it.
 from __future__ import annotations
 
 import dataclasses
-import datetime
 
 from dataclasses import dataclass
 from typing import Any
@@ -50,17 +49,6 @@ from torchtitan.experiments.ezpz.logging import logger
 from torchtitan.tools import filesystem
 
 _REPLICATE_AXIS = "dp_replicate"
-
-# Gloo group for DCP's coordination collectives (key/plan/result object
-# gathers), created on the first load. TODO: workaround for the 20B load at
-# 4N on XCCL, where the non-reading replicas wait in DCP's read-phase
-# all_gather (payload None, a few bytes) for the whole ~27 min read and died
-# there; that XCCL did not survive the wait is unverified. This is not the
-# oneCCL >= 32 MiB unaligned allgather bug
-# (https://github.com/argonne-lcf/AuroraBugTracking/issues/203). Drop once a
-# 20B load completes on XCCL coordination.
-_dcp_coordination_group: dist.ProcessGroup | None = None
-
 
 def _replicated_over_axis(value: Any, axis: str) -> bool:
     """True for a DTensor replicated over a multi-rank ``axis`` of its mesh."""
@@ -149,26 +137,11 @@ def replica_aware_dcp_load(
 
     Mirrors ``dcp.load``'s Stateful handling so the broadcast lands before
     each Stateful's ``load_state_dict``. Updates ``state_dict`` in place.
-    DCP's coordination collectives run on a gloo group; the replica broadcast
-    stays on the default (XCCL) group.
     """
-    global _dcp_coordination_group
-    if _dcp_coordination_group is None and dist.is_initialized():
-        # Non-reading replicas wait in DCP's "read" gather for the whole read
-        # phase (production 20B-256 loads took ~2,400 s at 256N; gloo's 30 min
-        # default timed out at 4N), so allow 2 h.
-        _dcp_coordination_group = dist.new_group(
-            backend="gloo", timeout=datetime.timedelta(hours=2)
-        )
     stateful = {k: v for k, v in state_dict.items() if isinstance(v, Stateful)}
     plain = {k: (v.state_dict() if k in stateful else v) for k, v in state_dict.items()}
     planner = ReplicaAwareLoadPlanner(allow_partial_load=allow_partial_load)
-    dcp.load(
-        plain,
-        storage_reader=storage_reader,
-        planner=planner,
-        process_group=_dcp_coordination_group,
-    )
+    dcp.load(plain, storage_reader=storage_reader, planner=planner)
     planner.broadcast_replicas()
     for key, value in state_dict.items():
         if key in stateful:
