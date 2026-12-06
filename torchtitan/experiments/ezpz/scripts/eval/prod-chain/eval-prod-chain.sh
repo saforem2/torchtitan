@@ -33,6 +33,13 @@ case "${CHAIN:?set CHAIN}" in
   2b-real)
     CKPT_NAME=agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos
     FLAVOR=2b_real; CFG=agpt_2b_config.json; HF_ASSETS="$MAIN/assets/hf/gemma-7b";;
+  2b-512)
+    # Canonical 2B-512 chain. Its checkpoints live in the run clone, so pass
+    # CKPT_ROOT=/lus/flare/projects/AuroraGPT/foremans/runs/agpt-2b-v2/torchtitan-ezpz/outputs/checkpoints
+    # cos_sin (2b_real) only from step 30401; earlier steps are complex
+    # (docs/guides/known-bugs/rope-flavor-mismatch.md), refused below.
+    CKPT_NAME=agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288
+    FLAVOR=2b_real; CFG=agpt_2b_config.json; HF_ASSETS="$MAIN/assets/hf/gemma-7b";;
   20b-512-fixedpos)
     CKPT_NAME=agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos
     FLAVOR=20b_real; CFG=agpt_20b_config.json; HF_ASSETS="$MAIN/assets/hf/gemma-7b";;
@@ -52,6 +59,11 @@ case "${CHAIN:?set CHAIN}" in
 esac
 
 STEPS="${STEPS:?set STEPS, e.g. '1000 2000'}"
+if [[ "$CHAIN" == "2b-512" ]]; then
+  for s in $STEPS; do
+    (( s >= 30401 )) || { echo "FATAL: 2b-512 step $s is complex RoPE; this script converts it as $FLAVOR" >&2; exit 2; }
+  done
+fi
 LABEL="${LABEL:-$CHAIN}"
 case "$CHAIN" in 4b-v2|10b-v2) BATCH=16;; *) BATCH=8;; esac
 # 20B MMLU-5 at batch 8 dies on the first (longest) batch with

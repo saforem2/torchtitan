@@ -1,0 +1,43 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -l walltime=06:00:00
+#PBS -l filesystems=home:flare
+#PBS -q capacity
+#PBS -l select=1
+#PBS -N ev-2b-constlr
+#PBS -j oe
+#PBS -o /lus/flare/projects/AuroraGPT/foremans/evals-2b-constlr-20261206/
+# Final evals for the 2B const-LR -REAL-fixedpos fork (done at step-46429) and
+# the canonical 2B-512 chain at the same step, through eval-prod-chain.sh, one
+# instance per tile so a single capacity job covers all three:
+#   tile 0: fork step-46000 + step-46429 (GSM8K-5 on 46429)   -> outputs/evals/2b-real
+#   tile 1: canonical step-46429 (GSM8K-5), same harness       -> outputs/evals/2b-512-prodchain
+#   tile 2: fork step-43000 again (its MMLU-5 failed in 9156526) -> outputs/evals/2b-real-rerun
+# The rerun writes to its own label so the published 43000 numbers are not
+# overwritten; its commonsense scores double as a repeatability check.
+# Both chains are cos_sin at these steps (rope_flavor_for_step.py -> 2b_real).
+set -o pipefail
+
+EVAL_DIR=${EVAL_DIR:-/lus/flare/projects/AuroraGPT/foremans/evals-2b-constlr-20261206}
+EVAL="$EVAL_DIR/eval-prod-chain.sh"
+CANON_CKPTS=/lus/flare/projects/AuroraGPT/foremans/runs/agpt-2b-v2/torchtitan-ezpz/outputs/checkpoints
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+[[ -f "$EVAL" ]] || { echo "FATAL: $EVAL missing" >&2; exit 1; }
+echo "job=$PBS_JOBID host=$(hostname) eval sha256=$(sha256sum "$EVAL" | cut -c1-16)"
+
+run_on_tile () {  # $1=tile $2=log name, rest = VAR=value for eval-prod-chain.sh
+  local tile=$1 name=$2; shift 2
+  env ZE_AFFINITY_MASK="$tile" "$@" bash --login "$EVAL" > "$EVAL_DIR/$name.log" 2>&1
+}
+
+run_on_tile 0 fork-final CHAIN=2b-real "STEPS=46000 46429" & p0=$!
+run_on_tile 1 canonical-final CHAIN=2b-512 CKPT_ROOT="$CANON_CKPTS" LABEL=2b-512-prodchain STEPS=46429 & p1=$!
+run_on_tile 2 fork-43000-rerun CHAIN=2b-real LABEL=2b-real-rerun STEPS=43000 GSM8K_STEP=none & p2=$!
+
+rc=0
+for p in $p0 $p1 $p2; do wait "$p" || rc=1; done
+for n in fork-final canonical-final fork-43000-rerun; do
+  echo "--- $n"; grep -E '^\[(FAIL|done)\]|DONE,' "$EVAL_DIR/$n.log"
+done
+echo "exit $rc"
+exit $rc
