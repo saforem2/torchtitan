@@ -78,7 +78,7 @@ umbrella `9146603` table; details in sections 1.1 and 2.1.
 
 Umbrella `9155162` (2346 nodes, `large`) ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime
 ([write-up](./production/2026-12-06-umbrella-9155162.md)). 20B `step-3000` fork head: `step-4300`.
-Relaunch `9176081`/`9176087` was replaced 2026-12-06 18:23 UTC by `9176336` (`Q`, `large`) and continuation `9176337` (`H`, `afterany:9176336`), running [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs): seat 2 is now a 4B v2 WSD cooldown fork from 4B `step-56100` into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](./production/2026-12-06-seat2-replacement-options.md)).
+Relaunch `9176081`/`9176087` was replaced 2026-12-06 18:23 UTC by `9176336` (`Q`, `large`) and continuation `9176337` (`H`, `afterany:9176336`) running [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs). **The continuation was replaced again at ~22:05 UTC that day**: `9176337` was `qdel`'ed and **`9176668`** (`H`, `afterany:9176336`) now runs [`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs), identical except the three 20B seats run the token-count backport clones (`8a0369541` seats 0 and 5, `a930ae5b2` seat 1); `9176336` is unchanged and still runs `umbrella-20261206.pbs`, so the first 24h still has the uninstrumented 20B seats. That script: seat 2 is now a 4B v2 WSD cooldown fork from 4B `step-56100` into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](./production/2026-12-06-seat2-replacement-options.md)).
 
 Post-training (section 3): the 2B deliverables are lineage B's
 `agpt2b-stage4-metamath-alpha65` for math (385/1,319 = 29.19% full GSM8K vs B2
@@ -278,7 +278,7 @@ Tokens = step x GBS x 8,192.
 
 Nothing is training as of 2026-12-06: umbrella `9155162` (2346N, `large`, 24h)
 hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176336` ([`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs)) is queued
-(continuation `9176337` on `afterany:9176336`; they replaced `9176081`/`9176087`), resuming each seat from its last
+(continuation `9176668` on `afterany:9176336`, replacing `9176337`, which replaced `9176081`/`9176087`), resuming each seat from its last
 `.metadata`-bearing `step-*` dir and from the checkpoint's stored
 `consumed_samples`, not the `RESUME_SAMPLES_*` constants
 ([production/README.md](./production/README.md) "Active Runs", L12-14).
@@ -1031,6 +1031,7 @@ later `qvoynx28`; 10B `21detr4f`, later `tygtm2rs`; failed 768N 10B `12fv8yur`, 
 | Dec 5-6 | umbrella `9155162` (2346N, `large`, 24h) | `43501 -> 56151` (walltime), head `step-56100`; empty `step-56152` quarantined | `27101 -> 32500`, seat died ~03:30 UTC (mass segfault), head `step-32500` | [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
 | Dec 6 | umbrella `9176081` queued; `9176087` held (`afterany`) | queued | queued | same |
 | Dec 6 18:23 | `9176336` queued, `9176337` held ([`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs)); `9176081`/`9176087` deleted | queued (seat 3), plus cooldown fork from `step-56100` (seat 2) | queued | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
+| Dec 6 ~22:05 | `9176668` held on `afterany:9176336` ([`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs)); `9176337` `qdel`ed | same | same, 20B seats on token-count backport clones | this file |
 
 Gap: no doc records what `9143762` did. The metrics store has a 4B gap 20,800 -> 41,101 and a 10B gap
 5,000 -> 18,201 ([journal.md](./journal.md) L28), and `9146603`'s 4B console fallback covers 41,101-43,522
@@ -1266,6 +1267,7 @@ Umbrella lineage for the v2 seats:
 | `9107532` (Nov 22-23) | [`umbrella-20261120.pbs`](../submit/aurora/umbrella-20261120.pbs) (commit [`6440648685`](https://github.com/saforem2/torchtitan/commit/6440648685), merged via [PR #119](https://github.com/saforem2/torchtitan/pull/119) [`0d0ad90f74`](https://github.com/saforem2/torchtitan/commit/0d0ad90f74)) | 2346 | 6 seats incl. [20B `from3000` fork](./production/agpt/20b/README.md) |
 | `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (Dec 5-6) / `9176081` + `9176087` (queued Dec 6, deleted before start) | [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) (commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36), same branch) | 2346 | 6 seats |
 | `9176336` + `9176337` (queued Dec 6) | [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; seat 2 = 4B cooldown fork |
+| `9176668` (continuation, replaces `9176337`, queued Dec 6) | [`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; 20B seats on token-count backport clones |
 
 The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, not in the `ezpz` tree
 (`git merge-base --is-ancestor` false for both commits). The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" still names

@@ -367,7 +367,7 @@ All on `aurora-uan-0012`.
 5. **Submission**, from `torchtitan-ezpz/logs`, with `9176081`'s arguments:
    `qsub -l select=2346 -r y -W tolerate_node_failures=all -o .../torchtitan-ezpz/logs/ .../scratch/umbrella-20261206/umbrella-20261206.pbs`
    gave **`9176336`** (`Q`, `large`, qtime 18:23:28 UTC); the same plus `-W depend=afterany:9176336` gave
-   **`9176337`** (`H`). With both queued, `qdel 9176087` and `qdel 9176081` returned 0; both are `F`.
+   **`9176337`** (`H`, superseded by `9176668` at ~22:05 the same day; `9176337` was `qdel`'ed). With both queued, `qdel 9176087` and `qdel 9176081` returned 0; both are `F`.
    `9176060` (MMLU) and `9176241` (eval) were not touched.
 
 Seat 2 in `9176337`: if `9176336` finishes the cooldown (`step-66100`), the seat loads it and exits rc 0 and its

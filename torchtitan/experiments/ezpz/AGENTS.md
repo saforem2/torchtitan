@@ -520,8 +520,7 @@ replaced by a 4B v2 cooldown fork). Last job
 ended at walltime; seats 0, 4 and 5 died mid-run and the 2B fork finished. Relaunch
 **`9176336` is queued** (2346N, `large`, `umbrella-20261206.pbs` from
 `scratch/umbrella-20261206/`, same qsub arguments, submitted from `torchtitan-ezpz/logs`),
-with continuation **`9176337`** held on `afterany:9176336`. They replaced `9176081`/`9176087`
-(20261130 script), deleted before start on 2026-12-06 18:23 UTC. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
+with continuation **`9176668`** held on `afterany:9176336` (headed by `umbrella-20261207.pbs`, the three 20B seats on the token-count backport; `9176337` replaced at 22:05). `9176081`/`9176087` were deleted before start on 2026-12-06 18:23 UTC. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
 (PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
 The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
 replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
@@ -545,7 +544,7 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 | 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-46429` | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC, loss 2.682); no longer in the umbrella (seat 2 replaced 2026-12-06). The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
 | 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-56100` | queued (`9176336` seat 3); walltime `9155162`, logged 56,151, loss 2.468. Empty `step-56152` quarantined to `outputs/checkpoints-quarantine-20261206/` |
 | 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-32500` | queued (`9176336`); seat died in `9155162` (mass segfault ~03:30 UTC), logged 32,500, loss 2.422 |
-| 4B v2 cooldown fork (seat 2) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | seed `step-56100` (symlink at job start) | queued (`9176336` seat 2); AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, saves every 250 with `--checkpoint.no-last-save-model-only`; paired with seat 3 (constant LR, same seed and data). If it reaches `step-66100` in `9176336`, change seat 2 before `9176337` starts |
+| 4B v2 cooldown fork (seat 2) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | seed `step-56100` (symlink at job start) | queued (`9176336` seat 2); AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, saves every 250 with `--checkpoint.no-last-save-model-only`; paired with seat 3 (constant LR, same seed and data). If it reaches `step-66100` in `9176336`, change seat 2 before `9176668` starts |
 | 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4300` | queued (`9176336`); supervisor gave up on the seat in `9155162`, then ranks it no longer tracked saved `step-4300` (loss 2.573) |
 
 Operational facts:

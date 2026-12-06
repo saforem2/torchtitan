@@ -24,6 +24,22 @@
 - Docs: [evals/agpt/2b/README.md](evals/agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429) has the table and fork curve. `plot_eval_overview.py` gained the fork series. `eval_overview.svg` was regenerated on Aurora from a worktree at `b68dba19a` plus the plotter edit, ambivalent style + Iosevka. Also updated: `evals/README.md` and the `AURORAGPT_STATE.md` 6.1.1 row (gap #3 and E4 closed). `eval-prod-chain.sh` now has a `2b-512` chain that refuses steps <= 30,400.
 - Open: none for this chain. The Aurora worktree `evals-2b-constlr-20261206/plot-src` (detached at `b68dba19a` off `torchtitan-upstream-sync-20261204`) and the `2b-512-prodchain` / `2b-real-rerun` result dirs stay in place.
 
+## 2026-12-06: 20B token-count backport smokes pass; `9176668` replaces `9176337` as the 20B `9176336` continuation
+
+- Why: the 20B seats run pinned trees (`dc6c150` / `151f305`), so they would not see the token-count metric merged to `ezpz` as `5881b61ae` / PR #130. The 1000x-loss steps in `9155162` are invisible to them without a backport.
+- Backport branches pushed to `origin`: `prod-20b-tokmetric-dc6c150` (`8a0369541`, seats 0 and 5) and `prod-20b-tokmetric-151f305` (`a930ae5b2`, seat 1). Each is the pinned tree plus a single hand-port of `trainer.py`: `global_valid_tokens` (DP min/max) carried on the existing max-loss all-reduce and logged with a `min/expected` ratio; no new collective, no device-to-host sync, no behaviour change (`global_max_loss` cast back to the original dtype).
+- Seat clones created on Aurora from those branches: `torchtitan-20b512-fixedpos-tokmetric-8a03695`, `torchtitan-20b256-fixedpos-tokmetric-a930ae5`, `torchtitan-20b-from3000-fixedpos-tokmetric-8a03695` (all clean, SHAs match).
+- Smoke (2N, `debug-scaling`), production runtime (`frameworks/2026.1.0` + `FW20_VENV`), `agpt_20b_real`, LBS 2, seed 42:
+  - `9176480` (dc6c150 backport, seq 2048): `ctl:2:plain` rc=0, `pat:2:save` rc=0, `pat:2:resume` rc=0. Log lines: `global_valid_tokens: 196608  dp min/max: 196608/196608  min/expected: 1.000000`.
+  - `9176483` (151f305 backport, seq 2048): `ctl:1:plain`, `pat:1:plain`, `pat:2:plain` all rc=0; losses bit-identical control vs patched; `98304` at gas 1 / `196608` at gas 2.
+  - First 151f305 attempt `9176458` OOM'd at seq 8192 under math SDPA (deterministic); `SEQ_LEN` dropped to 2048 with a comment in `tokmetric_smoke.pbs`.
+  - `9176647` closed the remaining gap: `pat:2:save` + `pat:2:resume` at gbs 96, resume reproduced steps 4-6 bit-exactly, `global_valid_tokens` logged, `no-save` path unchanged.
+- `umbrella-20261207.pbs`: copy of 20261206 with the three 20B seats pointed at the backport clones (programs assert the new SHAs), seat 2 unchanged. `bash -n` clean; `DRY_RUN=1` passed; per-seat parse checks and `preflight.sh` pass (the tokenizer BAD for seats 2-4 is the known benign v2-venv tokenizer-path item; `blendcorpus` not importable there is expected, Grain reads the data v2-side).
+- Swapped the held continuation: `9176668` (`H`, `afterany:9176336`) submitted from `torchtitan-ezpz/logs` with the same arguments as `9176337`; then `qdel 9176337` (confirmed `F`). `9176336` untouched (`Q`).
+- Waiting on the smoke result is what delayed the continuation; the first submission was blocked by a transient auto-mode refusal, not by Aurora.
+- Commits `d8041eb47`, `37dfa98cb` pushed to `ezpz-followups-20261204`.
+- Write-up: none yet. Next gate: `9176336` starts, then seat behavior in `9176668`'s predecessor.
+
 ## 2026-12-06: umbrella seat 2 -> 4B v2 cooldown fork; `9176336` + `9176337` replace `9176081` + `9176087`
 
 - Seat 2 (2B const-LR fork) was complete, so it would have idled 522 nodes in `9176081`. It now runs a 4B v2 WSD cooldown fork: seed 4B `step-56100`, AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, `CKPT_INTERVAL_2B=250`, `--checkpoint.no-last-save-model-only`, into `outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`. Seat 3 continues constant LR from the same step.
