@@ -514,21 +514,27 @@ of 2026-12-06, from the on-disk audit after umbrella `9155162` (`docs/production
 and the seat-2 replacement (`docs/production/2026-12-06-seat2-replacement-options.md`).
 
 **Production path:** one multi-seat umbrella PBS job,
-`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261206.pbs`; `umbrella-20261130.pbs` with seat 2
-replaced by a 4B v2 cooldown fork). Last job
+`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261206.pbs`, run by `9176336`, with continuation
+`umbrella-20261207.pbs` headed by `9176668`; `umbrella-20261130.pbs` with seat 2
+replaced by a 4B v2 cooldown fork). Last finished job
 `9155162` (2346N, `large`, 24h, Dec 5-6, `-r y -W tolerate_node_failures=all`)
 ended at walltime; seats 0, 4 and 5 died mid-run and the 2B fork finished. Relaunch
-**`9176336` is queued** (2346N, `large`, `umbrella-20261206.pbs` from
-`scratch/umbrella-20261206/`, same qsub arguments, submitted from `torchtitan-ezpz/logs`),
-with continuation **`9176668`** held on `afterany:9176336` (headed by `umbrella-20261207.pbs`, the three 20B seats on the token-count backport; `9176337` replaced at 22:05). `9176081`/`9176087` were deleted before start on 2026-12-06 18:23 UTC. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
-(PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
+**`9176336` is queued** (2346N, `large`, `umbrella-20261206.pbs`, submitted from `torchtitan-ezpz/logs` 2026-12-06 18:23 UTC),
+with continuation **`9176668`** held on `afterany:9176336` (heads `umbrella-20261207.pbs`, identical except the three 20B seats run the token-count backport; `9176337` replaced at 22:05). `9176081`/`9176087` were deleted before start on 2026-12-06 18:23 UTC. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
+(PBS `-14`, non-rerunnable; `docs/production/2026-12-01-umbrella-9144388.md`).
 The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
 replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
 (`0d0ad90f74`) and PR #118 (`924b3b80f7`), landing in `ezpz` with PR #127. Seats run on the node-local
 `frameworks/2026.1.0` image (torch `2.13.0a0`) with Lustre uv overlay venvs,
 each from a pinned worktree (20B-512 and the 20B `step-3000` fork `dc6c150`;
 20B-256 `151f305`; 4B/10B v2 and the 4B cooldown fork `e106d3aac`, the replica-aware load backport;
-the cooldown fork runs from its own clone `torchtitan-v2-olmomix-e106d3aac-4bcool`). Nothing is yeeted. A supervisor relaunches a dead seat
+the cooldown fork runs from its own clone `torchtitan-v2-olmomix-e106d3aac-4bcool`).
+`9176668` instead points the three 20B seats at the token-count backport clones
+(`torchtitan-20b512-fixedpos-tokmetric-8a03695` and `torchtitan-20b-from3000-fixedpos-tokmetric-8a03695` at
+`8a0369541` = `dc6c150` + `5881b61ae`'s token-count metric; `torchtitan-20b256-fixedpos-tokmetric-a930ae5` at
+`a930ae5b2` = `151f305` + the same backport), so the 20B seats log
+`global_valid_tokens` (PR #130) in the continuation but not in `9176336`. Backport branches
+`prod-20b-tokmetric-{dc6c150,151f305}` are pushed to `origin`. Nothing is yeeted. A supervisor relaunches a dead seat
 unless `logs/multi-autoretry-<job>/trainer-<idx>.nan-stop` exists. Each seat's
 resume position comes from the checkpoint's stored `consumed_samples`; the
 `RESUME_SAMPLES_*` constants in the script are fallback-only and stale. Seats run

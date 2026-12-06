@@ -172,8 +172,10 @@ stalls had normal loss.
    change to pinned worktrees, so it needs Sam's go-ahead and a Sunspot smoke first.
 2. Ask ALCF for Slingshot and `flare` event logs for 2026-12-06 02:09-02:37 and 07:46-08:13 UTC, and
    for `x4302c7s4b0n0` and `x4407c0s0b0n0`.
-3. Free: in `9176081`, watch for the same signature (an all-rank pending-dump stall plus a rc 127 seat
-   death) and check the step after.
+3. Free: in `9176336` (and in its held continuation `9176668`, which runs the 20B seats on the
+   token-count backport), watch for the same signature (an all-rank pending-dump stall plus a rc 127 seat
+   death) and check the step after. The backport logs `global_valid_tokens` (with a `min/expected`
+   ratio) on every step, which is exactly the missing measurement for the mechanism above.
 
 No action is needed on the checkpoints. Every head saved after a spike is at the pre-spike loss.
 

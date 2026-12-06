@@ -1,8 +1,10 @@
 # 20B loss spikes ~1000x for one step after an allocation-wide oneCCL stall
 
 **Status (2026-12-06):** seen in umbrella `9155162` only. The cause is open. The working hypothesis
-is that the per-step token-count all-reduce returns a wrong value, which is **unverified**. A metric to
-confirm or kill it is in progress on `ezpz-token-count-metric-20261206`. No checkpoint is affected.
+is that the per-step token-count all-reduce returns a wrong value, which is **unverified**. The
+token-count metric is in [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open, not merged) and backported to the pinned seats as
+`8a0369541` (20B-512, `from3000` fork) and `a930ae5b2` (20B-256); both backports passed their smokes
+(`9176480`, `9176483`, `9176647`) and are staged for the production continuation `9176668`. No checkpoint is affected.
 
 Full evidence, with timestamps, log lines and W&B runs:
 [production/2026-12-06-20b-loss-spikes.md](../../production/2026-12-06-20b-loss-spikes.md).
@@ -81,9 +83,11 @@ reductions too. That would be an AuroraBugTracking issue, like #203 and #204.
 
 ## Next steps
 
-1. Log `global_valid_tokens` and its ratio to the expected value as a training metric. In progress on
-   `ezpz` HEAD (`ezpz-token-count-metric-20261206`), detection only, Sunspot smoke first. Production pins
-   are unchanged.
+1. Log `global_valid_tokens` and its ratio to the expected value as a training metric. Done: in
+   [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open; head `43ca3282e` on `ezpz-token-count-metric-pr`); backported onto the pinned seats as
+   `8a0369541` (`prod-20b-tokmetric-dc6c150`) and `a930ae5b2` (`prod-20b-tokmetric-151f305`).
+   Smokes passed (`9176480`, `9176483`, `9176647`). `9176336` still runs the uninstrumented pins;
+   the held continuation `9176668` runs the backport clones.
 2. Ask ALCF for Slingshot and flare event logs for 2026-12-06 02:09-02:37 and 07:46-08:13 UTC, and for
    nodes `x4302c7s4b0n0` and `x4407c0s0b0n0`.
 3. Watch umbrella runs for an all-rank pending-dump stall plus a rc 127 seat death, and check the step

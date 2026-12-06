@@ -3,8 +3,10 @@
 > [!IMPORTANT]
 > Three live 20B chains are forks: the `from3000` fork, the 20B-512 `fixedpos`
 > fork from `step-10800`, and the 20B-256 `fixedpos` fork from `step-20900`.
-> None is training now. All three seats sit in umbrella `9176081` (`Q`, `large`,
-> checked 2026-12-06 17:42 UTC). Each logged one ~1000x loss step in `9155162`.
+> None has trained since `9155162`. All three seats are queued in `9176336`
+> (`Q`, `large`) and, once it starts, its held continuation `9176668` runs them
+> on the token-count backport clones (20B-512 and `from3000`: `8a0369541`;
+> 20B-256: `a930ae5b2`). `9176336` itself still runs the uninstrumented pins.
 >
 > - **20B-512 `fixedpos`**: better than its parent. Validator loss at step 10,900 is
 >   2.4651, against 2.5029 for the parent. It trained through the old NaN at 11,101.

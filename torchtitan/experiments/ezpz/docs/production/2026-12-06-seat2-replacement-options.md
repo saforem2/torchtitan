@@ -313,11 +313,13 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
    ) > "$console" 2>&1 &
 ```
 
-## 4. Found while checking: AuroraGPT is over its `/lus/flare` soft quota
+## 4. Found while checking: AuroraGPT is near its `/lus/flare` soft quota
 
 `myquota` on 2026-12-06 17:27 UTC: AuroraGPT on `/lus/flare` uses **1.961P against a 1.953P soft quota** (hard
-2.148P), grace `6d4h24m`. When the grace runs out, the soft quota is enforced and checkpoint saves fail for every
-seat, whichever seat 2 runs. Every seat runs `--checkpoint.keep-latest-k=0`, so nothing is ever deleted.
+2.148P), grace `6d4h24m`. By 18:10 UTC the reading was 1.927P of 1.953P soft (26T under; hard 2.148P). By late evening
+(`myquota`, 2026-12-06) the project reports **`2119403388101` of `2147483648000`** bytes used (~1.93P of 2.00P soft, ~98.7%
+full, ~32.7T free). When the soft quota is enforced, checkpoint saves fail for every seat, whichever seat 2 runs.
+Every seat runs `--checkpoint.keep-latest-k=0`, so nothing is ever deleted.
 The 4B dir alone holds 562 `step-*` dirs at 54 GB each (~30 TB), and seat 3 adds ~126 per 24 h job (~6.8 TB) at
 `CKPT_INTERVAL=100`. The diff above keeps seat 2 at 250 steps (~41 checkpoints, ~2.2 TB). The project total covers
 every AuroraGPT user, not only these chains. Freeing space is an irreversible deletion outside scratch, so it needs
@@ -328,7 +330,8 @@ an explicit decision (archive or thin old `step-*` dirs); it is not part of this
 All on `aurora-uan-0012`.
 
 1. **Quota.** `myquota` at 18:10 UTC: AuroraGPT on `/lus/flare` **1.927P against the 1.953P soft quota**
-   (hard 2.148P), 26T under. The 17:27 reading was 1.961P. Seat 2 at `CKPT_INTERVAL_2B=250` adds ~41 x 54 GB
+   (hard 2.148P), 26T under. The 17:27 reading was 1.961P; a later reading the same day reported
+   `2119403388101 / 2147483648000` bytes (~1.93P of 2.00P soft, ~98.7% full, ~32.7T free). Seat 2 at `CKPT_INTERVAL_2B=250` adds ~41 x 54 GB
    (~2.2 TB) over the full cooldown; seats 3 and 4 still add ~6.8 TB each per 24 h job at interval 100.
 2. **Worktree.** The v2 "worktrees" are not `git worktree`s: each is a clone of
    `projects/saforem2/ralo4b-fix-e106d3aac` with `objects/info/alternates` pointing at

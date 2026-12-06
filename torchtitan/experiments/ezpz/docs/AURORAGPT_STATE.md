@@ -11,6 +11,10 @@ date: 2026-12-04
 > Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
 > and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
 > and Polaris smokes pass, 2.6).
+> **Updated 2026-12-06** for: the 20B one-step ~1000x loss spikes in `9155162` and the
+> token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
+> backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair
+> (umbrella-20261206/20261207), and the `/lus/flare` quota re-measure (2,119,403,388,101 / 2,147,483,648,000 bytes).
 > Built for a new postdoc who will work across the whole stack.
 >
 > **Citation convention.** Every claim carries a pointer:
@@ -1269,9 +1273,8 @@ Umbrella lineage for the v2 seats:
 | `9176336` + `9176337` (queued Dec 6) | [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; seat 2 = 4B cooldown fork |
 | `9176668` (continuation, replaces `9176337`, queued Dec 6) | [`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; 20B seats on token-count backport clones |
 
-The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, not in the `ezpz` tree
-(`git merge-base --is-ancestor` false for both commits). The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" still names
-`umbrella-20261116.pbs` / `9094039` as current (stale since 2026-11-17).
+`umbrella-20261206.pbs` (`1c65f3f15`) and `umbrella-20261207.pbs` (`37dfa98cb`) live on branch
+`ezpz-followups-20261204`; they are not on `ezpz` yet. The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" names `umbrella-20261206.pbs` / `9176336` + continuation `9176668` as current (updated 2026-12-06).
 
 Single-chain path (not what production runs): `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` (native `--auto-retry`;
 `NHOSTS_TRAIN` + `select=active+spare`, `--spare-nodes auto`). The bash [`failover_lib.sh`](../scripts/failover_lib.sh) /
@@ -3299,7 +3302,7 @@ needs prebuilt kernels: 24 ranks JIT-compiling concurrently segfaulted the backw
 | `async_with_pinned_mem` | `StateDictStager` `KeyError: <class 'type'>` on the second `stage()` | Use plain `async` or sync. Issue draft only | [upstream-issues/STATE_DICT_STAGER_ISSUE.md](./upstream-issues/STATE_DICT_STAGER_ISSUE.md) |
 | DCP **load** stall at 6144 ranks | 4B/10B reloads print nothing for 4,600-9,300 s; the 3600 s idle watchdog kills them. Root cause (2026-11-19): HSDP read amplification. Each of 512 replicas reads its own copy, ~29 TB per 4B load. Per-rank read 1.4-2.4 MB/s | Fix "in testing" ([#114](https://github.com/saforem2/torchtitan/issues/114)). The chains did resume in 9146603 (4B to 43,522, 10B to 27,173) | [dcp-load-stall-6144-ranks.md](./guides/known-bugs/dcp-load-stall-6144-ranks.md), [production/README.md](./production/README.md) |
 | oneCCL unaligned allgather ([AuroraBugTracking#203](https://github.com/argonne-lcf/AuroraBugTracking/issues/203)) | Allgather silently corrupts when the per-rank chunk is >= 32 MiB, not a multiple of 4 bytes, and the job spans > 2 nodes. Same system `libccl.so.1.0` on Aurora and Sunspot. `all_gather_object` pads to the max pickle length, so it hits this path | On `frameworks/2026.1.0` (torch 2.13) `CCL_ALLGATHER=ring` fixes the repro (28/28, Sunspot `12486702`); `CCL_ALLGATHERV=ring` does **not** (23/28). `CCL_ALLGATHERV` fixed it only in the torch 2.16 venv with its own pip oneCCL. Every `CCL_ALLGATHER` value (`ring`/`direct`/`naive`/`multi_bcast`) fixes the repro but runs 346-1,283 ms vs 27.5 ms at 32 MiB/rank and aborts in MPICH at 128 MiB/rank. In training it costs ~2x: 2B 8N 7,683 -> 3,289 tps, 20B 512 -> 259 (Sunspot `12486704`). Aurora 16N 20B: 512/516 -> 261/262 tps (-49%), with losses within D-vs-D noise (`9174309`). `CCL_OP_SYCL_SERIALIZE=1` was read by oneCCL on Aurora and left the same 5 of 28 cases failing (`9171553`). `CCL_OP_SYCL_SERIALIZE=1`, `CCL_ALLGATHER_SCALEOUT` and the `CCL_SYCL_ALLGATHERV_*_THRESHOLD` knobs don't fix it (`12486715`, `12486718`). **No env workaround is used in production**; the code fix is the gloo DCP group ([production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md) "Sunspot A/B"). Not the cause of the merged-tree 20B load failures (2.6) | [../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md](../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md) |
-| 20B ~1000x one-step loss spike after an allocation-wide oneCCL stall | Twice in `9155162` (2026-12-06 02:09, 07:46 UTC) every 20B seat stalled 22-27 min in `PMPI_Wait`. One seat lost its launcher (rc 127), and each other 20B seat logged one step at loss ~2400 / grad_norm ~200-300 with normal `global_max_loss`, then recovered in ~5 steps. Suspect (unverified): the `global_valid_tokens` all-reduce returned ~1000x too small. Not seen in earlier umbrellas. No checkpoint affected | Token-count metric on `ezpz` HEAD in progress; ALCF fabric logs to request | [guides/known-bugs/20b-loss-spike-after-ccl-stall.md](./guides/known-bugs/20b-loss-spike-after-ccl-stall.md) |
+| 20B ~1000x one-step loss spike after an allocation-wide oneCCL stall | Twice in `9155162` (2026-12-06 02:09, 07:46 UTC) every 20B seat stalled 22-27 min in `PMPI_Wait`. One seat lost its launcher (rc 127), and each other 20B seat logged one step at loss ~2400 / grad_norm ~200-300 with normal `global_max_loss`, then recovered in ~5 steps. Suspect (unverified): the `global_valid_tokens` all-reduce returned ~1000x too small. Seat 1 spiked in **both** windows (steps 24,935 and 25,091). Not seen in earlier umbrellas. No checkpoint affected | Token-count metric in flight as [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open, not merged); backported to the pinned seats as `8a0369541` (20B-512, `from3000` fork) and `a930ae5b2` (20B-256), run by `9176668` after `9176336`. Backport smokes passed (`9176480`, `9176483`, `9176647`; all `rc=0`, token count logged). ALCF fabric logs still to request | [production/2026-12-06-20b-loss-spikes.md](./production/2026-12-06-20b-loss-spikes.md) |
 | DCP **save** segfault at 6144 ranks | 20B-512: `scatter_object_list` in the save-plan exchange segfaults ~40 min in; `.metadata` is ~1.25 GB. gloo plan exchange at 3072 ranks: 71.5 s for 256 KB/rank | Open ([#115](https://github.com/saforem2/torchtitan/issues/115)). The `fixedpos` fork from `step-10800` reached `step-12000` | [dcp-save-scatter-segfault-6144-ranks.md](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md), [production/README.md](./production/README.md) |
 | Checkpoint load timings | 20B-512 `step-10800` reload: 682-735 s; 4B: 1,677 s load, 297 s saves | -- | [2026-11-11-umbrella-2088n.md](./production/2026-11-11-umbrella-2088n.md), [agpt/4b](./production/agpt/4b/README.md) |
 
@@ -3600,7 +3603,7 @@ Closed since first raised (do not re-open without new evidence):
 | `Not Running: Job would conflict with reservation or top job` | Polaris preemptable 4B `7911951` sits on this. | [journal.md](./journal.md) L25 |
 | CXI `cxi0` I/O errors | Killed 4B seat 4 times in `9146603` (`OFI poll failed`). | [journal.md](./journal.md) L15 |
 | Per-user eval cap | 5 running eval jobs on `capacity`; a watcher had to poll for a slot. | [journal.md](./journal.md) L32 |
-| Quota | Sunspot `/lus/tegu` hit 0 bytes free after one smoke matrix (~2.6 TB of logs). Aurora `/lus/flare` AuroraGPT at 1.916 of 1.953 PB. | `HANDOFF-2026-12-02-omp.md` (untracked) §5; [journal.md](./journal.md) L241 |
+| Quota | Sunspot `/lus/tegu` hit 0 bytes free after one smoke matrix (~2.6 TB of logs). Aurora `/lus/flare` AuroraGPT at 2,119,403,388,101 / 2,147,483,648,000 bytes (~1.93P of 2.00P soft, ~98.7% full, free ~32.7T), measured 2026-12-06 (earlier reading 2026-12-06 17:27 UTC was 1.961P; 2026-11-30 was 1.927P of 1.953P). | `HANDOFF-2026-12-02-omp.md` (untracked) §5; [journal.md](./journal.md) L241, L48 |
 
 #### 8.5.2 Training runtime
 
