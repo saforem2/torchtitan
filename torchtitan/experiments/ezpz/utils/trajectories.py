@@ -917,6 +917,12 @@ TRAJECTORIES: list[dict] = [
             "frxoqrsl",  # 9146603 t2 attempt 1 (2026-12-02 23:21): step 45915
             "lrzbyw6u",  # 9146603 t2 attempt 2 relaunch (2026-12-02 17:05): step 45602
             "lii8l1yh",  # 9146603 t2 attempt 2 (2026-12-02 20:04): step 45952
+            # umbrella 9155162 seat 2 (2026-12-05), one console log
+            # (trainer-2-2b-n512-attempt-1): loaded step-45900, then step-46000,
+            # ran to step-46429 ("Training completed"). The fork is done.
+            "wtp546ga",
+            "w1snwha2",
+            "cn4ucp4c",
         ],
         "olog_fallbacks": {
             "frxoqrsl": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log",
