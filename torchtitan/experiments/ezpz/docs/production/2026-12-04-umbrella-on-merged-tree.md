@@ -520,6 +520,127 @@ population). 8N is not 512N, so ~2x is a measurement at small scale, not a
 production estimate; the host-path algorithms likely scale worse. Two
 runs per arm. The overlay venv was rebuilt from Aurora's pins, not copied.
 
+### Aurora A/B (2026-12-05/06)
+
+**Same verdict as Sunspot, on the production runtime at 16N.**
+`CCL_OP_SYCL_SERIALIZE=1` does not fix the repro. `CCL_ALLGATHER=ring` does,
+and it costs **-49% 20B throughput** (512 -> 261 tps, MFU 25.6% -> 13.0%).
+
+Runtime: Aurora, `frameworks/2026.1.0` (torch `2.13.0a0+gitcf30153`) plus
+the production 20B overlay `FW20_VENV`
+(`/flare/AuroraGPT/foremans/venvs/torchtitan-20b-frameworks-2026.1.0`), set
+up by a copy of `umbrella-20261130.pbs` `setup_frameworks_env`. Source: a
+fresh clean clone at the 2B/20B seat SHA `151f305`
+(`torchtitan-cclab-151f305`), not the shared clone. Every rank maps
+`/opt/aurora/26.181.0/oneapi/ccl/2022.1/lib/libccl.so.1.0` (and
+`libccl.so.2.0` from the same dir), libfabric 2.3.1, Level Zero loader
+1.24.0, `libze_intel_gpu` 1.6.33578. Scripts:
+`scripts/oneoff/ccl_allgatherv_ab.pbs`, `ccl_serialize_repro.pbs`,
+`ccl_allgatherv_ab_summarize.py`. Both jobs went through the
+`alcf-job-preflight` `submit.sh` gate. Logs:
+`/flare/AuroraGPT/foremans/scratch/ccl-allgather-ab-20261205b/ab-9174309/`
+and `/flare/AuroraGPT/foremans/scratch/ccl-serialize-repro-20261205/repro-9171553/`.
+
+#### Repro (4N, 48 ranks, 28 cases, bare `frameworks/2026.1.0`)
+
+`9171553` (`debug-scaling`, 4 min 46 s) and phase 0 of `9174309`. The FAIL
+rows fail the same 5 cases at 32 MiB as Sunspot: `B_ragged_resize`,
+`C_ragged_copy`, `E_pad1`, `E_pad47` (432 bad reports each), `E_pad2` (576).
+
+| arm | env | `9171553` | `9174309` |
+|---|---|---|---|
+| D | default | 23 PASS / 5 FAIL | 23 / 5 FAIL |
+| S | `CCL_OP_SYCL_SERIALIZE=1` | 23 / 5 FAIL | -- |
+| SL | S + `CCL_LOG_LEVEL=info` | 23 / 5 FAIL | -- |
+| G | `CCL_ALLGATHER=ring` | **28 / 0 PASS** | **28 / 0 PASS** |
+| B | G + `CCL_ALLGATHERV=ring` + `CCL_ALLGATHERV_SCALEOUT=ring` | -- | 28 / 0 PASS |
+
+SL confirms oneCCL read the variable: `CCL_WARN| value of
+CCL_OP_SYCL_SERIALIZE changed to be 1 (default:0)` and `CCL_INFO|
+CCL_OP_SYCL_SERIALIZE: 1` (with `CCL_ZE_SERIALIZE: 0`). S fails the same 5
+cases with the same counts as D.
+
+#### Training A/B (16N, 192 ranks, compiled, `9174309`)
+
+`capacity`, 16N is the largest allocation without `prod`. Production 20B
+flags (`agpt_20b_real`, SophiaG 2.28e-5, LBS 2, seq 8192, GBS 384, seed 42,
+compile on, FSDP `dp_shard=192`, constant LR after 20 warm-up steps), no
+checkpoint, no validator, books data list (scratch index cache), W&B group
+`ccl-ag-ab-9174309`. Runs ABBA-interleaved on the same 16 nodes. 40 steps;
+medians over steps 11-40. Step time is the gap between log timestamps
+(1 s resolution).
+
+| model | arm | env | runs | median tps | MFU % | step s | p10-p90 step s | delta tps vs D |
+|---|---|---|---:|---:|---:|---:|---|---:|
+| 20B | D | default | 2 | 512 / 516 | 25.54 / 25.74 | 32.0 / 32.0 | 31.1-33.0 / 31.0-70.1 | -- |
+| 20B | G | `CCL_ALLGATHER=ring` | 2 | 261 / 262 | 13.01 / 13.09 | 63.0 / 63.0 | 62.0-65.8 / 62.0-63.0 | **-49.0%** |
+
+Wall time per 40-step run: D 1,441 s and 1,727 s, G 2,632 s and 2,631 s.
+Peak memory is the same in every run (40.47 GiB, 63.25%). The D-r2 p90 of
+70 s is one slow step, not a trend (its median is 32.0 s). The Sunspot 8N
+numbers agree: 20B D 512 tps, G 259 tps (-49.6%).
+
+Loss check (non-deterministic runs, same seed): steps 1-4 are bit-identical
+in all four runs (12.91228, 12.67913, 12.19080, 11.68833), as is grad_norm
+(5.2795 ... 7.3994). From step 5 the runs drift at the 1e-5 level, and D vs
+G drift no more than D vs D: step 12 loss D 10.54672 / 10.54680, G
+10.54667 / 10.54680. By step 40 (after a grad_norm spike to 75 at step 6)
+D vs D is 6.698 vs 6.776 and G is 6.799 / 6.826, inside the run-to-run
+spread. So `CCL_ALLGATHER=ring` does not change the numbers beyond the
+existing non-determinism. No bit-exact check: the deterministic 2B runs
+(`--debug.deterministic`) OOMed on an 8 GiB allocation, as on Sunspot.
+
+2B gave no data. Every 2B run in the job, D as well as G and B, segfaulted
+in an inductor-compiled kernel during step-1 backward (`Training starts at
+step 1`, then `Fatal Python error: Segmentation fault` in
+`_compiled_backward`), including the one retry each run got. This is the
+same failure Sunspot hit without `SYCL_UR_USE_LEVEL_ZERO_V2=1` (`12486701`),
+so it is not caused by the CCL arms. With G/B 30-53 ranks per run
+segfault, with D 1-5 (count of `Fatal Python error` lines; **unverified**
+whether that difference means anything). The Sunspot 8N 2B numbers (run with
+`SYCL_UR_USE_LEVEL_ZERO_V2=1`) stand in: G -56.8%. 2B is the cheapest model
+per step, so its comms share, and its G cost, is the highest.
+
+`9171489` (the first submission of this plan) died at phase 0: node
+`x4617c1s3b0n0` gave `No reply from shepherd after 108s`, so the job exited
+on the 15/16-node gate before any repro or training. `9171393` (the
+`CCL_ALLGATHERV*`-only plan) was deleted before it ran, after Sunspot
+showed those variables do not change the collective on this runtime.
+
+#### Recommendation
+
+Do not put an env workaround into production. On the production runtime:
+
+- `CCL_ALLGATHERV` / `CCL_ALLGATHERV_SCALEOUT`: read by oneCCL, no effect on
+  the repro (Sunspot `12486702`).
+- `CCL_OP_SYCL_SERIALIZE=1`: read by oneCCL, no effect on the repro
+  (`9171553`, Sunspot `12486715`).
+- `CCL_ALLGATHER=ring`: fixes the repro (28/28), leaves the loss within
+  run-to-run noise, and halves 20B throughput at 16N (-49%). It would cost
+  production about half its 2B/20B throughput.
+
+Production seats do not hit the bug today (per-rank FSDP shards and DCP
+objects are far below 32 MiB at 256N/512N; see "Is the live umbrella
+exposed?" above). Keep the code path (`48aa946e8`, gloo for DCP load
+coordination), which leaves training collectives alone, and ask Intel for
+a fixed oneCCL on #203. If some run must all-gather >= 32 MiB unaligned
+across > 2 nodes before then, the env lines that make it correct are:
+
+```bash
+export CCL_ALLGATHER=ring
+```
+
+set in the seat's launch subshell after `setup_frameworks_env` (which
+unsets `CCL_*`), so `ezpz launch` / `mpiexec --envall` carries it to every
+rank. That line is a proposal. It is not in `umbrella-20261130.pbs`.
+
+Caveats: 16N is not 512N. The FSDP all-gather share of the step grows with
+DP degree, so -49% is a lower bound on the production cost, and the
+host-path algorithm Sunspot's microbenchmark points to likely scales worse.
+Two runs per arm, one model with data on Aurora (20B); 2B came from
+Sunspot. Books data, not `olmo-mix`; throughput depends on tokens per step,
+not content.
+
 ### 20B loads at 4N, then segfaults at step 1 (2026-12-05)
 
 | job | SHA | env | load | step 1 |
