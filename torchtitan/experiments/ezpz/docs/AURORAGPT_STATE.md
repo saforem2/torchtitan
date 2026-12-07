@@ -1,6 +1,6 @@
 ---
 author: Sam Foreman
-date: 2026-12-04
+date: 2026-12-07
 ---
 
 # AuroraGPT: State of the Project and Onboarding Guide
@@ -11,6 +11,7 @@ date: 2026-12-04
 > Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
 > and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
 > and Polaris smokes pass, 2.6).
+> **Updated 2026-12-07** for: Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
 > **Updated 2026-12-06** for: the 20B one-step ~1000x loss spikes in `9155162` and the
 > token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
 > backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair

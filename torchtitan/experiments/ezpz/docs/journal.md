@@ -1,4 +1,14 @@
 # Development Journal
+## 2026-12-07: Aurora maintenance; Sunspot/Polaris coverage for PRs #130 and #131
+
+Aurora login nodes are unreachable (connection timeouts) during the 2026-12-07 maintenance window, so nothing ran on Aurora. `9176336` (`Q`) and `9176668` (`H`) remain queued with no change in state. Sunspot and Polaris are up.
+
+- Sunspot `12486882` (`workq`, 2N, 2026-12-07 15:22-15:47 UTC): full six-row `sync_smoke_alcf.sh` matrix against the exact head of PR #130 (`43ca3282e` = `2e5f5edeb` + the token-count commit; the PR's `trainer.py` is byte-identical to the backport `5881b61ae` tested on 2026-12-06, but that run used a tree based on `17338653b`, not on merged `ezpz`). Worktree `torchtitan-smoke-43ca3282e`, venv `xpu-torch216-sync-5a7a622f16`. All six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact, losses identical to `12486771`/`12486744`; `global_valid_tokens` logged in every row (min/expected 1.000000, dp min/max equal). The earlier 2b-only job `12486881` was cancelled as a duplicate of the 2b row here. Earlier Sunspot evidence for the PR #130 content: `12486776` (`5881b61ae`, six-row matrix, 5/6 ok; the `2b` resume leg failed with rc 127/99 in `resume-cont`, a launcher/PALS teardown artifact, not the metric; rerun passed as `12486777`), and `12486777` (`5881b61ae`, 2b-only, `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact).
+- Sunspot `12486774` (`workq`, 2N, exit 0, 2026-12-06 11:25-11:53): full six-row matrix against `ceb743072` (the merge of upstream `6706960065` into `ezpz-upstream-sync-20261206`, 21 commits). All six rows `VERDICT: ok`, `max_abs_diff=0`, `loaded_step_5=1`, losses identical to `12486771` (`5c18146ff`) on every step. This is the Sunspot evidence for PR #131.
+- Polaris evidence for PR #131 (tree `ceb743072`, venv `cuda-torch215-cu132-attngym755691f`, all `VERDICT: ok`, `max_abs_diff=0`, 7/7): `7956150` (2b, `12.94489 -> 9.57615`), `7956172` (moeep, `12.98223 -> 10.54844`), `7956271` (tp2, `10.86842 -> 9.50705`), `7956877` (cp2, `10.85987 -> 9.51827`, after one scheduler block). Full table in `docs/upstream-sync.md` on the `ezpz-upstream-sync-20261206` branch.
+- PR #130 and PR #131 both open, mergeable, lint green. Not merged: awaiting review/maintainer decision.
+- Open follow-ups: Aurora maintenance end time unknown; `9176336` cannot start until it clears and the `large` reservation conflict clears; `9176668` follows it. `stage-2 256N` `step-47492` still has no doc coverage.
+
 
 ## 2026-12-06: Aurora `/lus/flare` AuroraGPT quota re-measured; docs refresh for the backport relaunch
 
