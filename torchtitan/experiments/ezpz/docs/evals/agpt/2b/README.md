@@ -2,7 +2,7 @@
 
 > **Living document** — updated as new eval results come in.
 >
-> Last updated: 2026-12-03
+> Last updated: 2026-12-06
 >
 > **NOTE (2026-07-24):** the 2B 256N chain is **DONE** at step-92,859 =
 > 4.674T tokens (100%), loss ~2.65. The scores below now run through the
@@ -52,6 +52,69 @@ python3 torchtitan/experiments/ezpz/docs/evals/agpt/2b/plot_eval_overview.py
 ```
 
 ![v2 vs MDS — 2B benchmark accuracy](figures/eval_overview.svg)
+
+The orange series is the 512N constant-LR fork (below). Its ARC-Challenge
+panel is empty: the fork was only measured at 25 shots, and the chart is
+0-shot.
+
+## 2B-512 constant-LR fork vs canonical chain, step 46,429
+
+The const-LR fork (`agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos`)
+branched off the canonical 2B-512 chain at step 9,200, before LR decay, and
+held the LR constant from there. Same corpus, GBS 12,288 and seq 8,192, so both
+end at step 46,429 = 4.674T tokens. It finished in umbrella `9155162`
+(2026-12-05, train loss 2.682; canonical 2.687).
+
+Both checkpoints were scored in the same job, `9176241` (`capacity`, 1 node,
+1h02m, exit 0), with
+[`scripts/eval/prod-chain/eval-prod-chain.sh`](../../../../scripts/eval/prod-chain/eval-prod-chain.sh)
+via [`eval-2b-constlr-final.pbs`](../../../../scripts/eval/prod-chain/eval-2b-constlr-final.pbs):
+lm-eval 0.4.12, `frameworks/2026.1.0`, bf16, batch 8. Both convert as
+`2b_real` (cos_sin): `rope_flavor_for_step.py` gives `2b_real` for step 46,429
+of both chains (fork: run `wtp546ga`, canonical: run `ud8t6d3t`), the fork's
+`9155162` console log launches `--config=agpt_2b_real`, and the registry puts
+canonical steps >= 30,401 in cos_sin.
+
+| Task (metric) | Canonical | Const-LR fork | fork - canonical |
+|---|---:|---:|---:|
+| HellaSwag (acc_norm, 0-shot) | 0.5395 | 0.5499 | +0.0104 |
+| ARC-Easy (acc, 0-shot) | 0.6511 | 0.6439 | -0.0072 |
+| ARC-Easy (acc_norm, 0-shot) | 0.6120 | 0.5833 | -0.0287 |
+| Winogrande (acc, 0-shot) | 0.5185 | 0.5485 | +0.0300 |
+| PIQA (acc_norm, 0-shot) | 0.7214 | 0.7242 | +0.0028 |
+| OpenBookQA (acc_norm, 0-shot) | 0.3260 | 0.3320 | +0.0060 |
+| BoolQ (acc, 0-shot) | 0.5688 | 0.5465 | -0.0223 |
+| ARC-Challenge (acc_norm, 25-shot) | 0.3558 | 0.3669 | +0.0111 |
+| MMLU (acc, 5-shot) | 0.2515 | 0.2537 | +0.0022 |
+| GSM8K (strict / flexible, 5-shot) | 0.0053 / 0.0114 | 0.0030 / 0.0121 | -- |
+
+Noise floor: the same job re-scored fork step 43,000 (`2b-real-rerun`). Against
+the earlier scores, HellaSwag moved 0.0010, ARC-Easy acc 0.0034, Winogrande
+0.0048, ARC-C 0.0000 and MMLU 0.0004. The canonical export also reproduces the
+August `-ropefix` numbers at 46,429 (HellaSwag 0.5384, Winogrande 0.5201,
+ARC-Easy and BoolQ identical). Divided by the paired lm-eval stderr
+(sqrt(2) x per-run stderr), the gaps are: ARC-Easy acc_norm 2.0, BoolQ 1.8,
+HellaSwag 1.5, Winogrande 1.5, ARC-C 0.6, ARC-Easy acc 0.5, MMLU 0.4, PIQA and
+OpenBookQA 0.2. The fork is ahead on six of nine and behind on three. None of
+the gaps reaches 2.5 stderr, so on these benchmarks the constant-LR fork ties
+the decayed chain.
+
+Fork curve (`outputs/evals/2b-real/`, jobs `9156526` and `9176241`):
+
+| Step | HellaSwag | ARC-E (acc) | Winogrande | PIQA | OBQA | BoolQ | ARC-C 25 | MMLU 5 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 41,000 | 0.5447 | 0.6444 | 0.5296 | 0.7165 | 0.3200 | 0.5373 | 0.3558 | 0.2466 |
+| 42,000 | 0.5470 | 0.6490 | 0.5414 | 0.7203 | 0.3280 | 0.5838 | 0.3567 | 0.2455 |
+| 43,000 | 0.5492 | 0.6368 | 0.5383 | 0.7198 | 0.3260 | 0.5275 | 0.3652 | 0.2424 |
+| 44,000 | 0.5493 | 0.6460 | 0.5446 | 0.7193 | 0.3300 | 0.5786 | 0.3677 | 0.2507 |
+| 45,000 | 0.5486 | 0.6418 | 0.5422 | 0.7263 | 0.3280 | 0.5235 | 0.3609 | 0.2498 |
+| 45,900 | 0.5497 | 0.6288 | 0.5264 | 0.7203 | 0.3260 | 0.5419 | 0.3515 | 0.2457 |
+| 46,000 | 0.5480 | 0.6423 | 0.5478 | 0.7247 | 0.3200 | 0.5847 | 0.3549 | 0.2394 |
+| **46,429** | **0.5499** | **0.6439** | **0.5485** | **0.7242** | **0.3320** | **0.5465** | **0.3669** | **0.2537** |
+
+The step-43,000 MMLU (0.2424) has been in `results.json` since 2026-12-04
+17:14 UTC. The job that wrote it is not recorded. The `9176241` rerun gives
+0.2428.
 
 ## v2 256N vs v2 512N — same model, two batch sizes
 

@@ -8,7 +8,7 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-12-04
+> Last updated: 2026-12-06
 >
 > **Current status (2026-12-03): idle, head `step-24300`** (logged 24,393, loss
 > 2.388; 1.223T tokens, 26.2%). Umbrella `9146603` seat 1 ended at walltime; in
@@ -165,13 +165,13 @@
 | `9144388` seat 1 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 23,238 | -> 2.404 | -- | -- | PBS `-14`; head `step-23200` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 1 | 2026-12-01/03 | 24h (umbrella) | 23,201 -> 24,393 | -> 2.388 | -- | -- | Walltime; head `step-24300`. W&B `jwvco32m` ([journal](../../../../journal.md) 2026-12-03). |
 
-**Latest checkpoint:** step-24,300 in the fixedpos fork (disk-audited on Aurora 2026-12-03; saved by `9146603`). (Corrected 2026-12-04: this line used to say audited 2026-11-19 and saved by `9092662`, which wrote the NaN `step-22800`.)
+**Latest checkpoint:** step-25,200 in the fixedpos fork (disk-audited on Aurora 2026-12-03; saved by `9146603`). (Corrected 2026-12-04: this line used to say audited 2026-11-19 and saved by `9092662`, which wrote the NaN `step-22800`.)
 
-**Cumulative persisted steps:** 24,300 (disk-confirmed)
+**Cumulative persisted steps:** 25,200 (disk-confirmed)
 
-**Tokens consumed:** 24,300 x 6,144 x 8,192 = 1.223T tokens (26.2% of 4.674T target)
+**Tokens consumed:** 25,200 x 6,144 x 8,192 = 1.268T tokens (27.1% of 4.674T target)
 
-**Loss:** 2.388 at step 24,393, the tip of the 2026-12-03
+**Loss:** 2.3883 at step 24,393, the tip of the 2026-12-03
 [metrics store](../../../metrics/README.md) (`20b_v2_256`, run `jwvco32m`). (Corrected
 2026-12-04: previously attributed to `l8rbmuhl` at step 22,099.)
 

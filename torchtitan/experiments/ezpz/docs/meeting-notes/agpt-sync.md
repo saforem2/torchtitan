@@ -4,6 +4,53 @@
 
 ---
 
+## 2026-12-07
+
+> [!IMPORTANT]
+> **Headline:** Aurora is down for maintenance. Login nodes refuse TCP (`Operation timed out` on `login.aurora.alcf.anl.gov:22`), so nothing ran on Aurora and `9176336` (`Q`) / `9176668` (`H`) are exactly where they were on 2026-12-06. The `large` queue was already holding `9176336` on `Job would conflict with reservation or top job`; maintenance is now a second reason it will not start.
+>
+> Done instead of Aurora work: the upstream sync landed on `ezpz`, and the 20B loss-spike token-count metric finished Sunspot validation at its exact PR head.
+
+### 1. Upstream sync #131 merged
+
+`ezpz` took upstream `main` at `6706960065` (21 commits past `a6a82b012`) through [PR #131](https://github.com/saforem2/torchtitan/pull/131), merged 2026-12-07 as `059f029cc`. No ezpz file changed in the merge itself; the three ezpz edits are docs (`journal.md`, `AURORAGPT_STATE.md`, `upstream-sync.md`). No `llama3/` or `deepseek_v3/` file changed upstream, so nothing was replayed onto `ezpz/agpt/` or `ezpz/moe/`.
+
+Evidence, all on trees at the merge parents:
+
+- Sunspot 2N `12486774` (`workq`, 28 min, exit 0): six-row `sync_smoke` matrix against `ceb743072` (the merge commit), losses identical to `12486771` (`5c18146ff`) on all 10 steps of every row, resume bit-exact, `max_abs_diff=0`.
+- Polaris (venv `cuda-torch215-cu132-attngym755691f`, torch `2.15.0+cu132`): 2b `7956150` `12.94489 -> 9.57615`, moeep `7956172` `12.98223 -> 10.54844`, tp2 `7956271` `10.86842 -> 9.50705`, cp2 `7956877` `10.85987 -> 9.51827`. All four `VERDICT: ok`, `max_abs_diff=0`, 7/7 resume; `cp2` only after a scheduler block cleared.
+- Aurora login-node unit tests at `ceb743072`: 87 passed, 2 skipped on the 15 moved files, same as the base.
+- Sourcery on #131 raised two findings, both in upstream code the sync carries verbatim (`mtp.py` drops `loss_inputs` on the floor; `routed_experts.py` re-runs the `output_postprocess` module on backward replay). Neither is ezpz's to fix in a sync PR. Codex found nothing.
+
+What the sync does not cover: `combo_kernels` on `CosSinRoPE` (upstream #6565) is inert here because ezpz never enables the `"rope"` region, and `#6561` (XPU device-check fix) makes no ezpz workaround redundant.
+
+### 2. The RL path is broken on `ezpz`, and the sync does not fix it
+
+`torchtitan.experiments.ezpz.rl.train_upstream` imports `apply_all_xpu_patches()`, which ends in `patch_vllm_pass_config_without_sp()`. That function reads `torchtitan.rl.generator.vllm.config.PassConfig`, which no longer exists: upstream #5498 (`2f9bcd333`, vLLM 0.33 API; `PassConfig.enable_sp` removed) reached `ezpz` via #128, and the XPU patch was written against the pre-removal module. On Sunspot with `rl-monarch-torch216-sync-20261112`:
+
+```
+AttributeError: module 'torchtitan.rl.generator.vllm.config' has no attribute 'PassConfig'
+```
+
+`torchtitan.experiments.ezpz.rl.{reason_agpt,alphabet_sort_agpt}.config_registry` import clean. Only the launcher path dies. This is one deleted patch (there is no `enable_sp` left to pop) but it has not been run, so the check is: remove `patch_vllm_pass_config_without_sp()` and its call site, then launch one `reason_agpt` step on Sunspot before calling the RL path working.
+
+### 3. Token-count metric (#130) finished Sunspot validation
+
+[PR #130](https://github.com/saforem2/torchtitan/pull/130) (`43ca3282e`, `ezpz` <- `ezpz-token-count-metric-pr`) logs `global_valid_tokens` next to the loss and in W&B, on the same all-reduce that carries `global_max_loss`. That is the missing number for the `9155162` ~1000x one-step loss spikes: `global_max_loss` was normal at every spike step, which only makes sense if the divisor came back too small on most ranks.
+
+`12486882` (`workq`, 2N, 15:22-15:47 UTC) is the full six-row matrix against the exact PR head (earlier Sunspot runs `12486776`/`12486777` used the backport tree `5881b61ae`, i.e. the same `trainer.py` on a different base). All six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; `global_valid_tokens_min_ratio` is `1` in every W&B run. The PR is still a draft; nothing in it changes training behavior.
+
+The production 20B seats pick it up only through the backport clones on seats 0/5 (`8a0369541`) and seat 1 (`a930ae5b2`), wired into continuation `9176668`. `9176336` still runs the uninstrumented tree, so the first 24 h after it starts will not log the metric.
+
+### 4. Open
+
+- `stage-2 256N` chain has `step-47492` on disk (metadata present, 2026-10-10, complete shards) and no doc lineage; the `2026-12-06` refresh rejected the chart script's `92,859` write.
+- `9176336` / `9176668` blocked on Aurora maintenance and the `large` reservation.
+- PR #130 needs a human reviewer before it can be marked ready; its summary section is still the template.
+- `ezpz-followups-20261204` is 18 commits ahead of `ezpz` and its diff reverts the #131 merge; it should not be merged as-is. The docs-only path is a fresh branch.
+
+---
+
 ## 2026-11-30
 
 > [!IMPORTANT]
