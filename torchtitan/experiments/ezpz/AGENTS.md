@@ -510,22 +510,31 @@ that touches one of these areas.
 ## Production Training Status (Aurora)
 
 Tracking in `docs/production/` (index: `docs/production/README.md`). Status as
-of 2026-12-06, from the on-disk audit after umbrella `9155162` (`docs/production/2026-12-06-umbrella-9155162.md`).
+of 2026-12-06, from the on-disk audit after umbrella `9155162` (`docs/production/2026-12-06-umbrella-9155162.md`)
+and the seat-2 replacement (`docs/production/2026-12-06-seat2-replacement-options.md`).
 
 **Production path:** one multi-seat umbrella PBS job,
-`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261130.pbs`). Last job
+`submit/aurora/umbrella-*.pbs` (current: `umbrella-20261206.pbs`, run by `9176336`, with continuation
+`umbrella-20261207.pbs` headed by `9176668`; `umbrella-20261130.pbs` with seat 2
+replaced by a 4B v2 cooldown fork). Last finished job
 `9155162` (2346N, `large`, 24h, Dec 5-6, `-r y -W tolerate_node_failures=all`)
 ended at walltime; seats 0, 4 and 5 died mid-run and the 2B fork finished. Relaunch
-**`9176081` is queued** (2346N, `large`, same scratch script and arguments, submitted
-from `torchtitan-ezpz/logs`), with continuation **`9176087`** held on
-`afterany:9176081`. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
-(PBS `-14`, non-rerunable; `docs/production/2026-12-01-umbrella-9144388.md`).
+**`9176336` is queued** (2346N, `large`, `umbrella-20261206.pbs`, submitted from `torchtitan-ezpz/logs` 2026-12-06 18:23 UTC),
+with continuation **`9176668`** held on `afterany:9176336` (heads `umbrella-20261207.pbs`, identical except the three 20B seats run the token-count backport; `9176337` replaced at 22:05). `9176081`/`9176087` were deleted before start on 2026-12-06 18:23 UTC. `9146603` (Dec 1-3) also ended at walltime. Before it: `9143762` and `9144388` each died to one node
+(PBS `-14`, non-rerunnable; `docs/production/2026-12-01-umbrella-9144388.md`).
 The umbrella scripts (`umbrella-20261120.pbs`, `umbrella-20261130.pbs`) and the
 replica-aware DCP load (`replica_aware_load.py`, #114) are merged via PR #119
 (`0d0ad90f74`) and PR #118 (`924b3b80f7`), landing in `ezpz` with PR #127. Seats run on the node-local
 `frameworks/2026.1.0` image (torch `2.13.0a0`) with Lustre uv overlay venvs,
 each from a pinned worktree (20B-512 and the 20B `step-3000` fork `dc6c150`;
-20B-256 and 2B `151f305`; 4B/10B v2 `e106d3aac`, the replica-aware load backport). Nothing is yeeted. A supervisor relaunches a dead seat
+20B-256 `151f305`; 4B/10B v2 and the 4B cooldown fork `e106d3aac`, the replica-aware load backport;
+the cooldown fork runs from its own clone `torchtitan-v2-olmomix-e106d3aac-4bcool`).
+`9176668` instead points the three 20B seats at the token-count backport clones
+(`torchtitan-20b512-fixedpos-tokmetric-8a03695` and `torchtitan-20b-from3000-fixedpos-tokmetric-8a03695` at
+`8a0369541` = `dc6c150` + `5881b61ae`'s token-count metric; `torchtitan-20b256-fixedpos-tokmetric-a930ae5` at
+`a930ae5b2` = `151f305` + the same backport), so the 20B seats log
+`global_valid_tokens` (PR #130) in the continuation but not in `9176336`. Backport branches
+`prod-20b-tokmetric-{dc6c150,151f305}` are pushed to `origin`. Nothing is yeeted. A supervisor relaunches a dead seat
 unless `logs/multi-autoretry-<job>/trainer-<idx>.nan-stop` exists. Each seat's
 resume position comes from the checkpoint's stored `consumed_samples`; the
 `RESUME_SAMPLES_*` constants in the script are fallback-only and stale. Seats run
@@ -536,12 +545,13 @@ so the pins stay until a node-local 2.16 runtime exists (journal 2026-11-16).
 
 | Chain | Checkpoint dir (under `outputs/checkpoints/`) | Head | State |
 |---|---|---|---|
-| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12300` | queued (`9176081`); seat died in `9155162` (XPU OOM on restart), logged 12,320, loss 2.411; runs on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
-| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-25200` | queued (`9176081`); walltime `9155162`, logged 25,300, loss 2.373; empty `step-25300` in `outputs/checkpoints-quarantine-20261206/`; passed the old 22,740 NaN; the NaN `step-22800` from `9092662` stays in `outputs/checkpoints-quarantine-20261130/` |
-| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-46429` | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC, loss 2.682); in `9176081` the seat loads and exits, its 522 nodes idle. The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
-| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-56100` | queued (`9176081`); walltime `9155162`, logged 56,151, loss 2.468. Empty `step-56152` quarantined to `outputs/checkpoints-quarantine-20261206/` |
-| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-32500` | queued (`9176081`); seat died in `9155162` (mass segfault ~03:30 UTC), logged 32,500, loss 2.422 |
-| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4300` | queued (`9176081`); supervisor gave up on the seat in `9155162`, then ranks it no longer tracked saved `step-4300` (loss 2.573) |
+| 20B 512N | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | `step-12300` | queued (`9176336`); seat died in `9155162` (XPU OOM on restart), logged 12,320, loss 2.411; runs on 256N (GBS 12288), where saves work; the 6144-rank save segfault (#115) is not fixed |
+| 20B 256N | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | `step-25200` | queued (`9176336`); walltime `9155162`, logged 25,300, loss 2.373; empty `step-25300` in `outputs/checkpoints-quarantine-20261206/`; passed the old 22,740 NaN; the NaN `step-22800` from `9092662` stays in `outputs/checkpoints-quarantine-20261130/` |
+| 2B 512N const-LR fork | `agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9200-REAL-fixedpos` | `step-46429` | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC, loss 2.682); no longer in the umbrella (seat 2 replaced 2026-12-06). The `9144388` NaN after `step-43300` did not recur: `9146603` resumed from `step-43300` (clean per scan `9144819` and `9145356`) and trained to walltime |
+| 4B v2 512N | `agpt-v2-4b-4k-olmo-mix-n512-20261109` | `step-56100` | queued (`9176336` seat 3); walltime `9155162`, logged 56,151, loss 2.468. Empty `step-56152` quarantined to `outputs/checkpoints-quarantine-20261206/` |
+| 10B v2 512N | `agpt-v2-10b-4k-olmo-mix-n512-20261111` | `step-32500` | queued (`9176336`); seat died in `9155162` (mass segfault ~03:30 UTC), logged 32,500, loss 2.422 |
+| 4B v2 cooldown fork (seat 2) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | seed `step-56100` (symlink at job start) | queued (`9176336` seat 2); AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, saves every 250 with `--checkpoint.no-last-save-model-only`; paired with seat 3 (constant LR, same seed and data). If it reaches `step-66100` in `9176336`, change seat 2 before `9176668` starts |
+| 20B fork from `step-3000` | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs12288-from3000-fixedpos` | `step-4300` | queued (`9176336`); supervisor gave up on the seat in `9155162`, then ranks it no longer tracked saved `step-4300` (loss 2.573) |
 
 Operational facts:
 - `IDLE_TIMEOUT` (auto-retry no-output watchdog) must exceed the silent DCP load time. 20B-256N loads take ~1700-1900 s; 1800 s killed three 20B seats mid-load in `9144388`. The Aurora scratch copy that queued `9155162` defaults to 3600 (checked 2026-12-04); git now matches it (it was 1800 at `422adebb36`). Set it explicitly and check the last job's `Finished loading the checkpoint in N seconds` before submitting.

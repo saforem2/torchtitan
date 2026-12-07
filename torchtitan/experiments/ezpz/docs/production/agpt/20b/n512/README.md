@@ -1,6 +1,6 @@
 # Production Training — agpt 20B @ 512 nodes
 
-> **Last updated:** 2026-12-04
+> **Last updated:** 2026-12-06
 >
 > **This is the canonical 20B production chain.**
 >
@@ -226,15 +226,15 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9144388` seat 0 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 11,639 | -> 2.426 | -- | -- | PBS `-14` (node power failure in seat 5's slice); head `step-11600` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 0 | 2026-12-01/03 | 24h (umbrella) | 11,601 -> 12,075 | -> 2.418 | -- | -- | Walltime; head `step-12000` ([journal](../../../../journal.md) 2026-12-03). W&B `5g8u24y4`/`9gzw7mhy`/`4xyrivzo`. |
 
-**Latest checkpoint:** step-12,000 in the fixedpos fork, written by umbrella
+**Latest checkpoint:** step-12,300 in the fixedpos fork, written by umbrella
 `9146603` (disk-audited on Aurora 2026-12-03, [production README](../../../README.md)
 footnote). (Corrected 2026-12-04: this line used to date the audit 2026-11-17,
 before `step-12000` existed.) The previous constant-LR chain's last good
 checkpoint is step-11,100; its step-11,200 is an empty interrupted save.
 
-**Cumulative steps:** 12,000 resumable (disk-confirmed); 12,075 logged
+**Cumulative steps:** 12,300 resumable (disk-confirmed); 12,075 logged
 
-**Tokens consumed:** 12,000 x 12,288 x 8,192 = 1.208T tokens (25.8% of 4.674T target)
+**Tokens consumed:** 12,300 x 12,288 x 8,192 = 1.238T tokens (26.5% of 4.674T target)
 
 **Loss:** 2.418 at step 12,075, the tip of the 2026-12-03
 [metrics store](../../../metrics/README.md) (`20b_v2_512`).

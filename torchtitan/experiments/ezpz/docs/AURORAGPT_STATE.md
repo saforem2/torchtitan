@@ -1,16 +1,21 @@
 ---
 author: Sam Foreman
-date: 2026-12-04
+date: 2026-12-07
 ---
 
 # AuroraGPT: State of the Project and Onboarding Guide
 
-> Snapshot: **2026-12-06**, `ezpz` branch HEAD [`2e5f5edeb`](https://github.com/saforem2/torchtitan/commit/2e5f5edeb) (PR #128 merged). One page covering
+> Snapshot: **2026-12-07**, `ezpz` branch HEAD [`059f029cc`](https://github.com/saforem2/torchtitan/commit/059f029cc) (PRs #128 and #131 merged). One page covering
 > pre-training, post-training, running, evals, performance, and open work.
 > **Updated 2026-12-05** for: the merged-tree resume fixes (2.6), 20B MMLU-5 on
 > Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
 > and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
 > and Polaris smokes pass, 2.6).
+> **Updated 2026-12-07** for: Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`; merged into `ezpz` as `059f029cc`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
+> **Updated 2026-12-06** for: the 20B one-step ~1000x loss spikes in `9155162` and the
+> token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
+> backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair
+> (umbrella-20261206/20261207), and the `/lus/flare` quota re-measure (2,119,403,388,101 / 2,147,483,648,000 bytes).
 > Built for a new postdoc who will work across the whole stack.
 >
 > **Citation convention.** Every claim carries a pointer:
@@ -67,17 +72,18 @@ umbrella `9146603` table; details in sections 1.1 and 2.1.
 | [2B 256N](./production/agpt/2b/n256/README.md) | 2B/20B family, fp32 restart | `step-92859` | 2.652 | 4.674T (100%) | COMPLETE 2026-06-29 |
 | [2B 512N](./production/agpt/2b/n512/README.md) | same | `step-46429` | 2.687 | 4.674T (100%) | COMPLETE 2026-08-13 |
 | [2B 512N `-REAL-fixedpos` fork](./production/agpt/2b/n512/README.md) | same | `step-46429` | 2.682 | fork (4.674T at head) | **COMPLETE** 2026-12-05 (`9155162`) |
-| [20B 256N `fixedpos`](./production/agpt/20b/n256/README.md) | same | `step-25200` | 2.373 | 1.268T (27.1%) | idle (walltime `9155162`); relaunch `9176081` queued |
-| [20B 512N `fixedpos`](./production/agpt/20b/n512/README.md) | same | `step-12300` | 2.413 | 1.238T (26.5%) | idle (seat died in `9155162`); relaunch `9176081` queued |
-| [4B (agpt-v2, OLMo tokenizer, 4K)](./production/agpt/4b/README.md) | agpt-v2 | `step-56100` | 2.472 | 1.412T (30.2%) | idle (walltime `9155162`); relaunch `9176081` queued |
-| [10B (agpt-v2)](./production/agpt/10b/README.md) | agpt-v2 | `step-32500` | 2.422 | 0.818T (17.5%) | idle (seat died in `9155162`); relaunch `9176081` queued |
+| [20B 256N `fixedpos`](./production/agpt/20b/n256/README.md) | same | `step-25200` | 2.373 | 1.268T (27.1%) | idle (walltime `9155162`); relaunch `9176336` queued |
+| [20B 512N `fixedpos`](./production/agpt/20b/n512/README.md) | same | `step-12300` | 2.413 | 1.238T (26.5%) | idle (seat died in `9155162`); relaunch `9176336` queued |
+| [4B (agpt-v2, OLMo tokenizer, 4K)](./production/agpt/4b/README.md) | agpt-v2 | `step-56100` | 2.472 | 1.412T (30.2%) | idle (walltime `9155162`); relaunch `9176336` (seat 3) queued |
+| [4B cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | agpt-v2 | `step-56100` (seed) | -- | target 1.663T at `step-66100` | queued (`9176336` seat 2): AdamW 1e-4 -> 0 over 10,000 steps |
+| [10B (agpt-v2)](./production/agpt/10b/README.md) | agpt-v2 | `step-32500` | 2.422 | 0.818T (17.5%) | idle (seat died in `9155162`); relaunch `9176336` queued |
 | [80B](./production/agpt/80b/README.md) | 2B/20B family | -- | NaN | -- | **blocked**: high-dp NaN, root cause unknown (section 1.3.3) |
 | [2B stage-2 dolmino (256N / 512N seeds)](./production/agpt/2b/README.md) | CPT | 28,032 / 22,384 | 2.469 / 2.481 | -- | idle since 2026-08-26 (section 3.1) |
 | [Polaris 20B (A100)](./production/polaris/README.md) | 2B/20B family | `step-6800` | -- | -- | idle, nothing queued (section 2.8) |
 
 Umbrella `9155162` (2346 nodes, `large`) ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime
 ([write-up](./production/2026-12-06-umbrella-9155162.md)). 20B `step-3000` fork head: `step-4300`.
-Relaunch `9176081` is queued on `large`; continuation `9176087` is held on `afterany:9176081`.
+Relaunch `9176081`/`9176087` was replaced 2026-12-06 18:23 UTC by `9176336` (`Q`, `large`) and continuation `9176337` (`H`, `afterany:9176336`) running [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs). **The continuation was replaced again at ~22:05 UTC that day**: `9176337` was `qdel`'ed and **`9176668`** (`H`, `afterany:9176336`) now runs [`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs), identical except the three 20B seats run the token-count backport clones (`8a0369541` seats 0 and 5, `a930ae5b2` seat 1); `9176336` is unchanged and still runs `umbrella-20261206.pbs`, so the first 24h still has the uninstrumented 20B seats. That script: seat 2 is now a 4B v2 WSD cooldown fork from 4B `step-56100` into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](./production/2026-12-06-seat2-replacement-options.md)).
 
 Post-training (section 3): the 2B deliverables are lineage B's
 `agpt2b-stage4-metamath-alpha65` for math (385/1,319 = 29.19% full GSM8K vs B2
@@ -268,15 +274,16 @@ Tokens = step x GBS x 8,192.
 | [2B 512N const-LR `-REAL-fixedpos`](./production/agpt/2b/n512/README.md) | `...-constlr-from9200-REAL-fixedpos` | **COMPLETE** 2026-12-05 16:38 UTC (`Training completed`, rc 0) | `step-46429` | 46,429 / 2.682 | 4.674T (fork) | `9155162` seat 2 | [2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
 | [2B 512N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n512-gbs12288` | idle since 08-26 | 22,384 | 22,384 / 2.481 | 2.253T = 94.3% of a 2.39T stage-2 | umbrellas `8756070`/`8756957` | [production/README.md](./production/README.md) "Status at a glance" |
 | [2B 256N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n256-gbs6144` | idle since 08-26 | 28,032 (store tip) | 28,032 / 2.469 | n/a | same | same; **conflict**: [production/agpt/2b/README.md](./production/agpt/2b/README.md) says persisted head 41,300 (verified 2026-09-30) -- see Section 7 |
-| [**20B 512N** (canonical; `fixedpos`)](./production/agpt/20b/n512/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | idle (seat died in `9155162`: XPU OOM on restart) | `step-12300` | 12,320 / 2.411 | 1.238T (26.5%) | `9155162` t0; relaunch `9176081` queued | [production/README.md](./production/README.md) L53, L168 |
-| [**20B 256N** (`fixedpos`)](./production/agpt/20b/n256/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | idle (walltime `9155162`) | `step-25200` | 25,300 / 2.373 | 1.268T (27.1%) | `9155162` t1; `9176081` queued | [production/README.md](./production/README.md) L54, L167 |
-| [20B `from3000` fork](./production/agpt/20b/README.md) | `...-n256-gbs12288-from3000-fixedpos` | idle (seat given up in `9155162`; untracked ranks then saved `step-4300`) | `step-4300` | 4,300 / 2.573 | ~0.43T at step 4,300 **(inference: 4,300 x 12,288 x 8,192)** | `9155162` t5; `9176081` queued | [journal.md](./journal.md) 2026-12-03 and 2026-11-20 |
+| [4B v2 cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | queued (`9176336` seat 2); seeded at job start by a symlink to 4B `step-56100` | -- | -- | target `step-66100`, 1.663T | `9176336` t2 | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
+| [**20B 512N** (canonical; `fixedpos`)](./production/agpt/20b/n512/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | idle (seat died in `9155162`: XPU OOM on restart) | `step-12300` | 12,320 / 2.411 | 1.238T (26.5%) | `9155162` t0; relaunch `9176336` queued | [production/README.md](./production/README.md) L53, L168 |
+| [**20B 256N** (`fixedpos`)](./production/agpt/20b/n256/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | idle (walltime `9155162`) | `step-25200` | 25,300 / 2.373 | 1.268T (27.1%) | `9155162` t1; `9176336` queued | [production/README.md](./production/README.md) L54, L167 |
+| [20B `from3000` fork](./production/agpt/20b/README.md) | `...-n256-gbs12288-from3000-fixedpos` | idle (seat given up in `9155162`; untracked ranks then saved `step-4300`) | `step-4300` | 4,300 / 2.573 | ~0.43T at step 4,300 **(inference: 4,300 x 12,288 x 8,192)** | `9155162` t5; `9176336` queued | [journal.md](./journal.md) 2026-12-03 and 2026-11-20 |
 | [2B](./production/agpt/2b/n1024/README.md) / [20B 1024N](./production/agpt/20b/n1024/README.md) | `...-n1024-gbs24576` (never created) | crashed at init 2026-05-04, never retried | -- | -- | -- | `8463182` / `8463183` | [production/agpt/2b/n1024/README.md](./production/agpt/2b/n1024/README.md), [production/agpt/20b/n1024/README.md](./production/agpt/20b/n1024/README.md) |
 | [**80B**](./production/agpt/80b/README.md) | none viable | **blocked** (high-dp NaN, Section 4) | -- | nan | -- | `8574385` (SophiaG, 510N, NaN step 18) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
 Nothing is training as of 2026-12-06: umbrella `9155162` (2346N, `large`, 24h)
-hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176081` is queued
-(continuation `9176087` on `afterany:9176081`), resuming each seat from its last
+hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176336` ([`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs)) is queued
+(continuation `9176668` on `afterany:9176336`, replacing `9176337`, which replaced `9176081`/`9176087`), resuming each seat from its last
 `.metadata`-bearing `step-*` dir and from the checkpoint's stored
 `consumed_samples`, not the `RESUME_SAMPLES_*` constants
 ([production/README.md](./production/README.md) "Active Runs", L12-14).
@@ -469,7 +476,7 @@ retried ([2b/n1024 README](./production/agpt/2b/n1024/README.md)).
 
 The chain resumed 73 times, each from sample 0 before the fix; ~89% of its
 tokens are replays. First loss spike at step 4,410; oscillation from ~6,000
-([journal.md](./journal.md) 2026-11-20 "Why `step-3000`").
+([journal.md](./journal.md) 2026-11-20 "Why `step-3000`"). The 4,410 spike is the complex -> cos_sin RoPE switch at step 4,401, not replay ([production/2026-12-06-20b-forks-status.md](./production/2026-12-06-20b-forks-status.md)).
 
 **`from3000` fork** (seat 5 since umbrella `9107532`): 20B-512 independent
 chain re-seeded at `step-3000`, before the replay damage. 256N, GBS 12,288,
@@ -813,8 +820,8 @@ The 4B is also called "5B" in some places: `5b_olmo2tok` is its geometry name, a
 
 | Chain | Machine | Config | Shape | Head on disk (`.metadata`) | Logged tip / loss | Tokens (% of 4.67T) | Latest job | State |
 |---|---|---|---|---|---|---|---|---|
-| [4B](./production/agpt/4b/README.md) | Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-56100` | 56,151 / **2.468** | 1.412T (30.2%) | umbrella `9155162` seat 3 | idle (walltime); relaunch `9176081` queued |
-| [10B](./production/agpt/10b/README.md) | Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-32500` | 32,500 / **2.422** | 0.818T (17.5%) | umbrella `9155162` seat 4 | idle (seat died: mass segfault); relaunch `9176081` queued |
+| [4B](./production/agpt/4b/README.md) | Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-56100` | 56,151 / **2.468** | 1.412T (30.2%) | umbrella `9155162` seat 3 | idle (walltime); relaunch `9176336` (seat 3) queued; cooldown fork from `step-56100` queued as seat 2 |
+| [10B](./production/agpt/10b/README.md) | Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-32500` | 32,500 / **2.422** | 0.818T (17.5%) | umbrella `9155162` seat 4 | idle (seat died: mass segfault); relaunch `9176336` queued |
 | [4B](./production/agpt/4b/README.md) | Sirius (H100) | `agpt_5b_olmo3_polaris` | 2N/8 GPU, GBS 8 | `step-7400` per 4B README; store tip 9,200 | ~5.85-6.07, not converging | ~0.24-0.30B | `33525` | finished (walltime); Sirius unreachable since |
 | [10B](./production/agpt/10b/README.md) | Sirius (H100) | `agpt_10b_olmo3_polaris` | 8N/32 GPU, GBS 32 | `step-100` (corrupt) | 200 / ~6.3 | -- | `33537` | dead: every attempt stops at step 200 |
 | [4B](./production/agpt/4b/README.md) / [10B](./production/agpt/10b/README.md) | Polaris (A100) | `agpt_{5b,10b}_olmo3_polaris` | 16N / 32N | none | -- | -- | `7832130`-`7832133` | queued since 2026-11-09 |
@@ -1028,6 +1035,8 @@ later `qvoynx28`; 10B `21detr4f`, later `tygtm2rs`; failed 768N 10B `12fv8yur`, 
 | Dec 1-3 | umbrella `9146603` (2346N, `large`, 24h) | died on CXI `cxi0` I/O errors (`OFI poll failed`, rank 6132 aborted); retries 2-4 crashed in `torch.compile`/DCP load; head `step-43500` | walltime, head `step-27100` | [production/README.md](./production/README.md) "Umbrella `9146603`"; [journal.md](./journal.md) L9-L19 |
 | Dec 5-6 | umbrella `9155162` (2346N, `large`, 24h) | `43501 -> 56151` (walltime), head `step-56100`; empty `step-56152` quarantined | `27101 -> 32500`, seat died ~03:30 UTC (mass segfault), head `step-32500` | [production/2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
 | Dec 6 | umbrella `9176081` queued; `9176087` held (`afterany`) | queued | queued | same |
+| Dec 6 18:23 | `9176336` queued, `9176337` held ([`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs)); `9176081`/`9176087` deleted | queued (seat 3), plus cooldown fork from `step-56100` (seat 2) | queued | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
+| Dec 6 ~22:05 | `9176668` held on `afterany:9176336` ([`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs)); `9176337` `qdel`ed | same | same, 20B seats on token-count backport clones | this file |
 
 Gap: no doc records what `9143762` did. The metrics store has a 4B gap 20,800 -> 41,101 and a 10B gap
 5,000 -> 18,201 ([journal.md](./journal.md) L28), and `9146603`'s 4B console fallback covers 41,101-43,522
@@ -1261,11 +1270,12 @@ Umbrella lineage for the v2 seats:
 | per-seat `9076330/46/58/71` (Nov 14-15) | [../submit/aurora/seat-autoretry-20261111.pbs](../submit/aurora/seat-autoretry-20261111.pbs) + [submit-seats-20261111.sh](../submit/aurora/submit-seats-20261111.sh) (dry-run, `SUBMIT=1`, 300 s apart) | 520-522 each | [4B](./production/agpt/4b/README.md), [10B](./production/agpt/10b/README.md) (512N) |
 | `9094039` (Nov 16-17) | [../submit/aurora/umbrella-20261116.pbs](../submit/aurora/umbrella-20261116.pbs) | 2346 | 5 seats |
 | `9107532` (Nov 22-23) | [`umbrella-20261120.pbs`](../submit/aurora/umbrella-20261120.pbs) (commit [`6440648685`](https://github.com/saforem2/torchtitan/commit/6440648685), merged via [PR #119](https://github.com/saforem2/torchtitan/pull/119) [`0d0ad90f74`](https://github.com/saforem2/torchtitan/commit/0d0ad90f74)) | 2346 | 6 seats incl. [20B `from3000` fork](./production/agpt/20b/README.md) |
-| `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (Dec 5-6) / `9176081` + `9176087` (queued Dec 6) | [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) (commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36), same branch) | 2346 | 6 seats |
+| `9143762` (queued Nov 30) / `9146603` (Dec 1-3) / `9155162` (Dec 5-6) / `9176081` + `9176087` (queued Dec 6, deleted before start) | [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) (commit [`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36), same branch) | 2346 | 6 seats |
+| `9176336` + `9176337` (queued Dec 6) | [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; seat 2 = 4B cooldown fork |
+| `9176668` (continuation, replaces `9176337`, queued Dec 6) | [`umbrella-20261207.pbs`](../submit/aurora/umbrella-20261207.pbs) (branch `ezpz-followups-20261204`) | 2346 | 6 seats; 20B seats on token-count backport clones |
 
-The newest two umbrella scripts exist only on branch `ezpz-umbrella-20261120`, not in the `ezpz` tree
-(`git merge-base --is-ancestor` false for both commits). The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" still names
-`umbrella-20261116.pbs` / `9094039` as current (stale since 2026-11-17).
+`umbrella-20261206.pbs` (`1c65f3f15`) and `umbrella-20261207.pbs` (`37dfa98cb`) live on branch
+`ezpz-followups-20261204`; they are not on `ezpz` yet. The repo [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) "Production Training Status" names `umbrella-20261206.pbs` / `9176336` + continuation `9176668` as current (updated 2026-12-06).
 
 Single-chain path (not what production runs): `scripts/submit_agpt_{2b,20b,80b}_autoretry.sh` (native `--auto-retry`;
 `NHOSTS_TRAIN` + `select=active+spare`, `--spare-nodes auto`). The bash [`failover_lib.sh`](../scripts/failover_lib.sh) /
@@ -2006,15 +2016,15 @@ ulimit -c 0          # a crashing 20B rank dumps ~45 GB to $HOME
 
 All chains, heads and states: [production/README.md](./production/README.md) "Status at a glance" (2026-12-03).
 
-#### 4.4.1 Umbrella (current production: 20B-512 fork, 20B-256, 2B fork, 4B, 10B, 20B step-3000 fork)
+#### 4.4.1 Umbrella (current production: 20B-512 fork, 20B-256, 4B cooldown fork, 4B, 10B, 20B step-3000 fork)
 
-Seats in [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) ([`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36); `select=2346` default):
+Seats in [`umbrella-20261206.pbs`](../submit/aurora/umbrella-20261206.pbs) (`9176336`; `select=2346` default). It is [`umbrella-20261130.pbs`](../submit/aurora/umbrella-20261130.pbs) ([`422adebb36`](https://github.com/saforem2/torchtitan/commit/422adebb36)) with seat 2 replaced:
 
 | Idx | Chain | Active N / GBS | Spares | Config | Pinned worktree head |
 |---|---|---|---|---|---|
 | 0 | 20B `n512-gbs12288-constlr-from9000-fixedpos` (runs at 256N, GAS 2) | 256 / 12288 | 4 | `agpt_20b_real` | [`dc6c150`](https://github.com/saforem2/torchtitan/commit/dc6c150) |
 | 1 | 20B `n256-gbs6144-fixedpos` | 256 / 6144 | 4 | `agpt_20b_real` | `151f305` |
-| 2 | 2B `constlr-from9200-REAL-fixedpos` | 512 / 12288 | 10 | `agpt_2b_real` | `151f305` |
+| 2 | 4B v2 cooldown fork from 4B `step-56100` (`...-n512-20261109-cooldown-from56100`; AdamW 1e-4 -> 0 over 10,000 steps, saves every 250). Was 2B `constlr-from9200-REAL-fixedpos` (complete) | 512 / 6144 | 10 | `agpt_v2_4b_4k_olmo_mix` | [`e106d3aac`](https://github.com/saforem2/torchtitan/commit/e106d3aac) (`torchtitan-v2-olmomix-e106d3aac-4bcool`) |
 | 3 | 4B v2 OLMo-3 4K | 512 / 6144 | 10 | `agpt_v2_4b_4k_olmo_mix` | [`e106d3aac`](https://github.com/saforem2/torchtitan/commit/e106d3aac) |
 | 4 | 10B v2 OLMo-3 4K | 512 / 6144 | 10 | `agpt_v2_10b_4k_olmo_mix` | [`e106d3aac`](https://github.com/saforem2/torchtitan/commit/e106d3aac) |
 | 5 | 20B fork from 512N `step-3000` | 256 / 12288 | 4 | `agpt_20b_real` | [`dc6c150`](https://github.com/saforem2/torchtitan/commit/dc6c150) |
@@ -2025,7 +2035,7 @@ Submit (Aurora login node, from `REPO=/lus/flare/projects/AuroraGPT/foremans/pro
 
 ```bash
 cd /lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz
-P=torchtitan/experiments/ezpz/submit/aurora/umbrella-20261130.pbs
+P=torchtitan/experiments/ezpz/submit/aurora/umbrella-20261206.pbs
 # 1. validate on the login node against a fake nodefile (no mkdir, no launches)
 seq -f "fake%04g" 1 2346 > /tmp/fake.nodes
 DRY_RUN=1 PBS_NODEFILE=/tmp/fake.nodes PBS_JOBID=dry PBS_O_WORKDIR=$PWD bash --login "$P"
@@ -2715,7 +2725,7 @@ Metric conventions: HellaSwag/ARC-C/PIQA/OBQA use `acc_norm,none`, and ARC-E/Win
 |---|---|---|---|---|
 | **2B 256N** (`n256-gbs6144`, COMPLETE step 92,859 = 4.674T) | 200-2,000; 14k-25.1k; 36k-92,859 (gaps 2.2k-13.8k, 25.2k-35.9k: DCP destroyed by `CKPT_KEEP_LATEST_K=10`) | 7-task; MMLU at ~8 steps + GSM8K (no shot metadata) | HS 0.5610, ARC-E 0.6511, ARC-C 0.3362, Wino 0.5430, PIQA 0.7329, OBQA 0.3380, BoolQ 0.5728 | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md), [`./evals/agpt/2b/figures/eval_overview.svg`](./evals/agpt/2b/figures/eval_overview.svg) |
 | **2B 512N** (`n512-gbs12288`, COMPLETE step 46,429 = 4.674T) | 1k-16k, 21k-30k in the canonical 7-task table; terminus step 46,429 scored separately (ropefix) | 7-task; MMLU at ~14 steps; MMLU-5 at 46,429 | 7-task @30k: HS 0.5319, ARC-E 0.6406, ARC-C 0.2995. MMLU @46,429 = **0.2579** (group key, +/-0.0037) | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md); [evals/mmlu-letter-prior-at-chance.md](./evals/mmlu-letter-prior-at-chance.md); results path in header comment of [eval-2b-v2.sh](../scripts/eval/eval-2b-v2.sh) |
-| **2B `REAL` fixedpos** (512N const-LR fork, head step 45,900) | 41,000-45,900 (6 steps), job `9156526`, done 2026-12-03 | 7-task + MMLU-5 + GSM8K-5 @45,900 | HS 0.550 (flat 0.545-0.550), ARC-C 0.352, ARC-E 0.576; MMLU-5 0.2457; GSM8K strict 0.0106 / flex 0.0167. MMLU **missing at 43,000** (HF-hub `RemoteProtocolError`) | [journal.md](./journal.md) 2026-12-03; [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a) |
+| **2B `REAL` fixedpos** (512N const-LR fork, COMPLETE step 46,429 = 4.674T, loss 2.682) | 41,000-46,429 (8 steps), jobs `9156526` (41k-45.9k) and `9176241` (46k, 46,429; 43k rerun), done 2026-12-06 | 7-task + ARC-C-25 + MMLU-5 + GSM8K-5 @45,900 and @46,429 | @46,429: HS 0.5499, ARC-C-25 0.3669, ARC-E 0.6439 (acc_norm 0.5833), Wino 0.5485, PIQA 0.7242, OBQA 0.3320, BoolQ 0.5465; MMLU-5 0.2537; GSM8K strict 0.0030 / flex 0.0121. Canonical 2B-512 @46,429, same job and harness: HS 0.5395, ARC-C-25 0.3558, ARC-E 0.6511, Wino 0.5185, MMLU-5 0.2515, GSM8K 0.0053 / 0.0114. No gap reaches 2.5 paired stderr: the constant LR ties the decayed chain. MMLU at 43,000 = 0.2424 (backfilled 2026-12-04, job unrecorded; rerun 0.2428) | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429); [journal.md](./journal.md) 2026-12-06 |
 | **2B 512N LR=3.22e-5 fork** | none | -- | Reached only step 200, 0 ckpts on disk. sqrt(2)-LR question **unanswered** | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) "OUTCOME 2026-08-31" |
 | **2B-MDS reference** (Megatron-DeepSpeed SophiaG, ~7.77T) | global_step 5k-140k (28 steps x 3 replicates) | 4-task | step 140k: HS 0.5924, ARC-E 0.6658, ARC-C 0.3712, Wino 0.5806. Peaks: ARC-E 0.6985 @120k, ARC-C 0.3914 @115k | [evals/agpt/2b-mds/README.md](./evals/agpt/2b-mds/README.md), [`./evals/agpt/2b-mds/figures/eval_2b-mds.png`](./evals/agpt/2b-mds/figures/eval_2b-mds.png) |
 | MDS endpoints (eval-matrix) | dolmino 7.06T; stage3-mix 154,391; stage3 math/code 154,391 | MMLU-5 MCF, HS, ARC-E, GSM8K | MMLU 0.2413 / 0.2463 / 0.2591; HS 0.49 / 0.587 / 0.42; GSM8K -- / 0.0167 / 0.0303 | [evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md) section 1 |
@@ -2957,7 +2967,7 @@ python3 torchtitan/experiments/ezpz/scripts/eval/mmlu_letter_baseline.py path/to
 |---|---|---|---|
 | 1 | **20B MMLU-5 OOM** on all Dec-2026 20B evals | No 20B MMLU past step ~8,300 | [`9b08e85a0a`](https://github.com/saforem2/torchtitan/commit/9b08e85a0a); item 2 of 6.3 |
 | 2 | 20B-256 fixedpos final-step GSM8K + step 24,000; 20B-3000-fork remainder | Jobs `9156530` / `9157499` still running at doc time | [journal.md](./journal.md) 2026-12-03 |
-| 3 | 2B REAL fixedpos MMLU at step 43,000 | HF-hub disconnect; one-step re-run (cache tasks / `HF_DATASETS_OFFLINE`) | same |
+| 3 | ~~2B REAL fixedpos MMLU at step 43,000~~ | Closed 2026-12-06: 0.2424 in `results.json` (2026-12-04), rerun `9176241` 0.2428 | [journal.md](./journal.md) 2026-12-06 |
 | 4 | "20B beats 2B per token" not re-derived on corrected exports | Headline still cites corrupted data | [evals/README.md](./evals/README.md) RoPE note |
 | 5 | 2B-512 canonical 7-task table stops at step 30,000 (chain ended at 46,429); 2B-256 gaps 2.2k-13.8k and 25.2k-35.9k are unrecoverable | Incomplete trajectory | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) |
 | 6 | 2B MMLU artifacts lack shot metadata | Can't merge into 5-shot curves; needs re-eval | [evals/eval-landscape-2026-07.md](./evals/eval-landscape-2026-07.md) |
@@ -3293,6 +3303,7 @@ needs prebuilt kernels: 24 ranks JIT-compiling concurrently segfaulted the backw
 | `async_with_pinned_mem` | `StateDictStager` `KeyError: <class 'type'>` on the second `stage()` | Use plain `async` or sync. Issue draft only | [upstream-issues/STATE_DICT_STAGER_ISSUE.md](./upstream-issues/STATE_DICT_STAGER_ISSUE.md) |
 | DCP **load** stall at 6144 ranks | 4B/10B reloads print nothing for 4,600-9,300 s; the 3600 s idle watchdog kills them. Root cause (2026-11-19): HSDP read amplification. Each of 512 replicas reads its own copy, ~29 TB per 4B load. Per-rank read 1.4-2.4 MB/s | Fix "in testing" ([#114](https://github.com/saforem2/torchtitan/issues/114)). The chains did resume in 9146603 (4B to 43,522, 10B to 27,173) | [dcp-load-stall-6144-ranks.md](./guides/known-bugs/dcp-load-stall-6144-ranks.md), [production/README.md](./production/README.md) |
 | oneCCL unaligned allgather ([AuroraBugTracking#203](https://github.com/argonne-lcf/AuroraBugTracking/issues/203)) | Allgather silently corrupts when the per-rank chunk is >= 32 MiB, not a multiple of 4 bytes, and the job spans > 2 nodes. Same system `libccl.so.1.0` on Aurora and Sunspot. `all_gather_object` pads to the max pickle length, so it hits this path | On `frameworks/2026.1.0` (torch 2.13) `CCL_ALLGATHER=ring` fixes the repro (28/28, Sunspot `12486702`); `CCL_ALLGATHERV=ring` does **not** (23/28). `CCL_ALLGATHERV` fixed it only in the torch 2.16 venv with its own pip oneCCL. Every `CCL_ALLGATHER` value (`ring`/`direct`/`naive`/`multi_bcast`) fixes the repro but runs 346-1,283 ms vs 27.5 ms at 32 MiB/rank and aborts in MPICH at 128 MiB/rank. In training it costs ~2x: 2B 8N 7,683 -> 3,289 tps, 20B 512 -> 259 (Sunspot `12486704`). Aurora 16N 20B: 512/516 -> 261/262 tps (-49%), with losses within D-vs-D noise (`9174309`). `CCL_OP_SYCL_SERIALIZE=1` was read by oneCCL on Aurora and left the same 5 of 28 cases failing (`9171553`). `CCL_OP_SYCL_SERIALIZE=1`, `CCL_ALLGATHER_SCALEOUT` and the `CCL_SYCL_ALLGATHERV_*_THRESHOLD` knobs don't fix it (`12486715`, `12486718`). **No env workaround is used in production**; the code fix is the gloo DCP group ([production/2026-12-04-umbrella-on-merged-tree.md](./production/2026-12-04-umbrella-on-merged-tree.md) "Sunspot A/B"). Not the cause of the merged-tree 20B load failures (2.6) | [../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md](../scripts/oneoff/XCCL_UNALIGNED_ALLGATHER_REPRO.md) |
+| 20B ~1000x one-step loss spike after an allocation-wide oneCCL stall | Twice in `9155162` (2026-12-06 02:09, 07:46 UTC) every 20B seat stalled 22-27 min in `PMPI_Wait`. One seat lost its launcher (rc 127), and each other 20B seat logged one step at loss ~2400 / grad_norm ~200-300 with normal `global_max_loss`, then recovered in ~5 steps. Suspect (unverified): the `global_valid_tokens` all-reduce returned ~1000x too small. Seat 1 spiked in **both** windows (steps 24,935 and 25,091). Not seen in earlier umbrellas. No checkpoint affected | Token-count metric in flight as [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open, not merged); backported to the pinned seats as `8a0369541` (20B-512, `from3000` fork) and `a930ae5b2` (20B-256), run by `9176668` after `9176336`. Backport smokes passed (`9176480`, `9176483`, `9176647`; all `rc=0`, token count logged). ALCF fabric logs still to request | [production/2026-12-06-20b-loss-spikes.md](./production/2026-12-06-20b-loss-spikes.md) |
 | DCP **save** segfault at 6144 ranks | 20B-512: `scatter_object_list` in the save-plan exchange segfaults ~40 min in; `.metadata` is ~1.25 GB. gloo plan exchange at 3072 ranks: 71.5 s for 256 KB/rank | Open ([#115](https://github.com/saforem2/torchtitan/issues/115)). The `fixedpos` fork from `step-10800` reached `step-12000` | [dcp-save-scatter-segfault-6144-ranks.md](./guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md), [production/README.md](./production/README.md) |
 | Checkpoint load timings | 20B-512 `step-10800` reload: 682-735 s; 4B: 1,677 s load, 297 s saves | -- | [2026-11-11-umbrella-2088n.md](./production/2026-11-11-umbrella-2088n.md), [agpt/4b](./production/agpt/4b/README.md) |
 
@@ -3438,7 +3449,7 @@ Read them for the gate logic, not for current state.
 | E1 | **MMLU sits inside a letter-prior band** | p(A,B,C,D) ~ (0.37, 0.32, 0.20, 0.11). Always-D = 0.2689 beats all 12 agpt-2B configs (0.2413-0.2655). "Do not gate 2B promotion on MMLU." Letters-vs-text scoring was the untested second explanation (`12474379`); a follow-up doc [`mmlu-letter-vs-answer-2026-12-01.md`](./evals/mmlu-letter-vs-answer-2026-12-01.md) lives on unmerged [PR #124](https://github.com/saforem2/torchtitan/pull/124). | [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md); [evals/mmlu-letter-prior-at-chance.md](./evals/mmlu-letter-prior-at-chance.md); `HANDOFF-2026-12-02-omp.md` (untracked) §2 ([#124](https://github.com/saforem2/torchtitan/pull/124)) |
 | E2 | 4B/10B MMLU flat while commonsense climbs | 4B MMLU-5 0.2594 -> 0.2522 over steps 5k-35k while HellaSwag 0.465 -> 0.661; 10B 0.268 -> 0.254 while HellaSwag 0.489 -> 0.686. Same pattern as the 2B. Consistent with E1 (inference). | [journal.md](./journal.md) L34-35 |
 | E3 | **20B MMLU-5 crashes every step** with XPU `UR_RESULT_ERROR_OUT_OF_RESOURCES` in lm-eval's loglikelihood pass | 20B-512, 20B-256 and the step-3000 fork: no MMLU values at all. lm-eval continues, so jobs "succeed". No fix recorded. | [journal.md](./journal.md) L36-38 |
-| E4 | 2B MMLU missing at step 43000 | HF-hub proxy `RemoteProtocolError` while loading task definitions. Not backfilled. | [journal.md](./journal.md) L33 |
+| E4 | ~~2B MMLU missing at step 43000~~ | Closed 2026-12-06: backfilled 2026-12-04 17:14 UTC (0.2424, job unrecorded); `9176241` rerun 0.2428. | [journal.md](./journal.md) 2026-12-06 |
 | E5 | **CPT 60/40 FWE "kind-shift"**: did it help? | CPT-FWE chain finished 190,734 steps (`12485861`). MMLU answer-text +0.0016 over the MDS parent; behavior panel slightly worse on 3/5 tasks. "Do not claim gains from CPT." CoT at 136,800 = 0.0 (6/6 probes). The 150k G1-G4 gate in the ledgers was never formally closed in a doc (inference). | `HANDOFF-2026-12-02-omp.md` (untracked) §5; [run-ledger/13-eval-harness-closeout.md](./run-ledger/13-eval-harness-closeout.md); [run-ledger/01-cpt-frontier.md](./run-ledger/01-cpt-frontier.md) §2.1; [production/sft/fineweb-edu-60-40-kind-shift.md](./production/sft/fineweb-edu-60-40-kind-shift.md) |
 | E6 | Can the current corpus produce MMLU at any token count? | The 30B-exp proposal argues no and wants a 1B proxy gate per mix. The central data hypothesis is "Untested -- needs a real run (exp03)"; exp03 is design-only. | [production/agpt/30b-exp/EXPERIMENTS.md](./production/agpt/30b-exp/EXPERIMENTS.md) L22-35; [production/agpt/30b-exp/exp03-1b-proxy-design.md](./production/agpt/30b-exp/exp03-1b-proxy-design.md) |
 
@@ -3593,7 +3604,7 @@ Closed since first raised (do not re-open without new evidence):
 | `Not Running: Job would conflict with reservation or top job` | Polaris preemptable 4B `7911951` sits on this. | [journal.md](./journal.md) L25 |
 | CXI `cxi0` I/O errors | Killed 4B seat 4 times in `9146603` (`OFI poll failed`). | [journal.md](./journal.md) L15 |
 | Per-user eval cap | 5 running eval jobs on `capacity`; a watcher had to poll for a slot. | [journal.md](./journal.md) L32 |
-| Quota | Sunspot `/lus/tegu` hit 0 bytes free after one smoke matrix (~2.6 TB of logs). Aurora `/lus/flare` AuroraGPT at 1.916 of 1.953 PB. | `HANDOFF-2026-12-02-omp.md` (untracked) §5; [journal.md](./journal.md) L241 |
+| Quota | Sunspot `/lus/tegu` hit 0 bytes free after one smoke matrix (~2.6 TB of logs). Aurora `/lus/flare` AuroraGPT at 2,119,403,388,101 / 2,147,483,648,000 bytes (~1.93P of 2.00P soft, ~98.7% full, free ~32.7T), measured 2026-12-06 (earlier reading 2026-12-06 17:27 UTC was 1.961P; 2026-11-30 was 1.927P of 1.953P). | `HANDOFF-2026-12-02-omp.md` (untracked) §5; [journal.md](./journal.md) L241, L48 |
 
 #### 8.5.2 Training runtime
 

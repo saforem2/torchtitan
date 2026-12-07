@@ -9,7 +9,7 @@
 > on Aurora (the `next-eval` queue it was contrasted with is retired; 2N runs
 > go to `capacity`).
 
-> **Last updated: 2026-12-03.** The status table below is unchanged since
+> **Last updated: 2026-12-04.** The status table below is unchanged since
 > 2026-07-06 and still reflects what was validated then; "works" means the
 > path was proven, not that anything is running now. No TRL GRPO job has
 > been submitted since July.

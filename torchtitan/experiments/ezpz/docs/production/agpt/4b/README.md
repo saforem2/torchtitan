@@ -1,6 +1,6 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-04. Aurora rows from the umbrella write-ups and
+> **Last updated:** 2026-12-06. Aurora rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03 (heads read from disk 2026-12-03);
 > Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
 

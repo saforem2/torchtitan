@@ -8,7 +8,7 @@
 > 2N runs now go to `capacity`). The TRL and July-era pages below
 > remain available for historical reproduction but are not the default runbook.
 
-> **Last updated: 2026-12-03.** The newest production-path validation remains the
+> **Last updated: 2026-12-04.** The newest production-path validation remains the
 > two-host Monarch/TorchStore/vLLM job `12478711` (Sunspot). Guoqiong's Aurora trial `rl/xpu_trial/` (PR #69 → `66744493dc`, `xpu-all` pins at `a769b21418`) is merged but not yet gated — first `prod`-queue smokes `xpu-smoke-sunspot`/`aurora` are queued. Historical result tables remain below for context.
 
 > [!IMPORTANT]
