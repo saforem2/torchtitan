@@ -68,7 +68,7 @@ end at step 46,429 = 4.674T tokens. It finished in umbrella `9155162`
 Both checkpoints were scored in the same job, `9176241` (`capacity`, 1 node,
 1h02m, exit 0), with
 [`scripts/eval/prod-chain/eval-prod-chain.sh`](../../../../scripts/eval/prod-chain/eval-prod-chain.sh)
-via [`eval-2b-constlr-final.pbs`](../../../../scripts/eval/prod-chain/eval-2b-constlr-final.pbs):
+via `eval-2b-constlr-final.pbs` (lives on the `ezpz-followups-20261204` branch; not merged):
 lm-eval 0.4.12, `frameworks/2026.1.0`, bf16, batch 8. Both convert as
 `2b_real` (cos_sin): `rope_flavor_for_step.py` gives `2b_real` for step 46,429
 of both chains (fork: run `wtp546ga`, canonical: run `ud8t6d3t`), the fork's

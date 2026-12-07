@@ -7,49 +7,75 @@
 ## 2026-12-07
 
 > [!IMPORTANT]
-> **Headline:** Aurora is down for maintenance. Login nodes refuse TCP (`Operation timed out` on `login.aurora.alcf.anl.gov:22`), so nothing ran on Aurora and `9176336` (`Q`) / `9176668` (`H`) are exactly where they were on 2026-12-06. The `large` queue was already holding `9176336` on `Job would conflict with reservation or top job`; maintenance is now a second reason it will not start.
+> **Headline:** nothing trained this week that wasn't already told, and the one run that still matters has been held hostage by a queue reservation for two days.
+> Umbrella `9155162` finished at walltime on 2026-12-06 with the 2B fork done and three seats dead. Its relaunch `9176336` has been `Q` on `large` since 18:23 UTC on 12-06 and is now also blocked by Aurora maintenance. Everything else this week was landing the code that unblocks it.
 >
-> Done instead of Aurora work: the upstream sync landed on `ezpz`, and the 20B loss-spike token-count metric finished Sunspot validation at its exact PR head.
+> **What changed:** 2B fork finished and evaluated, seat 2 replaced, the 20B loss-spike root-cause diagnostic got built, validated on Sunspot, and queued behind `9176336`. `ezpz` took the upstream sync. Nothing trained on Aurora since 12-06 12:13 UTC.
 
-### 1. Upstream sync #131 merged
+### 1. Production: what `9155162` left behind
 
-`ezpz` took upstream `main` at `6706960065` (21 commits past `a6a82b012`) through [PR #131](https://github.com/saforem2/torchtitan/pull/131), merged 2026-12-07 as `059f029cc`. No ezpz file changed in the merge itself; the three ezpz edits are docs (`journal.md`, `AURORAGPT_STATE.md`, `upstream-sync.md`). No `llama3/` or `deepseek_v3/` file changed upstream, so nothing was replayed onto `ezpz/agpt/` or `ezpz/moe/`.
+Ran 2026-12-05 12:10 -> 2026-12-06 12:13 UTC, `2346N`, `large`, exited `-29` (walltime).
+[Write-up](../production/2026-12-06-umbrella-9155162.md) · [journal 2026-12-06](../journal.md)
 
-Evidence, all on trees at the merge parents:
+| Seat | Chain | Head | Loss | Outcome |
+|---|---|---|---|---|
+| 0 | 20B-512 `constlr-from9000-fixedpos` | `step-12300` | 2.411 | XPU OOM on restart; seat died |
+| 1 | 20B-256 `gbs6144-fixedpos` | `step-25200` | 2.373 | walltime |
+| 2 | 2B `REAL-fixedpos` | `step-46429` | 2.682 | **COMPLETE**, exited 0 at 16:38 |
+| 3 | 4B v2 512N | `step-56100` | 2.468 | walltime; empty `step-56152` quarantined |
+| 4 | 10B v2 512N | `step-32500` | 2.422 | mass segfault ~03:30 UTC; seat died |
+| 5 | 20B `from3000` fork | `step-4300` | 2.573 | launcher lost; an untracked process still saved `step-4300` |
 
-- Sunspot 2N `12486774` (`workq`, 28 min, exit 0): six-row `sync_smoke` matrix against `ceb743072` (the merge commit), losses identical to `12486771` (`5c18146ff`) on all 10 steps of every row, resume bit-exact, `max_abs_diff=0`.
-- Polaris (venv `cuda-torch215-cu132-attngym755691f`, torch `2.15.0+cu132`): 2b `7956150` `12.94489 -> 9.57615`, moeep `7956172` `12.98223 -> 10.54844`, tp2 `7956271` `10.86842 -> 9.50705`, cp2 `7956877` `10.85987 -> 9.51827`. All four `VERDICT: ok`, `max_abs_diff=0`, 7/7 resume; `cp2` only after a scheduler block cleared.
-- Aurora login-node unit tests at `ceb743072`: 87 passed, 2 skipped on the 15 moved files, same as the base.
-- Sourcery on #131 raised two findings, both in upstream code the sync carries verbatim (`mtp.py` drops `loss_inputs` on the floor; `routed_experts.py` re-runs the `output_postprocess` module on backward replay). Neither is ezpz's to fix in a sync PR. Codex found nothing.
+Seats 0, 4, 5 died mid-run; the supervisor gave up after two quick deaths each. All three 20B seats logged one step at ~1000x loss and ~1000x grad_norm with a **normal** `global_max_loss`, then recovered within ~5 steps. That is the shape you get if the per-step token-count all-reduce (`global_valid_tokens`) came back ~1000x too small, not from bad data or a bad restart. Full analysis: [20b-loss-spikes](../production/2026-12-06-20b-loss-spikes.md), [known-bug guide](../guides/known-bugs/20b-loss-spike-after-ccl-stall.md). Two allocation-wide stalls (02:10 and 07:46 UTC) line up with all three spikes; both started within 16 s across seats.
 
-What the sync does not cover: `combo_kernels` on `CosSinRoPE` (upstream #6565) is inert here because ezpz never enables the `"rope"` region, and `#6561` (XPU device-check fix) makes no ezpz workaround redundant.
+![All production chains, token-scaled](../production/figures/all_production_training.svg)
 
-### 2. The RL path is broken on `ezpz`, and the sync does not fix it
+### 2. Seat 2: 2B fork done, replaced by a 4B cooldown
 
-`torchtitan.experiments.ezpz.rl.train_upstream` imports `apply_all_xpu_patches()`, which ends in `patch_vllm_pass_config_without_sp()`. That function reads `torchtitan.rl.generator.vllm.config.PassConfig`, which no longer exists: upstream #5498 (`2f9bcd333`, vLLM 0.33 API; `PassConfig.enable_sp` removed) reached `ezpz` via #128, and the XPU patch was written against the pre-removal module. On Sunspot with `rl-monarch-torch216-sync-20261112`:
+The 2B seat finished, so it would have idled 522 nodes for the rest of the relaunch. Seat 2 is now a 4B v2 WSD cooldown: seed `step-56100`, AdamW 1e-4 -> 0 linear over 56,101-66,100 (`decay_ratio=0.15128593`), 512N, GBS 6144, into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`. Seat 3 keeps constant LR from the same step, so the two are a matched pair on the same data. [Seat 2 replacement](../production/2026-12-06-seat2-replacement-options.md)
 
-```
-AttributeError: module 'torchtitan.rl.generator.vllm.config' has no attribute 'PassConfig'
-```
+### 3. The 2B fork, evaluated against the canonical chain
 
-`torchtitan.experiments.ezpz.rl.{reason_agpt,alphabet_sort_agpt}.config_registry` import clean. Only the launcher path dies. This is one deleted patch (there is no `enable_sp` left to pop) but it has not been run, so the check is: remove `patch_vllm_pass_config_without_sp()` and its call site, then launch one `reason_agpt` step on Sunspot before calling the RL path working.
+`9176241` (capacity, 1h02m, exit 0) scored fork `step-46429` and canonical `step-46429` in the same job. ARC-C 25-shot 0.3669 vs 0.3558, Winogrande 0.5485 vs 0.5185, HellaSwag 0.5499 vs 0.5395, MMLU 0.2537 vs 0.2515, train loss 2.682 vs 2.687. ARC-Easy acc_norm is the only notable loss (-0.029). Every delta is inside ~2 paired-stderr. The fork is not better than the canonical chain; it is the same model with a flat LR tail.
 
-### 3. Token-count metric (#130) finished Sunspot validation
+[2B eval page](../evals/agpt/2b/README.md) · [analysis](../journal.md) — the fork curve is now on the eval overview.
 
-[PR #130](https://github.com/saforem2/torchtitan/pull/130) (`43ca3282e`, `ezpz` <- `ezpz-token-count-metric-pr`) logs `global_valid_tokens` next to the loss and in W&B, on the same all-reduce that carries `global_max_loss`. That is the missing number for the `9155162` ~1000x one-step loss spikes: `global_max_loss` was normal at every spike step, which only makes sense if the divisor came back too small on most ranks.
+![2B eval overview](../evals/agpt/2b/figures/eval_overview.svg)
 
-`12486882` (`workq`, 2N, 15:22-15:47 UTC) is the full six-row matrix against the exact PR head (earlier Sunspot runs `12486776`/`12486777` used the backport tree `5881b61ae`, i.e. the same `trainer.py` on a different base). All six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; `global_valid_tokens_min_ratio` is `1` in every W&B run. The PR is still a draft; nothing in it changes training behavior.
+20B MMLU-5 is still at chance (0.246-0.281, always-D = 0.2689) — lm-eval's batch-1 5-shot MMLU on this stack does not read teacher-forced letter accuracy. Treat it as broken, not as signal. Answer-text MMLU (0.372-0.379) remains the only knowledge signal for 20B.
 
-The production 20B seats pick it up only through the backport clones on seats 0/5 (`8a0369541`) and seat 1 (`a930ae5b2`), wired into continuation `9176668`. `9176336` still runs the uninstrumented tree, so the first 24 h after it starts will not log the metric.
+### 4. The token-count metric, and why it is not in production yet
 
-### 4. Open
+[PR #130](https://github.com/saforem2/torchtitan/pull/130) (`43ca3282e`) logs `global_valid_tokens` (DP min/max and a `min/expected` ratio) next to the loss, on the existing `global_max_loss` all-reduce. No new collective, no behavior change.
 
-- `stage-2 256N` chain has `step-47492` on disk (metadata present, 2026-10-10, complete shards) and no doc lineage; the `2026-12-06` refresh rejected the chart script's `92,859` write.
-- `9176336` / `9176668` blocked on Aurora maintenance and the `large` reservation.
-- PR #130 needs a human reviewer before it can be marked ready; its summary section is still the template.
-- `ezpz-followups-20261204` is 18 commits ahead of `ezpz` and its diff reverts the #131 merge; it should not be merged as-is. The docs-only path is a fresh branch.
+Sunspot `12486882` ran the full six-row matrix against the exact PR head: 6/6 `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact, ratio `1.000000` in every W&B run.
+
+Production picks it up only through the backport clones (`8a0369541` for seats 0/5, `a930ae5b2` for seat 1), wired into `9176668`. `9176336` still runs the uninstrumented tree, so the first 24 h after it starts will not log the metric. The 20B spikes happened in the *uninstrumented* configuration; the diagnostic exists precisely so the next stall is answered with data.
+
+![20B fork chains vs parents](../production/figures/20b-forks-20261206.png)
+
+### 5. Code merged this week
+
+- **#128** (`2e5f5edeb`, 2026-12-06): upstream sync `a6a82b012` + follow-ups; #127 fixes.
+- **#131** (`059f029cc`, 2026-12-07): upstream `6706960065`, 21 commits, 56 files, +1,438/-445. No ezpz code changes. Sunspot 6/6 and Polaris 4/4 bit-exact; Aurora unit tests 87 passed / 2 skipped. Sourcery flagged two upstream bugs (`mtp.py` drops `loss_inputs`; `routed_experts.py` re-runs the postprocess module on backward replay) — both are upstream's to fix, not this sync's.
+- **#132** (`b14619184`, 2026-12-07): docs-only. Carries the 2026-12-06/07 docs state. **Lint failed on it** — lychee links to the two umbrella scripts, which exist only on the unmerged `ezpz-followups-20261204` branch. Fix is up on `docs/agpt-sync-standup`, not yet open as a PR. Lesson: never merge with a red check because "it's just docs".
+- **#130** still draft. Summary section is the template.
+- **RL path is broken on `ezpz`.** `rl/train_upstream.py` -> `apply_all_xpu_patches()` -> `patch_vllm_pass_config_without_sp()` read `PassConfig` off a module that no longer exports it (#5498 removed it). I removed the patch (`f2b34c7a5`). Sunspot then gets past that and dies on `monarch.actor.InvalidReferenceReason`, which means the RL venv has torchmonarch 0.7.0 while ezpz requires >= 0.8.0. Not run, not fixed — [issue-shaped, unfiled].
+
+### 6. Aurora is down
+
+Login nodes refuse TCP since 2026-12-07. `9176336` (`Q`, `large`) was already blocked on the `large` reservation (`Job would conflict with reservation or top job`); maintenance is a second blocker. `9176668` is held behind it. Nothing will run until it clears. Quota is at ~1.93P / 2.00P soft (98.7%, ~32.7T free) on `/lus/flare` — a relaunch that re-creates the 20B checkpoints would blow the budget; the quarantine from 12-06 (`step-25300`, `step-56152`) is the only headroom we have deliberately made.
+
+### 7. Still open
+
+- `stage-2 256N` chain: `step-47492` on disk (2026-10-10, complete shards), no doc lineage; the 12-06 refresh rejected the chart script's `92,859` write.
+- `ezpz-followups-20261204` is 18 commits ahead of `ezpz` and its merge would revert #131. Do not merge it. The umbrella scripts it carries (`umbrella-20261206/07.pbs`, `eval-2b-constlr-final.pbs`, `tokmetric_smoke.pbs`, `analyze_20b_spikes.py`) are the ones production and the docs point at — they need their own small PR.
+- 20B MMLU-5 is at chance; the only knowledge signal is answer-text MMLU 0.372-0.379.
+- `stage-2` seed for the const-LR fork evals: `wtp546ga`/`w1snwha2`/`cn4ucp4c` were missing from `trajectories.py`; 46,429 could not be placed until they were added.
+- PR #130 needs a human reviewer; the summary is still the template.
 
 ---
+
 
 ## 2026-11-30
 

@@ -9029,4 +9029,3 @@ Need to investigate QK-Norm and Muon schedule tweak crashes.
   SAC + FSDP improvements, and Qwen3-VL fused QKV support
 
 ---
-

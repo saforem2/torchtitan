@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Loss of the 20B fork chains against their parents and siblings (2026-12-06).
 
 Reads ``20b-forks-20261206-data.csv`` next to this file (validator loss per
@@ -48,7 +54,6 @@ with open(HERE / "20b-forks-20261206-data.csv") as f:
         )
 
 
-
 def _break_gaps(pts, gap=0.03):
     """Insert a NaN where consecutive points are > gap T apart (no record)."""
     out = []
@@ -82,10 +87,19 @@ for key, kind, style in [
     pts = [(x, y) for x, y in data.get((key, kind), []) if 0.25 <= x <= 0.60]
     if pts:
         x, y = _break_gaps(pts)
-        ax1.plot(x, y, style, ms=3, lw=1.2, color=COLORS[key],
-                 label=f"{LABELS[key].split(' (')[0]} {kind}")
-for t, txt in [(3000 * 12288 * 8192 / 1e12, "fork: RoPE switch\nstep 3001"),
-               (4400 * 12288 * 8192 / 1e12, "parent: RoPE switch\nstep 4401")]:
+        ax1.plot(
+            x,
+            y,
+            style,
+            ms=3,
+            lw=1.2,
+            color=COLORS[key],
+            label=f"{LABELS[key].split(' (')[0]} {kind}",
+        )
+for t, txt in [
+    (3000 * 12288 * 8192 / 1e12, "fork: RoPE switch\nstep 3001"),
+    (4400 * 12288 * 8192 / 1e12, "parent: RoPE switch\nstep 4401"),
+]:
     ax1.axvline(t, color="gray", ls=":", lw=1)
     ax1.text(t + 0.003, 2.92, txt, fontsize=7, va="top")
 ax1.set_xlabel("tokens (T)")

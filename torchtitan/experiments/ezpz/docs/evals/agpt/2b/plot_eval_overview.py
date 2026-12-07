@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Overlay v2 (fp32-master, current production) 2B eval scores
 against the 2B-MDS reference ceiling on a single figure per task.
 
@@ -31,8 +37,14 @@ REPO_ROOT = Path(__file__).resolve().parents[7]
 # can't be conflated.
 V2_TRAJECTORIES = {
     # node_count -> (results dir, GBS)
-    256: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-256n", 6_144),   # LBS=2 × 256N × 12 GPUs
-    512: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n", 12_288),  # LBS=2 × 512N × 12 GPUs
+    256: (
+        REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-256n",
+        6_144,
+    ),  # LBS=2 × 256N × 12 GPUs
+    512: (
+        REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n",
+        12_288,
+    ),  # LBS=2 × 512N × 12 GPUs
 }
 
 # Only the 512N chain changed RoPE convention (at step 30,401); evals exported
@@ -229,7 +241,11 @@ V2_STYLE = {
     # Canonical palette shared across all production charts.
     256: {"color": "#ef5350", "marker": "s", "label_prefix": "v2 256N"},
     512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v2 512N"},
-    "512c": {"color": "#ff9800", "marker": "o", "label_prefix": "v2 512N const-LR fork"},
+    "512c": {
+        "color": "#ff9800",
+        "marker": "o",
+        "label_prefix": "v2 512N const-LR fork",
+    },
 }
 
 
@@ -247,7 +263,11 @@ def plot_per_task(
     )
     for ax, task in zip(axes.flat, TASKS):
         ax.axhline(
-            RANDOM_BASELINE[task], color="#808080", lw=1, ls=":", label="random",
+            RANDOM_BASELINE[task],
+            color="#808080",
+            lw=1,
+            ls=":",
+            label="random",
         )
 
         # MDS reference (pre-torchtitan SophiaG, 7.77T tokens).
@@ -256,8 +276,14 @@ def plot_per_task(
             mds_tokens = [s * MDS_TOKENS_PER_STEP / 1e9 for s in mds_steps]
             mds_y = [mds[s][task] for s in mds_steps]
             ax.plot(
-                mds_tokens, mds_y, marker="x", ms=5, lw=1.4,
-                color="C0", alpha=0.85, linestyle="--",
+                mds_tokens,
+                mds_y,
+                marker="x",
+                ms=5,
+                lw=1.4,
+                color="C0",
+                alpha=0.85,
+                linestyle="--",
                 label=f"MDS SophiaG ref (n={len(mds_steps)})",
             )
 
@@ -267,7 +293,9 @@ def plot_per_task(
         for nodes, v2_traj in v2_by_nodes.items():
             if not v2_traj:
                 continue
-            style = V2_STYLE.get(nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"})
+            style = V2_STYLE.get(
+                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"}
+            )
             gbs = v2_gbs[nodes]
             v2_steps = sorted(v2_traj)
             v2_tokens = [_tokens_for(s, gbs, V2_SEQ) for s in v2_steps]
@@ -277,9 +305,13 @@ def plot_per_task(
                 continue
             xs, ys = zip(*v2_pts)
             ax.plot(
-                xs, ys,
-                marker=style["marker"], ms=6, lw=1.8,
-                color=style["color"], alpha=1.0,
+                xs,
+                ys,
+                marker=style["marker"],
+                ms=6,
+                lw=1.8,
+                color=style["color"],
+                alpha=1.0,
                 label=f"{style['label_prefix']} (n={len(xs)})",
             )
             all_y_max = max(all_y_max, max(ys))
@@ -294,7 +326,8 @@ def plot_per_task(
     # directly over the climbing v2 trajectories.
     handles, labels = axes.flat[0].get_legend_handles_labels()
     fig.legend(
-        handles, labels,
+        handles,
+        labels,
         loc="upper center",
         bbox_to_anchor=(0.5, 0.98),
         ncol=min(len(labels), 4),
@@ -343,7 +376,9 @@ def main() -> None:
     for key, (path, gbs) in FORK_TRAJECTORIES.items():
         v2_by_nodes[key] = _load_one(path, pin_shots=True)
         v2_gbs[key] = gbs
-        print(f"loaded {V2_STYLE[key]['label_prefix']}: {len(v2_by_nodes[key])} steps from {path}")
+        print(
+            f"loaded {V2_STYLE[key]['label_prefix']}: {len(v2_by_nodes[key])} steps from {path}"
+        )
     mds = load_mds()
     print(f"loaded MDS reference: {len(mds)} steps from {MDS_RESULTS_BASE}")
 
