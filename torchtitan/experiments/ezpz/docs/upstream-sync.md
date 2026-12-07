@@ -55,17 +55,16 @@ Polaris smoke at `ceb743072` (A100 40 GB, venv
 `/eagle/AuroraGPT/foremans/projects/saforem2/torchtitan-smoke-ceb743072`, logs in
 `/eagle/AuroraGPT/foremans/scratch/prod-smoke-20261205-polaris/s06-<row>.out`). Baseline:
 2026-12-05 `s05-*.out` (tree `2cf5f180c`, `7954055`/`7954388` cp2 rerun), whose losses match the
-2026-12-03 rows (`7911713` tp2, `7911714` cp2). 2b, moeep and tp2 finished; cp2 `7956877` queued in
-`debug` behind node availability.
+2026-12-03 rows (`7911713` tp2, `7911714` cp2). all four rows finished; cp2 `7956877` completed after the earlier queue block cleared.
 
 | row | job | queue | steps 1 -> 10 | vs 2026-12-05 | resume |
 |---|---|---|---|---|---|
 | `2b` (`agpt_2b_real`) | `7956150` | debug | 12.94489 -> 9.57615 | identical (`7953991`) | `max_abs_diff=0`, 7/7 |
 | `moeep` | `7956172` | debug-scaling | 12.98223 -> 10.54844 | identical (`7953998`) | `max_abs_diff=0`, 7/7 |
 | `tp2` | `7956271` | debug | 10.86842 -> 9.50705 | identical (`7954022`) | `max_abs_diff=0`, 7/7 |
-| `cp2` | `7956877` | debug | queued | pending | pending |
+| `cp2` | `7956877` | debug | 10.85987 -> 9.51827 | identical (`7954388`) | `max_abs_diff=0`, 7/7 |
 
-All three finished rows `VERDICT: ok`, `max_abs_diff=0`, `loaded_step_3=1`. cp2's
+All four rows `VERDICT: ok`, `max_abs_diff=0`, `loaded_step_3=1`. cp2's
 2026-12-05 baseline is `10.85987 -> 9.51827` (`7954388`, after `7954055` lost its resume leg to
 `EADDRINUSE`). Walltimes: 2b 00:11:07, moeep 00:08:00, tp2 00:17:48.
 

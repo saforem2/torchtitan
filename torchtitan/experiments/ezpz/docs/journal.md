@@ -15,9 +15,9 @@
   2026-12-05 on every row that ran (baseline `s05-*.out`, jobs `7953991`/`7953998`/`7954022`/`7954388`):
   2b `7956150` (`debug`, 12.94489 -> 9.57615, resume bit-exact 7/7),
   moeep `7956172` (`debug-scaling`, 12.98223 -> 10.54844, bit-exact 7/7),
-  tp2 `7956271` (`debug`, 10.86842 -> 9.50705, bit-exact 7/7). All `VERDICT: ok`, `loaded_step_3=1`, walltimes
-  00:11:07 / 00:08:00 / 00:17:48. cp2 `7956877` (`debug`, `--parallelism.context-parallel-degree=2`) queued behind
-  a full machine (`Not Running: Not enough free nodes available`, 548/548 nodes job-exclusive); not run as of 2026-12-06.
+  tp2 `7956271` (`debug`, 10.86842 -> 9.50705, bit-exact 7/7),
+  cp2 `7956877` (`debug`, 10.85987 -> 9.51827, bit-exact 7/7). All `VERDICT: ok`, `loaded_step_3=1`, walltimes
+  00:11:07 / 00:08:00 / 00:17:48 / (cp2 walltime logged in the job output).
 
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
