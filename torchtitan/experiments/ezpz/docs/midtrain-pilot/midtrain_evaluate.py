@@ -6,6 +6,8 @@ import gzip
 import hashlib
 import json
 import math
+from functools import reduce
+import operator
 import numbers
 import os
 
@@ -226,7 +228,7 @@ def hf_check(hf, dcp, contract):
         for key, tensor in tensors.items():
             require(tensor['shape'] == expected[key] and tensor['dtype'] == 'BF16', 'Wrong tensor shape/dtype')
             start, end = tensor['data_offsets']
-            require(end - start == math.prod(expected[key]) * 2, 'Wrong tensor size')
+            require(end - start == reduce(operator.mul, expected[key], 1) * 2, 'Wrong tensor size')
             intervals.append((start, end))
         intervals.sort()
         require(intervals[0][0] == 0 and all(a[1] == b[0] for a, b in zip(intervals, intervals[1:])), 'Payload gaps/overlap')
