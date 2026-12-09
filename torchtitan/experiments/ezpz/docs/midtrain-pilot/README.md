@@ -190,3 +190,12 @@ Watch for `benchmarks.complete.json` then `nll.complete.json` under `eval/seed/`
   no `benchmarks.complete.json`, `nll.json`, or per-task result files exist.
 - Nothing else to run until the job starts or is cancelled. This file's checklist above is
   the only remaining procedure.
+
+## Smoke/synthetic verification of the report path (2026-12-09)
+
+`midtrain_report.py` was exercised end-to-end on a fully synthetic three-arm fixture
+(no real eval data, no Aurora): it produced a `paired-report.json` with correct gating on
+`pilot-validation.json` and correctly *rejected* (a) a byte-tampered NLL raw file and (b) a
+mutated training-budget/interval in the validation JSON. `paired()` self-tests pass.
+This confirms the comparison machinery is internally consistent; it says nothing about the
+real arms' quality, and the real report remains blocked on seed-eval completing.
