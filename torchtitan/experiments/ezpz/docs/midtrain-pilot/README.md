@@ -199,3 +199,6 @@ Watch for `benchmarks.complete.json` then `nll.complete.json` under `eval/seed/`
 mutated training-budget/interval in the validation JSON. `paired()` self-tests pass.
 This confirms the comparison machinery is internally consistent; it says nothing about the
 real arms' quality, and the real report remains blocked on seed-eval completing.
+
+### Seed NLL stage (2026-12-09, job 9184075, debug queue, 00:07:42 wall, exit 0)
+`midtrain-seed-nll-dbg` on `x4117c3s1b0n0` completed. Seed base NLL = 1.38464 (1,048,320 tokens), holdout NLL = 1.30918 (809,054 tokens), 256 rows each, raw hashes match nll.json. This is the only completed eval stage so far. No benchmark tasks have run. Capacity job 9183969 is still queued (`nodect` limit); it would duplicate the NLL stage if it ever starts, but the evaluator reuses `hf/` and simply reruns the stages, overwriting outputs.
