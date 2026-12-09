@@ -257,14 +257,22 @@ class _TokenCountConsoleLogger:
     def log(self, metrics: dict[str, Any], step: int) -> None:
         if "global_valid_tokens" not in metrics:
             return
-        logger.info(
-            f"step: {step:2}  global_valid_tokens: {metrics['global_valid_tokens']}  "
-            f"dp min/max: {metrics['global_valid_tokens_min']:.0f}/"
-            f"{metrics['global_valid_tokens_max']:.0f}"
-        )
+        line = f"step: {step:2}  global_valid_tokens: {metrics['global_valid_tokens']}"
+        if "global_valid_tokens_min" in metrics:
+            line += (
+                f"  dp min/max: {metrics['global_valid_tokens_min']:.0f}/"
+                f"{metrics['global_valid_tokens_max']:.0f}"
+            )
+        logger.info(line)
 
     def close(self) -> None:
         pass
+
+
+# Opt-in spike diagnostic. Off by default: enabling it adds one dp-mesh
+# all-reduce per step and is known to hang on XPU (oneCCL,
+# post-2026-12 firmware). Read once at import; set in the environment.
+_LOG_TOKEN_COUNTS = os.environ.get("EZPZ_LOG_TOKEN_COUNTS") == "1"
 
 
 class EzpzTrainingEngine(TorchFTTrainingEngine):
@@ -1238,10 +1246,9 @@ class FaultTolerantTrainer(TorchFTTrainer):
             # Spike diagnostic (docs/production/2026-12-06-20b-loss-spikes.md),
             # off by default: the extra max-reduce over the dp mesh hangs the
             # first step on XPU (oneCCL) after the 2026-12 firmware, so it is
-            # opt-in. With it off the max-loss collective is byte-identical to
-            # the pre-diagnostic path.
-            log_token_counts = os.environ.get("EZPZ_LOG_TOKEN_COUNTS") == "1"
-            if log_token_counts:
+            # opt-in and must stay off on XPU. With it off the max-loss
+            # collective is byte-identical to the pre-diagnostic path.
+            if _LOG_TOKEN_COUNTS:
                 valid_tokens_f32 = global_valid_tokens.to(torch.float32)
                 max_reduced = dist_utils.dist_max_tensor(
                     torch.cat(
@@ -1261,9 +1268,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 global_max_loss = dist_utils.dist_max_tensor(
                     dp_local_avg_loss, dp_mesh, ft_pg
                 )
-                valid_tokens_max = valid_tokens_min = global_valid_tokens.to(
-                    torch.float32
-                )
+                valid_tokens_min = valid_tokens_max = None
             global_avg_loss, global_max_loss, global_ntokens_seen = (
                 dist_utils.dist_sum_tensor(accumulated_loss, loss_mesh, ft_pg),
                 global_max_loss,
@@ -1291,13 +1296,11 @@ class FaultTolerantTrainer(TorchFTTrainer):
         else:
             global_avg_loss = global_max_loss = accumulated_loss
             global_ntokens_seen = engine.ntokens_seen
-            valid_tokens_max = valid_tokens_min = global_valid_tokens.to(torch.float32)
+            valid_tokens_min = valid_tokens_max = None
 
         extra_metrics = {
             "n_tokens_seen": global_ntokens_seen,
             "global_valid_tokens": global_valid_tokens,
-            "global_valid_tokens_min": valid_tokens_min,
-            "global_valid_tokens_max": valid_tokens_max,
             **lr_metrics,
             **engine.collect_extra_metrics(
                 step=engine.num_completed_steps,
@@ -1305,6 +1308,9 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 grad_norm=grad_norm,
             ),
         }
+        if valid_tokens_min is not None:
+            extra_metrics["global_valid_tokens_min"] = valid_tokens_min
+            extra_metrics["global_valid_tokens_max"] = valid_tokens_max
         if "lr" not in extra_metrics and hasattr(
             engine.optim.lr_schedulers, "schedulers"
         ):
