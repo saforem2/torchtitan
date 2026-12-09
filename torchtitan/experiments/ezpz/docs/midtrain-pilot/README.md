@@ -34,7 +34,7 @@ CPU-only audit of those artifacts.
 | Dec 9 | Seed-eval failure root-caused and fixed; validator taught about resumed arms; pilot re-validated: **passed**. |
 | Dec 9 | Seed NLL measured on job 9184075: base 1.3846 (1,048,320 tokens), holdout 1.3092 (809,054 tokens); raw hashes match `nll.json`. |
 | Dec 9 | Control-arm DCP->HF export completed (job 9184263) and passes `hf_check` (9,475,430,400 bytes). Treatment export still pending debug-queue slot. |
-| Dec 9 | Seed benchmarks (9183969) running; gsm8k ~58% at last sample. |
+| Dec 9 | Seed gsm8k done (0.0227 strict / 0.0318 flexible, 1319/1319); seed MMLU done: 0.2632 over 14042 items (stem 0.2515, humanities 0.2610, social sciences 0.2645, other 0.2771). MMLU-continuation running next; arc_easy/arc_challenge/hellaswag/piqa/winogrande/boolq pending. |
 
 ## Fix 1 — seed-eval refused its own output path
 
