@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Overlay v2 (fp32-master, current production) 2B eval scores
 against the 2B-MDS reference ceiling on a single figure per task.
 
@@ -31,8 +37,14 @@ REPO_ROOT = Path(__file__).resolve().parents[7]
 # can't be conflated.
 V2_TRAJECTORIES = {
     # node_count -> (results dir, GBS)
-    256: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-256n", 6_144),   # LBS=2 × 256N × 12 GPUs
-    512: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n", 12_288),  # LBS=2 × 512N × 12 GPUs
+    256: (
+        REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-256n",
+        6_144,
+    ),  # LBS=2 × 256N × 12 GPUs
+    512: (
+        REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n",
+        12_288,
+    ),  # LBS=2 × 512N × 12 GPUs
 }
 
 # Only the 512N chain changed RoPE convention (at step 30,401); evals exported
@@ -46,6 +58,17 @@ V2_TRAJECTORIES = {
 # node_count -> (corrected dir, switch step)
 V2_CORRECTED = {
     512: (REPO_ROOT / "outputs" / "evals" / "agpt-2b-v2-512n-ropefix", 30401),
+}
+
+# 2B-512 constant-LR fork, -REAL-fixedpos lineage (branched from the
+# canonical chain at step-9200, re-forked from its own step-39900; done at
+# step-46429). Same corpus and GBS as the canonical 512N chain, so it shares
+# its token axis. cos_sin throughout (rope_flavor_for_step.py -> 2b_real).
+# Written by scripts/eval/prod-chain/eval-prod-chain.sh (CHAIN=2b-real), which
+# tags every task with its shot count, so it is read through _task_metrics:
+# its bare `arc_challenge` key is 25-shot and must not land on a 0-shot curve.
+FORK_TRAJECTORIES = {
+    "512c": (REPO_ROOT / "outputs" / "evals" / "2b-real", 12_288),
 }
 
 # Pin every number to one shot count -- the eval scripts write a bare `<task>`
@@ -157,7 +180,9 @@ def load_v2_trajectory(
     return merged
 
 
-def _load_one(results_base: Path) -> dict[int, dict[str, float]]:
+def _load_one(
+    results_base: Path, *, pin_shots: bool = False
+) -> dict[int, dict[str, float]]:
     out: dict[int, dict[str, float]] = {}
     if not results_base.exists():
         return out
@@ -174,7 +199,8 @@ def _load_one(results_base: Path) -> dict[int, dict[str, float]]:
         scores: dict[str, float] = {}
         results = payload.get("results", payload)
         for task in TASKS:
-            if task in results and (acc := _acc(results[task])) is not None:
+            m = _task_metrics(results, task) if pin_shots else results.get(task)
+            if isinstance(m, dict) and (acc := _acc(m)) is not None:
                 scores[task] = acc
         if scores:
             out[step] = scores
@@ -215,6 +241,11 @@ V2_STYLE = {
     # Canonical palette shared across all production charts.
     256: {"color": "#ef5350", "marker": "s", "label_prefix": "v2 256N"},
     512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v2 512N"},
+    "512c": {
+        "color": "#ff9800",
+        "marker": "o",
+        "label_prefix": "v2 512N const-LR fork",
+    },
 }
 
 
@@ -232,7 +263,11 @@ def plot_per_task(
     )
     for ax, task in zip(axes.flat, TASKS):
         ax.axhline(
-            RANDOM_BASELINE[task], color="#808080", lw=1, ls=":", label="random",
+            RANDOM_BASELINE[task],
+            color="#808080",
+            lw=1,
+            ls=":",
+            label="random",
         )
 
         # MDS reference (pre-torchtitan SophiaG, 7.77T tokens).
@@ -241,8 +276,14 @@ def plot_per_task(
             mds_tokens = [s * MDS_TOKENS_PER_STEP / 1e9 for s in mds_steps]
             mds_y = [mds[s][task] for s in mds_steps]
             ax.plot(
-                mds_tokens, mds_y, marker="x", ms=5, lw=1.4,
-                color="C0", alpha=0.85, linestyle="--",
+                mds_tokens,
+                mds_y,
+                marker="x",
+                ms=5,
+                lw=1.4,
+                color="C0",
+                alpha=0.85,
+                linestyle="--",
                 label=f"MDS SophiaG ref (n={len(mds_steps)})",
             )
 
@@ -252,7 +293,9 @@ def plot_per_task(
         for nodes, v2_traj in v2_by_nodes.items():
             if not v2_traj:
                 continue
-            style = V2_STYLE.get(nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"})
+            style = V2_STYLE.get(
+                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"}
+            )
             gbs = v2_gbs[nodes]
             v2_steps = sorted(v2_traj)
             v2_tokens = [_tokens_for(s, gbs, V2_SEQ) for s in v2_steps]
@@ -262,9 +305,13 @@ def plot_per_task(
                 continue
             xs, ys = zip(*v2_pts)
             ax.plot(
-                xs, ys,
-                marker=style["marker"], ms=6, lw=1.8,
-                color=style["color"], alpha=1.0,
+                xs,
+                ys,
+                marker=style["marker"],
+                ms=6,
+                lw=1.8,
+                color=style["color"],
+                alpha=1.0,
                 label=f"{style['label_prefix']} (n={len(xs)})",
             )
             all_y_max = max(all_y_max, max(ys))
@@ -279,7 +326,8 @@ def plot_per_task(
     # directly over the climbing v2 trajectories.
     handles, labels = axes.flat[0].get_legend_handles_labels()
     fig.legend(
-        handles, labels,
+        handles,
+        labels,
         loc="upper center",
         bbox_to_anchor=(0.5, 0.98),
         ncol=min(len(labels), 4),
@@ -300,7 +348,7 @@ def print_table(
     print("\n## v2 — by training step\n")
     print("| Run | Step | Tokens (B) | HellaSwag | ARC-Easy | ARC-Chall | Winogrande |")
     print("|-----|-----:|-----------:|----------:|---------:|----------:|-----------:|")
-    for nodes in sorted(v2_by_nodes):
+    for nodes in v2_by_nodes:
         v2 = v2_by_nodes[nodes]
         gbs = v2_gbs[nodes]
         for step in sorted(v2):
@@ -310,7 +358,7 @@ def print_table(
             # Use {tok:.1f} (no width) so we don't get leading-space-in-bold
             # rendering like `** 10.1**`.
             print(
-                f"| **v2 {nodes}N** | **{step:,}** | **{tok:.1f}** | "
+                f"| **{V2_STYLE[nodes]['label_prefix']}** | **{step:,}** | **{tok:.1f}** | "
                 + " | ".join(f"**{c}**" for c in cells)
                 + " |"
             )
@@ -325,6 +373,12 @@ def main() -> None:
         v2_by_nodes[nodes] = traj
         v2_gbs[nodes] = gbs
         print(f"loaded v2 {nodes}N: {len(traj)} steps from {path}")
+    for key, (path, gbs) in FORK_TRAJECTORIES.items():
+        v2_by_nodes[key] = _load_one(path, pin_shots=True)
+        v2_gbs[key] = gbs
+        print(
+            f"loaded {V2_STYLE[key]['label_prefix']}: {len(v2_by_nodes[key])} steps from {path}"
+        )
     mds = load_mds()
     print(f"loaded MDS reference: {len(mds)} steps from {MDS_RESULTS_BASE}")
 

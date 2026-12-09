@@ -1,6 +1,6 @@
 # Production Training — agpt 2B @ 512 nodes
 
-> **Last updated: 2026-12-04.** The constant-LR fork below resumed from
+> **Last updated: 2026-12-06.** The constant-LR fork below resumed from
 > `step-39900` as `...-REAL-fixedpos` after NaN'ing at 39,943. As of 2026-12-03
 > its head is **`step-45900`** (logged 45,953, loss 2.683), after umbrella
 > `9146603` seat 2 ended at walltime; it is in queued relaunch `9155162`. Leg

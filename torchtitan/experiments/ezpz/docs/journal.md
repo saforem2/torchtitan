@@ -1,5 +1,95 @@
 # Development Journal
 
+## 2026-12-07: Aurora maintenance; Sunspot/Polaris coverage for PRs #130 and #131
+
+Aurora login nodes are unreachable (connection timeouts) during the 2026-12-07 maintenance window, so nothing ran on Aurora. `9176336` (`Q`) and `9176668` (`H`) remain queued with no change in state. Sunspot and Polaris are up.
+
+- Sunspot `12486882` (`workq`, 2N, 2026-12-07 15:22-15:47 UTC): full six-row `sync_smoke_alcf.sh` matrix against the exact head of PR #130 (`43ca3282e` = `2e5f5edeb` + the token-count commit; the PR's `trainer.py` is byte-identical to the backport `5881b61ae` tested on 2026-12-06, but that run used a tree based on `17338653b`, not on merged `ezpz`). Worktree `torchtitan-smoke-43ca3282e`, venv `xpu-torch216-sync-5a7a622f16`. All six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact, losses identical to `12486771`/`12486744`; `global_valid_tokens` logged in every row (min/expected 1.000000, dp min/max equal). The earlier 2b-only job `12486881` was cancelled as a duplicate of the 2b row here. Earlier Sunspot evidence for the PR #130 content: `12486776` (`5881b61ae`, six-row matrix, 5/6 ok; the `2b` resume leg failed with rc 127/99 in `resume-cont`, a launcher/PALS teardown artifact, not the metric; rerun passed as `12486777`), and `12486777` (`5881b61ae`, 2b-only, `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact).
+- Sunspot `12486774` (`workq`, 2N, exit 0, 2026-12-06 11:25-11:53): full six-row matrix against `ceb743072` (the merge of upstream `6706960065` into `ezpz-upstream-sync-20261206`, 21 commits). All six rows `VERDICT: ok`, `max_abs_diff=0`, `loaded_step_5=1`, losses identical to `12486771` (`5c18146ff`) on every step. This is the Sunspot evidence for PR #131.
+- Polaris evidence for PR #131 (tree `ceb743072`, venv `cuda-torch215-cu132-attngym755691f`, all `VERDICT: ok`, `max_abs_diff=0`, 7/7): `7956150` (2b, `12.94489 -> 9.57615`), `7956172` (moeep, `12.98223 -> 10.54844`), `7956271` (tp2, `10.86842 -> 9.50705`), `7956877` (cp2, `10.85987 -> 9.51827`, after one scheduler block). Full table in `docs/upstream-sync.md` on the `ezpz-upstream-sync-20261206` branch.
+- PR #131 merged into `ezpz` 2026-12-07 as `059f029cc` (26 commits, 56 files, +1,438/-445; lint green; Sourcery findings are in upstream files, not ezpz's to patch). PR #130 still open as a draft (`43ca3282e`); Sunspot `12486882` covers its exact head.
+- Open follow-ups: Aurora maintenance end time unknown; `9176336` cannot start until it clears and the `large` reservation conflict clears; `9176668` follows it. `stage-2 256N` `step-47492` still has no doc coverage.
+
+
+## 2026-12-06: upstream sync `6706960065` (21 commits) passes the Sunspot smoke, identical to `12486771`
+
+- PR #128 merged into `ezpz` as `2e5f5edeb`, so the 2026-12-05 sync (`a6a82b012`) is now in `ezpz`.
+- Branch `ezpz-upstream-sync-20261206` from `587f2e4ad`; merge commit `ceb743072`, no conflicts. No commit touches
+  `llama3/` or `deepseek_v3/` code, so nothing is replayed. #6561 (XPU device checks) makes no ezpz workaround
+  redundant. #6565 (`combo_kernels` on `CosSinRoPE`) does not reach ezpz: the `"rope"` region is never enabled.
+  Details in [upstream-sync.md](./upstream-sync.md).
+- Sunspot 2N `12486774` (28 min, exit 0), fresh worktree `torchtitan-smoke-ceb743072`, SHA asserted: tp2, cp2, moeep,
+  2b, 4b, 10b all `VERDICT: ok`, resume bit-exact, all 10 losses identical to `12486771` on every row.
+- Aurora login-node unit tests: 87 passed, 2 skipped on the 15 moved files (same as the base).
+- Polaris rows: same SHA asserted, venv `cuda-torch215-cu132-attngym755691f` (torch `2.15.0+cu132`),
+  logs in `/eagle/AuroraGPT/foremans/scratch/prod-smoke-20261205-polaris/s06-<row>.out`. Losses identical to
+  2026-12-05 on every row that ran (baseline `s05-*.out`, jobs `7953991`/`7953998`/`7954022`/`7954388`):
+  2b `7956150` (`debug`, 12.94489 -> 9.57615, resume bit-exact 7/7),
+  moeep `7956172` (`debug-scaling`, 12.98223 -> 10.54844, bit-exact 7/7),
+  tp2 `7956271` (`debug`, 10.86842 -> 9.50705, bit-exact 7/7),
+  cp2 `7956877` (`debug`, 10.85987 -> 9.51827, bit-exact 7/7). All `VERDICT: ok`, `loaded_step_3=1`, walltimes
+  00:11:07 / 00:08:00 / 00:17:48 / (cp2 walltime logged in the job output).
+
+## 2026-12-06: Aurora `/lus/flare` AuroraGPT quota re-measured; docs refresh for the backport relaunch
+
+- `myquota` (2026-12-06, `aurora-uan-0012`): AuroraGPT on `/lus/flare` is at **`2119403388101 / 2147483648000` bytes** (~1.93P of 2.00P soft, ~98.7% full, ~32.7T free). Earlier same-day readings: 1.961P at 17:27 UTC, 1.927P at 18:10 UTC. Supersedes the 1.916/1.953P figure in the 2026-12-02 handoff and the 1.927P note in the seat-2 entry above.
+- Docs updated for the backport relaunch: `docs/production/README.md` (chronology, status block, 9176668 row; the refresh's stage-2 256N cell `41,300` -> `92,859` was reverted here -- `92,859` is the base chain's final step, not the stage-2 chain; disk shows `step-47492` (metadata, 2026-10-10) but the docs carry no record of that leg, so the cell keeps 41,300 and flags the gap), `docs/production/2026-12-06-umbrella-9155162.md` (relaunch table), `2026-12-06-20b-forks-status.md` (all three seats queued in `9176336`, then the 20B seats on the backport in `9176668`), `2026-12-06-20b-loss-spikes.md` (next-test #3 now points at `9176336`/`9176668` and the token-count metric), `2026-12-06-seat2-replacement-options.md` (quota section), `docs/AURORAGPT_STATE.md` (0.1 header, quota table row, known-bugs row for the spike), `docs/guides/known-bugs/20b-loss-spike-after-ccl-stall.md` (PR #130 open, backports built, smokes passed), `.claude/AGENTS.md` (same symlinked content as `.claude/CLAUDE.md`).
+- Local macOS `refresh_all.sh --dry-run` fails at the `import ezpz` step (no ezpz on the Mac's path); `PYTHONPATH=<ezpz>/src PY=.venv/bin/python3 bash refresh_all.sh --dry-run` then passes (0 leaf, 0 rollup writes, 11 `Last updated` markers would bump, chart stage skipped).
+- The real chart refresh ran on Aurora in a disposable clone, `scratch/refresh-docs-20261206` (detached at `ad21d4d05`, same tree as `origin/ezpz-followups-20261204`), never on the shared `torchtitan-ezpz` clone. `outputs/` symlinked to the shared clone's eval tree and `loss_data/train_metrics.csv` symlinked to the shared clone's copy (gitignored both). `frameworks/2026.1.0` python works (`torch 2.13.0a0+gitcf30153`); the `xpu-torch216-sync-5a7a622f16` venv does not (`libsycl.so.9: undefined symbol: urGraphGetIdExp`). W&B works through the ALCF proxy.
+- That run regenerated all production/eval/polaris figures plus `docs/README.md`'s auto-generated index table and the 2B-MDS loss curves (`train_metrics.csv`/`val_loss.csv` symlinked from the shared clone; the first `mds_2b_loss` pass failed on the missing `val_loss.csv`, re-ran clean with 1538 val points). 16 of 18 chart steps OK; `sft_curves` skipped (`trainer_state.json` is in the shared clone at `outputs/sft/aurora2b-sophiag-tulu-mix-32n-gbs6144/checkpoint-729/`, not in the scratch clone); `cpt_loss` skipped the `olmo25-dolmino75` series (no committed `cpt-olmo25-dolmino75.tsv`). The eval plotters only found the eval results after `outputs/` was symlinked to the shared clone's eval tree: `eval_overview.svg` (2B: 193/36/8 const-LR/MDS points; 20B: 44/74 + MDS), `all_production_evals.svg` (56 series) and both `sft`/`evals` charts were rebuilt, not skipped. Everything was copied back into this working tree; nothing was committed. Figure files were re-rendered with matplotlib 3.11.1 (Iosevka missing -> falls back to DejaVu); data series are unchanged by the style bump.
+- `update_all_charts.sh` does not reach the eval overview figures from a fresh clone without `outputs/`; with the symlink they rendered (2B eval overview: 193/36/8 const-LR/MDS points; 20B: 44/74 + MDS; evals_combined: 56 series). `docs/production/README.md` kept its hand-written edits; the one non-handwritten cell the refresh rewrote (2B 256N stage-2 persisted head) was rejected as wrong: the refresh wrote `92,859` (the base chain's terminus). Disk audit 2026-12-06 shows `step-47492` (metadata present, shards complete, 2026-10-10) for a chain the docs last audited at `step-41300` (2026-09-30); the discrepancy is reported, not resolved, because no doc records who wrote `step-47492`.
+
+## 2026-12-06: 2B const-LR fork final evals (`9176241`): step 46,429 ties the canonical 2B-512 chain
+
+- Job `9176241` (`capacity`, 1 node, 17:47 -> 18:49 UTC, 1h02m, `Exit_status=0`). `eval-2b-constlr-final.pbs` ran three `eval-prod-chain.sh` instances on tiles 0-2: fork `step-46000` + `step-46429` (`outputs/evals/2b-real`), canonical `step-46429` (`outputs/evals/2b-512-prodchain`, ckpt in the `runs/agpt-2b-v2` clone), and fork `step-43000` again (`outputs/evals/2b-real-rerun`). All three logged `DONE, 0 failure(s)`. Scripts and logs are in `/lus/flare/projects/AuroraGPT/foremans/evals-2b-constlr-20261206/`. Submitted through `alcf-job-preflight/submit.sh` (PREFLIGHT PASS against the `af46f8a2b` source clone, `PREFLIGHT_SOURCE_SHA` pinned). The main clone's preflight fails on its own tracked edits (`prod_dash.py`, `trajectories.py`), which this job left alone.
+- Flavor `2b_real` for both chains. `rope_flavor_for_step.py` (W&B argv) returns `2b_real` for step 46,429 of `2b_v2_512_constlr_real_fixedpos` (run `wtp546ga`, 46,301-46,429) and of `2b_v2_512` (run `ud8t6d3t`). The fork's `9155162` console log launches `--config=agpt_2b_real`. The registry puts canonical steps >= 30,401 in cos_sin. `wtp546ga` / `w1snwha2` / `cn4ucp4c` were not in `trajectories.py`, so the resolver could not place 46,429 until they were added.
+
+| Task | Canonical 46,429 | Fork 46,429 | fork - canonical |
+|---|---:|---:|---:|
+| HellaSwag acc_norm | 0.5395 | 0.5499 | +0.0104 |
+| ARC-Easy acc / acc_norm | 0.6511 / 0.6120 | 0.6439 / 0.5833 | -0.0072 / -0.0287 |
+| Winogrande | 0.5185 | 0.5485 | +0.0300 |
+| PIQA acc_norm | 0.7214 | 0.7242 | +0.0028 |
+| OpenBookQA acc_norm | 0.3260 | 0.3320 | +0.0060 |
+| BoolQ | 0.5688 | 0.5465 | -0.0223 |
+| ARC-C 25-shot acc_norm | 0.3558 | 0.3669 | +0.0111 |
+| MMLU 5-shot | 0.2515 | 0.2537 | +0.0022 |
+| GSM8K 5-shot strict / flex | 0.0053 / 0.0114 | 0.0030 / 0.0121 | -- |
+
+- Largest gap in paired stderr: ARC-Easy acc_norm 2.0. The rest are 1.8 or under. Train loss 2.682 (fork) vs 2.687 (canonical).
+- Noise check, fork `step-43000` rerun vs `9156526`: HellaSwag 0.5482 vs 0.5492, ARC-E acc 0.6334 vs 0.6368, Winogrande 0.5335 vs 0.5383, ARC-C-25 0.3652 both, MMLU 0.2428 vs 0.2424. The canonical export matches the August `-ropefix` numbers (HS 0.5395 vs 0.5384, Wino 0.5185 vs 0.5201, ARC-E and BoolQ identical).
+- Fork `step-46000`: HS 0.5480, ARC-C-25 0.3549, MMLU 0.2394.
+- Step-43,000 MMLU was already in `2b-real/step-43000/results/results.json` (0.2424, mtime 2026-12-04 17:14 UTC). No doc records the job that wrote it.
+- Docs: [evals/agpt/2b/README.md](evals/agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429) has the table and fork curve. `plot_eval_overview.py` gained the fork series. `eval_overview.svg` was regenerated on Aurora from a worktree at `b68dba19a` plus the plotter edit, ambivalent style + Iosevka. Also updated: `evals/README.md` and the `AURORAGPT_STATE.md` 6.1.1 row (gap #3 and E4 closed). `eval-prod-chain.sh` now has a `2b-512` chain that refuses steps <= 30,400.
+- Open: none for this chain. The Aurora worktree `evals-2b-constlr-20261206/plot-src` (detached at `b68dba19a` off `torchtitan-upstream-sync-20261204`) and the `2b-512-prodchain` / `2b-real-rerun` result dirs stay in place.
+
+## 2026-12-06: 20B token-count backport smokes pass; `9176668` replaces `9176337` as the 20B `9176336` continuation
+
+- Why: the 20B seats run pinned trees (`dc6c150` / `151f305`), so they would not see the token-count metric in [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open; `5881b61ae` on `ezpz-token-count-metric-20261206`). The 1000x-loss steps in `9155162` are invisible to them without a backport.
+- Backport branches pushed to `origin`: `prod-20b-tokmetric-dc6c150` (`8a0369541`, seats 0 and 5) and `prod-20b-tokmetric-151f305` (`a930ae5b2`, seat 1). Each is the pinned tree plus a single hand-port of `trainer.py`: `global_valid_tokens` (DP min/max) carried on the existing max-loss all-reduce and logged with a `min/expected` ratio; no new collective, no device-to-host sync, no behaviour change (`global_max_loss` cast back to the original dtype).
+- Seat clones created on Aurora from those branches: `torchtitan-20b512-fixedpos-tokmetric-8a03695`, `torchtitan-20b256-fixedpos-tokmetric-a930ae5`, `torchtitan-20b-from3000-fixedpos-tokmetric-8a03695` (all clean, SHAs match).
+- Smoke (2N, `debug-scaling`), production runtime (`frameworks/2026.1.0` + `FW20_VENV`), `agpt_20b_real`, LBS 2, seed 42:
+  - `9176480` (dc6c150 backport, seq 2048): `ctl:2:plain` rc=0, `pat:2:save` rc=0, `pat:2:resume` rc=0. Log lines: `global_valid_tokens: 196608  dp min/max: 196608/196608  min/expected: 1.000000`.
+  - `9176483` (151f305 backport, seq 2048): `ctl:1:plain`, `pat:1:plain`, `pat:2:plain` all rc=0; losses bit-identical control vs patched; `98304` at gas 1 / `196608` at gas 2.
+  - First 151f305 attempt `9176458` OOM'd at seq 8192 under math SDPA (deterministic); `SEQ_LEN` dropped to 2048 with a comment in `tokmetric_smoke.pbs`.
+  - `9176647` closed the remaining gap: `pat:2:save` + `pat:2:resume` at gbs 96, resume reproduced steps 4-6 bit-exactly, `global_valid_tokens` logged, `no-save` path unchanged.
+- `umbrella-20261207.pbs`: copy of 20261206 with the three 20B seats pointed at the backport clones (programs assert the new SHAs), seat 2 unchanged. `bash -n` clean; `DRY_RUN=1` passed; per-seat parse checks and `preflight.sh` pass (the tokenizer BAD for seats 2-4 is the known benign v2-venv tokenizer-path item; `blendcorpus` not importable there is expected, Grain reads the data v2-side).
+- Swapped the held continuation: `9176668` (`H`, `afterany:9176336`) submitted from `torchtitan-ezpz/logs` with the same arguments as `9176337`; then `qdel 9176337` (confirmed `F`). `9176336` untouched (`Q`).
+- Waiting on the smoke result is what delayed the continuation; the first submission was blocked by a transient auto-mode refusal, not by Aurora.
+- Commits `d8041eb47`, `37dfa98cb` pushed to `ezpz-followups-20261204`.
+- Write-up: none yet. Next gate: `9176336` starts, then seat behavior in `9176668`'s predecessor.
+
+## 2026-12-06: umbrella seat 2 -> 4B v2 cooldown fork; `9176336` + `9176337` replace `9176081` + `9176087`
+
+- Seat 2 (2B const-LR fork) was complete, so it would have idled 522 nodes in `9176081`. It now runs a 4B v2 WSD cooldown fork: seed 4B `step-56100`, AdamW 1e-4 -> 0 linear over 56,101-66,100 (`training.steps=66100`, `decay_ratio=0.15128593`), 512N, GBS 6144, `CKPT_INTERVAL_2B=250`, `--checkpoint.no-last-save-model-only`, into `outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`. Seat 3 continues constant LR from the same step.
+- Worktree `torchtitan-v2-olmomix-e106d3aac-4bcool`: clone of `ralo4b-fix-e106d3aac` with `--reference torchtitan-ezpz` (the siblings' layout), HEAD `e106d3aac`, OLMo tokenizer copied from `torchtitan-v2-olmomix-e106d3aac`; clean.
+- Script: scratch `umbrella-20261206/umbrella-20261206.pbs` (sha256 `77f01a18...`) = 20261130 scratch (`951a7de2...`, untouched) + the planned diff + `#PBS -N umbrella-20261206`. Committed as `submit/aurora/umbrella-20261206.pbs`.
+- `myquota`: AuroraGPT `/lus/flare` **1.927P / 1.953P soft** (26T under; 1.961P at 17:27).
+- Validation: `bash -n` ok; shellcheck finding set identical to 20261130 (28, 12 warnings, all SC2034); `DRY_RUN=1` rc 0 (`v2 seat 2 OK`); parse check of seat 2's argv at the pin: `PARSE_OK`, `last_save_model_only=False`, `training.steps=66100`, LR 1e-4 at 56,100 -> 5e-5 at 61,100 -> 0 at 66,100; `preflight.sh` per seat: only the known benign BADs (untracked `logs/`/`hostfile` on 0, 1, 5; no `blendcorpus` in the v2 venv on 2, 3, 4).
+- `9176336` (`Q`, `large`, qtime 18:23:28 UTC) and `9176337` (`H`, `afterany:9176336`), same arguments as `9176081`, from `torchtitan-ezpz/logs`. Then `qdel 9176087` and `qdel 9176081` (rc 0, both `F`).
+- Next gate: seat 2's first load and step 56,101 LR in `9176336`; change seat 2 before `9176337` starts if the cooldown finishes in `9176336`.
+- Write-up: [production/2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md#5-what-was-done-2026-12-06).
+
 ## 2026-12-06: `5c18146ff` (gloo DCP coordination reverted) passes the Sunspot smoke, identical to `12486744`
 
 - Sunspot 2N `12486771` (`workq`, 24 min, exit 0): fresh worktree
@@ -856,6 +946,32 @@ unset). Job `12482301`.
 
 ---
 
+## 2026-11-04: B2v2 stage-2 SFT eval on Sunspot — more epochs hurts
+
+Extends B2 lineage `global_step138650 -> checkpoint-900-hf (IFEval 0.253)` with
+`gsm8k-r1cot` alone (distill mix shelved — HF arrow-cache race at 2N). Training on
+Sunspot 2N `rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`: ep3 job **12482423**
+(`xakno7kg` loss 0.8069 acc 0.8198, 6 steps) and ep6 **12482485** (`ur6pqqhp`,
+12 steps), both `Exit_status=0`.
+
+Eval is Sunspot `workq` `frameworks/2026.1.0 vLLM 0.26 XPU fp32`
+`scripts/eval/submit_cot_eval.sh` → `scripts/eval/eval_cot_gsm8k.py` (200-problem
+GSM8K-CoT, `temperature 0.0 max_tokens 768`). First submission from `dd52d7208`
+`12482538` failed in `00:00:02` with `libsycl.so.9: cannot open` — `MKL/PTI LD`
+alone insufficient without `oneapi compiler libsycl + ccl`. Repaired in
+`7ebedf9d2`/`b68557278`/`ca3e3d1bb`/`668bc4b61`; passing jobs **12482572/73**
+(`00:01:38`/`00:01:39`, `x1922c4s2b0n0`/`x1922c4s5b0n0`, `Exit_status=0`) produced
+`outputs/evals/cot/gsm8k-cot-b2v2-ep3-final.jsonl` **0.09** (`format 0.86 gen 416`)
+and `ep6-final.jsonl` **0.105** (`0.91/378`) — both ~half of **B2 0.205**
+(`format 0.985/gen 282`). Training loss/acc looked healthy while eval halved;
+same failure mode as B3/B4 single-stage rebuilds.
+
+Artifacts: `/lus/tegu/.../torchtitan/submit_cot_eval.sh.o12482572` (and `...73`)
+and `/lus/tegu/.../torchtitan/outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl`.
+Verdict and full table in [POST-TRAINING-2B B2v2](production/POST-TRAINING-2B.md#b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04)
+and [production SFT index](production/sft/README.md). Next is pre-tokenized
+OpenThoughts-114k distill mix, not more narrow epochs — see 16N fanout below.
+
 ## 2026-11-03 (Sunspot) -- TT at the z2rrt02w shape
 
 New flavor `mds-4096x10` (`agpt_mds_shape_benchmark_adamw`) runs the 2025 MDS
@@ -899,32 +1015,6 @@ The TT anchor `6tc71of4` re-run on its own code and runtime gives `88.00` vs
 `2`. [Report](experiments/agpt/sunspot/2026-11-02-throughput-recovery.md).
 
 ---
-
-## 2026-11-04: B2v2 stage-2 SFT eval on Sunspot — more epochs hurts
-
-Extends B2 lineage `global_step138650 -> checkpoint-900-hf (IFEval 0.253)` with
-`gsm8k-r1cot` alone (distill mix shelved — HF arrow-cache race at 2N). Training on
-Sunspot 2N `rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`: ep3 job **12482423**
-(`xakno7kg` loss 0.8069 acc 0.8198, 6 steps) and ep6 **12482485** (`ur6pqqhp`,
-12 steps), both `Exit_status=0`.
-
-Eval is Sunspot `workq` `frameworks/2026.1.0 vLLM 0.26 XPU fp32`
-`scripts/eval/submit_cot_eval.sh` → `scripts/eval/eval_cot_gsm8k.py` (200-problem
-GSM8K-CoT, `temperature 0.0 max_tokens 768`). First submission from `dd52d7208`
-`12482538` failed in `00:00:02` with `libsycl.so.9: cannot open` — `MKL/PTI LD`
-alone insufficient without `oneapi compiler libsycl + ccl`. Repaired in
-`7ebedf9d2`/`b68557278`/`ca3e3d1bb`/`668bc4b61`; passing jobs **12482572/73**
-(`00:01:38`/`00:01:39`, `x1922c4s2b0n0`/`x1922c4s5b0n0`, `Exit_status=0`) produced
-`outputs/evals/cot/gsm8k-cot-b2v2-ep3-final.jsonl` **0.09** (`format 0.86 gen 416`)
-and `ep6-final.jsonl` **0.105** (`0.91/378`) — both ~half of **B2 0.205**
-(`format 0.985/gen 282`). Training loss/acc looked healthy while eval halved;
-same failure mode as B3/B4 single-stage rebuilds.
-
-Artifacts: `/lus/tegu/.../torchtitan/submit_cot_eval.sh.o12482572` (and `...73`)
-and `/lus/tegu/.../torchtitan/outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl`.
-Verdict and full table in [POST-TRAINING-2B B2v2](production/POST-TRAINING-2B.md#b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04)
-and [production SFT index](production/sft/README.md). Next is pre-tokenized
-OpenThoughts-114k distill mix, not more narrow epochs — see 16N fanout below.
 
 ## 2026-11-02: historical XPU throughput reconciliation
 
@@ -1310,6 +1400,28 @@ open: [`guides/blendcorpus-resume-position.md`](guides/blendcorpus-resume-positi
 
 ---
 
+## 2026-10-02 — AGPT 12B2A Hugging Face export
+
+- Added an `AGPTMoEStateDictAdapter` to the existing DCP-to-HF converter and a
+  Transformers remote-code model that preserves the training model's GQA,
+  ComplexRoPE, top-3 biased selection, original unnormalized routing weights,
+  36 routed experts, and always-on shared expert.
+- The first real conversion (`8900811`) exposed non-contiguous Sonic expert
+  transpose views at the safetensors writer. Export tensors are now cast and
+  packed at the serialization boundary; the regression test covers both BF16
+  conversion and same-dtype exports.
+- Job `8900883` exported the historical step-27000 12B-total/2B-active DCP and
+  exited zero. The HF logits matched the current native reference at 0.448%
+  relative RMS / 0.999770 cosine / 96.875% top-1 agreement, and the frozen
+  Sonic oracle at 0.477% / 0.999770 / 98.438%. Final-token top-10 predictions
+  were identical to both references.
+- Job `8900986` then loaded the artifact through unmodified lm-eval-harness
+  0.4.10's `hf` backend with Transformers 4.57.6 and completed an ARC-Easy
+  likelihood smoke on XPU (8/8 requests, exit zero). The two-document 2/2
+  score is only an integration check, not a reportable model metric.
+- The focused CPU suite passed 12/12 tests, including the pre-existing dense
+  converter schema tests. The generated model also passed AutoModel save/load,
+  forward, and generation tests.
 ## 2026-10-01 (Sunspot) -- automatic TorchStore locality resolution
 
 Resolved the forced-Gloo caveat in the production Monarch/TorchStore runbook.
@@ -1693,148 +1805,6 @@ degree and the stacked-linear placement override.
   import closure on an allocated node, then run restore plus multiple finite
   optimizer updates before any production fork submission.
 
-## 2026-09-29 (mbph + Sunspot) -- upstream `f359667` parity and LR recovery
-
-The 30B pre-step failure discriminator completed on Sunspot. Job `12479051`
-passed exact-size raw BF16 all-gather, FP32 reduce-scatter, and FP32 HSDP
-replica-group all-reduce controls. Final job `12479055` (commit
-`199563d0658c00b3b738fff1b597371a07b2a845`) then completed three forward,
-backward, and nonzero optimizer updates in both the pure-FSDP `1 x 16` arm and
-the four-node HSDP `3 x 16` arm; PBS exit was 0 and the artifact contains
-`FSDP2_XCCL_MATRIX_PASS`. This rules out a deterministic raw-XCCL,
-shard-16-storage, or reduced-replicate-axis defect. It does not clear the
-768-rank model, so the next gate is a four-node full-30B canary before any
-production-scale LR restart. Intermediate jobs `12479049`, `12479052`,
-`12479053`, and `12479054` exposed and corrected probe-only launcher,
-rendezvous, sparse-gradient, and XCCL AVG-versus-SUM contract errors.
-
-The first full-model escalation did not clear the blocker. HSDP canary
-`12479056` (`3 x 16`, 48 ranks, commit `f38c35ec99`) built the 26.20B model at
-32.64 GiB/rank and entered step 1, then failed during `loss.backward()` with a
-Level Zero `MPL_gpu_imemcpy`/MPI pipeline assertion in oneCCL scale-out
-all-reduce; PBS exit was 137. Pure-FSDP control `12479057` (`1 x 16`, 16 ranks,
-commit `7b6ad55de6`) also built the model and entered step 1, then ranks 12 and
-14 reported `UR_RESULT_ERROR_OUT_OF_RESOURCES` from backward before clipping or
-an optimizer update; PBS exit was 143. This exonerates the HSDP replica axis as
-the primary cause but confirms a full-model, pre-update collective/resource
-ceiling. A current-head 20B/64-layer pure-FSDP control is the next size rung.
-
-Canary instrumentation was then corrected. `12479064` had completed backward
-and optimizer work but crashed in the opt-in per-parameter diagnostics, which
-added hundreds of DTensor all-reduces; it was not a valid 10B training failure.
-With diagnostics removed, 10B job `12479065` completed three finite AdamW
-updates and exited 0 (`12.01583 -> 11.97582`, grad norm `2.3522 -> 2.4822`).
-Corrected 20B `12479066` still failed in first backward. Algorithm controls
-`12479059`/`12479060`, node-local shard control `12479061`, and IPC-cache
-control `12479062` all failed. Torch 2.13 `12479063` never became a runtime A/B:
-current `dp_mesh_dims` rejected a plain `weight` during FSDP construction.
-Depth-48 eager job `12479067` hit a real HBM OOM. These eager canaries differed
-from the compiled production 30B launcher, so the maintained canary now retains
-compile for the next production-shaped check.
-
-Compiled follow-ups exhausted the remaining safe local controls. `12479068`
-and `12479072` failed before step 1 in FSDP backward unshard/copy-in. Corrected
-10B `12479065` passed three updates; corrected 20B `12479066` failed in
-backward. `CCL_SYCL_OUTPUT_EVENT=0` let 20B `12479071` reach AdamW state
-allocation, where it OOMed, but did not clear 30B. Backward-prefetch suppression
-shifted but did not remove the 30B failure (`12479075`). At dimension-safe
-`dp_shard=32`, `12479076` failed in post-backward `_chunk_cat`; equivalent-copy,
-synchronization, and combined controls `12479078`-`12479080` still failed on the
-first fallback write, proving the resource exhaustion originated earlier. The
-failed monkeypatches were removed. The current Torch 2.14 full-model path is
-blocked above 10B; preserved Torch 2.13 cannot build current full-SPMD FSDP,
-and the available Torch 2.15 venv has missing core package files. No 64-node LR
-retry is justified until a repaired newer XPU runtime or upstream fix exists.
-
-Exact-head Sunspot smoke `12479017` ran commit `bb39b72eaa` from the immutable
-project-filesystem checkout. Dense TP=1 and TP=2 each completed three optimizer
-steps with arm exit 0. The MoE arm failed during FSDP initialization before
-training: routed expert `weight` parameters remained plain tensors while
-`dp_mesh_dims` requires all parameters on the full SPMD mesh. A focused local
-regression reproduced the missing placement; the ezpz compatibility layer now
-assigns replicated full-SPMD placements to routed expert weights when EP is off.
-The post-fix focused suite passes 73 tests, 2 skips, and 13 subtests. MoE-only
-retry `12479018` then finished with PBS exit 0 and `VERDICT: ok` on repaired
-commit `6913990333`: three finite updates with losses 12.95227, 12.59636, and
-11.47138 and gradient norms 0.9651, 1.2498, and 1.7102. Exact-head Sunspot
-dense TP=1, dense TP=2, and MoE liveness are now green. Distributed DCP resume
-and RL/weight-sync remain open, as does exact-head Aurora hardware validation.
-
-Exact-head DCP retry `12479022` closed the distributed-checkpoint gate on commit
-`c228830bd3`: an uninterrupted four-step control was compared with a separate
-four-step run that wrote full state at step 2 and a fresh process that loaded
-that checkpoint. Resumed steps 3 and 4 matched the control's loss and gradient
-norm exactly, and a new full step-4 checkpoint was written; PBS exit was 0. The
-first harness attempt `12479021` had successfully saved and resumed but used a
-different total-step schedule and an ANSI-sensitive parser, so its failed
-verdict was a harness defect rather than a DCP failure.
-
-The exact-head RL/weight-sync launcher is ready at commit `b0e660ec58`, but its
-mandatory preflight correctly refused submission: the protected
-`rl-monarch-torch214` environment is missing
-`torch.fx.experimental.unification.core` and `blendcorpus`. Older RL venvs are
-on Torch 2.12/2.13 and stale `spmd-types`; none is a valid substitute for the
-current sync. The protected environment was not modified. This gate requires a
-fresh isolated RL runtime or a verified immutable archive.
-
-The RL runtime blocker was closed without modifying the protected environment.
-A new project-filesystem overlay used the validated healthy Torch 2.14 base and
-copied complete cached vLLM/tvm-ffi artifacts while reading the remaining
-Monarch/TorchStore dependencies from the quarantined environment. After adding
-the missing Torch 2.14 `pipeline_per_edge_p2p` config compatibility shim,
-exact-head job `12479027` finished with PBS exit 0 and
-`RL_SYNC_VERDICT: ok`: 20/20 completed bounded rollouts, policy versions 0 and
-1, two trainer pushes, two generator pulls, a real optimizer step, and a
-nonempty full step-1 checkpoint. This established same-host transport plumbing,
-but the zero loss/gradient meant it did not establish a real policy update.
-Harder same-host jobs `12479028` and `12479029` each completed three finite,
-nonzero-gradient updates and wrote three checkpoints, but respectively 2/40 and
-5/40 rollouts hit the generation cap.
-
-The final acceptance run `12479032` used two physical Sunspot hosts and the
-repository's scheduler-SPMD path with explicit TorchStore Gloo. After increasing
-the actor attach timeout to cover the measured cold import, it completed 40/40
-bounded rollouts across policy versions 0–3, four trainer pushes and four
-generator pulls, three finite updates (gradient norms 0.35, 0.34, 0.28), and
-three full checkpoints. PBS exited 0 with `RL_MULTIHOST_VERDICT: ok`. This closes
-the exact-head Sunspot RL/weight-sync gate.
-
-The isolated `sync/upstream-f359667` worktree now contains upstream merge
-`780f0a73e2` plus replayed configuration/topology, MoE, RL, and regression
-changes. The committed collectable ezpz suite reached 260 passed, 2 skipped, and
-14 subtests. Independent review then found stale validator API calls and
-fake-SPMD topology/serialization risks; those are fixed locally and the focused
-post-review suite passes 50 tests with 2 skips. The full unit-level ezpz suite
-passes 75 tests with 2 skips.
-
-The pre-sync/post-sync numerical gate passed exactly at zero tolerance for
-`llama3/debugmodel` and `deepseek_v3/debugmodel`: identical initialization,
-outputs, losses, gradients, AdamW state, and post-step parameters across two
-updates. Checkpoints saved after step 0 loaded in both directions and reproduced
-uninterrupted step 1 exactly. This closes local numerical and ordinary
-checkpoint-state parity; distributed DCP and accelerator behavior remain open.
-See the
-[merge-readiness report](experiments/upstream-f359667-merge-readiness.md).
-
-On Sunspot, corrected 5B chain `12479007`-`12479010` uses the isolated Torch
-2.14 XPU runtime and invokes `ezpz.cli:main` through the verified interpreter to
-avoid the copied venv's stale console-script shebang. Preflight `12479007` and
-five-step `1e-4` canary `12479008` finished with exit 0. The canary's inline
-`INVALID` is a known stdout-only predicate defect: W&B run
-[`qxkw7004`](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/qxkw7004)
-contains the optimizer diagnostics. The `3e-5` control `12479009` is running;
-`1e-5` job `12479010` is queued.
-
-Historical 30B AdamW job `12478510` cannot be resumed because checkpointing was
-disabled on code predating durable LR-finder state. A fresh 75-point trajectory
-was submitted at the measured-good TP1, `dp_replicate=48`, `dp_shard=16`
-geometry on source `45f2e72d05`, with checkpoints every 25 points. Compute
-runtime preflight `12479013` passed; production job `12479014` is queued. The
-fresh trajectory avoids scientifically invalid stitching across independent
-initializations.
-
-Persistent operations and subsequent terminal transitions are mirrored to the
-private [TorchTitan Agent Vault](https://mbph.tail3e7069.ts.net:10444/n/history/torchtitan/index.md).
 ## 2026-09-30 (Aurora) -- tail-eval schema failure and corrected fork control
 
 - Production umbrella `8879474` started at 19:08 UTC on 1,054 nodes. Its
@@ -1983,6 +1953,148 @@ private [TorchTitan Agent Vault](https://mbph.tail3e7069.ts.net:10444/n/history/
 - Production umbrella `8879474` remains queued and follower `8879475` remains
   dependency-held.
 
+## 2026-09-29 (mbph + Sunspot) -- upstream `f359667` parity and LR recovery
+
+The 30B pre-step failure discriminator completed on Sunspot. Job `12479051`
+passed exact-size raw BF16 all-gather, FP32 reduce-scatter, and FP32 HSDP
+replica-group all-reduce controls. Final job `12479055` (commit
+`199563d0658c00b3b738fff1b597371a07b2a845`) then completed three forward,
+backward, and nonzero optimizer updates in both the pure-FSDP `1 x 16` arm and
+the four-node HSDP `3 x 16` arm; PBS exit was 0 and the artifact contains
+`FSDP2_XCCL_MATRIX_PASS`. This rules out a deterministic raw-XCCL,
+shard-16-storage, or reduced-replicate-axis defect. It does not clear the
+768-rank model, so the next gate is a four-node full-30B canary before any
+production-scale LR restart. Intermediate jobs `12479049`, `12479052`,
+`12479053`, and `12479054` exposed and corrected probe-only launcher,
+rendezvous, sparse-gradient, and XCCL AVG-versus-SUM contract errors.
+
+The first full-model escalation did not clear the blocker. HSDP canary
+`12479056` (`3 x 16`, 48 ranks, commit `f38c35ec99`) built the 26.20B model at
+32.64 GiB/rank and entered step 1, then failed during `loss.backward()` with a
+Level Zero `MPL_gpu_imemcpy`/MPI pipeline assertion in oneCCL scale-out
+all-reduce; PBS exit was 137. Pure-FSDP control `12479057` (`1 x 16`, 16 ranks,
+commit `7b6ad55de6`) also built the model and entered step 1, then ranks 12 and
+14 reported `UR_RESULT_ERROR_OUT_OF_RESOURCES` from backward before clipping or
+an optimizer update; PBS exit was 143. This exonerates the HSDP replica axis as
+the primary cause but confirms a full-model, pre-update collective/resource
+ceiling. A current-head 20B/64-layer pure-FSDP control is the next size rung.
+
+Canary instrumentation was then corrected. `12479064` had completed backward
+and optimizer work but crashed in the opt-in per-parameter diagnostics, which
+added hundreds of DTensor all-reduces; it was not a valid 10B training failure.
+With diagnostics removed, 10B job `12479065` completed three finite AdamW
+updates and exited 0 (`12.01583 -> 11.97582`, grad norm `2.3522 -> 2.4822`).
+Corrected 20B `12479066` still failed in first backward. Algorithm controls
+`12479059`/`12479060`, node-local shard control `12479061`, and IPC-cache
+control `12479062` all failed. Torch 2.13 `12479063` never became a runtime A/B:
+current `dp_mesh_dims` rejected a plain `weight` during FSDP construction.
+Depth-48 eager job `12479067` hit a real HBM OOM. These eager canaries differed
+from the compiled production 30B launcher, so the maintained canary now retains
+compile for the next production-shaped check.
+
+Compiled follow-ups exhausted the remaining safe local controls. `12479068`
+and `12479072` failed before step 1 in FSDP backward unshard/copy-in. Corrected
+10B `12479065` passed three updates; corrected 20B `12479066` failed in
+backward. `CCL_SYCL_OUTPUT_EVENT=0` let 20B `12479071` reach AdamW state
+allocation, where it OOMed, but did not clear 30B. Backward-prefetch suppression
+shifted but did not remove the 30B failure (`12479075`). At dimension-safe
+`dp_shard=32`, `12479076` failed in post-backward `_chunk_cat`; equivalent-copy,
+synchronization, and combined controls `12479078`-`12479080` still failed on the
+first fallback write, proving the resource exhaustion originated earlier. The
+failed monkeypatches were removed. The current Torch 2.14 full-model path is
+blocked above 10B; preserved Torch 2.13 cannot build current full-SPMD FSDP,
+and the available Torch 2.15 venv has missing core package files. No 64-node LR
+retry is justified until a repaired newer XPU runtime or upstream fix exists.
+
+Exact-head Sunspot smoke `12479017` ran commit `bb39b72eaa` from the immutable
+project-filesystem checkout. Dense TP=1 and TP=2 each completed three optimizer
+steps with arm exit 0. The MoE arm failed during FSDP initialization before
+training: routed expert `weight` parameters remained plain tensors while
+`dp_mesh_dims` requires all parameters on the full SPMD mesh. A focused local
+regression reproduced the missing placement; the ezpz compatibility layer now
+assigns replicated full-SPMD placements to routed expert weights when EP is off.
+The post-fix focused suite passes 73 tests, 2 skips, and 13 subtests. MoE-only
+retry `12479018` then finished with PBS exit 0 and `VERDICT: ok` on repaired
+commit `6913990333`: three finite updates with losses 12.95227, 12.59636, and
+11.47138 and gradient norms 0.9651, 1.2498, and 1.7102. Exact-head Sunspot
+dense TP=1, dense TP=2, and MoE liveness are now green. Distributed DCP resume
+and RL/weight-sync remain open, as does exact-head Aurora hardware validation.
+
+Exact-head DCP retry `12479022` closed the distributed-checkpoint gate on commit
+`c228830bd3`: an uninterrupted four-step control was compared with a separate
+four-step run that wrote full state at step 2 and a fresh process that loaded
+that checkpoint. Resumed steps 3 and 4 matched the control's loss and gradient
+norm exactly, and a new full step-4 checkpoint was written; PBS exit was 0. The
+first harness attempt `12479021` had successfully saved and resumed but used a
+different total-step schedule and an ANSI-sensitive parser, so its failed
+verdict was a harness defect rather than a DCP failure.
+
+The exact-head RL/weight-sync launcher is ready at commit `b0e660ec58`, but its
+mandatory preflight correctly refused submission: the protected
+`rl-monarch-torch214` environment is missing
+`torch.fx.experimental.unification.core` and `blendcorpus`. Older RL venvs are
+on Torch 2.12/2.13 and stale `spmd-types`; none is a valid substitute for the
+current sync. The protected environment was not modified. This gate requires a
+fresh isolated RL runtime or a verified immutable archive.
+
+The RL runtime blocker was closed without modifying the protected environment.
+A new project-filesystem overlay used the validated healthy Torch 2.14 base and
+copied complete cached vLLM/tvm-ffi artifacts while reading the remaining
+Monarch/TorchStore dependencies from the quarantined environment. After adding
+the missing Torch 2.14 `pipeline_per_edge_p2p` config compatibility shim,
+exact-head job `12479027` finished with PBS exit 0 and
+`RL_SYNC_VERDICT: ok`: 20/20 completed bounded rollouts, policy versions 0 and
+1, two trainer pushes, two generator pulls, a real optimizer step, and a
+nonempty full step-1 checkpoint. This established same-host transport plumbing,
+but the zero loss/gradient meant it did not establish a real policy update.
+Harder same-host jobs `12479028` and `12479029` each completed three finite,
+nonzero-gradient updates and wrote three checkpoints, but respectively 2/40 and
+5/40 rollouts hit the generation cap.
+
+The final acceptance run `12479032` used two physical Sunspot hosts and the
+repository's scheduler-SPMD path with explicit TorchStore Gloo. After increasing
+the actor attach timeout to cover the measured cold import, it completed 40/40
+bounded rollouts across policy versions 0–3, four trainer pushes and four
+generator pulls, three finite updates (gradient norms 0.35, 0.34, 0.28), and
+three full checkpoints. PBS exited 0 with `RL_MULTIHOST_VERDICT: ok`. This closes
+the exact-head Sunspot RL/weight-sync gate.
+
+The isolated `sync/upstream-f359667` worktree now contains upstream merge
+`780f0a73e2` plus replayed configuration/topology, MoE, RL, and regression
+changes. The committed collectable ezpz suite reached 260 passed, 2 skipped, and
+14 subtests. Independent review then found stale validator API calls and
+fake-SPMD topology/serialization risks; those are fixed locally and the focused
+post-review suite passes 50 tests with 2 skips. The full unit-level ezpz suite
+passes 75 tests with 2 skips.
+
+The pre-sync/post-sync numerical gate passed exactly at zero tolerance for
+`llama3/debugmodel` and `deepseek_v3/debugmodel`: identical initialization,
+outputs, losses, gradients, AdamW state, and post-step parameters across two
+updates. Checkpoints saved after step 0 loaded in both directions and reproduced
+uninterrupted step 1 exactly. This closes local numerical and ordinary
+checkpoint-state parity; distributed DCP and accelerator behavior remain open.
+See the
+[merge-readiness report](experiments/upstream-f359667-merge-readiness.md).
+
+On Sunspot, corrected 5B chain `12479007`-`12479010` uses the isolated Torch
+2.14 XPU runtime and invokes `ezpz.cli:main` through the verified interpreter to
+avoid the copied venv's stale console-script shebang. Preflight `12479007` and
+five-step `1e-4` canary `12479008` finished with exit 0. The canary's inline
+`INVALID` is a known stdout-only predicate defect: W&B run
+[`qxkw7004`](https://wandb.ai/aurora_gpt/torchtitan.ezpz.train/runs/qxkw7004)
+contains the optimizer diagnostics. The `3e-5` control `12479009` is running;
+`1e-5` job `12479010` is queued.
+
+Historical 30B AdamW job `12478510` cannot be resumed because checkpointing was
+disabled on code predating durable LR-finder state. A fresh 75-point trajectory
+was submitted at the measured-good TP1, `dp_replicate=48`, `dp_shard=16`
+geometry on source `45f2e72d05`, with checkpoints every 25 points. Compute
+runtime preflight `12479013` passed; production job `12479014` is queued. The
+fresh trajectory avoids scientifically invalid stitching across independent
+initializations.
+
+Persistent operations and subsequent terminal transitions are mirrored to the
+private [TorchTitan Agent Vault](https://mbph.tail3e7069.ts.net:10444/n/history/torchtitan/index.md).
 ## 2026-09-29 (Aurora) -- production continuation and isolated 20B fork gates
 
 - Exact-head Aurora sync gate `8879698` finished in 00:07:44 with PBS
@@ -2195,6 +2307,57 @@ v2 runs an identical training command -- only the marker logic differs -- so
 destroying a 64-node queue position to change a post-run `printf` would have
 cost real allocation for no scientific gain. They will be adjudicated post-hoc
 by the same script.
+
+## 2026-09-25 — Post-merge multi-host RL and Sunspot 30B diagnosis
+
+- PR #25 fixed checkpoint-selector translation and current checkpointer ownership;
+  it merged into `ezpz` as `550d2c670a02866661c133dd09b499ae6844bc7f`.
+- Controlled 26.2B Sunspot runs showed the failure is fresh-start FSDP transient
+  memory pressure, not DCP restore corruption. Shard-16 failed in first all-gather;
+  shard-32 cleared forward unshard and failed in backward reduce-scatter with
+  `UR_RESULT_ERROR_OUT_OF_RESOURCES`. Replica count, local batch size, and
+  `CCL_SYCL_KERNEL_SYNC=0` did not remove the defect. Large core files were left
+  untouched.
+- Job `12478702` first proved one Monarch actor graph could span two physical
+  Sunspot hosts.
+- Job `12478711` then passed the full production gate at exact commit
+  `738109e8d4481ebb723622db0d1a34b9c8907203`: trainer and vLLM generator on
+  separate hosts, TorchStore `TransportType.Gloo`, pre/post validation, three
+  finite GRPO updates, policy versions 0 through 3, 40/40 completed nonzero-
+  reward rollouts, DCP checkpoints at steps 1/2/3, clean shutdown, and PBS exit
+  zero. Automatic transport had selected host-local shared memory and is not
+  valid across hosts; explicit Gloo is required for this topology.
+- Full report:
+  [`experiments/2026-09-25-sunspot-multihost-rl-validation.md`](experiments/2026-09-25-sunspot-multihost-rl-validation.md).
+- PR #26 merged the multi-host support into `ezpz` as
+  `c7605bf1cafeabe82109eea56bcf85b41f3df4a7` after exact-head lint passed.
+- A teacher-free Stage-3 STaR campaign then sampled 59,784 GSM8K training
+  rollouts. The verified corpus retained 4,294 unique exact-correct traces
+  (57.46% of problems), excluded all four conservative test-set collisions,
+  and had zero leakage. Two-node SFT job `12478715` completed 100 finite steps
+  and exited zero, but fixed semantic evaluation job `12478718` scored only
+  37/200 correct versus the Stage-2 baseline's 43/200. Format was 198/200 versus
+  197/200 and length terminations improved 3→1, but paired flips favored the
+  baseline 21 to 15 (exact McNemar p=0.405). The candidate fails the promotion
+  gate; GRPO is not released and Stage-2 remains accepted.
+- Stage-3 report:
+  [`experiments/2026-09-25-mds154391-stage3-star.md`](experiments/2026-09-25-mds154391-stage3-star.md).
+- Aurora coordination: umbrella chain 3 is healthy through step 39,942 and
+  becomes non-finite at 39,943; step 42,400 and later checkpoints are poisoned.
+  The first 48-rank communicator probe (`8869722`) was a harness failure
+  (`LOCAL_RANK` missing on every rank, auto-retry stopped pre-training, exit
+  143), not an XCCL result. Corrected probe `8870327` is queued; exact-topology
+  chain-3 replay remains blocked until that communicator baseline passes.
+- Follow-up TorchStore transport controls closed the remaining RDMA question on
+  the Sunspot runtime. Job `12478720` left transport automatic but disabled
+  SharedMemory; with TorchComms unavailable and MonarchRDMA capability reported
+  available, it stalled before the first publication and timed out after 30
+  minutes (`Exit_status=143`). Job `12478722` then explicitly selected
+  `TransportType.MonarchRDMA`; the TorchStore storage-volume actor crashed with
+  `SIGSEGV` during the initial trainer policy push (`Exit_status=1`). Thus Gloo
+  remains the only cross-host transport validated end to end on this stack.
+
+---
 
 ## 2026-09-24 (sunspot) -- MDS154391 two-stage reproduction complete; GRPO stack smoke queued
 
@@ -3326,67 +3489,6 @@ the crash had been hiding.
 - Commits: `341096f90` (fix + 8 tests), `9ab148774` (known-bugs writeup,
   linked from the Polaris production README).
 
-## 2026-08-19 (sunspot) -- flex MoE was two stacked bugs; the 30B trains and resumes; hybridep is not ours to fix
-
-- **Every flex-attention MoE config was dying on a missing BlockMask, and it
-  took two fixes, not one.** Core builds the mask in `_prepare_inputs` only
-  `if positions is not None` (trainer.py:738), and blendcorpus never yielded
-  that key -- only the HF loader did. Fix 1 emits per-document positions
-  (restarting at 0 after each EOD, because blendcorpus PACKS documents and a
-  plain arange would let attention cross document boundaries). I unit-tested
-  the tensor logic against the HF semantics on four cases before running it
-  anywhere. It passed, and the real run **failed identically**. Fix 2 was the
-  actual bug: `_document_positions` read the EOD id back off `_bc_cfg`, which
-  is blendcorpus's own config object and is not guaranteed to carry the
-  field, so `getattr(..., None)` silently yielded None. Now resolved once in
-  `__init__` and owned on `self`. A red herring cost time here: the dumped
-  config shows `"eod_token_id": null`, which looks like the smoking gun but
-  is the user-facing field, legitimately null when the value comes from the
-  tokenizer fallback -- measured separately that gemma resolves `eos_id = 1`.
-
-- **The mask fix exposed a second, unrelated bug underneath: MoE routing is
-  not recompute-stable under FullAC.** With the mask built, `moe_small`
-  reached a real backward and died on
-  `CheckpointError: Recomputed values ... 560 vs 559`. Ran three AC arms on
-  both flex configs: full fails, AC-off fails at 89-94% memory on level_zero
-  error 40, **selective passes 5/5**. Not luck -- `SelectiveAC` keeps
-  `aten.topk.default` as MUST_SAVE precisely to hold expert assignments
-  stable across recompute. Changed both flex configs to selective; verified
-  all four configs (2 flex + 2 SDPA controls) pass 5/5 on defaults. The
-  controls report the same memory as before any of this work (74.05% /
-  94.54%), which is what shows the maskless path was not perturbed.
-
-- **The 30B config trains, and its checkpoints round-trip.** 482 steps, loss
-  12.03 -> 3.37 monotone, grad_norm 0.7-1.0, memory flat at 62.79%, ~28% MFU
-  held (matching exp05's 12-step number). Compiled resume dies on the
-  `tensors_saved_with_vc_check` AOT bug -- but the **DCP load itself
-  succeeded** (65.64s) and diffing the job scripts showed the only change was
-  the checkpoint interval, so resuming is the trigger, not config drift.
-  Uncompiled resume works: step 251 at loss 4.540 against the step-250
-  checkpoint's 4.61, descending to 4.235 by step 299. I misreported the
-  uncompiled cost as "2.8x slower" from a warmup step; over the run it is
-  ~7% (455 vs 489 tps). The real cost is memory: 93.80% vs 62.79%.
-
-- **The EP a2a abort has a name, and it is not ours.**
-  `ur_die: urEventWait must not be called for an internal event` -- Intel's
-  Unified Runtime, not a torchtitan assertion. EP is not the trigger
-  (`moe_debugmodel_ep` runs 5/5). Grepping all 15 sweep configs, `ur_die`
-  appears in exactly the two arms whose dumps contain the a2a frame, so the
-  two-cause split now rests on two independent signals. Memory separates them
-  cleanly: the ur_die arms sit at 47.77% / 79.74%, the others at 86-95%, and
-  non-EP `moe_7b` fails the same way at 95.40% -- the control showing EP is
-  irrelevant to that second mode.
-
-- **hybridep is closed WONTFIX.** I had called it "blocked on a torch version
-  floor", which implies a bump would fix it. Two blockers sit behind the
-  import error, each sufficient: `deep_ep` is not installed, and `deep_ep` is
-  CUDA-only -- the docstring says "GB200 NVLink72 Systems", it is
-  TMA-optimized, and it calls `cudaStreamSynchronize`. Exclude from XPU
-  sweeps rather than carrying it as an open bug.
-
-- **sft migration finished cleanly.** 4 directories, 0 failures, datascience
-  back to 16.53T of 20T (was 20.48T, over quota).
-
 ## 2026-08-21 (sunspot, later) -- production had no defense against a NaN gradient
 
 - **The NaN guard ran AFTER the optimizer step and only looked at loss.** Guard
@@ -3629,6 +3731,67 @@ the crash had been hiding.
   the same job, which argues against pure rank count); #76 906 GB reclaim.
 
 ---
+
+## 2026-08-19 (sunspot) -- flex MoE was two stacked bugs; the 30B trains and resumes; hybridep is not ours to fix
+
+- **Every flex-attention MoE config was dying on a missing BlockMask, and it
+  took two fixes, not one.** Core builds the mask in `_prepare_inputs` only
+  `if positions is not None` (trainer.py:738), and blendcorpus never yielded
+  that key -- only the HF loader did. Fix 1 emits per-document positions
+  (restarting at 0 after each EOD, because blendcorpus PACKS documents and a
+  plain arange would let attention cross document boundaries). I unit-tested
+  the tensor logic against the HF semantics on four cases before running it
+  anywhere. It passed, and the real run **failed identically**. Fix 2 was the
+  actual bug: `_document_positions` read the EOD id back off `_bc_cfg`, which
+  is blendcorpus's own config object and is not guaranteed to carry the
+  field, so `getattr(..., None)` silently yielded None. Now resolved once in
+  `__init__` and owned on `self`. A red herring cost time here: the dumped
+  config shows `"eod_token_id": null`, which looks like the smoking gun but
+  is the user-facing field, legitimately null when the value comes from the
+  tokenizer fallback -- measured separately that gemma resolves `eos_id = 1`.
+
+- **The mask fix exposed a second, unrelated bug underneath: MoE routing is
+  not recompute-stable under FullAC.** With the mask built, `moe_small`
+  reached a real backward and died on
+  `CheckpointError: Recomputed values ... 560 vs 559`. Ran three AC arms on
+  both flex configs: full fails, AC-off fails at 89-94% memory on level_zero
+  error 40, **selective passes 5/5**. Not luck -- `SelectiveAC` keeps
+  `aten.topk.default` as MUST_SAVE precisely to hold expert assignments
+  stable across recompute. Changed both flex configs to selective; verified
+  all four configs (2 flex + 2 SDPA controls) pass 5/5 on defaults. The
+  controls report the same memory as before any of this work (74.05% /
+  94.54%), which is what shows the maskless path was not perturbed.
+
+- **The 30B config trains, and its checkpoints round-trip.** 482 steps, loss
+  12.03 -> 3.37 monotone, grad_norm 0.7-1.0, memory flat at 62.79%, ~28% MFU
+  held (matching exp05's 12-step number). Compiled resume dies on the
+  `tensors_saved_with_vc_check` AOT bug -- but the **DCP load itself
+  succeeded** (65.64s) and diffing the job scripts showed the only change was
+  the checkpoint interval, so resuming is the trigger, not config drift.
+  Uncompiled resume works: step 251 at loss 4.540 against the step-250
+  checkpoint's 4.61, descending to 4.235 by step 299. I misreported the
+  uncompiled cost as "2.8x slower" from a warmup step; over the run it is
+  ~7% (455 vs 489 tps). The real cost is memory: 93.80% vs 62.79%.
+
+- **The EP a2a abort has a name, and it is not ours.**
+  `ur_die: urEventWait must not be called for an internal event` -- Intel's
+  Unified Runtime, not a torchtitan assertion. EP is not the trigger
+  (`moe_debugmodel_ep` runs 5/5). Grepping all 15 sweep configs, `ur_die`
+  appears in exactly the two arms whose dumps contain the a2a frame, so the
+  two-cause split now rests on two independent signals. Memory separates them
+  cleanly: the ur_die arms sit at 47.77% / 79.74%, the others at 86-95%, and
+  non-EP `moe_7b` fails the same way at 95.40% -- the control showing EP is
+  irrelevant to that second mode.
+
+- **hybridep is closed WONTFIX.** I had called it "blocked on a torch version
+  floor", which implies a bump would fix it. Two blockers sit behind the
+  import error, each sufficient: `deep_ep` is not installed, and `deep_ep` is
+  CUDA-only -- the docstring says "GB200 NVLink72 Systems", it is
+  TMA-optimized, and it calls `cudaStreamSynchronize`. Exclude from XPU
+  sweeps rather than carrying it as an open bug.
+
+- **sft migration finished cleanly.** 4 directories, 0 failures, datascience
+  back to 16.53T of 20T (was 20.48T, over quota).
 
 ## 2026-08-19 (local + aurora) -- a browser dashboard; the dolmino tokens-axis offset finally landed; a matched-pair eval needs TWO RoPE flavors
 
@@ -8844,57 +9007,6 @@ Need to investigate QK-Norm and Muon schedule tweak crashes.
 
 ---
 
-## 2026-09-25 — Post-merge multi-host RL and Sunspot 30B diagnosis
-
-- PR #25 fixed checkpoint-selector translation and current checkpointer ownership;
-  it merged into `ezpz` as `550d2c670a02866661c133dd09b499ae6844bc7f`.
-- Controlled 26.2B Sunspot runs showed the failure is fresh-start FSDP transient
-  memory pressure, not DCP restore corruption. Shard-16 failed in first all-gather;
-  shard-32 cleared forward unshard and failed in backward reduce-scatter with
-  `UR_RESULT_ERROR_OUT_OF_RESOURCES`. Replica count, local batch size, and
-  `CCL_SYCL_KERNEL_SYNC=0` did not remove the defect. Large core files were left
-  untouched.
-- Job `12478702` first proved one Monarch actor graph could span two physical
-  Sunspot hosts.
-- Job `12478711` then passed the full production gate at exact commit
-  `738109e8d4481ebb723622db0d1a34b9c8907203`: trainer and vLLM generator on
-  separate hosts, TorchStore `TransportType.Gloo`, pre/post validation, three
-  finite GRPO updates, policy versions 0 through 3, 40/40 completed nonzero-
-  reward rollouts, DCP checkpoints at steps 1/2/3, clean shutdown, and PBS exit
-  zero. Automatic transport had selected host-local shared memory and is not
-  valid across hosts; explicit Gloo is required for this topology.
-- Full report:
-  [`experiments/2026-09-25-sunspot-multihost-rl-validation.md`](experiments/2026-09-25-sunspot-multihost-rl-validation.md).
-- PR #26 merged the multi-host support into `ezpz` as
-  `c7605bf1cafeabe82109eea56bcf85b41f3df4a7` after exact-head lint passed.
-- A teacher-free Stage-3 STaR campaign then sampled 59,784 GSM8K training
-  rollouts. The verified corpus retained 4,294 unique exact-correct traces
-  (57.46% of problems), excluded all four conservative test-set collisions,
-  and had zero leakage. Two-node SFT job `12478715` completed 100 finite steps
-  and exited zero, but fixed semantic evaluation job `12478718` scored only
-  37/200 correct versus the Stage-2 baseline's 43/200. Format was 198/200 versus
-  197/200 and length terminations improved 3→1, but paired flips favored the
-  baseline 21 to 15 (exact McNemar p=0.405). The candidate fails the promotion
-  gate; GRPO is not released and Stage-2 remains accepted.
-- Stage-3 report:
-  [`experiments/2026-09-25-mds154391-stage3-star.md`](experiments/2026-09-25-mds154391-stage3-star.md).
-- Aurora coordination: umbrella chain 3 is healthy through step 39,942 and
-  becomes non-finite at 39,943; step 42,400 and later checkpoints are poisoned.
-  The first 48-rank communicator probe (`8869722`) was a harness failure
-  (`LOCAL_RANK` missing on every rank, auto-retry stopped pre-training, exit
-  143), not an XCCL result. Corrected probe `8870327` is queued; exact-topology
-  chain-3 replay remains blocked until that communicator baseline passes.
-- Follow-up TorchStore transport controls closed the remaining RDMA question on
-  the Sunspot runtime. Job `12478720` left transport automatic but disabled
-  SharedMemory; with TorchComms unavailable and MonarchRDMA capability reported
-  available, it stalled before the first publication and timed out after 30
-  minutes (`Exit_status=143`). Job `12478722` then explicitly selected
-  `TransportType.MonarchRDMA`; the TorchStore storage-volume actor crashed with
-  `SIGSEGV` during the initial trainer policy push (`Exit_status=1`). Thus Gloo
-  remains the only cross-host transport validated end to end on this stack.
-
----
-
 ## 2026-04-23 — XPU fixes, upstream merge
 
 ### XCCL Barrier Fix
@@ -8917,26 +9029,3 @@ Need to investigate QK-Norm and Muon schedule tweak crashes.
   SAC + FSDP improvements, and Qwen3-VL fused QKV support
 
 ---
-
-## 2026-10-02 — AGPT 12B2A Hugging Face export
-
-- Added an `AGPTMoEStateDictAdapter` to the existing DCP-to-HF converter and a
-  Transformers remote-code model that preserves the training model's GQA,
-  ComplexRoPE, top-3 biased selection, original unnormalized routing weights,
-  36 routed experts, and always-on shared expert.
-- The first real conversion (`8900811`) exposed non-contiguous Sonic expert
-  transpose views at the safetensors writer. Export tensors are now cast and
-  packed at the serialization boundary; the regression test covers both BF16
-  conversion and same-dtype exports.
-- Job `8900883` exported the historical step-27000 12B-total/2B-active DCP and
-  exited zero. The HF logits matched the current native reference at 0.448%
-  relative RMS / 0.999770 cosine / 96.875% top-1 agreement, and the frozen
-  Sonic oracle at 0.477% / 0.999770 / 98.438%. Final-token top-10 predictions
-  were identical to both references.
-- Job `8900986` then loaded the artifact through unmodified lm-eval-harness
-  0.4.10's `hf` backend with Transformers 4.57.6 and completed an ARC-Easy
-  likelihood smoke on XPU (8/8 requests, exit zero). The two-document 2/2
-  score is only an integration check, not a reportable model metric.
-- The focused CPU suite passed 12/12 tests, including the pre-existing dense
-  converter schema tests. The generated model also passed AutoModel save/load,
-  forward, and generation tests.

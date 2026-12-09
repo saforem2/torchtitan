@@ -1,6 +1,6 @@
 # GRPO recipe: AuroraGPT-2B-sft-tulu-mix x sum_digits arithmetic (8N)
 
-> **Last updated: 2026-12-03** (stamp added; the run finished 2026-06-11
+> **Last updated: 2026-12-04** (stamp added; the run finished 2026-06-11
 > and none of its numbers have changed).
 >
 > **Status: complete.** 1000 GRPO steps over the `sum_digits`
