@@ -239,3 +239,9 @@ panel is folded (in-domain for the reasoning mixture) with 256 rows and no confi
 read it as fit, not generalization. Base-panel NLL is essentially unchanged (1.3507 -> 1.3362).
 
 Seed gsm8k (5-shot, strict/flexible) = 0.0227 / 0.0318. No control or treatment benchmark exists yet.
+
+## Benchmarks started (2026-12-09, 9183969)
+- gsm8k complete on the seed checkpoint: strict-match 0.0227, flexible-extract 0.0318
+  (1319/1319 answered). This is the *seed*, not the pilot arms; pilot arms are still unmeasured.
+- Job moved on to the MMLU family (61 loglikelihood passes, ~56k requests in flight). No other
+  benchmark has completed yet. Do not quote anything other than seed gsm8k and the two NLL panels.
