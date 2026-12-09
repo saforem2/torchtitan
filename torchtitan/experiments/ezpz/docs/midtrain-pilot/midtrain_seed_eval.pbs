@@ -11,5 +11,16 @@ ROOT=/home/foremans/midtrain-4b-20261206
 cd "$ROOT"
 export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
 SEED_DCP=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/step-56100
-bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage benchmarks
-bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage nll
+# Each stage is skipped when its completion marker already exists; the evaluator's
+# atomic() refuses to overwrite existing raw samples, so re-running a finished stage
+# used to crash after doing all the work. Delete the marker AND its raw outputs to force a redo.
+if [ -f "$ROOT/eval/seed/benchmarks.complete.json" ]; then
+  echo "MIDTRAIN_SEED_BENCHMARKS_SKIP already complete"
+else
+  bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage benchmarks
+fi
+if [ -f "$ROOT/eval/seed/nll.complete.json" ]; then
+  echo "MIDTRAIN_SEED_NLL_SKIP already complete"
+else
+  bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage nll
+fi
