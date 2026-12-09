@@ -202,3 +202,18 @@ real arms' quality, and the real report remains blocked on seed-eval completing.
 
 ### Seed NLL stage (2026-12-09, job 9184075, debug queue, 00:07:42 wall, exit 0)
 `midtrain-seed-nll-dbg` on `x4117c3s1b0n0` completed. Seed base NLL = 1.38464 (1,048,320 tokens), holdout NLL = 1.30918 (809,054 tokens), 256 rows each, raw hashes match nll.json. This is the only completed eval stage so far. No benchmark tasks have run. Capacity job 9183969 is still queued (`nodect` limit); it would duplicate the NLL stage if it ever starts, but the evaluator reuses `hf/` and simply reruns the stages, overwriting outputs.
+
+## 2026-12-10 follow-up: export split and debug queue
+
+- `MIDTRAIN_EVAL_TORCH_ENV=training` now reuses `training-env.sh` verbatim (not a
+  hand-rolled approximation) so DCP export runs against the torch that wrote the DCP.
+- `midtrain_evaluate.py` learned an `--stage export` that only does DCP->HF export and
+  writes `export.complete.json`, so heavy export can run separately from benchmarks/NLL.
+- `MIDTRAIN_EXPORT_SOURCE` lets the DCP->HF conversion import from the pinned training
+  source tree while the contract pin and lm_eval remain the frozen eval source.
+- Control arm: HF export **succeeded** on debug job 9184263 (HF export complete;
+  eval/control/hf present). Treatment export blocked behind a full debug queue
+  (another user's ezpz-ldpa jobs occupying the single debug slot; per-user queue limit).
+- Control HF export is the first proof that the training-env path works end to end.
+- Seed job 9183969 (capacity, benchmarks+NLL) is still running (~40 min at last check); no
+  benchmark numbers exist yet. Do not quote any accuracy.
