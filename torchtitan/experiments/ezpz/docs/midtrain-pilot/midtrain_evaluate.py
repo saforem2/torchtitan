@@ -42,6 +42,7 @@ def _is_bool(v):
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 
 
@@ -95,9 +96,11 @@ def finalize_staging(staging, c, dcp):
     _validated_files(staging)
 
 def export_hf(args, c, hf):
-    os.chdir(c['source'])
+    export_source = os.environ.get('MIDTRAIN_EXPORT_SOURCE') or c['source']
+    os.chdir(export_source)
     staging = next(iter(sorted(args.output.glob('.hf.staging-*'))), None)
     if staging is None:
+        sys.path.insert(0, export_source)
         from torchtitan.experiments.ezpz.eval.convert_to_hf import _convert_to_hf
         staging = args.output / ('.hf.staging-' + os.urandom(4).hex())
         staging.mkdir()
@@ -355,7 +358,7 @@ def main():
     parser.add_argument('--label', choices=['seed', 'control', 'treatment'])
     parser.add_argument('--dcp', type=Path)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--stage', choices=['benchmarks', 'nll', 'all'], default='all')
+    parser.add_argument('--stage', choices=['export', 'benchmarks', 'nll', 'all'], default='all')
     parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--api-check', action='store_true')
     args = parser.parse_args()
@@ -386,6 +389,11 @@ def main():
     hf = args.output / 'hf'
     if not hf.exists():
         export_hf(args, c, hf)
+    if args.stage == 'export':
+        print('HF_EXPORT_COMPLETE', hf)
+        atomic(args.output / 'export.complete.json',
+               {'status': 'complete', 'label': args.label, 'dcp': str(args.dcp), 'hf': str(hf)})
+        return
     provenance = {'label': args.label, 'dcp': str(args.dcp), 'metadata_sha256': metadata_sha,
                   'checkpoint_files': {p.name: {'size': p.stat().st_size, 'mtime_ns': p.stat().st_mtime_ns}
                                        for p in sorted(args.dcp.iterdir()) if p.is_file()},
