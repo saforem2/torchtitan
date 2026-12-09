@@ -560,7 +560,8 @@ def execute(args):
             if sup:
                 lo, hi = min(r['step'] for r in sup), max(r['step'] for r in sup)
                 differing = sorted({field for r in sup for field in (r['superseded'].keys() | r['effective'].keys()) if r['superseded'].get(field) != r['effective'].get(field)})
-                summary['resume_rewrite'] = dict(source=label, rewrite_from_step=rewrite,
+                summary['resume_rewrite'] = summary.get('resume_rewrite', {})
+                summary['resume_rewrite'][label] = dict(rewrite_from_step=rewrite,
                                                  records=len(sup), steps=[lo, hi], ranks=len({r['rank'] for r in sup}),
                                                  differing_fields=differing, effective='last write wins',
                                                  note='Control arm crashed on a disk-quota error and was resumed from the last intact checkpoint; the rewritten steps are the post-resume recomputation, not a second run.')
@@ -660,6 +661,26 @@ def self_test():
         require(tolerated[first, 0]['reasoning_input_tokens'] == exposure[first, 0]['reasoning_input_tokens'] + 1,
                 'last write must win for annotated rewrite')
         rejected.append('annotated rewrite')
+        for rank in range(world):
+            with (path/f'health-rank-{rank}.jsonl').open('w') as stream:
+                for step in range(first, last + 1):
+                    stream.write(json.dumps(health[step, rank]) + '\n')
+            with (path/f'exposure-rank-{rank}.jsonl').open('w') as stream:
+                for step in range(first, last + 1):
+                    stream.write(json.dumps(exposure[step, rank]) + '\n')
+        with (path/'health-rank-0.jsonl').open('a') as stream:
+            divergent = dict(health[first, 0])
+            divergent['grad_norm'] = 3.0
+            stream.write(json.dumps(divergent) + '\n')
+        with (path/'exposure-rank-0.jsonl').open('a') as stream:
+            divergent = dict(exposure[first, 0])
+            divergent['reasoning_input_tokens'] = divergent['reasoning_input_tokens'] + 1
+            stream.write(json.dumps(divergent) + '\n')
+        annotated = records(path, 'health', world, first, last, False, first)
+        annotated_exposure = records(path, 'exposure', world, first, last, True, first)
+        require(len(getattr(annotated, 'superseded', [])) == 1, 'health rewrite not reported')
+        require(len(getattr(annotated_exposure, 'superseded', [])) == 1, 'exposure rewrite not reported')
+        rejected.append('dual-stream rewrite report')
         with (path/'exposure-rank-0.jsonl').open('w') as stream:
             for step in range(first, last + 1):
                 stream.write(json.dumps(exposure[step, 0]) + '\n')

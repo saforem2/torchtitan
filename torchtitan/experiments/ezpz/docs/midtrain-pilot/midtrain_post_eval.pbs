@@ -23,9 +23,18 @@ print('MIDTRAIN_PILOT_ACCEPTED botharms1Btokens finiteupdates checkpointstate')
 PY
 # Both arms already have NLL outputs with hash-verified raw samples; `--stage all`
 # would crash on NLL's atomic overwrite guard. Only benchmarks are missing.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+HERE="${HERE:-$ROOT/artifacts}"
 for ARM in control treatment; do
+  DCP="$ROOT/$ARM/pilot/checkpoints/step-56140"
+  marker="$ROOT/eval/$ARM/benchmarks.complete.json"
+  if [ -f "$marker" ] && python3 "$HERE/midtrain_marker_ok.py" "$marker" "$DCP" "" benchmarks >/dev/null 2>&1; then
+    echo "MIDTRAIN_${ARM^^}_BENCHMARKS_SKIP already complete for pinned checkpoint"
+    continue
+  fi
+  [ -f "$marker" ] && echo "MIDTRAIN_${ARM^^}_BENCHMARKS_MARKER_REJECTED re-running"
   echo "MIDTRAIN_EVAL_START arm=$ARM"
-  bash "$ROOT/artifacts/midtrain_eval.sh" --label "$ARM" --dcp "$ROOT/$ARM/pilot/checkpoints/step-56140" --output "$ROOT/eval/$ARM" --stage benchmarks
+  bash "$ROOT/artifacts/midtrain_eval.sh" --label "$ARM" --dcp "$DCP" --output "$ROOT/eval/$ARM" --stage benchmarks
   echo "MIDTRAIN_EVAL_DONE arm=$ARM"
 done
 echo 'MIDTRAIN_POST_EVAL_DONE'

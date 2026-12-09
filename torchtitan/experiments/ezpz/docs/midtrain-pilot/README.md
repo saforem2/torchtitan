@@ -55,7 +55,7 @@ Caveats that stand regardless: single pilot (n=1 per arm), 40 updates, 1B tokens
 pre-registered generalization test; no multiple-comparison correction; the control
 arm resumed after a disk-quota crash at step-56130, so steps 56121-56130 were
 rewritten by all 96 ranks (accepted by the resume-aware validator as
-`resume_rewrite`).
+`resume_rewrite.health` / `resume_rewrite.exposure`).
 
 Still missing before any comparative claim:
 
@@ -113,9 +113,13 @@ base 1.38464 (1,048,320 tokens), holdout 1.30918 (809,054 tokens), 256 rows each
 raw hashes match `nll.json`.
 
 ### 2026-12-09 (second pass) — re-verification
-- Committed validator (`62f617f1...`) matches Aurora `artifacts/midtrain_validate.py`. The evaluator line
-  quoted at the time was `91a36e37...`; the evaluator has since been edited (export-stage split,
-  py3.10 `math.prod` fix), so the committed evaluator is now `12af4cea...`. The validator hash is unchanged.
+- Aurora runs used the validator/evaluator as deployed there at the time (validator `62f617f1...`,
+  evaluator `12af4cea...`). The committed copies have since been hardened after review: resume-rewrite
+  reporting is now per-stream (`resume_rewrite.health` / `resume_rewrite.exposure`) and the evaluator
+  refuses to fabricate export provenance, refuses orphaned `.hf.staging-*` directories, and preflights
+  output paths before any GPU work. Current committed hashes: validator `3ff77a70...`, evaluator `fca5de40...`.
+  The `pilot-validation.json` cited below was produced by the `62f617f1...` build; its `resume_rewrite`
+  field there is a single flat object (health stream only), not the new per-stream shape.
 - `sandbox_path()` exercised directly against the real Aurora paths: the symlinked
   `/home/foremans/midtrain-4b-20261206` root now resolves to `/lus/flare/...` and is
   accepted under `<root>/eval/`; an escape is rejected (login node, no GPU, no job).
@@ -179,7 +183,8 @@ Fix, deliberately conservative:
 
 - Byte-identical duplicates are still always tolerated.
 - Divergent duplicates are accepted **only** at or after a declared rewrite point,
-  last-write-wins, and are always reported as `resume_rewrite` in the JSON output.
+  last-write-wins, and are always reported as `resume_rewrite.<health|exposure>` in the
+  JSON output (one entry per stream; a stream with no divergent duplicates is absent).
 - The rewrite point is not caller-invented: derived per arm from the trainer-written
   `health/loaded-rank-*.json` (`step`), cross-checked identical across all 96 ranks, and
   the corresponding checkpoint is opened and validated with the same DCP checks as the
@@ -200,9 +205,13 @@ The training env is authoritative.
 ### Fix 4 — seed-eval / post-eval not re-runnable
 Both PBS scripts ran stages unconditionally; the evaluator's no-overwrite guard
 (`atomic()`) made any re-run crash after doing the work. `midtrain_seed_eval.pbs` now skips a
-stage when its `*.complete.json` marker exists; `midtrain_post_eval.pbs` instead runs only the
-`--stage benchmarks` stage (arm NLL is already complete), which sidesteps the guard. To force a redo, delete the marker **and**
-its raw outputs first.
+stage only when `midtrain_marker_ok.py` confirms the marker is well-formed **and** records the
+pinned DCP plus metadata sha256 for that stage; a marker whose DCP or sha does not match the
+pinned checkpoint is rejected and the stage re-runs (the evaluator will then refuse to overwrite
+stale raw outputs, which forces an explicit clean-up instead of silent reuse).
+`midtrain_post_eval.pbs` applies the same check for the control/treatment benchmark arms. To force a
+redo, delete the marker **and** its raw outputs and task JSONs first.
+`midtrain_marker_ok.py` takes `<marker> <dcp> <expected_metadata_sha256|-> <stage>` and exits 0/1.
 
 ## Validation output (2026-12-09 15:10:56 UTC)
 
@@ -255,6 +264,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
 | `midtrain_4b_state_audit.json` | frozen seed checkpoint audit (metadata sha, 243 params, 6144 shards) |
 | `*.pbs`, `*.sh` | job scripts as submitted; `midtrain_canary.sh` also calls `$ROOT/artifacts/midtrain_probe.py`, which was an Aurora-side helper and is not committed here |
+| `midtrain_marker_ok.py` | marker provenance check used by both PBS scripts; stdlib-only, runs on the 3.6 login-node python3 |
 
 ## Post-run checklist (once 9184886 completes)
 

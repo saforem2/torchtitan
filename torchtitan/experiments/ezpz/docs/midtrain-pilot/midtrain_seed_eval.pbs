@@ -11,16 +11,19 @@ ROOT=/home/foremans/midtrain-4b-20261206
 cd "$ROOT"
 export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
 SEED_DCP=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/step-56100
-# Each stage is skipped when its completion marker already exists; the evaluator's
-# atomic() refuses to overwrite existing raw samples, so re-running a finished stage
-# used to crash after doing all the work. Delete the marker AND its raw outputs to force a redo.
-if [ -f "$ROOT/eval/seed/benchmarks.complete.json" ]; then
-  echo "MIDTRAIN_SEED_BENCHMARKS_SKIP already complete"
-else
-  bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage benchmarks
-fi
-if [ -f "$ROOT/eval/seed/nll.complete.json" ]; then
-  echo "MIDTRAIN_SEED_NLL_SKIP already complete"
-else
-  bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage nll
-fi
+SEED_META_SHA=3290eb21fb95caf82e765fc32d0cca91537ad0923ee83226a8138023944a8608
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+HERE="${HERE:-$ROOT/artifacts}"
+# Each stage is skipped only when its completion marker exists AND its recorded DCP
+# and metadata sha match the pinned seed checkpoint; otherwise the stage re-runs and
+# the evaluator's atomic() refuses to overwrite existing raw outputs. Delete the
+# marker, the raw outputs and the task JSONs to force a redo.
+for stage in benchmarks nll; do
+  marker="$ROOT/eval/seed/${stage}.complete.json"
+  if [ -f "$marker" ] && python3 "$HERE/midtrain_marker_ok.py" "$marker" "$SEED_DCP" "$SEED_META_SHA" "$stage" >/dev/null 2>&1; then
+    echo "MIDTRAIN_SEED_${stage^^}_SKIP already complete for pinned seed checkpoint"
+  else
+    [ -f "$marker" ] && echo "MIDTRAIN_SEED_${stage^^}_MARKER_REJECTED re-running"
+    bash "$ROOT/artifacts/midtrain_eval.sh" --label seed --dcp "$SEED_DCP" --output "$ROOT/eval/seed" --stage "$stage"
+  fi
+done

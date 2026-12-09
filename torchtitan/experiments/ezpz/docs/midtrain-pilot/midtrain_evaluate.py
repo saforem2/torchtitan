@@ -84,29 +84,27 @@ def finalize_staging(staging, c, dcp):
             shutil.copy2(source, staging / name)
     shutil.rmtree(staging / 'sharded', ignore_errors=True)
     manifest_path = staging / 'ezpz_export.json'
-    if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text())
-        got = str(manifest.get('source_dcp') or '')
-        require(os.path.realpath(got) == os.path.realpath(str(dcp)), f'Stale HF export from a different checkpoint: {got}')
-    else:
-        manifest = {'complete': True, 'source_dcp': str(dcp), 'model_flavor': c['flavor'], 'rope': 'complex', 'export_dtype': 'bfloat16'}
+    require(manifest_path.exists(), 'Converter did not write ezpz_export.json; refusing to fabricate export provenance')
+    manifest = json.loads(manifest_path.read_text())
+    got = str(manifest.get('source_dcp') or '')
+    require(os.path.realpath(got) == os.path.realpath(str(dcp)), f'Export manifest is for a different checkpoint: {got}')
+    require(manifest.get('complete') is True, 'Export manifest does not declare completion')
     manifest['files'] = {p.name: p.stat().st_size for p in staging.iterdir() if p.is_file() and p.name != 'ezpz_export.json'}
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
-    import sys
-    sys.path.insert(0, str(Path(c['source'])))
-    from torchtitan.experiments.ezpz.eval.hf_export import _validated_files
-    _validated_files(staging)
+    from torchtitan.experiments.ezpz.eval import hf_export
+    hf_export._validated_files(staging)
 
 def export_hf(args, c, hf):
     export_source = os.environ.get('MIDTRAIN_EXPORT_SOURCE') or c['source']
     os.chdir(export_source)
-    staging = next(iter(sorted(args.output.glob('.hf.staging-*'))), None)
-    if staging is None:
-        sys.path.insert(0, export_source)
-        from torchtitan.experiments.ezpz.eval.convert_to_hf import _convert_to_hf
-        staging = args.output / ('.hf.staging-' + os.urandom(4).hex())
-        staging.mkdir()
-        _convert_to_hf(str(args.dcp), str(staging), 'experiments.ezpz.agpt', c['flavor'], c['tokenizer'], 'bfloat16', None)
+    orphans = sorted(args.output.glob('.hf.staging-*'))
+    if orphans:
+        raise ValueError('Found leftover staging directories from an interrupted export; remove them manually after inspection: ' + ', '.join(str(p) for p in orphans))
+    sys.path.insert(0, export_source)
+    from torchtitan.experiments.ezpz.eval.convert_to_hf import _convert_to_hf
+    staging = args.output / ('.hf.staging-' + os.urandom(4).hex())
+    staging.mkdir()
+    _convert_to_hf(str(args.dcp), str(staging), 'experiments.ezpz.agpt', c['flavor'], c['tokenizer'], 'bfloat16', None)
     finalize_staging(staging, c, args.dcp)
     os.replace(staging, hf)
 
@@ -355,6 +353,19 @@ def self_test():
     print('SELF_TEST_OK: count, duplicate-ID, filter, nonfinite LL, changed hash')
 
 
+def preflight_outputs(args, names):
+    """Fail before doing GPU work if this run would refuse to write at the end."""
+    args.output.mkdir(parents=True, exist_ok=True)
+    pending = []
+    for name in names:
+        pending += [args.output / (name + '.samples.jsonl'), args.output / (name + '.json')]
+    if args.stage in ('nll', 'all'):
+        pending += [args.output / 'base-nll.samples.jsonl', args.output / 'holdout-nll.samples.jsonl', args.output / 'nll.json']
+    pending.append(args.output / (args.stage + '.complete.json'))
+    blockers = [str(p) for p in pending if p.exists()]
+    if blockers:
+        raise ValueError('Refusing to overwrite existing outputs; remove them (and stale markers) to re-run: ' + ', '.join(blockers))
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--label', choices=['seed', 'control', 'treatment'])
@@ -387,6 +398,8 @@ def main():
     else:
         args.dcp = sandbox_path(args.dcp, c['root'], args.label, 'Checkpoint must be under the arm directory')
     args.output = sandbox_path(args.output, c['root'], 'eval', 'Outputs must be under sandbox eval')
+    if args.stage != 'export':
+        preflight_outputs(args, c['tasks'] if args.stage in ('benchmarks', 'all') else ())
     args.output.mkdir(parents=True, exist_ok=True)
     hf = args.output / 'hf'
     if not hf.exists():
@@ -418,8 +431,6 @@ def main():
             result = evaluator.simple_evaluate(model=lm, tasks=[name], num_fewshot=spec['shots'], limit=None, log_samples=True, bootstrap_iters=0, apply_chat_template=False, random_seed=0, numpy_random_seed=1234, torch_random_seed=1234, fewshot_random_seed=1234, gen_kwargs='do_sample=False,temperature=0.0,max_gen_toks=256' if name == 'gsm8k' else None)
             samples = result.pop('samples')
             raw = args.output / (name + '.samples.jsonl')
-            if raw.exists():
-                raw.unlink()
             atomic(raw, ({'task': t, 'sample': r} for t in sorted(samples) for r in samples[t]), jsonl=True)
             result['provenance'] = {**provenance, 'raw_sha256': sha(raw), 'task_configs_sha256': digest(json.loads(json.dumps(result['configs'], default=str)))}
             validate_result(result, spec, name, samples)
