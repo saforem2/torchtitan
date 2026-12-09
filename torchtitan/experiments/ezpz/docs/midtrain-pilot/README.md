@@ -132,3 +132,32 @@ reads JSONL and checkpoint metadata; it does not re-run training.
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
 | `midtrain_4b_state_audit.json` | frozen seed checkpoint audit (metadata sha, 243 params, 6144 shards) |
 | `*.pbs`, `*.sh` | job scripts as submitted |
+
+## Re-verification 2026-12-09 (second pass)
+
+- Committed validator (`62f617f1...`) matches the copy currently on Aurora at
+  `artifacts/midtrain_validate.py`; evaluator `91a36e37...` matches too.
+- `sandbox_path()` was exercised directly against the real Aurora paths: the symlinked
+  `/home/foremans/midtrain-4b-20261206` root now resolves to `/lus/flare/...` and is
+  accepted under `<root>/eval/`; an escape outside it is rejected. (Direct module load
+  on the login node; no GPU, no job.)
+- `midtrain_evaluate.py --api-check` **passes on Aurora** when run under the pinned
+  frameworks-2026.1.0 venv with the ezpz `load_pinned_ezpz_utils` modules loaded
+  (`API_CHECK_OK`). It fails on the bare login node (`lm_eval` not importable / missing
+  `libpti_view.so.0`) and on a bare `python3` (3.6) — that is an environment
+  requirement, not a code defect. Local (macOS) `--self-test` passes; `--api-check`
+  cannot run locally at all.
+- Seed HF export `eval/seed/hf/` is intact (`ezpz_export.json` says `complete: true`,
+  8.9 GB), so a re-run will not redo the 9.5 GB conversion.
+- Jobs: `qstat -x -u foremans` still shows `9177713` and `9177714` as `F`; nothing is
+  queued. No seed-eval has been re-submitted as of this writing.
+
+### To re-run seed-eval (requires a decision to spend capacity)
+
+```bash
+ssh aurora 'bash /home/foremans/midtrain-4b-20261206/artifacts/midtrain_seed_eval.pbs'  # via qsub
+```
+i.e. `qsub /lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206/artifacts/midtrain_seed_eval.pbs`.
+The script runs `midtrain_eval.sh --label seed --stage benchmarks` then `--stage nll`
+against the frozen `step-56100` DCP. It will reuse `hf/` and skip the export.
+Watch for `benchmarks.complete.json` then `nll.complete.json` under `eval/seed/`.
