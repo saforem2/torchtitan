@@ -245,3 +245,11 @@ Seed gsm8k (5-shot, strict/flexible) = 0.0227 / 0.0318. No control or treatment 
   (1319/1319 answered). This is the *seed*, not the pilot arms; pilot arms are still unmeasured.
 - Job moved on to the MMLU family (61 loglikelihood passes, ~56k requests in flight). No other
   benchmark has completed yet. Do not quote anything other than seed gsm8k and the two NLL panels.
+
+## Independent spot-checks (2026-12-09)
+- Seed gsm8k recomputed locally from `eval/seed/gsm8k.samples.jsonl`: strict 0.0227 (30/1319),
+  flexible 0.0318 (42/1319) — identical to `gsm8k.json`. First 50 strict rows reproduce the
+  recorded `exact_match` per row.
+- Seed MMLU reported by lm-eval: 0.2632 overall (STEM 0.2515, humanities 0.2610, social_sci 0.2645,
+  other 0.2771; 14042 items). Not independently recomputed from raw samples.
+- mmlu_continuation and the 0-shot suites were still queued/running at time of writing.
