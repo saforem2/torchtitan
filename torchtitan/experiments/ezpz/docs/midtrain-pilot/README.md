@@ -183,3 +183,10 @@ Watch for `benchmarks.complete.json` then `nll.complete.json` under `eval/seed/`
    it refuses on missing/mismatched inputs.
 6. Update this README and the local RUNBOOK with the actual numbers, or state explicitly that
    no result was produced.
+
+## Status at 2026-12-09 job check
+- `qstat -x -u $USER`: `9183969` still `Q` (never started). `eval/seed/` contains only the
+  pre-existing `hf/` export, `.hf.lock`, and the stale `crashed-9176801.gsm8k.samples.jsonl`;
+  no `benchmarks.complete.json`, `nll.json`, or per-task result files exist.
+- Nothing else to run until the job starts or is cancelled. This file's checklist above is
+  the only remaining procedure.
