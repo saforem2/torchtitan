@@ -1,0 +1,134 @@
+# Midtrain pilot: evidence, fixes, and status (2026-12-09)
+
+Matched 4B-vs-4B midtraining pilot on Aurora between a control arm (0% reasoning
+data) and a treatment arm (2% reasoning mixture), both forked from the frozen
+`step-56100` checkpoint of `agpt-v2-4b-4k-olmo-mix-n512-20261109`. This directory
+archives the tooling and a record of what was actually observed. It is not wired
+into any training path.
+
+**Headline:** the pilot ran to completion for both arms; the validator now passes
+(`pilot-validation.json`, `status: passed`); the seed-eval has **not** been
+re-run after the path fix; **no benchmark, NLL, or paired-comparison numbers exist
+and none should be quoted.** What is established is that the pipeline loads the
+frozen checkpoint, applies 40 matched updates to both arms, writes real checkpoints,
+and passes a strict CPU-only audit of those artifacts.
+
+## Where things live
+
+- Branch `feat/ezpz-midtrain-pilot-fix`, cut from `origin/main` (`670696006`).
+- Worktree: `~/.agents/worktrees/torchtitan-midtrain-pilot`.
+- This directory is reference material + small tools. The live experiment root is
+  Aurora `/home/foremans/midtrain-4b-20261206` (a symlink to
+  `/lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`).
+
+## Timeline of what actually happened on Aurora
+
+| Date (UTC) | Event |
+|---|---|
+| Dec 7 | Canary `9176421` passed; corpus `9176391` passed. |
+| Dec 7 | Seed-eval `9177713` died in 3 s with `ValueError: Outputs must be under sandbox eval`. |
+| Dec 7 02:51 | Control arm hit a disk-quota error saving `step-56130` (`step-56130.incomplete-diskquota`), the job died, and the submission was later resumed from `step-56120`. |
+| Dec 7–8 | Pilot `9177714` ran 02:11 wall: control and treatment both wrote `step-56140`, 40 updates each. |
+| Dec 8 02:11 | `MIDTRAIN_TRAINING_DONE mode=pilot updates=40`. |
+| Dec 9 | Seed-eval failure root-caused and fixed; validator taught about resumed arms; pilot re-validated: **passed**. |
+
+## Fix 1 — seed-eval refused its own output path
+
+`midtrain_evaluate.py` compared `str(output.resolve())` against the literal
+`contract['root'] + '/eval/'`. After the experiment root became a symlink to
+`/lus/flare/...`, the resolved path no longer starts with the unresolved root, so
+every seed-eval attempt died before touching the GPU. The same latent bug affected
+the `--dcp` check.
+
+Fix: `sandbox_path()` resolves **both** sides with `os.path.realpath` and checks
+containment there, so a symlinked experiment root is accepted while `..` escapes
+and wrong-arm checkpoints are still rejected. Covered by self-test cases
+(symlinked root for `eval/` and per-arm roots; escape attempts; wrong-arm attempt).
+
+Note on the seed-eval DCP path: the seed checkpoint lives under `/lus/flare/...`,
+and the contract root is now symlinked to flare. Re-running seed-eval still requires
+an Aurora slot; it has **not** been re-run.
+
+## Fix 2 — pilot validator rejected a resumed arm
+
+Both arms rewrote the window `[56121, 56130]` after the control-arm disk-quota crash:
+all 96 ranks, both `health/updates-rank-*.jsonl` and `exposure/exposure-rank-*.jsonl`,
+50 lines instead of 40, the 10 rewritten steps differing in loss, grad-norm,
+`max_abs_update_sample`, and `parameter_sample_sha256`. `records()` used to treat any
+divergent duplicate as fatal, so the honest record of a disk failure looked identical
+to corruption.
+
+Fix, deliberately conservative:
+
+- Byte-identical duplicates are still always tolerated.
+- Divergent duplicates are accepted **only** at or after a declared rewrite point,
+  last-write-wins, and are always reported as `resume_rewrite` in the JSON output
+  (`records`, `steps`, `ranks`, `differing_fields`, `effective`, `note`).
+- The rewrite point is not a flag the caller invents: it is derived per arm from the
+  trainer-written `health/loaded-rank-*.json` (`step` field), cross-checked to be
+  identical across all 96 ranks, and the corresponding checkpoint
+  (`checkpoints/step-<loaded>`) is opened and validated with the same DCP checks as
+  the final checkpoint before the rewrite is accepted. Treatment loaded `step-56100`
+  (no rewrite); control loaded `step-56120` (rewrite from 56121).
+- `compare_records()` semantics unchanged.
+
+Self-test additions: an unannotated divergent rewrite must still raise; an annotated
+rewrite is accepted, reported, and keeps the original step count.
+
+## Fix 3 — running the validator at all (environment)
+
+The earlier `OSError: libmkl_intel_lp64.so.3` / `libpti_view.so.0` failures were
+invocations with the wrong environment, not a code bug. Required on Aurora login
+nodes: `source .../training-env.sh` (which runs `ezpz_setup` for the pinned
+`xpu-torch216-sync-5a7a622f16` venv and loads `oneapi`/`pti-gpu`), then run the
+validator with that venv's python. Plain `python` on PATH is 3.6 and cannot import
+torch at all; the frameworks-2026.1.0 venv imports torch 2.13 but mis-reads the
+2.16-written DCP metadata (`ValueError: too many values to unpack (expected 5)` in
+`Metadata.__setstate__`). The training env is authoritative.
+
+## Validation output (2026-12-09 15:10:56 UTC)
+
+```text
+status: passed
+selected_interval: [56101, 56140]   matched_global_tokens_per_update: 25165824
+control   : 3840 records, 1,006,632,960 global tokens, loaded step 56120, rewrite from 56121
+treatment : 3840 records, 1,006,632,960 global tokens, loaded step 56100, no rewrite
+both      : 243 stored optimizer steps read; checkpoint scalar bytes 1,238,169; 96 loader ranks
+validator_sha256: 62f617f1d3a1c6d4a1aa3c215c3bacfa2e48ea2b203bfadfc5bcdb8d7fd145ec
+```
+
+Loss ranges (loss_min/max): control 2.1462/2.6138, treatment 2.1239/2.6132.
+These are *training* losses, not evals, and the two arms differ only by 10 rewritten
+steps of provenance plus their data mixture.
+
+`pilot-validation.json` on Aurora carries `"cpu_only": true` and
+`"hardware_training_proof": "JSONL evidence from trainer only..."` — the validator
+reads JSONL and checkpoint metadata; it does not re-run training.
+
+## What is not done
+
+1. Seed-eval (`9177713`) has not been re-run. With Fix 1 it should get past the
+   path check; it will still need a capacity slot and ~12 h, and it re-does the HF
+   export (~9.5 GB, reused if `hf/` exists — it does, from Dec 6).
+2. No post-eval (`midtrain_post_eval.pbs`) has been submitted. It depends on the
+   seed-eval completing.
+3. `pilot-validation.json` is overwritten in place by the validator; the pre-fix
+   `failed` result is preserved only in this document and in Aurora shell history.
+4. No paired comparison, no accuracy numbers, no NLL. Nothing in `midtrain_report.py`
+   has been run against real data on this branch.
+5. The control arm's rewritten window means its optimizer state went through a
+   disk-quota crash + restart; the final weights are a legitimate endpoint but the
+   provenance of steps 56121–56130 is the resumed recomputation, not the original.
+
+## Files
+
+| File | Role |
+|---|---|
+| `midtrain_validate.py` | CPU-only contract validator; resume-aware as of this branch |
+| `midtrain_evaluate.py` | lm-eval driver; `sandbox_path()` fix |
+| `midtrain_report.py` | post-hoc paired comparison (untested on real data) |
+| `midtrain_config.py`, `midtrain_loader.py` | training-time config and custom loader used by the run |
+| `midtrain_evaluation_contract.json` | frozen eval contract (root still names the pre-symlink path; now accepted via realpath) |
+| `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
+| `midtrain_4b_state_audit.json` | frozen seed checkpoint audit (metadata sha, 243 params, 6144 shards) |
+| `*.pbs`, `*.sh` | job scripts as submitted |

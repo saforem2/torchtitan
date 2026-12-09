@@ -1,0 +1,29 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N midtrain-posteval
+#PBS -l select=1
+#PBS -l walltime=24:00:00
+#PBS -l filesystems=home:flare
+#PBS -q capacity
+#PBS -j oe
+set -eo pipefail
+ROOT=/home/foremans/midtrain-4b-20261206
+cd "$ROOT"
+export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT ZE_AFFINITY_MASK=0
+source "$ROOT/corpus-env.sh"
+source /lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/venvs/aurora/torchtitan-ezpz-aurora_frameworks-2026.1.0/bin/activate
+python - "$ROOT/artifacts/pilot-validation.json" <<'PY'
+import json,sys
+result=json.load(open(sys.argv[1]))
+assert result['status']=='passed' and result['selected_interval']==[56101,56140]
+assert result['matched_global_tokens_per_update']==25165824
+assert all(arm['global_tokens']==1006632960 for arm in result['arms'].values())
+print('MIDTRAIN_PILOT_ACCEPTED botharms1Btokens finiteupdates checkpointstate')
+PY
+for ARM in control treatment; do
+  echo "MIDTRAIN_EVAL_START arm=$ARM"
+  bash "$ROOT/artifacts/midtrain_eval.sh" --label "$ARM" --dcp "$ROOT/$ARM/pilot/checkpoints/step-56140" --output "$ROOT/eval/$ARM" --stage all
+  echo "MIDTRAIN_EVAL_DONE arm=$ARM"
+done
+echo 'MIDTRAIN_POST_EVAL_DONE'
