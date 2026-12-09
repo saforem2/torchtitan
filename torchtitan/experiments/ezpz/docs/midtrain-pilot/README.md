@@ -7,11 +7,12 @@ archives the tooling and a record of what was actually observed. It is not wired
 into any training path.
 
 **Headline:** the pilot ran to completion for both arms; the validator now passes
-(`pilot-validation.json`, `status: passed`); the seed-eval has **not** been
-re-run after the path fix; **no benchmark, NLL, or paired-comparison numbers exist
-and none should be quoted.** What is established is that the pipeline loads the
-frozen checkpoint, applies 40 matched updates to both arms, writes real checkpoints,
-and passes a strict CPU-only audit of those artifacts.
+(`pilot-validation.json`, `status: passed`); seed NLL has been measured and verified;
+seed benchmark generation is in progress on job 9183969 at the time of writing. **No
+benchmark, paired-comparison, or treatment/control numbers exist yet and none should
+be quoted.** What is established is that the pipeline loads the frozen checkpoint,
+applies 40 matched updates to both arms, writes real checkpoints, and passes a strict
+CPU-only audit of those artifacts.
 
 ## Where things live
 
@@ -31,6 +32,9 @@ and passes a strict CPU-only audit of those artifacts.
 | Dec 7–8 | Pilot `9177714` ran 02:11 wall: control and treatment both wrote `step-56140`, 40 updates each. |
 | Dec 8 02:11 | `MIDTRAIN_TRAINING_DONE mode=pilot updates=40`. |
 | Dec 9 | Seed-eval failure root-caused and fixed; validator taught about resumed arms; pilot re-validated: **passed**. |
+| Dec 9 | Seed NLL measured on job 9184075: base 1.3846 (1,048,320 tokens), holdout 1.3092 (809,054 tokens); raw hashes match `nll.json`. |
+| Dec 9 | Control-arm DCP->HF export completed (job 9184263) and passes `hf_check` (9,475,430,400 bytes). Treatment export still pending debug-queue slot. |
+| Dec 9 | Seed benchmarks (9183969) running; gsm8k ~58% at last sample. |
 
 ## Fix 1 — seed-eval refused its own output path
 
