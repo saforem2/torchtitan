@@ -1245,15 +1245,16 @@ class FaultTolerantTrainer(TorchFTTrainer):
             # Spike diagnostic (docs/production/2026-12-06-20b-loss-spikes.md):
             # every rank divides its loss and grads by its own copy of
             # global_valid_tokens, so carry that divisor's min and max over DP
-            # ranks in the max-loss all-reduce (no extra collective). float64
-            # holds both the token counts and the fp32 loss exactly.
-            valid_tokens_f64 = global_valid_tokens.to(torch.float64)
+            # ranks in the max-loss all-reduce (no extra collective). float32:
+            # oneCCL on XPU (post-26WW34.5 firmware) hangs on a float64 max
+            # over the dp mesh; counts are < 2**24 so fp32 is exact here.
+            valid_tokens_f32 = global_valid_tokens.to(torch.float32)
             max_reduced = dist_utils.dist_max_tensor(
                 torch.cat(
                     (
-                        dp_local_avg_loss.reshape(-1).to(torch.float64),
-                        valid_tokens_f64,
-                        -valid_tokens_f64,
+                        dp_local_avg_loss.reshape(-1).to(torch.float32),
+                        valid_tokens_f32,
+                        -valid_tokens_f32,
                     )
                 ),
                 dp_mesh,
@@ -1288,7 +1289,7 @@ class FaultTolerantTrainer(TorchFTTrainer):
         else:
             global_avg_loss = global_max_loss = accumulated_loss
             global_ntokens_seen = engine.ntokens_seen
-            valid_tokens_max = valid_tokens_min = global_valid_tokens.to(torch.float64)
+            valid_tokens_max = valid_tokens_min = global_valid_tokens.to(torch.float32)
 
         # The expected count is the token capacity of the step; the ratio is
         # below 1 only by masked labels, and a bad divisor shows as ~1e-3.
