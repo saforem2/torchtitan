@@ -153,7 +153,7 @@
     "payload_download_executed": false
   },
   "cli": {
-    "script": "/Users/sam/.omp/agent/artifacts/midtrain_reasoning_prepare.py",
+    "script": "midtrain_reasoning_prepare.py (committed alongside this file; sha256 087f48fdd055653a365e3a99a19b5d9748bb44c28af46ebd3cd8a595b512a0d0 matches the audited artifact)",
     "commands": ["inventory","probe","prepare"],
     "required_common_args": ["--source-root EXACT_PINNED_SOURCE","--hf-cache EXACT_NAMED_HF_CACHE","--tokenizer EXACT_PRODUCTION_ASSETS"],
     "bounded_prepare_args": "prepare --output NEWDIR --gsm8k-rows 7473 --generated-count 100000 --openr1-files 10 --openr1-rows 100000 --download --download-dir NEW_EXPLICIT_DOWNLOAD_DIR --min-train-tokens 18000000",

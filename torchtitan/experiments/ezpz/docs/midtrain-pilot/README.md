@@ -72,7 +72,7 @@ crashed in the NLL stage as described above. `midtrain_post_eval.pbs` now runs
 submission 9184750 was deleted before it consumed capacity and crashed the same way.
 `midtrain_seed_eval.pbs` fixed to skip completed stages.
 
-### 2026-12-10 follow-up — export split and debug queue
+### 2026-12-09 (later) — export split and debug queue
 - `MIDTRAIN_EVAL_TORCH_ENV=training` reuses `training-env.sh` verbatim so DCP export
   runs against the torch that wrote the DCP.
 - `midtrain_evaluate.py` gained `--stage export` (DCP->HF only, writes
@@ -113,8 +113,9 @@ base 1.38464 (1,048,320 tokens), holdout 1.30918 (809,054 tokens), 256 rows each
 raw hashes match `nll.json`.
 
 ### 2026-12-09 (second pass) — re-verification
-- Committed validator (`62f617f1...`) matches Aurora `artifacts/midtrain_validate.py`;
-  evaluator `91a36e37...` matches too.
+- Committed validator (`62f617f1...`) matches Aurora `artifacts/midtrain_validate.py`. The evaluator line
+  quoted at the time was `91a36e37...`; the evaluator has since been edited (export-stage split,
+  py3.10 `math.prod` fix), so the committed evaluator is now `12af4cea...`. The validator hash is unchanged.
 - `sandbox_path()` exercised directly against the real Aurora paths: the symlinked
   `/home/foremans/midtrain-4b-20261206` root now resolves to `/lus/flare/...` and is
   accepted under `<root>/eval/`; an escape is rejected (login node, no GPU, no job).
@@ -198,8 +199,9 @@ The training env is authoritative.
 
 ### Fix 4 — seed-eval / post-eval not re-runnable
 Both PBS scripts ran stages unconditionally; the evaluator's no-overwrite guard
-(`atomic()`) made any re-run crash after doing the work. Both scripts now skip a stage
-when its `*.complete.json` marker exists. To force a redo, delete the marker **and**
+(`atomic()`) made any re-run crash after doing the work. `midtrain_seed_eval.pbs` now skips a
+stage when its `*.complete.json` marker exists; `midtrain_post_eval.pbs` instead runs only the
+`--stage benchmarks` stage (arm NLL is already complete), which sidesteps the guard. To force a redo, delete the marker **and**
 its raw outputs first.
 
 ## Validation output (2026-12-09 15:10:56 UTC)
@@ -252,7 +254,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 | `midtrain_evaluation_contract.json` | frozen eval contract (root still names the pre-symlink path; accepted via realpath) |
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
 | `midtrain_4b_state_audit.json` | frozen seed checkpoint audit (metadata sha, 243 params, 6144 shards) |
-| `*.pbs`, `*.sh` | job scripts as submitted |
+| `*.pbs`, `*.sh` | job scripts as submitted; `midtrain_canary.sh` also calls `$ROOT/artifacts/midtrain_probe.py`, which was an Aurora-side helper and is not committed here |
 
 ## Post-run checklist (once 9184886 completes)
 
