@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > **Executed 2026-12-06 18:23 UTC** (option A): umbrella `9176336` (`Q`) and continuation `9176337`
-> (`H`, `afterany:9176336`) run [`umbrella-20261206.pbs`](../../submit/aurora/umbrella-20261206.pbs);
+> (`H`, `afterany:9176336`) run `umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`);
 > `9176081` and `9176087` were deleted after both were queued. See [section 5](#5-what-was-done-2026-12-06).
 > Sections 1-4 are the plan as written at 17:27 UTC, from read-only `ls`, `du`, `qstat` and `myquota` on
 > `aurora-uan-0012`.
@@ -196,7 +196,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
 +CKPT_2B_NEW="${CKPT_2B_NEW:-outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100}"
 +WORKDIR_2B="${WORKDIR_2B-/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac-4bcool}"
 +EXPECTED_HEAD_2B="${EXPECTED_HEAD_2B-e106d3aac1056134357be9c0dd8b932d3f49865a}"
- 
+
  # ---- Common env ----
  export ZE_FLAT_DEVICE_HIERARCHY=FLAT CCL_PROCESS_LAUNCHER=pmix CCL_OP_SYNC=1
 @@ -150,12 +155,15 @@
@@ -213,7 +213,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
 +# Seat 2 saves less often: a full 4B checkpoint is 54 GB and AuroraGPT on
 +# /lus/flare is over its soft quota (2026-12-06). 250 steps is ~28 min.
 +CKPT_INTERVAL_2B="${CKPT_INTERVAL_2B:-250}"
- 
+
  # Spare nodes per seat, sized roughly by active node count (42 total for the
  # default 2346N layout). A SPARES=N override (tests) applies N to every seat.
 @@ -196,6 +204,13 @@
@@ -227,7 +227,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
 +INITIAL_LOAD_2B="${INITIAL_LOAD_2B-${REPO}/${CKPT_V2_4B}/step-56100}"
 +TRAIN_TOKENS_2B="${TRAIN_TOKENS_2B:-1663460966400}"
 +DECAY_RATIO_2B="${DECAY_RATIO_2B:-0.15128593}"
- 
+
  # ---- Trainer table (REAL config names via CONFIG_SUFFIX pattern) ----
  # Config names follow submit_agpt_multi_autoretry.sh: agpt_${MODEL}${CONFIG_SUFFIX}
 @@ -205,7 +220,7 @@
@@ -245,7 +245,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
  # its own stream position from the checkpoint).
 -is_v2_seat() { case "$1" in 3|4) return 0 ;; *) return 1 ;; esac; }
 +is_v2_seat() { case "$1" in 2|3|4) return 0 ;; *) return 1 ;; esac; }
- 
+
  # Select by stable table index; reject unknown/duplicate/empty selections.
  MULTI_ONLY="${MULTI_ONLY:-0,1,2,3,4,5}"
 @@ -261,7 +276,6 @@
@@ -275,7 +275,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
      }
 @@ -346,7 +368,7 @@
  done
- 
+
  # v2 runtime: pinned utils + Lustre-resident frameworks venv overlay.
 -if [[ -n "${TRAINERS[3]:-}${TRAINERS[4]:-}" ]]; then
 +if [[ -n "${TRAINERS[2]:-}${TRAINERS[3]:-}${TRAINERS[4]:-}" ]]; then
@@ -298,7 +298,7 @@ Checked locally: `bash -n` passes, and `shellcheck -S warning` reports 38 findin
 +  local ckpt_interval="$CKPT_INTERVAL"
 +  [[ "$idx" == 2 ]] && ckpt_interval="$CKPT_INTERVAL_2B"
    local console="$MULTI_LOG_DIR/trainer-${idx}-v2-${model}-n${nnodes}-attempt-${attempt}.console.log"
- 
+
    (
 @@ -641,8 +665,9 @@
        --optim.lr-scheduler.min-lr-factor="$min_lr_factor" \
@@ -348,7 +348,7 @@ All on `aurora-uan-0012`.
    4B `step-56100` (`.metadata` 17,165,337 B), 10B `step-32500`, 20B fork `step-4300`, all with `.metadata`.
    The cooldown dir did not exist (the script seeds it with a `step-56100` symlink at job start).
    Scratch: `scratch/umbrella-20261206/umbrella-20261206.pbs`, sha256 `77f01a18...26aa6c8`; committed byte-identical
-   as [`submit/aurora/umbrella-20261206.pbs`](../../submit/aurora/umbrella-20261206.pbs).
+   as `submit/aurora/umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`).
 4. **Validation.**
    - `bash -n` passes. `shellcheck` (mbph, `/opt/homebrew/bin/shellcheck`): 28 findings, 12 at warning or
      above, all SC2034. The finding set is identical to the 20261130 script's.
