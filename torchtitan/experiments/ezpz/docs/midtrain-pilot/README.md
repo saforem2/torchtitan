@@ -221,3 +221,21 @@ real arms' quality, and the real report remains blocked on seed-eval completing.
 - Control HF export is the first proof that the training-env path works end to end.
 - Seed job 9183969 (capacity, benchmarks+NLL) is still running (~40 min at last check); no
   benchmark numbers exist yet. Do not quote any accuracy.
+
+## 2026-12-09 late: NLL measured for all three arms
+
+Verified against `eval/*/nll.json` and the raw `*-nll.samples.jsonl` hashes:
+
+| arm | base NLL | holdout NLL | base tokens | holdout tokens |
+|---|---|---|---|---|
+| seed (4b @ step-56100) | 1.384642 | 1.309183 | 1,048,320 | 809,054 |
+| control (pilot) | 1.350673 | 1.324628 | 1,048,320 | 809,054 |
+| treatment (pilot) | 1.336195 | **0.914912** | 1,048,320 | 809,054 |
+
+Holdout panel identical across arms (first 256 of a fixed coprime permutation of the 6,221-row
+holdout pool; input_sha256 `cea99d15...`). Treatment-vs-control holdout gap is ~0.41 nats and is
+far above the ~0.015-nat seed-vs-control shift on identical data, so it is not pure noise; but the
+panel is folded (in-domain for the reasoning mixture) with 256 rows and no confidence interval —
+read it as fit, not generalization. Base-panel NLL is essentially unchanged (1.3507 -> 1.3362).
+
+Seed gsm8k (5-shot, strict/flexible) = 0.0227 / 0.0318. No control or treatment benchmark exists yet.
