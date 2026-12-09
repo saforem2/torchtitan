@@ -260,8 +260,7 @@ class _TokenCountConsoleLogger:
         logger.info(
             f"step: {step:2}  global_valid_tokens: {metrics['global_valid_tokens']}  "
             f"dp min/max: {metrics['global_valid_tokens_min']:.0f}/"
-            f"{metrics['global_valid_tokens_max']:.0f}  "
-            f"min/expected: {metrics['global_valid_tokens_min_ratio']:.6f}"
+            f"{metrics['global_valid_tokens_max']:.0f}"
         )
 
     def close(self) -> None:
@@ -889,9 +888,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
             dp_degree, dp_rank = dp_mesh.size(), dp_mesh.get_local_rank()
         else:
             dp_degree, dp_rank = 1, 0
-        # The token-count all-reduce in _train_step spans the dp mesh only, not
-        # the FT replicas get_dp_info adds.
-        dp_mesh_degree = dp_degree
         dp_degree, dp_rank = engine.ft_manager.get_dp_info(dp_degree, dp_rank)
 
         self.tokenizer = (
@@ -922,9 +918,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
             num_tokens_per_dp_rank * dp_degree
         )
         engine.configured_gradient_accumulation_steps = self.gradient_accumulation_steps
-        # Token capacity of one gradient accumulation iteration across the dp
-        # mesh: the value global_valid_tokens reaches when no label is masked.
-        self._tokens_per_gas_iteration = num_tokens_per_dp_rank * dp_mesh_degree
 
         self.dataloader = self._build_dataloader(
             dp_degree=dp_degree,
@@ -1242,27 +1235,38 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 dp_local_loss * global_valid_tokens / local_valid_tokens_tensor
             )
             dp_mesh = parallelism_context.get_optional_mesh("dp")
-            # Spike diagnostic (docs/production/2026-12-06-20b-loss-spikes.md):
-            # every rank divides its loss and grads by its own copy of
-            # global_valid_tokens, so carry that divisor's min and max over DP
-            # ranks in the max-loss all-reduce (no extra collective). float32:
-            # oneCCL on XPU (post-26WW34.5 firmware) hangs on a float64 max
-            # over the dp mesh; counts are < 2**24 so fp32 is exact here.
-            valid_tokens_f32 = global_valid_tokens.to(torch.float32)
-            max_reduced = dist_utils.dist_max_tensor(
-                torch.cat(
-                    (
-                        dp_local_avg_loss.reshape(-1).to(torch.float32),
-                        valid_tokens_f32,
-                        -valid_tokens_f32,
-                    )
-                ),
-                dp_mesh,
-                ft_pg,
-            )
+            # Spike diagnostic (docs/production/2026-12-06-20b-loss-spikes.md),
+            # off by default: the extra max-reduce over the dp mesh hangs the
+            # first step on XPU (oneCCL) after the 2026-12 firmware, so it is
+            # opt-in. With it off the max-loss collective is byte-identical to
+            # the pre-diagnostic path.
+            log_token_counts = os.environ.get("EZPZ_LOG_TOKEN_COUNTS") == "1"
+            if log_token_counts:
+                valid_tokens_f32 = global_valid_tokens.to(torch.float32)
+                max_reduced = dist_utils.dist_max_tensor(
+                    torch.cat(
+                        (
+                            dp_local_avg_loss.reshape(-1).to(torch.float32),
+                            valid_tokens_f32,
+                            -valid_tokens_f32,
+                        )
+                    ),
+                    dp_mesh,
+                    ft_pg,
+                )
+                global_max_loss = max_reduced[:1].to(dp_local_avg_loss.dtype)
+                valid_tokens_max = max_reduced[1]
+                valid_tokens_min = -max_reduced[2]
+            else:
+                global_max_loss = dist_utils.dist_max_tensor(
+                    dp_local_avg_loss, dp_mesh, ft_pg
+                )
+                valid_tokens_max = valid_tokens_min = global_valid_tokens.to(
+                    torch.float32
+                )
             global_avg_loss, global_max_loss, global_ntokens_seen = (
                 dist_utils.dist_sum_tensor(accumulated_loss, loss_mesh, ft_pg),
-                max_reduced[:1].to(dp_local_avg_loss.dtype),
+                global_max_loss,
                 dist_utils.dist_sum_tensor(
                     torch.tensor(engine.ntokens_seen, dtype=torch.int64).to(
                         engine.device, non_blocking=True
@@ -1271,8 +1275,6 @@ class FaultTolerantTrainer(TorchFTTrainer):
                     ft_pg,
                 ),
             )
-            valid_tokens_max = max_reduced[1]
-            valid_tokens_min = -max_reduced[2]
             if dp_mesh is not None or ft_pg is not None:
                 mean_num_flops = dist_utils.dist_sum_tensor(
                     torch.tensor(mean_num_flops, dtype=torch.float64).to(
@@ -1291,18 +1293,11 @@ class FaultTolerantTrainer(TorchFTTrainer):
             global_ntokens_seen = engine.ntokens_seen
             valid_tokens_max = valid_tokens_min = global_valid_tokens.to(torch.float32)
 
-        # The expected count is the token capacity of the step; the ratio is
-        # below 1 only by masked labels, and a bad divisor shows as ~1e-3.
-        expected_valid_tokens = (
-            self._tokens_per_gas_iteration * self.gradient_accumulation_steps
-        )
         extra_metrics = {
             "n_tokens_seen": global_ntokens_seen,
-            # This rank's divisor (the metrics rank logs it), then its spread.
             "global_valid_tokens": global_valid_tokens,
             "global_valid_tokens_min": valid_tokens_min,
             "global_valid_tokens_max": valid_tokens_max,
-            "global_valid_tokens_min_ratio": valid_tokens_min / expected_valid_tokens,
             **lr_metrics,
             **engine.collect_extra_metrics(
                 step=engine.num_completed_steps,
