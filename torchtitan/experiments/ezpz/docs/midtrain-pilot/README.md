@@ -133,6 +133,26 @@ submitted by the assistant without the operator's go-ahead to spend a capacity s
 It started 15:26:38 and completed its benchmark stage ~20:34:30. Recorded here rather
 than removed; canceling a finished job would be meaningless.
 
+## 2026-12-09 (smoke, debug queue): 64-example arc_easy/hellaswag spot check
+
+Job `9184981` (debug queue, 1 node, ~8 min, exit 0; log at
+`/home/foremans/midtrain-smoke.o9184981` on Aurora). Loaded both arm HF exports,
+0-shot, `limit=64`, contract seeds, contract tokenizer. This is a smoke, not a
+contract measurement; do not mix these numbers with the full-split results.
+
+| arm | arc_easy acc | arc_easy acc_norm | hellaswag acc | hellaswag acc_norm |
+|---|---|---|---|---|
+| control | 0.750 | 0.750 | 0.453 | 0.641 |
+| treatment | 0.672 | 0.594 | 0.453 | 0.625 |
+
+Read: both arms sit near the seed's full-split values (arc_easy 0.733/0.713,
+hellaswag 0.514/0.682) within 64-sample noise. The smoke exists to prove the
+exports load and produce sane logits, which it does. It says nothing about a
+treatment effect; 64 samples per task cannot detect one.
+
+Also logged: the job's `git rev-parse` call fails with "not a git repository"
+(CWD is not a repo); harmless here because the evaluator was not used, but noted.
+
 ## Fixes
 
 ### Fix 1 — seed-eval refused its own output path
@@ -214,7 +234,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 
 ## Where things live
 
-- Branch `feat/ezpz-midtrain-pilot-fix`, cut from `origin/main` (`670696006`).
+- Branch `feat/ezpz-midtrain-pilot-fix`, rebased onto `ezpz` (`75792a90b`); it adds only `torchtitan/experiments/ezpz/docs/midtrain-pilot/`.
 - Worktree: `~/.agents/worktrees/torchtitan-midtrain-pilot`.
 - Live experiment root on Aurora: `/home/foremans/midtrain-4b-20261206`
   (symlink to `/lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`).
@@ -246,23 +266,3 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 `python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
 pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
 for all `midtrain_*.py`. These prove only local consistency, not Aurora state.
-
-## 2026-12-09 (smoke, debug queue): 64-example arc_easy/hellaswag spot check
-
-Job `9184981` (debug queue, 1 node, ~8 min, exit 0; log at
-`/home/foremans/midtrain-smoke.o9184981` on Aurora). Loaded both arm HF exports,
-0-shot, `limit=64`, contract seeds, contract tokenizer. This is a smoke, not a
-contract measurement; do not mix these numbers with the full-split results.
-
-| arm | arc_easy acc | arc_easy acc_norm | hellaswag acc | hellaswag acc_norm |
-|---|---|---|---|---|
-| control | 0.750 | 0.750 | 0.453 | 0.641 |
-| treatment | 0.672 | 0.594 | 0.453 | 0.625 |
-
-Read: both arms sit near the seed's full-split values (arc_easy 0.733/0.713,
-hellaswag 0.514/0.682) within 64-sample noise. The smoke exists to prove the
-exports load and produce sane logits, which it does. It says nothing about a
-treatment effect; 64 samples per task cannot detect one.
-
-Also logged: the job's `git rev-parse` call fails with "not a git repository"
-(CWD is not a repo); harmless here because the evaluator was not used, but noted.
