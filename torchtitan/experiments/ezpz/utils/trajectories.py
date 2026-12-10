@@ -690,7 +690,9 @@ TRAJECTORIES: list[dict] = [
             "a1ifpc46",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
-        "eval_subdir": None,
+        # Evals land in 20b-3000-fork/ (steps 3200-4000, added 2026-12-03);
+        # one results.json per step. Step counter continues the parent chain.
+        "eval_subdir": "20b-3000-fork",
         "cls": "live",
     },
     {
@@ -923,7 +925,13 @@ TRAJECTORIES: list[dict] = [
             "lrzbyw6u": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
             "lii8l1yh": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
         },
-        "eval_subdir": None,
+        # Evals of this fork's steps landed in 2b-real/ (41000-46429,
+        # 2026-12-03..12-06): the step window matches this fork and the step-43000
+        # rerun in 2b-real-rerun/ is not the base ropefix re-eval either.
+        # Attributed from location + metrics, not from an export log.
+        # 2b-512-prodchain/step-46429 (arc_easy 0.65109 == ropefix) looks like a
+        # base-chain export and is deliberately NOT wired here.
+        "eval_subdir": "2b-real",
         "auto_fill_leaf": False,
         "auto_fill_rollups": False,
         "cls": "wandb_only",
@@ -1023,7 +1031,8 @@ TRAJECTORIES: list[dict] = [
         "olog_fallbacks": {
             "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
         },
-        "eval_subdir": None,
+        # Evals land in 4b-v2/ (steps 5000-48800, as of 2026-12-05).
+        "eval_subdir": "4b-v2",
         "cls": "live",
     },
     {
@@ -1051,7 +1060,8 @@ TRAJECTORIES: list[dict] = [
         "olog_fallbacks": {
             "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log",
         },
-        "eval_subdir": None,
+        # Evals land in 10b-v2/ (steps 5000-30600, as of 2026-12-05).
+        "eval_subdir": "10b-v2",
         "cls": "live",
     },
     {

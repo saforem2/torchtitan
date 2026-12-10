@@ -101,6 +101,8 @@ COLOR_2B_TT_256N = _pal.COLOR_2B_256N
 COLOR_2B_TT_512N = _pal.COLOR_2B_512N
 COLOR_20B_TT_256N = _pal.COLOR_20B_256N
 COLOR_20B_TT_512N = _pal.COLOR_20B_512N
+COLOR_4B = _pal.COLOR_4B
+COLOR_10B = _pal.COLOR_10B
 COLOR_RANDOM = _pal.COLOR_RANDOM
 COLOR_STAGE2 = _pal.COLOR_STAGE2
 COLOR_FORK = _pal.COLOR_FORK
@@ -226,6 +228,48 @@ TRAJECTORIES: list[dict] = [
         "tokens_per_step": 12288 * 8192,
         "color": COLOR_FORK,
         "linestyle": "-",
+        "marker": "v",
+    },
+    # 4B / 10B v2 chains (seq 4096, GBS 6144). Step counters are per-chain, so
+    # their eval step numbers are not comparable to the 8k-seq chains; the
+    # token axis is.
+    {
+        "label": "4B 512N (GBS=6144, seq 4096)",
+        "eval_subdir": "4b-v2",
+        "layout": "dcp",
+        "tokens_per_step": 6144 * 4096,
+        "color": COLOR_4B,
+        "linestyle": "-",
+        "marker": "o",
+    },
+    {
+        "label": "10B 512N (GBS=6144, seq 4096)",
+        "eval_subdir": "10b-v2",
+        "layout": "dcp",
+        "tokens_per_step": 6144 * 4096,
+        "color": COLOR_10B,
+        "linestyle": "-",
+        "marker": "s",
+    },
+    # Continues the parent 20B-512N step counter (step 3000 seed), so no
+    # prior_tokens offset; token axis is comparable to the 20B-512N chain.
+    {
+        "label": "20B 256N gbs12288 from3000 (GBS=12288)",
+        "eval_subdir": "20b-3000-fork",
+        "layout": "dcp",
+        "tokens_per_step": 12288 * 8192,
+        "color": _pal.COLOR_20B_256N,
+        "linestyle": ":",
+        "marker": "^",
+    },
+    # Steps continue the parent 2B 512N chain (39901-46429); no prior_tokens.
+    {
+        "label": "2B 512N const-LR (REAL fixedpos fork)",
+        "eval_subdir": "2b-real",
+        "layout": "dcp",
+        "tokens_per_step": 12288 * 8192,
+        "color": COLOR_FORK,
+        "linestyle": ":",
         "marker": "v",
     },
 ]
