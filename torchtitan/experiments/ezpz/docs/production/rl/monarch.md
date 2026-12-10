@@ -47,6 +47,26 @@ the GPU proc meshes with ezpz `spawn_proc_mesh` (per-host `ZE_AFFINITY_MASK`).
 Model, controller, reward, and checkpoint logic remain the normal TorchTitan RL
 implementation.
 
+## Weight transfer: ModelStateDictTransport is CUDA-NIXL only
+
+Upstream `Controller.Config.model_state_dict_transport` defaults to
+`ModelStateDictTransport.Config(backend="nixl")`, an one-sided RDMA read over
+`torch.distributed._transport`. `torch.distributed._transport` ships NIXL and
+Mooncake backends; neither builds for XPU, so on this stack the default raises
+`RuntimeError: transport 'nixl' is not supported` at the first
+`register_model_state_dict_source` call.
+
+The ezpz AGPT recipe (`reason_agpt.config_registry._agpt_grpo_config`) therefore
+sets `model_state_dict_transport=None` on XPU, which selects the TorchStore
+path (same as every earlier validated run on Sunspot 12479177 and Aurora
+9089138/9092336). CUDA keeps the upstream NIXL default. This bypassed exactly
+that `RuntimeError` in job 12487313, which then completed 3 training steps,
+3 checkpoints, and validation (`rc=0`, `MULTIHOST_TORCHSTORE_VLLM_OK`).
+
+Aurora/Sunspot XPU builds therefore have no one-sided RDMA weight push; weights
+flow through TorchStore. Do not port this bypass to CUDA, and do not read the
+XPU path as evidence about NIXL.
+
 ## Automatic transport locality and the former forced-Gloo workaround
 
 TorchStore's intended automatic (`TransportType.Unset`) preference order is:

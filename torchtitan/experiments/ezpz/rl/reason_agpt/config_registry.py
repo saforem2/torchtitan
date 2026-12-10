@@ -53,6 +53,8 @@ on the CLI so all-zero-reward cold-start groups still assemble a batch.
 
 from __future__ import annotations
 
+import torch
+
 from renderers import DefaultRendererConfig
 
 from torchtitan.components.checkpointer import CheckpointManager
@@ -88,6 +90,7 @@ from torchtitan.rl.controller.controller import (
     Controller,
     ValidationConfig,
 )
+from torchtitan.rl.transport.model_state_dict import ModelStateDictTransport
 from torchtitan.rl.generator.generator import Generator
 from torchtitan.rl.generator.parallelism import InferenceParallelismConfig
 from torchtitan.rl.generator.types import SamplingConfig
@@ -163,7 +166,14 @@ def _agpt_grpo_config(
     # Before #5779 the RL trainer packed at training.max_context_length=2048
     # while the generator served the flavor's own length; keep both.
     trainer_model.max_context_length = 2048
+    # torch.distributed._transport only ships a backend for NIXL/Mooncake, and
+    # neither builds for XPU. On XPU take TorchStore instead (what the ezpz
+    # launcher steers to anyway via TORCHSTORE_TRANSPORT); CUDA keeps the NIXL default.
+    model_state_dict_transport = (
+        None if torch.xpu.is_available() else ModelStateDictTransport.Config()
+    )
     return Controller.Config(
+        model_state_dict_transport=model_state_dict_transport,
         # fp32 master weights AND fp32 generation; see AGPT_RL_PRECISION.
         precision=AGPT_RL_PRECISION,
         # Overridden on the CLI with --hf_assets_path=<staged Stage-1 ckpt dir>.
