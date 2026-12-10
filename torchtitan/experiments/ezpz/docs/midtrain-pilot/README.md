@@ -51,7 +51,9 @@ no multiple-comparison correction, the two "significant" positive effects do not
 survive a conservative Bonferroni over 11 tests. Treat this as a hint that the
 reasoning mixture helped math-like tasks at the cost of general knowledge/commonsense,
 not as evidence of a general improvement. n=1 run per arm, 40 updates, 1B tokens,
-folded holdout NLL, no replication.
+folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
+length/position-tilted miscalibration, not a categorical collapse; a second-seed
+replication pair (control+treatment) is running to test whether it reproduces.
 
 Holdout NLL gap (treatment 0.9149 vs control 1.3246) is in-domain for the reasoning
 mixture by construction and is consistent with the mixture being learned, not with
@@ -89,9 +91,33 @@ rewritten by all 96 ranks (accepted by the resume-aware validator as
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. A second arm or seed if anyone wants a replicated claim.
+2. Replication pair (new data-order seed, both arms) is authorized and in progress; see dated log. Same seed checkpoint, same reasoning corpus, only data order and `debug.seed` differ.
 
 ## Dated log (newest first)
+
+### 2026-12-10 — ARC-Easy regression decomposition (offline, from raw lm-eval samples)
+Per-item analysis of `arc_easy.samples.jsonl` for seed/control/treatment (paired by
+`doc_id`, n=2376; `acc_norm` unless noted):
+
+- Treatment flips 430/2376 items correct -> wrong, 70 wrong -> correct (raw-acc: 325/93;
+  149 flip in both metrics). Net -360 items (-15.2pp acc_norm). Net flip rate is uniform
+  across a keyword category split (biology 18.7%, physics 17.3%, chem 17.4%, earth 17.6%,
+  space 16.9%, other 18.8%) - not one subpopulation.
+- Near-tie driven: 202/430 flips were within 0.1 normalized logprob under control;
+  mean/median treatment-minus-control margin on flips is -0.215 / -0.127; every flip had
+  a non-positive margin by construction (gold rank 2 for 271, rank 3 for 125, worse 34).
+- Directional bias, not noise: treatment shifts mass to later option positions
+  (pos3 0.268 -> 0.312, pos0 0.231 -> 0.202) and to longer continuations
+  (mean predicted-choice 24.5 -> 25.4 bytes; gold continuations on flipped items are
+  shorter than average, 16.2 vs 23.7 bytes). Choice distribution entropy is unchanged
+  (1.347 vs 1.350), so this is miscalibration, not collapse.
+- 149 flips in both metrics suggests a shared cause rather than an acc_norm artifact.
+
+Caveats: keyword category heuristic; gold-vs-wrong length gap could reflect which items are
+hard, not a causal length preference; the replication with a second data order is the
+decisive test of whether any of this reproduces. Conclusion stands as: ARC-Easy is the
+largest regression in the pilot, it is broad-based rather than categorical, and it is
+consistent with a small systematic tilt rather than a capability cliff.
 
 ### 2026-12-10 — treatment post-eval finished; paired comparison complete
 `midtrain-posteval` job 9184886 (`--stage benchmarks`, both arms) exited cleanly at 07:10:46 (7h10 wall):
