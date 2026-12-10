@@ -24,14 +24,14 @@ load_pinned_ezpz_utils() {
         # keeps the download on the same filesystem so the final mv is atomic.
         building=$(mktemp "${cache_file}.building-XXXXXXXX") || return 90
         if ! curl -fsSL --max-time 30 "$EZPZ_UTILS_URL" -o "$building"; then
-            rm -f "$building"
+            # keep the partial download for diagnosis; it is not committed anywhere
+            printf 'ezpz utils download failed; leaving partial file at %s\n' "$building" >&2
             return 90
         fi
         actual=$(sha256sum "$building" | cut -d' ' -f1)
         if [[ "$actual" != "$EZPZ_UTILS_SHA256" ]]; then
             printf 'ezpz utils checksum mismatch: expected=%s actual=%s path=%s\n' \
                 "$EZPZ_UTILS_SHA256" "$actual" "$building" >&2
-            rm -f "$building"
             return 91
         fi
         mv "$building" "$cache_file"
