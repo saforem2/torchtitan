@@ -72,6 +72,21 @@ import subprocess
 import sys
 import time
 import zlib
+import math
+
+
+def _strict_bb(bb):
+    def clean(v):
+        if isinstance(v, bool) or v is None or isinstance(v, (str, int)):
+            return v
+        if isinstance(v, float):
+            return v if math.isfinite(v) else None
+        if isinstance(v, list):
+            return [clean(x) for x in v]
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items()}
+        return v
+    return clean(bb)
 
 # W&B project (also defined inside the _AGG remote script; kept here for the
 # board's base-URL header).
@@ -208,7 +223,28 @@ def detect_dark_background():
 # (qstat states + tails of currently-running .o logs) runs every call.
 # ---------------------------------------------------------------------------
 _AGG = r'''
-import json, os, re, sys, glob, time, subprocess, importlib.util, statistics
+import json, os, re, sys, glob, time, subprocess, importlib.util, statistics, math
+
+def _finite(v):
+    """Return v if it is a finite number, else None (NaN/Inf break JSON parsers)."""
+    if isinstance(v, bool):
+        return v
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(f) else None
+
+def _clean_json_value(v):
+    if isinstance(v, bool) or v is None or isinstance(v, (str, int)):
+        return v
+    if isinstance(v, float):
+        return v if math.isfinite(v) else None
+    if isinstance(v, list):
+        return [_clean_json_value(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _clean_json_value(x) for k, x in v.items()}
+    return v
 
 REPO = %(repo)r
 TTL = %(ttl)d
@@ -232,7 +268,7 @@ try:
     os.makedirs(_CD, exist_ok=True)
 except OSError:
     _CD = "/tmp"
-CACHE = os.path.join(_CD, "backbone_%%s.json" %% USER)
+CACHE = os.environ.get("PROD_DASH_CACHE_OUT") or os.path.join(_CD, "backbone_%%s.json" %% USER)
 _OLD_CACHE = "/tmp/prod_dash_backbone_%%s.json" %% USER
 if not os.path.exists(CACHE) and os.path.exists(_OLD_CACHE):
     try:
@@ -299,8 +335,16 @@ def _series_from_records(records):
     sampled = _downsample(records)
     out = {}
     for short, key in _METRIC_MAP.items():
-        pairs = [[r["_step"], r[key]] for r in sampled
-                 if r.get("_step") is not None and r.get(key) is not None]
+        pairs = []
+        for r in sampled:
+            sv = r.get("_step")
+            rv = r.get(key)
+            if sv is None or rv is None:
+                continue
+            fv = _finite(rv)
+            if fv is None:
+                continue
+            pairs.append([sv, fv])
         out[short] = pairs
     return out
 
@@ -803,10 +847,24 @@ def _kick_detached_refresh():
         open(lock, "w").close()
     except Exception:
         return
-    cmd = ("cd %%s && PD_LOCAL=1 PD_FRESH=1 PD_QUIET=1 %%s "
+    # Rebuild must run under an interpreter that has wandb; prod_dash_web is
+    # often launched under a python without it (e.g. system 3.11), and an
+    # ImportError there used to write a gutted cache over a good one.
+    ezpz = os.path.expanduser("~/.venvs/ezpz/bin/python3")
+    worker = ezpz if os.path.exists(ezpz) else sys.executable
+    # Stage to a temp path; swap only after the staged payload is validated
+    # against the live cache (a gutted build can exit 0, so rc alone is not
+    # enough -- that is how the cache was destroyed twice on 2026-12-07).
+    staging = CACHE + ".staging"
+    validator = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "validate_backbone_staging.py")
+    cmd = ("cd %%s && PD_LOCAL=1 PD_FRESH=1 PD_QUIET=1 PROD_DASH_CACHE_OUT=%%s %%s "
            "torchtitan/experiments/ezpz/utils/prod_dash.py --board "
-           ">/tmp/prod_dash_refresh.log 2>&1; rm -f %%s" %%
-           (REPO, sys.executable, lock))
+           ">/tmp/prod_dash_refresh.log 2>&1; rc=$?; "
+           "if [ $rc -eq 0 ] && %%s %%s %%s %%s >>/tmp/prod_dash_refresh.log 2>&1; then "
+           "mv %%s %%s; else rm -f %%s; fi; rm -f %%s" %%
+           (REPO, staging, worker, worker, validator, staging, CACHE,
+            staging, CACHE, staging, lock))
     try:
         subprocess.Popen(["bash", "-c", cmd], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -821,7 +879,7 @@ def load_backbone():
     if FRESH:
         bb = build_backbone()
         try:
-            json.dump(bb, open(CACHE, "w"))
+            json.dump(_clean_json_value(bb), open(CACHE, "w"), allow_nan=False)
         except Exception:
             pass
         return bb
@@ -830,7 +888,7 @@ def load_backbone():
     # call must never block on the ~14 min W&B scan_history build.
     if os.path.exists(CACHE):
         try:
-            bb = json.load(open(CACHE))
+            bb = _clean_json_value(json.load(open(CACHE)))
             age = time.time() - os.path.getmtime(CACHE)
             if age >= TTL:
                 _log("serving cached backbone (%%dm old, STALE) + kicking a "
@@ -847,7 +905,7 @@ def load_backbone():
          "wait; subsequent calls are instant from cache)")
     bb = build_backbone()
     try:
-        json.dump(bb, open(CACHE, "w"))
+        json.dump(_clean_json_value(bb), open(CACHE, "w"), allow_nan=False)
     except Exception:
         pass
     return bb
@@ -954,10 +1012,23 @@ def _active_job_roots(jobs):
 def _checkpoint_bases(path, text):
     """Return output checkpoint bases without mistaking resume inputs for outputs."""
     if os.path.basename(path).startswith("trainer-"):
+        # Trainer console logs name BOTH the output checkpoint (in
+        # --checkpoint.folder=...) and the resume source (initial-load
+        # paths). Reading either as output would map one log to several
+        # bases, mark it "shared", and drop the chain's live tip -- so
+        # anchor on the launch flag alone. The banner sits a few MB in for
+        # v2 seats (preflight is chatty), so scan 16 MiB, not the whole log.
+        try:
+            with open(path, errors="replace") as fh:
+                text = fh.read(16 * 1024 * 1024)
+        except OSError:
+            text = ""
+        # Two launch spellings seen in the wild:
+        #   --checkpoint.folder=/path/.../checkpoints/agpt-X     (one-line)
+        #   "--checkpoint.folder",\n    "/path/.../checkpoints/agpt-X",  (argv list)
         matches = re.findall(
-            r"--checkpoint\.folder(?:=|\s+)checkpoints/"
-            r"(agpt-[A-Za-z0-9._-]+)",
-            text,
+            r"--checkpoint\.folder(?:=|[^A-Za-z0-9]{0,8})(?:[^\s\"]*\/)?checkpoints/(agpt-[A-Za-z0-9._-]+)",
+            ANSI.sub("", text),
         )
     else:
         matches = [match.group(1) for match in CKPT_RE.finditer(text)]
@@ -1004,8 +1075,13 @@ def live_layer():
         # dolmino. finditer() returns all 5.
         bases = []
         for p in cand:
+            # 200 KB is enough for the umbrella .o (it names every trainer's
+            # ckpt dir up front) but NOT for a per-trainer console log whose
+            # launch banner sits ~12 MB in for the v2 seats; _checkpoint_bases
+            # re-reads trainer logs with its own 16 MiB budget.
+            budget = 16 * 1024 * 1024 if os.path.basename(p).startswith("trainer-") else 200000
             try:
-                head = ANSI.sub("", open(p, errors="replace").read(200000))
+                head = ANSI.sub("", open(p, errors="replace").read(budget))
             except (FileNotFoundError, IsADirectoryError):
                 continue
             for base in _checkpoint_bases(p, head):
@@ -1129,7 +1205,7 @@ bb["chains"] = chains_out
 bb.pop("idx", None)  # don't ship the path index to the client
 bb["built_age"] = round(now - bb["built_at"], 1)
 bb["generated_at"] = time.time()
-print(json.dumps(bb))
+print(json.dumps(_clean_json_value(bb), allow_nan=False))
 '''
 
 
@@ -1193,7 +1269,7 @@ def _save_local_cache(bb: dict) -> None:
     try:
         os.makedirs(os.path.dirname(LOCAL_CACHE), exist_ok=True)
         with open(tmp, "w") as fh:
-            json.dump(bb, fh)
+            json.dump(_strict_bb(bb), fh, allow_nan=False)
         os.replace(tmp, LOCAL_CACHE)
     except Exception as e:
         sys.stderr.write("prod_dash: could not save local cache (%s)\n" % e)
