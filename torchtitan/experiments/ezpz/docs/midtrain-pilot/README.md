@@ -277,7 +277,17 @@ stale raw outputs, which forces an explicit clean-up instead of silent reuse).
 redo, delete the marker **and** its raw outputs and task JSONs first.
 `midtrain_marker_ok.py` takes `<marker> <dcp> <expected_metadata_sha256|-> <stage>` and exits 0/1.
 
-## Validation output (2026-12-09 15:10:56 UTC)
+## Validation output (2026-12-09 15:10:56 UTC; regenerated 2026-12-10 16:37 UTC)
+
+> Provenance note (added 2026-12-10): the `pilot-validation.json` artifact on Aurora was
+> overwritten in place on 2026-12-10 by a mistaken re-run of the validator with no step
+> arguments (which exits `invalid training step interval` but still writes the failure stub).
+> The file was regenerated on 2026-12-10 16:37 UTC with the same command recorded in
+> `midtrain_pilot.sh` (`midtrain_validate.py --run pilot --last-step 56140 --world-size 96
+> --read-optimizer-steps`), producing a semantically identical result (same validator
+> `62f617f1...`, same interval, same counts). The 2026-12-09 timestamp and the original
+> file's checksum are not recoverable; treat the artifact as a re-derivation, not the
+> original bytes. The stale copy was set aside as `artifacts/pilot-validation.overwritten-2026-12-10.json`.
 
 ```text
 status: passed
