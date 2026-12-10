@@ -38,7 +38,7 @@ MODEL_COLORS: dict[str, str] = {
     "2b": "#1E88E5",  # blue 600
     "20b": "#43A047",  # green 600
     "80b": "#FB8C00",  # orange 600
-    "4b": "#00897B",   # teal 600
+    "4b": "#00897B",  # teal 600
     "10b": "#5E35B1",  # deep purple 600
 }
 
@@ -56,8 +56,8 @@ COLOR_20B_256N = "#81C784"  # green 300
 COLOR_20B_512N = "#1B5E20"  # green 900
 COLOR_80B_256N = "#FFB74D"  # orange 300
 COLOR_80B_512N = "#E65100"  # orange 900
-COLOR_4B = "#00897B"        # teal 600 -- 4B family
-COLOR_10B = "#5E35B1"       # deep purple 600 -- 10B family
+COLOR_4B = "#00897B"  # teal 600 -- 4B family
+COLOR_10B = "#5E35B1"  # deep purple 600 -- 10B family
 
 # Non-torchtitan / non-scale entries.
 COLOR_MDS = "#78909C"  # blue-grey 400 -- the v1 MDS reference curve
