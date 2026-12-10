@@ -9,26 +9,56 @@ into any training path.
 **Read this file top down: current status first, then a dated log (newest first),
 then reference material (fixes, validation output, checklists).**
 
-## Current status (2026-12-09, latest)
+## Current status (2026-12-10, latest)
 
-- Both pilot arms trained to step 56140 and pass `pilot-validation.json`
+- Job 9184886 (post-eval, both arms, `--stage benchmarks`) **finished cleanly**
+  (`MIDTRAIN_POST_EVAL_DONE`, wall 07:10:46). Both arms now have all 9 tasks plus
+  hash-verified raw samples; `control/benchmarks.complete.json` and
+  `treatment/benchmarks.complete.json` exist.
+- `midtrain_report.py` has been run against the completed eval directory and wrote
+  `artifacts/paired-report.json` on Aurora. Status `complete`.
+- Both arms trained to step 56140 and pass `pilot-validation.json`
   (`status: passed`, 3840 records each, 1,006,632,960 global tokens per arm).
-- Seed benchmarks are **complete** (`eval/seed/benchmarks.complete.json`,
-  contract sha `1e27c8c3...`); seed NLL is complete and hash-verified.
+- Seed benchmarks complete (`eval/seed/benchmarks.complete.json`, contract sha `1e27c8c3...`).
 - Seed job 9183969 finished its `benchmarks` stage at 20:34:30Z then crashed in the
-  `nll` stage on the evaluator's no-overwrite guard (`base-nll.samples.jsonl`
-  already existed from the debug NLL run). Seed NLL artifacts are intact; nothing
-  was lost. `midtrain_seed_eval.pbs` has since been fixed to skip stages whose
-  `*.complete.json` exists.
-- Post-eval (both arms, `--stage benchmarks` only; arm NLL already done) is job
-  **9184886** (capacity, 24h), submitted ~21:00Z after the `--stage all` variant
-  (9184750) was deleted: it would have rerun NLL and died on the same guard.
-  Arm benchmark numbers do **not** exist yet.
-- Control vs treatment benchmark comparison does **not** exist yet. No benchmark
-  claim about treatment vs control may be quoted.
+  `nll` stage on the evaluator's no-overwrite guard; seed NLL artifacts intact.
 - Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
 
-Seed benchmark results (all tasks, full splits, lm-eval 0.4.12):
+Paired results (seed / control / treatment; full splits, lm-eval 0.4.12; CIs are
+paired normal approximations, no multiple-comparison correction):
+
+| task | metric | control | treatment | treatment - control [95% CI] |
+|---|---|---|---|---|
+| gsm8k (5-shot) | strict EM | 0.0114 | 0.0273 | +0.0159 [+0.0056, +0.0263] |
+| gsm8k (5-shot) | flex EM | 0.0212 | 0.0311 | +0.0099 [-0.0017, +0.0215] |
+| mmlu (5-shot, official group) | acc | 0.2672 | 0.2827 | +0.0155 [+0.0082, +0.0227] |
+| mmlu_continuation | acc | 0.3723 | 0.3735 | +0.0011 [-0.0027, +0.0050] |
+| mmlu_continuation | acc_norm | 0.3932 | 0.3903 | -0.0029 [-0.0064, +0.0006] |
+| arc_easy | acc / acc_norm | 0.7344 / 0.7151 | 0.6368 / 0.5606 | -0.0976 / -0.1545 |
+| arc_challenge | acc / acc_norm | 0.4300 / 0.4650 | 0.4198 / 0.4514 | -0.0102 / -0.0137 |
+| hellaswag | acc / acc_norm | 0.5079 / 0.6749 | 0.5093 / 0.6761 | +0.0014 / +0.0012 |
+| piqa | acc / acc_norm | 0.7541 / 0.7612 | 0.7427 / 0.7448 | -0.0114 / -0.0163 |
+| winogrande | acc | 0.6314 | 0.6354 | +0.0039 [-0.0073, +0.0152] |
+| boolq | acc | 0.6966 | 0.6642 | -0.0324 [-0.0448, -0.0201] |
+
+Interpretation, stated plainly: treatment is **better on the two reasoning-adjacent
+tasks** (gsm8k strict +1.6pp, 95% CI excludes 0; MMLU +1.5pp over 14,042 items, CI
+excludes 0) and **worse on ARC-Easy by ~10-15pp** and on PIQA (-1.6pp, CI excludes 0)
+and BoolQ (-3.2pp, CI excludes 0). MMLU-continuation and hellaswag are flat. This is
+**not** a clean win: the gsm8k base rate is ~1-3%, so the absolute gain is 1-2 items
+per hundred; the ARC-Easy regression is large and in the opposite direction. With
+no multiple-comparison correction, the two "significant" positive effects do not
+survive a conservative Bonferroni over 11 tests. Treat this as a hint that the
+reasoning mixture helped math-like tasks at the cost of general knowledge/commonsense,
+not as evidence of a general improvement. n=1 run per arm, 40 updates, 1B tokens,
+folded holdout NLL, no replication.
+
+Holdout NLL gap (treatment 0.9149 vs control 1.3246) is in-domain for the reasoning
+mixture by construction and is consistent with the mixture being learned, not with
+generalization. Base-panel NLL barely moved (1.3507 -> 1.3362).
+
+Seed benchmark results (all tasks, full splits, lm-eval 0.4.12) — seed only; the
+paired table above is the current evidence:
 
 | task | metric | value |
 |---|---|---|
@@ -57,13 +87,21 @@ arm resumed after a disk-quota crash at step-56130, so steps 56121-56130 were
 rewritten by all 96 ranks (accepted by the resume-aware validator as
 `resume_rewrite.health` / `resume_rewrite.exposure`).
 
-Still missing before any comparative claim:
-
-1. Control and treatment benchmark numbers (job 9184886).
-2. `midtrain_report.py` paired comparison (`artifacts/paired-report.json`).
-3. An honest write-up. Until 1-2 exist, no treatment-vs-control claim exists.
+Still open:
+1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
+2. A second arm or seed if anyone wants a replicated claim.
 
 ## Dated log (newest first)
+
+### 2026-12-10 — treatment post-eval finished; paired comparison complete
+`midtrain-posteval` job 9184886 (`--stage benchmarks`, both arms) exited cleanly at 07:10:46 (7h10 wall):
+`MIDTRAIN_POST_EVAL_DONE`. Control/treatment `benchmarks.complete.json` both present.
+`python3 midtrain_report.py --root /lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`
+wrote `artifacts/paired-report.json` (status `complete`, 18s). Headline deltas
+(treatment − control): gsm8k strict +1.6pp (CI excludes 0), MMLU +1.5pp (CI excludes 0),
+ARC-Easy −9.8pp/−15.5pp (strongly negative), PIQA −1.6pp (CI excludes 0), BoolQ −3.2pp (CI excludes 0);
+mmlu_continuation, hellaswag, arc_challenge, winogrande flat. Holdout NLL gap −0.41 nats vs control.
+Interpretation in the status block above: a reasoning-mixture-leaning trade, not a general win.
 
 ### 2026-12-09 late — seed benchmarks complete; post-eval resubmitted benchmarks-only
 `benchmarks.complete.json` written 20:34:30Z; contract sha matches. Seed job then
@@ -258,7 +296,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 |---|---|
 | `midtrain_validate.py` | CPU-only contract validator; resume-aware as of this branch |
 | `midtrain_evaluate.py` | lm-eval driver; `sandbox_path()` fix; `--stage export\|benchmarks\|nll\|all` |
-| `midtrain_report.py` | post-hoc paired comparison (untested on real data) |
+| `midtrain_report.py` | post-hoc paired comparison (ran clean on real data -> `artifacts/paired-report.json`) |
 | `midtrain_config.py`, `midtrain_loader.py` | training-time config and custom loader used by the run |
 | `midtrain_evaluation_contract.json` | frozen eval contract (root still names the pre-symlink path; accepted via realpath) |
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
@@ -266,12 +304,18 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 | `*.pbs`, `*.sh` | job scripts as submitted; `midtrain_canary.sh` also calls `$ROOT/artifacts/midtrain_probe.py`, which was an Aurora-side helper and is not committed here |
 | `midtrain_marker_ok.py` | marker provenance check used by both PBS scripts; stdlib-only, runs on the 3.6 login-node python3 |
 
-## Post-run checklist (once 9184886 completes)
+## Post-run checklist (done 2026-12-10)
 
-1. `ssh aurora 'export PATH=/opt/pbs/bin:$PATH; qstat -x 9184886.aurora-pbs-0001.hostmgmt.cm.aurora.alcf.anl.gov | grep -E "job_state|Exit_status"'`
-2. `ls …/eval/control …/eval/treatment` — expect per-task `*.json` + `*.samples.jsonl` and `benchmarks.complete.json` in each.
-3. `python midtrain_report.py --root <experiment root>` — refuses on missing/mismatched inputs; report its stdout verbatim.
-4. Update this file's status section with the paired result, or state explicitly that no result was produced.
+1. `qstat -x 9184886` on Aurora: `F`, exit clean; log tail shows `MIDTRAIN_POST_EVAL_DONE`.
+2. `eval/control` and `eval/treatment` both carry 9 task `*.json` + `*.samples.jsonl` and `benchmarks.complete.json`.
+3. `python3 midtrain_report.py --root /lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`
+   printed `MIDTRAIN_PAIRED_REPORT_COMPLETE …/artifacts/paired-report.json` (18 s wall).
+   Note: the script needs the training-env on Aurora (it accepted the root directly); on a bare
+   login node `python3` is 3.6 and cannot import the evaluator's deps — not needed for this step.
+4. This file's status section carries the paired result and the caveats.
+
+Raw paired numbers are not duplicated here beyond the table above; `paired-report.json`
+is the artifact of record (includes per-task hashes, CI, and the `interpretation` string).
 
 ## Local checks
 
