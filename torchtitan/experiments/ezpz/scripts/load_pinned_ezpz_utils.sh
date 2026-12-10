@@ -19,14 +19,21 @@ load_pinned_ezpz_utils() {
     mkdir -p "$cache_root"
 
     if [[ ! -s "$cache_file" ]]; then
-        building="${cache_file}.building-${BASHPID}"
-        curl -fsSL --max-time 30 "$EZPZ_UTILS_URL" -o "$building" || return 90
+        # Node-local temp file: BASHPID alone collides when two jobs on different
+        # nodes share PBS_O_WORKDIR (shared filesystem). mktemp -p on the cache dir
+        # keeps the download on the same filesystem so the final mv is atomic.
+        building=$(mktemp "${cache_file}.building-XXXXXXXX") || return 90
+        if ! curl -fsSL --max-time 30 "$EZPZ_UTILS_URL" -o "$building"; then
+            rm -f "$building"
+            return 90
+        fi
         actual=$(sha256sum "$building" | cut -d' ' -f1)
-        [[ "$actual" == "$EZPZ_UTILS_SHA256" ]] || {
+        if [[ "$actual" != "$EZPZ_UTILS_SHA256" ]]; then
             printf 'ezpz utils checksum mismatch: expected=%s actual=%s path=%s\n' \
                 "$EZPZ_UTILS_SHA256" "$actual" "$building" >&2
+            rm -f "$building"
             return 91
-        }
+        fi
         mv "$building" "$cache_file"
     fi
 
