@@ -1,3 +1,9 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Refuse to let a staged backbone replace the live one if it is gutted.
 
 Usage: validate_backbone_staging.py <staging.json> <live.json>
@@ -5,6 +11,7 @@ Exit 0 = staging may replace live; non-zero = keep live cache.
 """
 import json
 import sys
+
 
 def loss_points(payload):
     total = 0
@@ -17,6 +24,7 @@ def loss_points(payload):
         if isinstance(loss, list):
             total += len(loss)
     return total
+
 
 def main():
     staging, live = sys.argv[1], sys.argv[2]
@@ -43,6 +51,7 @@ def main():
         return 5
     print("accept")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

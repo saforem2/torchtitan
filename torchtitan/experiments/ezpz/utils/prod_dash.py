@@ -67,12 +67,12 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import subprocess
 import sys
 import time
 import zlib
-import math
 
 
 def _strict_bb(bb):
@@ -86,7 +86,9 @@ def _strict_bb(bb):
         if isinstance(v, dict):
             return {k: clean(x) for k, x in v.items()}
         return v
+
     return clean(bb)
+
 
 # W&B project (also defined inside the _AGG remote script; kept here for the
 # board's base-URL header).
