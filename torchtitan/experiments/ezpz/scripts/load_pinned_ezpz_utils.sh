@@ -3,8 +3,8 @@
 
 # A caller may pin a different revision by setting BOTH overrides; unset, the
 # default pin below applies, so existing launchers are unaffected.
-EZPZ_UTILS_COMMIT="${EZPZ_UTILS_PIN_COMMIT:-f7deda794532a5727ec34345f94fe3f33a3051a6}"
-EZPZ_UTILS_SHA256="${EZPZ_UTILS_PIN_SHA256:-b817504d9417968fd33f0033db38c00c22a3f04828bc50cfdb0919a224cc5be0}"
+EZPZ_UTILS_COMMIT="${EZPZ_UTILS_PIN_COMMIT:-96780300095045e05fdc101fe88e242931b83d7b}"
+EZPZ_UTILS_SHA256="${EZPZ_UTILS_PIN_SHA256:-0702c990d8c635f49af08a4c8dcba69c641f85ce0dd53ec2b3e645e612569007}"
 if [[ -n "${EZPZ_UTILS_PIN_COMMIT:-}" && -z "${EZPZ_UTILS_PIN_SHA256:-}" ]] \
     || [[ -z "${EZPZ_UTILS_PIN_COMMIT:-}" && -n "${EZPZ_UTILS_PIN_SHA256:-}" ]]; then
     echo "load_pinned_ezpz_utils: set both EZPZ_UTILS_PIN_COMMIT and EZPZ_UTILS_PIN_SHA256" >&2
@@ -19,14 +19,21 @@ load_pinned_ezpz_utils() {
     mkdir -p "$cache_root"
 
     if [[ ! -s "$cache_file" ]]; then
-        building="${cache_file}.building-${BASHPID}"
-        curl -fsSL --max-time 30 "$EZPZ_UTILS_URL" -o "$building" || return 90
+        # Node-local temp file: BASHPID alone collides when two jobs on different
+        # nodes share PBS_O_WORKDIR (shared filesystem). mktemp -p on the cache dir
+        # keeps the download on the same filesystem so the final mv is atomic.
+        building=$(mktemp "${cache_file}.building-XXXXXXXX") || return 90
+        if ! curl -fsSL --max-time 30 "$EZPZ_UTILS_URL" -o "$building"; then
+            # keep the partial download for diagnosis; it is not committed anywhere
+            printf 'ezpz utils download failed; leaving partial file at %s\n' "$building" >&2
+            return 90
+        fi
         actual=$(sha256sum "$building" | cut -d' ' -f1)
-        [[ "$actual" == "$EZPZ_UTILS_SHA256" ]] || {
+        if [[ "$actual" != "$EZPZ_UTILS_SHA256" ]]; then
             printf 'ezpz utils checksum mismatch: expected=%s actual=%s path=%s\n' \
                 "$EZPZ_UTILS_SHA256" "$actual" "$building" >&2
             return 91
-        }
+        fi
         mv "$building" "$cache_file"
     fi
 

@@ -94,18 +94,17 @@ fi
 # (MPICH_GPU_SUPPORT_ENABLED/PALS_TRANSFER/mpi-compat), and the venv itself.
 # Nothing below reimplements that; we just consume what it exported.
 
-# Allow callers to pin an older utils revision via the existing contract.
-if [[ -n "${EZPZ_UTILS_PIN_COMMIT:-}" || -n "${EZPZ_UTILS_PIN_SHA256:-}" ]]; then
-    source "${SUBMIT_DIR}/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh"
-    load_pinned_ezpz_utils || { echo "VERDICT: setup_failed (ezpz utils)"; exit 2; }
-    # Pinned flow still goes through the same canonical entry point.
-    VENV_PINNED="${VENV}"
-    # shellcheck disable=SC2154  # EZPZ_UTILS_* come from the pin env above
-    ezpz_setup "${VENV_PINNED}" || { echo "VERDICT: setup_failed (ezpz_setup ${VENV_PINNED})"; exit 2; }
-else
-    source <(curl -fsSL https://ezpz.cool/utils.sh) && ezpz_setup "${VENV}" \
-        || { echo "VERDICT: setup_failed (ezpz_setup ${VENV})"; exit 2; }
-fi
+# Always load the pinned, hash-verified utils. The live-URL path was kept as a
+# convenience while the pin lagged behind; the pin now tracks v0.40.0, so there
+# is no reason to hit the network on every job (and offline compute nodes fail).
+# Override with EZPZ_UTILS_PIN_COMMIT/EZPZ_UTILS_PIN_SHA256 if you need a
+# different revision.
+source "${SUBMIT_DIR}/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh"
+load_pinned_ezpz_utils || { echo "VERDICT: setup_failed (ezpz utils)"; exit 2; }
+# Pinned flow still goes through the same canonical entry point.
+VENV_PINNED="${VENV}"
+# shellcheck disable=SC2154  # EZPZ_UTILS_* come from the pinned loader
+ezpz_setup "${VENV_PINNED}" || { echo "VERDICT: setup_failed (ezpz_setup ${VENV_PINNED})"; exit 2; }
 
 # Back in the checkout (ezpz_setup may have cd'd).
 cd "${SUBMIT_DIR}" || exit 2
