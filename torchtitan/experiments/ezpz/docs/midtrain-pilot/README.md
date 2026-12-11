@@ -33,7 +33,12 @@ then reference material (fixes, validation output, checklists).**
   `midtrain_validate.py`) while still rejecting any content change. Re-run 2026-12-11
   16:45 UTC on the Aurora login node (`module load frameworks/2026.1.0`; validator
   `1e4228d6...`): `status: passed`, 3840 records per arm, 1,006,632,960 tokens per arm,
-  `base_manifest_match: permuted-lines`. No evaluation has run yet, so there is still no
+  `base_manifest_match: permuted-lines`. A ~24h capacity-queue eval job `9190974`
+  (`midtrain-repl-eval`) was then submitted 2026-12-11 17:14Z to re-run all three arms (seed,
+  control, treatment) with the report contract re-rooted at the replication tree; the seed arm
+  is re-measured rather than reused because `midtrain_report.py` requires a single
+  `contract_sha256` across arms (the replication `artifacts/midtrain_evaluation_contract.json`
+  differs from the pilot's only in `root`). Until that job finishes there is still no
   replication evidence; the checkpoints and training logs are on disk under
   `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/`.
 - Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
@@ -108,9 +113,20 @@ exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, both arms exit 0) and passed `pilot-validation.json` (see log entry). No replication eval has run and there is no replication evidence. The ~7h eval (capacity queue) needs a separate go-ahead. Treat every headline number in this file as provisional until then.
+2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, both arms exit 0) and passed `pilot-validation.json` (see log entry). Eval job `9190974` (`midtrain-repl-eval`, 1 node, 24h walltime, capacity queue) runs all three arms: benchmarks, then NLL. Treat every headline number in this file as provisional until it completes and `midtrain_report.py` runs against the replication tree.
 
 ## Dated log (newest first)
+
+### 2026-12-11 — replication eval submitted as job 9190974
+`artifacts/midtrain_evaluation_contract.json` under the replication root was re-rooted to the
+replication tree (`root` only; `base_manifest` still points at the unshuffled pilot manifest so the
+locked 256-document base panel is byte-identical to the one the pilot used). The replication eval
+re-runs the seed arm as well, because `midtrain_report.py` requires one `contract_sha256` across
+seed/control/treatment. Job `9190974` (`midtrain_replicate_eval.pbs`, capacity queue, 1 node,
+24h walltime, submitted 2026-12-11 17:14Z) runs benchmarks then NLL per arm with the same
+`midtrain_eval.sh` guards (HF export re-verified per arm, markers refused on mismatch). Expected
+wall ~6-9h from pilot timings. Do not start `midtrain_report.py` until both `benchmarks.complete.json`
+and `nll.complete.json` exist for all three arms under `<root>/eval/`.
 
 ### 2026-12-11 — replication validated; eval still not run
 Job `9187349` (capacity queue, 8xAurora, 12h walltime, submitted 2026-12-10 14:36, started
