@@ -11,6 +11,8 @@ import operator
 import numbers
 import os
 
+_SCRIPT_PATH = os.path.realpath(__file__)
+
 
 def _scalar(v):
     if isinstance(v, bool):
@@ -404,6 +406,8 @@ def main():
     hf = args.output / 'hf'
     if not hf.exists():
         export_hf(args, c, hf)
+    else:
+        hf_check(hf, args.dcp, c)  # reuse only after re-verifying the export
     if args.stage == 'export':
         print('HF_EXPORT_COMPLETE', hf)
         atomic(args.output / 'export.complete.json',
@@ -415,7 +419,7 @@ def main():
                   'checkpoint_integrity': 'Metadata content hash and shard size/mtime inventory; successful full conversion validates decoding, not a full shard content hash',
                   'hf': hf_check(hf, args.dcp, c), 'job_id': os.environ['PBS_JOBID'],
                   'source_sha': c['source_sha'], 'contract_sha256': sha(contract_path),
-                  'runner_sha256': sha(__file__), 'hf_config_sha256': sha(c['hf_config'])}
+                  'runner_sha256': sha(_SCRIPT_PATH), 'hf_config_sha256': sha(c['hf_config'])}
     import torch
     require(torch.xpu.is_available() and torch.xpu.device_count() == 1, 'Exactly one visible XPU required')
     import transformers.modeling_utils as mu

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import json, hashlib, sys, os
 
 marker_path, dcp, expected_metadata_sha, stage = sys.argv[1:5]

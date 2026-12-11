@@ -20,9 +20,16 @@ then reference material (fixes, validation output, checklists).**
 - Both arms trained to step 56140 and pass `pilot-validation.json`
   (`status: passed`, 3840 records each, 1,006,632,960 global tokens per arm).
 - Seed benchmarks complete (`eval/seed/benchmarks.complete.json`, contract sha `1e27c8c3...`).
-- Seed job 9183969 finished its `benchmarks` stage at 20:34:30Z then crashed in the
-  `nll` stage on the evaluator's no-overwrite guard; seed NLL artifacts intact.
+- Seed job 9183969 finished its `benchmarks` stage at 20:34:30Z; the `nll` stage then
+  refused to overwrite existing raw outputs (no-overwrite guard). Seed NLL artifacts are
+  intact (`eval/seed/nll.json`); no re-measurement was required.
+- Replication pair (new data-order permutation, both arms) authorized 2026-12-10 and
+  queued on Aurora as job `9187349` (`midtrain_replicate.pbs`, capacity queue); it has
+  not run yet. Same seed checkpoint, same reasoning corpus, `debug.seed` unchanged at 42;
+  the only difference is the data order (`olmo-mix-dp6144-shuf0.txt` vs `olmo-mix-dp6144.txt`).
 - Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
+  The validator was patched on 2026-12-10 so failed runs write `<run>-validation.failed.json`
+  instead of clobbering the last good `<run>-validation.json`; see the 2026-12-10 log entry.
 
 Paired results (seed / control / treatment; full splits, lm-eval 0.4.12; CIs are
 paired normal approximations, no multiple-comparison correction):
@@ -37,7 +44,7 @@ paired normal approximations, no multiple-comparison correction):
 | arc_easy | acc / acc_norm | 0.7344 / 0.7151 | 0.6368 / 0.5606 | -0.0976 / -0.1545 |
 | arc_challenge | acc / acc_norm | 0.4300 / 0.4650 | 0.4198 / 0.4514 | -0.0102 / -0.0137 |
 | hellaswag | acc / acc_norm | 0.5079 / 0.6749 | 0.5093 / 0.6761 | +0.0014 / +0.0012 |
-| piqa | acc / acc_norm | 0.7541 / 0.7612 | 0.7427 / 0.7448 | -0.0114 / -0.0163 |
+| piqa | acc / acc_norm | 0.7541 / 0.7612 | 0.7427 / 0.7448 | -0.0114 (CI includes 0) / -0.0163 (CI excludes 0) |
 | winogrande | acc | 0.6314 | 0.6354 | +0.0039 [-0.0073, +0.0152] |
 | boolq | acc | 0.6966 | 0.6642 | -0.0324 [-0.0448, -0.0201] |
 
@@ -48,12 +55,13 @@ and BoolQ (-3.2pp, CI excludes 0). MMLU-continuation and hellaswag are flat. Thi
 **not** a clean win: the gsm8k base rate is ~1-3%, so the absolute gain is 1-2 items
 per hundred; the ARC-Easy regression is large and in the opposite direction. With
 no multiple-comparison correction, the two "significant" positive effects do not
-survive a conservative Bonferroni over 11 tests. Treat this as a hint that the
+survive a conservative Bonferroni over the 15 reported task-metric tests. Treat this as a hint that the
 reasoning mixture helped math-like tasks at the cost of general knowledge/commonsense,
 not as evidence of a general improvement. n=1 run per arm, 40 updates, 1B tokens,
 folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
-length/position-tilted miscalibration, not a categorical collapse; a second-seed
-replication pair (control+treatment) is running to test whether it reproduces.
+length/position-tilted miscalibration, not a categorical collapse; a replication pair
+(control+treatment, data-order permutation) is queued as job 9187349 and has not run; the
+ARC-Easy shape is unverified until it does.
 
 Holdout NLL gap (treatment 0.9149 vs control 1.3246) is in-domain for the reasoning
 mixture by construction and is consistent with the mixture being learned, not with
@@ -86,12 +94,12 @@ Caveats that stand regardless: single pilot (n=1 per arm), 40 updates, 1B tokens
 4B model; holdout NLL is folded (in-domain for the reasoning mixture), not a
 pre-registered generalization test; no multiple-comparison correction; the control
 arm resumed after a disk-quota crash at step-56130, so steps 56121-56130 were
-rewritten by all 96 ranks (accepted by the resume-aware validator as
-`resume_rewrite.health` / `resume_rewrite.exposure`).
+rewritten by all 96 ranks (the validator reports `resume_rewrite.health` only; the
+exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key appears).
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (new data-order seed, both arms) is authorized and in progress; see dated log. Same seed checkpoint, same reasoning corpus, only data order and `debug.seed` differ.
+2. Replication pair (data-order permutation, both arms) is authorized and queued as Aurora job `9187349` (capacity queue, submitted 2026-12-10; see dated log). Same seed checkpoint, same reasoning corpus, same `debug.seed` (42); the only difference is the packed order (`olmo-mix-dp6144-shuf0.txt` vs `olmo-mix-dp6144.txt`). It has not run; treat every headline number in this file as provisional until it does.
 
 ## Dated log (newest first)
 
@@ -99,25 +107,34 @@ Still open:
 Per-item analysis of `arc_easy.samples.jsonl` for seed/control/treatment (paired by
 `doc_id`, n=2376; `acc_norm` unless noted):
 
-- Treatment flips 430/2376 items correct -> wrong, 70 wrong -> correct (raw-acc: 325/93;
-  149 flip in both metrics). Net -360 items (-15.2pp acc_norm). Net flip rate is uniform
-  across a keyword category split (biology 18.7%, physics 17.3%, chem 17.4%, earth 17.6%,
-  space 16.9%, other 18.8%) - not one subpopulation.
-- Near-tie driven: 202/430 flips were within 0.1 normalized logprob under control;
-  mean/median treatment-minus-control margin on flips is -0.215 / -0.127; every flip had
-  a non-positive margin by construction (gold rank 2 for 271, rank 3 for 125, worse 34).
+- Treatment flips 437/2376 items correct -> wrong (acc_norm), 70 wrong -> correct
+  (raw-acc: 325 correct -> wrong, 93 wrong -> correct; 145 flips in both metrics).
+  Net -367 items (-15.4pp acc_norm; paired CI [-17.2pp, -13.7pp]). The flip rate is
+  broad across a keyword category split (biology 19.3%, physics 18.2%, chem 16.4%,
+  earth 18.2%, space 15.3%, other 19.7%) - not one subpopulation.
+- Near-tie driven under control: on the 437 acc_norm flips, control's mean/median
+  gold-minus-runner-up margin (normalized logprob) is +0.176 / +0.131, and 182/437 sit
+  within 0.1 of the runner-up; only 4 flips had the gold runner-up or worse under
+  control. Under treatment, the gold option ranks 1st in 35/437 flips, 2nd in 258,
+  3rd in 116, 4th in 28 - i.e. treatment usually demotes gold by exactly one position
+  rather than displacing it outright. Margins here are gold-vs-best-other under control,
+  not a treatment-minus-control difference; an earlier revision of this entry reported a
+  sign-reversed margin and miscounted flips (430/149).
 - Directional bias, not noise: treatment shifts mass to later option positions
-  (pos3 0.268 -> 0.312, pos0 0.231 -> 0.202) and to longer continuations
-  (mean predicted-choice 24.5 -> 25.4 bytes; gold continuations on flipped items are
-  shorter than average, 16.2 vs 23.7 bytes). Choice distribution entropy is unchanged
-  (1.347 vs 1.350), so this is miscalibration, not collapse.
-- 149 flips in both metrics suggests a shared cause rather than an acc_norm artifact.
+  (pos3 0.268 -> 0.312, pos0 0.231 -> 0.202, measured over all 2376 items) and to longer
+  continuations (mean predicted-choice length 24.5 -> 25.4 bytes; gold continuations on
+  the 437 flipped items average 16.5 bytes vs 23.7 overall). Choice-distribution entropy
+  over all items is essentially unchanged (1.385 control vs 1.370 treatment), so this is
+  miscalibration, not collapse.
+- 145 flips in both metrics suggests a shared cause rather than an acc_norm artifact.
 
-Caveats: keyword category heuristic; gold-vs-wrong length gap could reflect which items are
-hard, not a causal length preference; the replication with a second data order is the
-decisive test of whether any of this reproduces. Conclusion stands as: ARC-Easy is the
-largest regression in the pilot, it is broad-based rather than categorical, and it is
-consistent with a small systematic tilt rather than a capability cliff.
+Caveats: keyword category split is a coarse heuristic; the predicted-choice length / position
+shifts are descriptive, not causal; the replication pair (same seed checkpoint and corpus,
+data order permuted to `olmo-mix-dp6144-shuf0.txt`, `debug.seed` unchanged at 42) is the
+decisive test of whether any of this reproduces, and it has not run yet (queued as job 9187349).
+Conclusion stands as: ARC-Easy is the largest regression in the pilot, it is broad-based
+rather than categorical, and it is consistent with a small systematic tilt rather than a
+capability cliff.
 
 ### 2026-12-10 — treatment post-eval finished; paired comparison complete
 `midtrain-posteval` job 9184886 (`--stage benchmarks`, both arms) exited cleanly at 07:10:46 (7h10 wall):
@@ -125,9 +142,13 @@ consistent with a small systematic tilt rather than a capability cliff.
 `python3 midtrain_report.py --root /lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`
 wrote `artifacts/paired-report.json` (status `complete`, 18s). Headline deltas
 (treatment − control): gsm8k strict +1.6pp (CI excludes 0), MMLU +1.5pp (CI excludes 0),
-ARC-Easy −9.8pp/−15.5pp (strongly negative), PIQA −1.6pp (CI excludes 0), BoolQ −3.2pp (CI excludes 0);
+ARC-Easy −9.8pp (acc) / −15.4pp (acc_norm) (strongly negative), PIQA −1.1pp (acc, CI includes 0) /
+−1.6pp (acc_norm, CI excludes 0), BoolQ −3.2pp (CI excludes 0);
 mmlu_continuation, hellaswag, arc_challenge, winogrande flat. Holdout NLL gap −0.41 nats vs control.
 Interpretation in the status block above: a reasoning-mixture-leaning trade, not a general win.
+Note the report predates the hardening above: it is `paired-report.json` as written by the
+`fca5de40...` evaluator/report pair, and it does not carry the arm-binding checks added afterwards;
+its numbers were not recomputed.
 
 ### 2026-12-09 late — seed benchmarks complete; post-eval resubmitted benchmarks-only
 `benchmarks.complete.json` written 20:34:30Z; contract sha matches. Seed job then
@@ -176,13 +197,21 @@ Seed NLL stage (that day, debug job 9184075, 00:07:42 wall, exit 0, node x4117c3
 base 1.38464 (1,048,320 tokens), holdout 1.30918 (809,054 tokens), 256 rows each,
 raw hashes match `nll.json`.
 
-### 2026-12-09 (second pass) — re-verification
+### 2026-12-10 — tooling hardened after audit; deployment caveat
 - Aurora runs used the validator/evaluator as deployed there at the time (validator `62f617f1...`,
-  evaluator `12af4cea...`). The committed copies have since been hardened after review: resume-rewrite
-  reporting is now per-stream (`resume_rewrite.health` / `resume_rewrite.exposure`) and the evaluator
-  refuses to fabricate export provenance, refuses orphaned `.hf.staging-*` directories, and preflights
-  output paths before any GPU work. Current committed hashes: validator `3ff77a70...`, evaluator `fca5de40...`.
-  The `pilot-validation.json` cited below was produced by the `62f617f1...` build; its `resume_rewrite`
+  evaluator `12af4cea...`). The committed copies have since been hardened: resume-rewrite reporting
+  is now per-stream (`resume_rewrite.health` / `resume_rewrite.exposure`), the evaluator refuses to
+  fabricate export provenance, refuses orphaned `.hf.staging-*` directories, preflights output paths
+  before any GPU work, re-runs `hf_check` before reusing an existing `hf/` export, captures the script
+  path for `runner_sha256` before the export `chdir`, and the paired-report writer refuses to
+  overwrite an existing `paired-report.json`; the validator now fails into
+  `<run>-validation.failed.json` instead of clobbering the good artifact.
+  Committed hashes after these fixes: validator `79714fa9...`, evaluator `5fcce3cd...`,
+  report `47ae4c61...`, reasoning-prepare `cbc8c851...`.
+- The copies on Aurora at `$ROOT/artifacts/` are still the `62f617f1...` / `12af4cea...` builds, and
+  the deployed `*.pbs` predate the marker-gate logic described in Fix 4; the committed scripts are a
+  newer, different revision. Re-running from this repo is the only way to exercise the new guards.
+- The `pilot-validation.json` cited below was produced by the `62f617f1...` build; its `resume_rewrite`
   field there is a single flat object (health stream only), not the new per-stream shape.
 - `sandbox_path()` exercised directly against the real Aurora paths: the symlinked
   `/home/foremans/midtrain-4b-20261206` root now resolves to `/lus/flare/...` and is
@@ -267,6 +296,8 @@ frameworks-2026.1.0 venv imports torch 2.13 but misreads 2.16-written DCP metada
 The training env is authoritative.
 
 ### Fix 4 — seed-eval / post-eval not re-runnable
+The snippets below describe the committed scripts in this directory; the copies deployed on
+Aurora at `$ROOT/artifacts/` do not contain this logic (see the 2026-12-10 log entry).
 Both PBS scripts ran stages unconditionally; the evaluator's no-overwrite guard
 (`atomic()`) made any re-run crash after doing the work. `midtrain_seed_eval.pbs` now skips a
 stage only when `midtrain_marker_ok.py` confirms the marker is well-formed **and** records the
@@ -288,6 +319,7 @@ redo, delete the marker **and** its raw outputs and task JSONs first.
 > `62f617f1...`, same interval, same counts). The 2026-12-09 timestamp and the original
 > file's checksum are not recoverable; treat the artifact as a re-derivation, not the
 > original bytes. The stale copy was set aside as `artifacts/pilot-validation.overwritten-2026-12-10.json`.
+> The validator now writes failures to `<run>-validation.failed.json`, so this re-run cannot happen silently again.
 
 ```text
 status: passed
@@ -319,7 +351,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 
 ## Where things live
 
-- Branch `feat/ezpz-midtrain-pilot-fix`, rebased onto `ezpz` (`75792a90b`); it adds only `torchtitan/experiments/ezpz/docs/midtrain-pilot/`.
+- Branch `feat/ezpz-midtrain-pilot-fix`; adds only `torchtitan/experiments/ezpz/docs/midtrain-pilot/`. It is based on `ezpz` (`75792a90b`) and is intended to merge into `ezpz`.
 - Worktree: `~/.agents/worktrees/torchtitan-midtrain-pilot`.
 - Live experiment root on Aurora: `/home/foremans/midtrain-4b-20261206`
   (symlink to `/lus/flare/projects/AuroraGPT/foremans/midtrain-4b-20261206`).
@@ -330,14 +362,14 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 
 | File | Role |
 |---|---|
-| `midtrain_validate.py` | CPU-only contract validator; resume-aware as of this branch |
-| `midtrain_evaluate.py` | lm-eval driver; `sandbox_path()` fix; `--stage export\|benchmarks\|nll\|all` |
-| `midtrain_report.py` | post-hoc paired comparison (ran clean on real data -> `artifacts/paired-report.json`) |
+| `midtrain_validate.py` | CPU-only contract validator; resume-aware; failed runs write `<run>-validation.failed.json` instead of overwriting the good artifact |
+| `midtrain_evaluate.py` | lm-eval driver; `sandbox_path()` fix; `--stage export\|benchmarks\|nll\|all`; existing `hf/` is re-checked with `hf_check`; runner path captured before export `chdir` |
+| `midtrain_report.py` | post-hoc paired comparison; binds each arm's `nll.json` to its label and the arm checkpoint; refuses to overwrite an existing `paired-report.json` |
 | `midtrain_config.py`, `midtrain_loader.py` | training-time config and custom loader used by the run |
 | `midtrain_evaluation_contract.json` | frozen eval contract (root still names the pre-symlink path; accepted via realpath) |
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |
 | `midtrain_4b_state_audit.json` | frozen seed checkpoint audit (metadata sha, 243 params, 6144 shards) |
-| `*.pbs`, `*.sh` | job scripts as submitted; `midtrain_canary.sh` also calls `$ROOT/artifacts/midtrain_probe.py`, which was an Aurora-side helper and is not committed here |
+| `*.pbs`, `*.sh` | **not the deployed copies** — Aurora's `$ROOT/artifacts/` holds pre-marker-gate versions (see 2026-12-10 entry). `midtrain_canary.sh` also calls `$ROOT/artifacts/midtrain_probe.py`, an Aurora-side helper not committed here |
 | `midtrain_marker_ok.py` | marker provenance check used by both PBS scripts; stdlib-only, runs on the 3.6 login-node python3 |
 
 ## Post-run checklist (done 2026-12-10)
@@ -357,4 +389,5 @@ is the artifact of record (includes per-task hashes, CI, and the `interpretation
 
 `python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
 pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
-for all `midtrain_*.py`. These prove only local consistency, not Aurora state.
+for all `midtrain_*.py`. These prove only local consistency, not Aurora state; the Aurora
+copy of the scripts predates these fixes.

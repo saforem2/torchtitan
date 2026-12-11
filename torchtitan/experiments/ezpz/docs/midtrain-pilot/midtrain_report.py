@@ -8,6 +8,7 @@
 import argparse
 import hashlib
 import json
+import os
 import math
 import numbers
 from pathlib import Path
@@ -126,7 +127,9 @@ def run(root):
             for metric in metrics:
                 selected = {label: {key: value for key, value in samples[label].items()
                                     if key[2:] == (filter_name, metric)} for label in labels}
-                if not selected['seed']:
+                present = [label for label in labels if selected[label]]
+                require(len(present) in (0, len(labels)), f'Metric {name}/{filter_name}/{metric} present for {present} but not all arms')
+                if not present:
                     continue
                 require(all(len(values) == spec['count'] for values in selected.values()), 'Metric raw coverage mismatch')
                 key = name + '/' + metric + '/' + filter_name
@@ -137,6 +140,12 @@ def run(root):
                     'treatment_vs_seed': paired(selected['seed'], selected['treatment']),
                     'raw_sample_sha256': {label: results[label]['provenance']['raw_sha256'] for label in labels}}
     nll_results = {label: json.loads((root / 'eval' / label / 'nll.json').read_text()) for label in labels}
+    bench_dcp = {label: json.loads((root / 'eval' / label / 'benchmarks.complete.json').read_text())['provenance']['dcp'] for label in labels}
+    for label in labels:
+        prov = nll_results[label].get('provenance', {})
+        require(prov.get('label') == label, f'NLL arm label mismatch for {label}: {prov.get("label")!r}')
+        if bench_dcp[label] is not None:
+            require(prov.get('dcp') == bench_dcp[label], f'NLL checkpoint mismatch for {label}')
     for panel in ('base_panel', 'holdout_panel'):
         require(nll_results['seed'][panel] == nll_results['control'][panel] == nll_results['treatment'][panel], 'NLL panel mismatch')
     for panel in ('base', 'holdout'):
@@ -158,7 +167,8 @@ def run(root):
             'control_minus_seed': scores['control'] - scores['seed'],
             'treatment_minus_seed': scores['treatment'] - scores['seed'], 'lower_is_better': True}
     destination = root / 'artifacts/paired-report.json'
-    temporary = destination.with_suffix('.json.tmp')
+    require(not destination.exists(), f'Refusing to overwrite existing {destination}; move it aside first')
+    temporary = destination.with_name(f'paired-report.json.tmp.{os.getpid()}')
     temporary.write_text(json.dumps(output, indent=2, allow_nan=False) + '\n')
     temporary.replace(destination)
     print('MIDTRAIN_PAIRED_REPORT_COMPLETE ' + str(destination))

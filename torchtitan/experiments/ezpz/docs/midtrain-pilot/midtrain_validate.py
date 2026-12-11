@@ -59,6 +59,8 @@ def digest(path):
 
 
 def canonical(value):
+    # Keep byte-identical to the producer (midtrain_reasoning_prepare.canonical);
+    # a mismatch breaks the manifest sha256 check on otherwise-valid data.
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
 
 
@@ -563,8 +565,7 @@ def execute(args):
                 summary['resume_rewrite'] = summary.get('resume_rewrite', {})
                 summary['resume_rewrite'][label] = dict(rewrite_from_step=rewrite,
                                                  records=len(sup), steps=[lo, hi], ranks=len({r['rank'] for r in sup}),
-                                                 differing_fields=differing, effective='last write wins',
-                                                 note='Control arm crashed on a disk-quota error and was resumed from the last intact checkpoint; the rewritten steps are the post-resume recomputation, not a second run.')
+                                                 differing_fields=differing, effective='last write wins')
         summary['loaded_state'] = loaded_health(run/'health', args.world_size, loaded_step + 1)
         summary['resume_from_step'] = loaded_step
         cp = NativeCheckpoint(run/'checkpoints'/f'step-{args.last_step}')
@@ -584,7 +585,7 @@ def execute(args):
                             args.resume_start_step or args.first_step, args.last_step, args.world_size)
         result['arms'][arm] = summary
     result['matched_global_tokens_per_update'] = args.world_size * PER_RANK
-    result['selected_interval'] = [args.first_step, args.last_step]
+    result['selected_interval'] = [SEED_STEP + 1, args.last_step]
     return result
 
 
@@ -752,7 +753,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path)
     parser.add_argument('--run', choices=('canary', 'pilot'), default='pilot')
-    parser.add_argument('--first-step', type=int, default=SEED_STEP+1)
+    parser.add_argument('--first-step', type=int, default=SEED_STEP+1,
+                        help='deprecated; validation always runs over [SEED_STEP+1, last-step]')
     parser.add_argument('--last-step', type=int)
     parser.add_argument('--world-size', type=int, default=96)
     parser.add_argument('--compare-run')
@@ -781,7 +783,11 @@ def main():
     finite(result, 'output')
     if not args.self_test:
         filename = 'corpus-validation.json' if args.corpus_only else f'{args.run}-validation.json'
-        output = args.root/'artifacts'/filename
+        if code == 0:
+            output = args.root/'artifacts'/filename
+        else:
+            # Never clobber the last good artifact on failure; route failures elsewhere.
+            output = args.root/'artifacts'/filename.replace('.json', '.failed.json')
         output.parent.mkdir(parents=True, exist_ok=True)
         temporary = output.with_suffix('.json.tmp')
         temporary.write_text(json.dumps(result, indent=2, allow_nan=False)+'\n')
