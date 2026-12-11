@@ -28,10 +28,12 @@ then reference material (fixes, validation output, checklists).**
   at 2026-12-11 07:47:58; checkpoints at `step-56140` for both arms). Same seed checkpoint,
   same reasoning corpus, `debug.seed` unchanged at 42; the only difference is the packed
   order (`olmo-mix-dp6144-shuf0.txt` vs `olmo-mix-dp6144.txt`, same 24,576 shards, only permuted).
-  The post-training validator then failed on `full base manifest hash mismatch`
-  (deployed `62f617f1...` build hard-codes the unshuffled `olmo-mix-dp6144.txt` sha
-  `b38d4168...`; the replication contract correctly names the shuffled manifest, whose
-  line set is identical). No evaluation has been run yet, so there is still no
+  The post-training validator first failed on `full base manifest hash mismatch`; the
+  committed validator now accepts a pure line permutation (sorted-line-set sha256, see
+  `midtrain_validate.py`) while still rejecting any content change. Re-run 2026-12-11
+  16:45 UTC on the Aurora login node (`module load frameworks/2026.1.0`; validator
+  `1e4228d6...`): `status: passed`, 3840 records per arm, 1,006,632,960 tokens per arm,
+  `base_manifest_match: permuted-lines`. No evaluation has run yet, so there is still no
   replication evidence; the checkpoints and training logs are on disk under
   `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/`.
 - Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
@@ -106,9 +108,28 @@ exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, both arms exit 0) but post-training validation failed on the hard-coded base-manifest sha in the deployed validator (`62f617f1...` accepts only the unshuffled manifest). No replication eval has run and there is no replication evidence. The fix is either a validator that accepts the shuffled manifest by content (sorted line set) or by contract declaration, then re-validate on Aurora (CPU-only); then the eval suite (~7h, capacity queue) needs a separate go-ahead. Treat every headline number in this file as provisional until then.
+2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, both arms exit 0) and passed `pilot-validation.json` (see log entry). No replication eval has run and there is no replication evidence. The ~7h eval (capacity queue) needs a separate go-ahead. Treat every headline number in this file as provisional until then.
 
 ## Dated log (newest first)
+
+### 2026-12-11 — replication validated; eval still not run
+Job `9187349` (capacity queue, 8xAurora, 12h walltime, submitted 2026-12-10 14:36, started
+2026-12-11 04:40, finished 2026-12-11 07:48): both arms (`control`, `treatment`) trained to
+step 56140 with `olmo-mix-dp6144-shuf0.txt` (line set byte-identical to the pilot's
+`olmo-mix-dp6144.txt`; only the order differs), `debug.seed` unchanged at 42; both exited 0,
+`MIDTRAIN_REPLICATE_TRAINING_DONE updates=40`. Checkpoints under
+`/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/{control,treatment}/pilot/checkpoints/step-56140`.
+The first post-training validation failed with `ValueError: full base manifest hash mismatch`
+because the deployed `artifacts/midtrain_validate.py` (`62f617f1...`) hard-codes
+`BASE_SHA = b38d4168...`, the unshuffled manifest; the replication contract names the shuffled
+manifest. The committed validator now accepts a pure permutation (`digest_sorted_lines`,
+`require_manifest`, records `base_manifest_match: sha256|permuted-lines`); the old
+`artifacts/pilot-validation.json` failure stub was superseded 2026-12-11T16:45Z by a passing run
+with validator `1e4228d6...` (staged as `artifacts/midtrain_validate-permfix.py`, shared
+seed-state audit `artifacts/midtrain_4b_state_audit.json` copied unchanged from the pilot;
+287s wall on the login node under `module load frameworks/2026.1.0`). No eval has run; there is
+no replication result. Re-running validation required loading the Intel frameworks module
+(`libimf.so` otherwise missing); the non-login `source training-env.sh` path does not set that up.
 
 ### 2026-12-11 — replication trained; validator blocked on base-manifest sha
 Job `9187349` (capacity queue, 8xAurora, 12h walltime, submitted 2026-12-10 14:36, started
@@ -156,8 +177,7 @@ Caveats: keyword category split is a coarse heuristic; the predicted-choice leng
 shifts are descriptive, not causal; the replication pair (same seed checkpoint and corpus,
 data order permuted to `olmo-mix-dp6144-shuf0.txt`, `debug.seed` unchanged at 42) is the
 decisive test of whether any of this reproduces; training completed 2026-12-11 but validation
-was blocked by the hard-coded base-manifest sha in the deployed validator, so the test has not
-happened yet.
+has not happened yet; validation itself now passes (see 2026-12-11 entry above).
 Conclusion stands as: ARC-Easy is the largest regression in the pilot, it is broad-based
 rather than categorical, and it is consistent with a small systematic tilt rather than a
 capability cliff.

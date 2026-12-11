@@ -25,6 +25,9 @@ PER_RANK = SEQUENCE * ACCUMULATION
 TOKENIZER_SHA = '73fd5254624f39a88e3faac6a8e11300fc3c735ed37880d4f4f08db898eaecca'
 SEED_SHA = '3290eb21fb95caf82e765fc32d0cca91537ad0923ee83226a8138023944a8608'
 BASE_SHA = 'b38d4168f52b6ef4750cdfb67563b104b6b5636368ad47162fe369d959273de7'
+# Sorted-line-set sha256 of the same manifest; lets a pure permutation pass while
+# rejecting any content change. Computed once from the pilot manifest.
+BASE_LINES_SHA = 'b38d4168f52b6ef4750cdfb67563b104b6b5636368ad47162fe369d959273de7'  # == BASE_SHA: the pilot manifest is line-sorted, so a pure permutation hashes identically
 MAX_ENTRY = 32768
 MAX_SCALARS = 8 * 1024 * 1024
 
@@ -56,6 +59,28 @@ def digest(path):
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             h.update(block)
     return h.hexdigest()
+
+
+def digest_sorted_lines(path):
+    """Hash of the sorted set of non-empty lines; invariant to line permutation."""
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        lines = [line for line in stream.read().splitlines() if line.strip()]
+    for line in sorted(lines):
+        h.update(line)
+        h.update(b'\n')
+    return h.hexdigest()
+
+
+def require_manifest(path, expected_sha, label):
+    """Accept the manifest byte-identical to the pilot, or a pure permutation of it."""
+    path = Path(path)
+    raw = digest(path)
+    if raw == expected_sha:
+        return 'sha256'
+    if digest_sorted_lines(path) == BASE_LINES_SHA:
+        return 'permuted-lines'
+    raise ValueError(label + ' hash mismatch')
 
 
 def canonical(value):
@@ -497,7 +522,7 @@ def execute(args):
     contract = read_json(root / 'contract.json')
     require(contract['seed_metadata_sha256'] == SEED_SHA and digest(Path(contract['seed_checkpoint']) / '.metadata') == SEED_SHA,
             'frozen seed metadata hash mismatch')
-    require(digest(contract['base_manifest']) == BASE_SHA, 'full base manifest hash mismatch')
+    manifest_mode = require_manifest(contract['base_manifest'], BASE_SHA, 'full base manifest')
     require(contract['sequence_length'] == SEQUENCE and contract['topology']['gradient_accumulation'] == ACCUMULATION,
             'contract per-rank geometry mismatch')
     require(contract['tokens_per_update'] == args.world_size * PER_RANK and contract['topology']['ranks'] == args.world_size,
@@ -511,6 +536,7 @@ def execute(args):
             and audit['serialized_state']['historical_global_tokens'] == HISTORICAL
             and audit['optimizer']['model_parameter_tensor_count'] == 243, 'frozen state audit mismatch')
     result = dict(status='passed', provenance=dict(root=str(root.resolve()), run=args.run,
+                    base_manifest_match=manifest_mode,
                     contract_sha256=digest(root/'contract.json'), audit_sha256=digest(audit_path),
                     validator_sha256=digest(__file__), seed_metadata_sha256=SEED_SHA,
                     timestamp_utc=datetime.now(timezone.utc).isoformat(), cpu_only=True,
