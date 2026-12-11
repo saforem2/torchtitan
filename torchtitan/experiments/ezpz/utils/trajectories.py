@@ -381,14 +381,19 @@ TRAJECTORIES: list[dict] = [
             "g41htqbu",
             "k32a8o23",
             "mqz0au4c",  # umbrella 9094039 seat 0 (Nov 16): 10801-10900 x2, save segfault
-            # Per-chain 9093715 (Nov 18-19) only re-ran 10801-10810 five times
-            # (save segfault) and is not listed.
-            "sx8vvz6c",  # umbrella 9107532 seat 0 (Nov 22-23), 256N: 10801-11470, step-11400
-            "578tce9x",  # umbrella 9143762 seat 0 (Nov 30-), 256N: 11401-
-            "6b6bu85m",  # umbrella 9144388
-            "5g8u24y4",  # 9146603 t0 attempt 1, ~Nov-Dec: step 11846
-            "9gzw7mhy",  # 9146603 t0 relaunch (2026-12-02 10:27): step 12067
-            "4xyrivzo",  # 9146603 t0 relaunch (2026-12-02 20:37): step 12075
+            # 2026-12-06: the umbrella 9107532/9143762/9144388/9146603 seat-0 relaunch
+            # series (10801-12075). Rows verified in W&B (rows>0, ckpt dir matches).
+            # u0rdfnr1 (Nov 30) is deliberately NOT listed: 0 rows in W&B.
+            "sx8vvz6c",  # Nov 22 10801..11469   669 rows
+            "578tce9x",  # Nov 30 11401..11464    64 rows
+            "6b6bu85m",  # Nov 30 11401..11638   238 rows
+            "5g8u24y4",  # Dec  1 11601..11846   246 rows
+            "9gzw7mhy",  # Dec  2 11801..12067   267 rows
+            "4xyrivzo",  # Dec  2 12001..12075    75 rows
+            # Seat 0 of umbrella 9155162 (Nov 30): resumes the SAME 20b-512 fixedpos
+            # chain on 256N / GBS 12288 (LBS 2 x GAS 2). W&B co4su70j (sage-mountain-6478),
+            # live as of 2026-12-05 at ~12119.
+            "co4su70j",
         ],
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
@@ -566,6 +571,16 @@ TRAJECTORIES: list[dict] = [
             # nothing.
             "t9vly2u8",  # +1515 [8334, 9848]  (Aug 13)
             "lc9oukel",  # +580  [9801, 10380] (Aug 16)
+            # 2026-12-06: pre-fork legs recovered (all verified in W&B,
+            # ckpt agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144). Ordered by
+            # created date; each is the crashed leg of a resume pair, so the
+            # later relaunch is what wins an overlapping step. The
+            # 16899..19400 hole has no run and no log -- stays a gap.
+            "bfpxft14",  # Aug 18 10301..11099   799 rows
+            "jlql2v4g",  # Aug 20 11001..11799   799 rows
+            "ovwcwzu5",  # Aug 26 11801..11999   199 rows
+            "8uczvk0z",  # Sep 01 12001..12479   479 rows
+            "ncbpo4rn",  # Sep 05 12401..13135   735 rows
             # s2iqoonn=8808931 t2, 23magxfo=8812215 t2, xmdg7z2g=8828611 t2
             # (added 2026-09-17)
             "s2iqoonn",
@@ -575,17 +590,25 @@ TRAJECTORIES: list[dict] = [
             # against W&B config (20b, n256 ckpt folder, jobid 8828612) and
             # the Aurora trainer-2 log; the allocation ended at walltime.
             "iv185ozq",
+            "6ceh97n7",  # Sep 22 16001..16564   564 rows
+            "z2mh213h",  # Sep 25 16501..16898   398 rows
             "gvzni7as",  # Oct 18-19 umbrella 8938159: to 20987, ckpt step-20900
             "gg6841jm",  # Nov 11 umbrella 9053470, fixedpos: 20901-21143, step-21100
+            "mekb7zag",  # Nov 15 21101..21507   407 rows
             "32hmonmk",  # 9076346 (Nov 14-15): 21101-21750, step-21700
             "l8rbmuhl",  # umbrella 9094039 seat 1 (Nov 16-): 21701-, step-22000+
-            # Not listed, NaN branches: per-chain 9092662 (Nov 18-19) went NaN at
-            # 22740/22741 and saved NaN step-22800; umbrella 9107532 seat 1
-            # (6khszbiu) loaded it and was NaN from 22801. See
-            # docs/guides/known-bugs/nan-not-reproduced-on-resume.md.
-            "eusezsxm",  # umbrella 9143762 seat 1 (Nov 30-): 22701- from step-22700
-            "366n4jbk",  # umbrella 9144388
-            "jwvco32m",  # umbrella 9146603 seat 1 (Dec 1-3, walltime-killed): step 24393
+            "fpr735fr",  # Nov 17 22101..22507   407 rows
+            "iasgkxj6",  # Nov 17 22501..22757   257 rows
+            "213tg05c",  # Nov 18 22701..22720    20 rows
+            "efuouu1l",  # Nov 19 22701..22722    22 rows
+            "xc2oskom",  # Nov 19 22701..22862   162 rows
+            "6khszbiu",  # Nov 22 22801..22819    19 rows
+            "eusezsxm",  # Nov 30 22701..22806   106 rows
+            "366n4jbk",  # Nov 30 22801..23237   437 rows
+            "jwvco32m",  # Dec  1 23201..24393  1193 rows
+            # Umbrella 9155162 seat 1 (Nov 30): j72jui8u (eager-salad-6478),
+            # live as of 2026-12-05 at ~24500.
+            "j72jui8u",
         ],
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
@@ -690,7 +713,9 @@ TRAJECTORIES: list[dict] = [
             "a1ifpc46",  # umbrella 9146603
         ],
         "olog_fallbacks": None,
-        "eval_subdir": None,
+        # Evals land in 20b-3000-fork/ (steps 3200-4000, added 2026-12-03);
+        # one results.json per step. Step counter continues the parent chain.
+        "eval_subdir": "20b-3000-fork",
         "cls": "live",
     },
     {
@@ -867,10 +892,29 @@ TRAJECTORIES: list[dict] = [
             "ww88slec",
             "ijfo395o",
             "xii94czx",
+            # 2026-12-06: crash-loop legs between xii94czx and ozcm9s2t.
+            # All verified in W&B; ckpt dir = this chain's.
+            "ijm8ri6o",  # Aug 26 21301..21799   499 rows
+            "c3ymr9q0",  # Sep 01 21801..24799  2999 rows
+            "pp3xbanr",  # Sep 05 24801..27916  3116 rows
             # ozcm9s2t=8808931 t3, q5pa4ssw=8812215 t3 (added 2026-09-17;
             # 8828611 t3 wrote no W&B id to its log)
             "ozcm9s2t",
+            "nt0j0fnf",  # Sep 10 31201..34234  3034 rows
             "q5pa4ssw",
+            # Sep 17 relaunch storm (all crashed; every one verified in W&B,
+            # ckpt dir = this chain's). Steps 38301-39256 only had partial
+            # coverage before these were added.
+            "3eu31cbl",  # Sep 17 38301..38319    19 rows
+            "vu2zlm5z",  # Sep 17 38501..38610   110 rows
+            "xrfzqssw",  # Sep 17 38801..39003   203 rows
+            "s9pf722l",  # Sep 17 39101..39195    95 rows
+            "ojk1m3n5",  # Sep 17 39101..39129    29 rows
+            "4ylgmc56",  # Sep 17 39101..39240   140 rows
+            "9niufi13",  # Sep 17 39201..39254    54 rows
+            "xlszp7ur",  # Sep 17 39201..39227    27 rows
+            "4gjurfl5",  # Sep 22 39201..42496  3296 rows
+            "n34oyvec",  # Sep 25 42401..44618  2218 rows
         ],
         "olog_fallbacks": None,
         # 5 results, head step-39200 (all 2026-09-17)
@@ -901,29 +945,51 @@ TRAJECTORIES: list[dict] = [
         "seq_len": SEQ_LEN,
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
+            # 2026-12-06: crash-loop relaunch legs, all verified in W&B (rows>0,
+            # ckpt dir = this -REAL-fixedpos fork).
+            "5t5c8lm0",  # Nov 16 39901..40252  352 rows
+            "1px5lgms",  # Nov 17 40201..40552  352 rows
             "vl3xaxrn",  # umbrella 9094039 seat 2 (Nov 16-): 39901-
-            "3ivtg92z",  # per-chain 9101108 (Nov 19-): 42201-42834, step-42800
-            # 9107532 went NaN from 43071 (and logged garbage losses at 43040,
-            # 43045, 43066); the next run resumes step-43000 and, listed last,
-            # replaces every step from 43001.
-            "ta9k0yh6",  # umbrella 9107532 seat 2 (Nov 22-23): 42801-43096
-            "p2zdyxu1",  # umbrella 9143762 seat 2 (Nov 30-): 43001- from step-43000
-            "z894ojwy",  # umbrella 9146603
-            "tkmor2rp",  # umbrella 9146603
-            "9f40cx7w",  # umbrella 9146603
-            "lrj5t234",  # umbrella 9146603
-            "ymlaltiw",  # umbrella 9146603
-            "shby975a",  # umbrella 9146603
-            "frxoqrsl",  # 9146603 t2 attempt 1 (2026-12-02 23:21): step 45915
-            "lrzbyw6u",  # 9146603 t2 attempt 2 relaunch (2026-12-02 17:05): step 45602
-            "lii8l1yh",  # 9146603 t2 attempt 2 (2026-12-02 20:04): step 45952
+            "omxpjjkk",  # Nov 17 40801..41152  352 rows
+            "9xmprz04",  # Nov 17 41101..41452  352 rows
+            "4zb513c2",  # Nov 17 41701..42052  352 rows
+            "vlu74vwb",  # Nov 17 42001..42124  124 rows
+            "sus7ixjt",  # Nov 17 42101..42279  179 rows
+            "3ivtg92z",  # Nov 19 42201..42833  633 rows
+            "ta9k0yh6",  # Nov 22 42801..43093  293 rows
+            "p2zdyxu1",  # Nov 30 43001..43281  281 rows
+            "qboiq073",  # Nov 30 43301..43323   23 rows
+            "z894ojwy",  # Dec  1 43301..43775  475 rows
+            # Umbrella 9146603 legs; W&B ids retained from the umbrella list.
+            # Row counts were not individually re-verified in the 2026-12-06 pass.
+            "tkmor2rp",  # 9146603
+            "9f40cx7w",  # 9146603
+            "lrj5t234",  # Dec  2 44301..44652  352 rows
+            "ymlaltiw",  # Dec  2 44601..44952  352 rows
+            "shby975a",  # Dec  2 44901..45252  352 rows
+            "lrzbyw6u",  # Dec  2 45201..45602  402 rows
+            "lii8l1yh",  # Dec  2 45601..45952  352 rows
+            "frxoqrsl",  # Dec  2 45901..45915   15 rows
+            # Umbrella 9155162 seat 2 (Nov 30), same -REAL-fixedpos ckpt.
+            # w1snwha2 (fallen-thunder-6481) 45601-45999 crashed; cn4ucp4c
+            # (smooth-silence-6484) 46001-46352 crashed; wtp546ga
+            # (splendid-dew-6485) resumed and FINISHED the 46429 budget.
+            "w1snwha2",
+            "cn4ucp4c",
+            "wtp546ga",
         ],
         "olog_fallbacks": {
             "frxoqrsl": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-1.console.log",
             "lrzbyw6u": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
             "lii8l1yh": "logs/multi-autoretry-9146603/trainer-2-2b-n512-attempt-2.console.log",
         },
-        "eval_subdir": None,
+        # Evals of this fork's steps landed in 2b-real/ (41000-46429,
+        # 2026-12-03..12-06): the step window matches this fork and the step-43000
+        # rerun in 2b-real-rerun/ is not the base ropefix re-eval either.
+        # Attributed from location + metrics, not from an export log.
+        # 2b-512-prodchain/step-46429 (arc_easy 0.65109 == ropefix) looks like a
+        # base-chain export and is deliberately NOT wired here.
+        "eval_subdir": "2b-real",
         "auto_fill_leaf": False,
         "auto_fill_rollups": False,
         "cls": "wandb_only",
@@ -1012,18 +1078,23 @@ TRAJECTORIES: list[dict] = [
             # finished loading step-8900; attempt 2 trained 8901-.
             "hj0uuv74",
             "d2et3x1m",
-            "76kkoxii",  # umbrella 9107532 seat 3 (Nov 22-23): 20701-34557, step-34500
-            "kgk5so47",  # umbrella 9143762 seat 3 (Nov 30-): 34501-
-            "pq9hf593",  # umbrella 9144388
-            # umbrella 9146603 seat 3 (Nov 30-Dec 3): step 43522, lost to CXI/OFI
-            # cxi0 I/O errors; attempts 2-4 crashed pre-train in
-            # torch.compile/DCP-load, no run-ids
-            "qvoynx28",
+            # 2026-12-06: four crashed-but-synced runs fill the 20701-43522 hole.
+            # Attribution verified per-run against W&B (metadata.args
+            # --checkpoint.folder == this chain's ckpt dir). lwewe0xv (Nov 14)
+            # is deliberately NOT listed: 0 rows in W&B.
+            "76kkoxii",  # Nov 22  20701..34556  13856 rows
+            "kgk5so47",  # Nov 30  34501..35626  1126 rows
+            "pq9hf593",  # Nov 30  35601..41109   5509 rows
+            "qvoynx28",  # Dec  1  41101..43522   2422 rows
+            # Umbrella 9155162 seat 3 (Nov 30): xnzgei2i (eternal-mountain-6483),
+            # live as of 2026-12-05 at ~45800.
+            "xnzgei2i",
         ],
         "olog_fallbacks": {
             "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
         },
-        "eval_subdir": None,
+        # Evals land in 4b-v2/ (steps 5000-48800, as of 2026-12-05).
+        "eval_subdir": "4b-v2",
         "cls": "live",
     },
     {
@@ -1043,15 +1114,22 @@ TRAJECTORIES: list[dict] = [
         "token_target": OLMO_MIX_1124_TOKENS,
         "wandb_run_ids": [
             "21detr4f",  # 9076371 (Nov 14-15): fresh 1-5000, step-4900
-            "r3a1xjec",  # umbrella 9107532 seat 4 (Nov 22-23): 4901-14200, step-14100
-            "eg9rrerl",  # umbrella 9143762 seat 4 (Nov 30-): 14101-
-            "r2x0jmmz",  # umbrella 9144388
-            "tygtm2rs",  # umbrella 9146603 seat 4 (Dec 1-3, walltime-killed): step 27173 (checkpoint quarantined)
+            # 2026-12-06: the crashed-but-synced legs between 21detr4f and
+            # rzdnx8ju. Each verified in W&B (created/rows/min/max) with
+            # --checkpoint.folder == this chain's ckpt dir.
+            "r3a1xjec",  # Nov 22  4901..14200   9300 rows
+            "eg9rrerl",  # Nov 30 14101..14815    715 rows
+            "r2x0jmmz",  # Nov 30 14801..18300   3500 rows
+            "tygtm2rs",  # Dec  1 18201..27173   8973 rows
+            # Umbrella 9155162 seat 4 (Nov 30): rzdnx8ju (zesty-plant-6482),
+            # live as of 2026-12-05 at ~28700.
+            "rzdnx8ju",
         ],
         "olog_fallbacks": {
             "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log",
         },
-        "eval_subdir": None,
+        # Evals land in 10b-v2/ (steps 5000-30600, as of 2026-12-05).
+        "eval_subdir": "10b-v2",
         "cls": "live",
     },
     {
