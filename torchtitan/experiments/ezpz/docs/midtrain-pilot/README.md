@@ -74,11 +74,11 @@ tasks** (gsm8k strict +1.6pp, 95% CI excludes 0; MMLU +1.5pp over 14,042 items, 
 excludes 0) and **worse on ARC-Easy by ~10-15pp** and on PIQA (-1.6pp, CI excludes 0)
 and BoolQ (-3.2pp, CI excludes 0). MMLU-continuation and hellaswag are flat. This is
 **not** a clean win: the gsm8k base rate is ~1-3%, so the absolute gain is 1-2 items
-per hundred; the ARC-Easy regression is large and in the opposite direction. With
-no multiple-comparison correction, the two "significant" positive effects do not
-survive a conservative Bonferroni over the 15 reported task-metric tests. Treat this as a hint that the
-reasoning mixture helped math-like tasks at the cost of general knowledge/commonsense,
-not as evidence of a general improvement. n=1 run per arm, 40 updates, 1B tokens,
+per hundred; the ARC-Easy regression is large and in the opposite direction. With a Bonferroni
+correction over the 15 reported task-metric tests, gsm8k strict, ARC-Easy (acc and acc_norm) and
+BoolQ survive in both runs; MMLU (positive in the pilot) does not survive in the replication.
+Treat this as evidence that the mixture trades general knowledge/commonsense for math-like gains,
+not as evidence of a general improvement. One pair of runs, 40 updates, 1B tokens,
 folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
 length/position-tilted miscalibration, not a categorical collapse. The replication
 (job `9187349`) reproduced it: -0.078 / -0.144 acc / acc_norm, same sign, same magnitude,
@@ -119,7 +119,7 @@ rewritten by all 96 ranks (the validator reports `resume_rewrite.health` only; t
 exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key appears).
 
 Still open:
-1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
+1. An honest write-up that survives multiple-comparison scrutiny. Bonferroni over the 15 metrics is now recorded for both runs (see the 2026-12-12 log entry): the effects surviving in both are gsm8k strict, ARC-Easy (acc and acc_norm) and BoolQ; MMLU does not survive in the replication. Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
 2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, exit 0), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
 
 ## Dated log (newest first)
@@ -147,10 +147,12 @@ Replication treatment-vs-control (full splits):
   treatment 1.496 vs control 1.501 (gap -0.005 vs pilot -0.014)
 
 Sign agreement pilot vs replication: 13/15. The two flips are the only |delta| < 0.004 metrics.
-Neither run survives a Bonferroni correction across the 15 tests; gsm8k remains the only effect
-that survives it in both runs. The ARC-Easy regression and the gsm8k gain are now replicated
-organizational facts, not single-run artifacts. The only remaining open item for the write-up is
-honest framing, not more compute.
+Under a Bonferroni correction over the 15 reported metrics, the pilot passes
+{gsm8k strict, MMLU, arc_easy acc, arc_easy acc_norm, boolq} and the replication passes
+{gsm8k strict, arc_easy acc, arc_easy acc_norm, piqa acc, piqa acc_norm, boolq}; the intersection
+is {gsm8k strict, arc_easy acc, arc_easy acc_norm, boolq}. MMLU does not survive in the
+replication (raw p = 0.077). The ARC-Easy regression, the gsm8k-strict gain and the BoolQ drop are
+the effects that survive multiplicity control in both runs.
 
 
 ### 2026-12-11 — eval job 9191249: seed done, arms failed at HF export
@@ -504,3 +506,16 @@ is the artifact of record (includes per-task hashes, CI, and the `interpretation
 pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
 for all `midtrain_*.py`. These prove only local consistency, not Aurora state; the Aurora
 copy of the scripts predates these fixes.
+
+### 2026-12-12 — replication ARC-Easy decomposition + multiplicity check
+Same decomposition as the pilot, run on the replication raw samples:
+- acc_norm flips control->treatment: 422 (pilot 437); reverse 80 (pilot 70). Net -14.4pp acc_norm, -7.83pp acc.
+- flips are near-tie-driven and broad: control normalized-margin on flipped items mean +0.166 / median +0.111 (pilot +0.176 / +0.131); 200/422 within 0.1 nat/byte of a tie; 0/422 were already non-gold-rank-1 under control; gold rank under treatment: 1st in 1, 2nd in 270, 3rd in 116, 4th in 35 (pilot: 35/258/116/28 for 1st..4th).
+- Category split replicates: every keyword category flips at 13-21% (biology 18.7, space 21.4, other 18.5, physics 17.0, earth 14.6, chem 13.5); pilot was 15-20% everywhere. Not a subpopulation effect.
+- Prediction-position shift replicated: treatment shifts mass to later option positions (control 546/561/615/653 -> treatment 466/527/633/749) and slightly longer predicted choices (23.7 -> 24.5 bytes). Gold length on flipped items 15.3B vs 22.7B all. Choice entropy essentially flat (1.340 vs 1.334) — miscalibration, not collapse, as in the pilot.
+- control vs seed acc_norm agreement 2257/2376.
+
+Bonferroni over the 15 reported task-metrics (alpha=0.05/15=0.00333):
+- Pilot passes: gsm8k strict (p=2.6e-3), mmlu (2.8e-5), arc_easy acc (p~2e-31), arc_easy acc_norm (p~5e-67), boolq (p=2.7e-7).
+- Replication passes: gsm8k strict (8.5e-4), arc_easy acc (p~7e-22), arc_easy acc_norm (p~4e-58), piqa acc (1.9e-6), piqa acc_norm (6.6e-7), boolq (5.3e-5).
+- Intersection surviving Bonferroni in both runs: gsm8k strict, arc_easy (both metrics), boolq. MMLU does not survive Bonferroni in the replication (raw p=0.077). PIQA passes in replication but was raw-only in pilot.
