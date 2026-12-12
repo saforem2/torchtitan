@@ -67,7 +67,11 @@ def _repo_root() -> Path:
 REPO_ROOT = _repo_root()
 # Off-cluster regeneration (e.g. a laptop holding a mirror of the results
 # tree) sets EZPZ_EVALS_DIR; otherwise the cluster path is used as before.
-EVALS_DIR = Path(os.environ["EZPZ_EVALS_DIR"]) if os.environ.get("EZPZ_EVALS_DIR") else REPO_ROOT / "outputs" / "evals"
+EVALS_DIR = (
+    Path(os.environ["EZPZ_EVALS_DIR"])
+    if os.environ.get("EZPZ_EVALS_DIR")
+    else REPO_ROOT / "outputs" / "evals"
+)
 
 # Where the eval docs live. The docs lifecycle reorg moves `docs/evals/` to
 # `docs/records/evals/` (dated, immutable results are `records/`), so the
@@ -134,7 +138,9 @@ COLOR_FORK = _pal.COLOR_FORK
 
 # Stage-1 budget of the 512N chain, reused as the stage-2 chains' token
 # offset. Imported rather than re-typed: it is the registry's number.
-OLMO_MIX_1124_TOKENS = _load_util_module("trajectories").OLMO_MIX_1124_TOKENS  # noqa: E402
+OLMO_MIX_1124_TOKENS = _load_util_module(
+    "trajectories"
+).OLMO_MIX_1124_TOKENS  # noqa: E402
 
 TRAJECTORIES: list[dict] = [
     {
@@ -578,7 +584,9 @@ def main() -> None:
     # as soon as the legend grew past the height they were tuned for.
     ncols = 2
     nrows = (len(PANELS) + ncols - 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols, figsize=(16, 5.5 * nrows), constrained_layout=True)
+    fig, axes = plt.subplots(
+        nrows, ncols, figsize=(16, 5.5 * nrows), constrained_layout=True
+    )
     axes = axes.flatten()
 
     # Guard against the silent-empty-chart failure. EVALS_DIR holds results
