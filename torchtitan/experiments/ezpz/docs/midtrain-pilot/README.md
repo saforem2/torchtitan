@@ -12,7 +12,7 @@ then reference material (fixes, validation output, checklists).**
 ## Current status (2026-12-12, latest)
 
 **The replication ran to completion and it replicates the pilot's shape.** Replication pair
-trained 2026-12-11/12 (`9187349`, both arms to step 56140, exit 0, 1,006,632,960 tokens each),
+trained 2026-12-11/12 (`9187349`, both arms to step 56140; arms exited 0, job-level exit 1 from the post-train validator's manifest-hash check, fixed and re-validated 16:45Z 2026-12-11; 1,006,632,960 tokens each),
 validated 2026-12-11 16:45 UTC (`status: passed`, `base_manifest_match: permuted-lines`), and the
 full three-arm eval finished 2026-12-12 (eval jobs `9191249` -> HF-export failure in the control
 arm, `9193571` export recovery, `9194136` rerun; exit 0, `MIDTRAIN_POST_EVAL_DONE`). All six
@@ -122,7 +122,7 @@ exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny. Bonferroni over the 15 metrics is now recorded for both runs (see the 2026-12-12 log entry): the effects surviving in both are gsm8k strict, ARC-Easy (acc and acc_norm) and BoolQ; MMLU does not survive in the replication. Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, exit 0), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
+2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`; arms exit 0, job exit 1 only from the pre-fix validator), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
 
 ## Dated log (newest first)
 
