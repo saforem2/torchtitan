@@ -1,12 +1,12 @@
 # Production Training — agpt 20B @ 512 nodes
 
-> **Last updated:** 2026-12-06
+> **Last updated:** 2026-12-12
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-12-03): idle, head `step-12000`** (logged 12,075, loss
-> 2.418; 1.208T tokens, 25.8%). Umbrella `9146603` seat 0 ended at walltime; in
-> queued relaunch `9155162`. Since umbrella `9107532` the seat runs on **256N**
+> **Current status (2026-12-12): idle, head `step-12900`** (logged 12,938, loss
+> 2.397; 1.299T tokens, 27.8%). Umbrella `9146603` seat 0 ended at walltime; `9155162` then
+> took it to `step-12300`, and `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-12900` (logged 12,938, loss 2.397). `9176668` (20B seats on the token-count backport clones) is queued. Since umbrella `9107532` the seat runs on **256N**
 > (3072 ranks) at the same GBS 12288, and at 256N it saves: `step-10900`..`step-11400`
 > (`9107532`), `step-11600` (`9144388`), `step-12000` (`9146603`). That move,
 > not the `fixedpos` fork, is the workaround for the 6144-rank save segfault

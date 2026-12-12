@@ -1,5 +1,14 @@
 # Development Journal
 
+## 2026-12-12: umbrella `9176336` walltime; queue state re-checked on Aurora
+
+- `qstat -f` on 2026-12-12: `9176336` (`umbrella-20261206.pbs`) is `F`, `queue=large`, `ctime` 2026-12-06 18:23:27 UTC, `resources_used.walltime` 24:00:27, `Exit_status=-29`, started 2026-12-10 00:26 UTC. Continuation `9176668` (`umbrella-20261207.pbs`) still `Q` on `large` -- `Not Running: Not enough free nodes available`; `qstat` estimated start 2026-12-12 22:21 UTC.
+- Heads on disk (`.metadata` present, checked 2026-12-12): 20B-512 `step-12900`, 20B-256 `step-25800`, 4B cooldown fork `step-66100` (`Training completed`, rc 0, 2026-12-10 14:02 UTC, attempt 2 after attempt 1 died on bad node `x4001c1s6b0n0` rc 137), 4B `step-70000` (`step-70100` empty, no `.metadata`), 10B `step-32500`, `from3000` fork `step-4700`.
+- Seat 4 (10B): one non-finite `grad_norm` at 2026-12-10 01:47:36 UTC step 32,554 (`grad_absmax_local=0`, `n_layers_nonfinite=291`, `tok_embeddings.weight` top layer); the optimizer skipped the step; it logged `step: 32555 loss: 0.00034` at 2026-12-10 19:47:39 UTC and then stopped logging; log tail is pages of `160 pending requests in pool 0` MPI/XCCL backtraces. No checkpoint after `step-32500`. Cause not established.
+- Per-seat console logs live in `torchtitan-ezpz/logs/logs/multi-autoretry-9176336/`; timestamps are CST (UTC-6).
+- Umbrella `9176668` is still queued; `9176336` ran the uninstrumented 20B pins, so the token-count backport has still not seen production.
+- Docs updated: `docs/production/README.md` (chronology row, status blocks, per-model rows, heads), new `docs/production/2026-12-12-umbrella-9176336.md` write-up, per-model READMEs (20b/n256, 20b/n512, 4b, 10b, agpt overview), `2026-12-06-20b-forks-status.md` and `2026-12-06-seat2-replacement-options.md` outcome notes.
+
 ## 2026-12-07: Aurora maintenance; Sunspot/Polaris coverage for PRs #130 and #131
 
 Aurora login nodes are unreachable (connection timeouts) during the 2026-12-07 maintenance window, so nothing ran on Aurora. `9176336` (`Q`) and `9176668` (`H`) remain queued with no change in state. Sunspot and Polaris are up.

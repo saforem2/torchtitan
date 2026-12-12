@@ -8,11 +8,10 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-12-06
+> Last updated: 2026-12-12
 >
-> **Current status (2026-12-03): idle, head `step-24300`** (logged 24,393, loss
-> 2.388; 1.223T tokens, 26.2%). Umbrella `9146603` seat 1 ended at walltime; in
-> queued relaunch `9155162`. The `step-22800` written by `9092662` (below) was
+> **Current status (2026-12-12): idle, head `step-25800`** (logged 25,882, loss
+> 2.377; 1.299T tokens, 27.8%). Umbrella `9146603` seat 1 ended at walltime; `9155162` took it to `step-25200`; `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-25800` (logged 25,882, loss 2.377). `9176668` (20B seats on the token-count backport clones) is queued. The `step-22800` written by `9092662` (below) was
 > NaN: `9092662` went NaN at 22741 before saving it. `9107532` loaded it and
 > stopped on NaN; it was quarantined to `outputs/checkpoints-quarantine-20261130/`
 > and `9143762` rewrote a finite `step-22800` from `step-22700`, passing 22740

@@ -1,6 +1,6 @@
 # Production Training — agpt 2B
 
-> Last updated: 2026-12-04
+> Last updated: 2026-12-12
 >
 > Current v2 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
@@ -8,9 +8,9 @@
 > with the diagnosis link.
 
 > [!IMPORTANT]
-> **2026-12-03 heads** (production README [glance table](../../README.md#status-at-a-glance)):
-> 512N `-REAL-fixedpos` const-LR fork `step-45900` (logged 45,953, loss 2.683;
-> umbrella `9146603` walltime, relaunch `9155162` queued, legs in
+> **2026-12-12 heads** (production README [glance table](../../README.md#status-at-a-glance)):
+> 512N `-REAL-fixedpos` const-LR fork `step-46429` (logged 46,429, loss 2.682;
+> **COMPLETE** 2026-12-05 16:38 UTC in `9155162`; umbrella `9176336` ran 2026-12-10/11, legs in
 > [n512](n512/README.md#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039)).
 > Stage-2 dolmino heads are unchanged since the 2026-09-30 audit: 512N
 > **23,746**, 256N **41,300** (journal 2026-09-30 calls both complete). The

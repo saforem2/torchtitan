@@ -1,6 +1,6 @@
 # Production Training — Dense (agpt) Models
 
-> Last updated: 2026-12-04 (heads as of the 2026-12-03 disk audit)
+> Last updated: 2026-12-12 (heads re-audited on Aurora 2026-12-12, after umbrella `9176336`)
 >
 > **Restarted in v2 clones on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
@@ -30,22 +30,20 @@ Per-model pages for these OLMo-3 tokenizer, 4K runs on every machine (Aurora
 olmo-mix seats, Sirius and Polaris Dolma runs): [agpt 4B](4b/README.md),
 [agpt 10B](10b/README.md).
 
-## Headline (2026-12-03): six-seat umbrella `9146603` ended at walltime; relaunch `9155162` queued
+## Headline (2026-12-12): umbrella `9176336` ended at walltime 2026-12-10; `9176668` still queued
 
-Heads (`.metadata` on disk, 2026-12-03; [production README](../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime)):
+Umbrella `9176336` (`umbrella-20261206.pbs`, 2346N, `large`) ran 2026-12-10 00:30 -> 2026-12-11 00:30 UTC and exited on walltime (`Exit_status=-29`, `resources_used.walltime=24:00:27`). Seat 2 (4B v2 cooldown fork) completed and exited rc 0; seats 0, 1, 3 and 5 trained until the walltime kill; seat 4 (10B) stalled after a NaN-grad skip at 32,554. Continuation `9176668` (`umbrella-20261207.pbs`, 20B seats on the token-count backport clones) is still `Q` on `large` as of 2026-12-12. Heads (`.metadata` on disk, 2026-12-12):
 
 | Seat | Chain | Head | Logged tip | Loss | End |
 |---|---|---|---:|---:|---|
-| 0 | 20B 512N fixedpos (on 256N) | `step-12000` | 12,075 | 2.418 | walltime |
-| 1 | 20B 256N fixedpos | `step-24300` | 24,393 | 2.388 | walltime |
-| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-45900` | 45,953 | 2.683 | walltime |
-| 3 | 4B v2 512N | `step-43500` | 43,522 | 2.496 (43,500) | CXI `cxi0` I/O errors |
-| 4 | 10B v2 512N | `step-27100` | 27,173 | 2.455 | walltime |
-| 5 | 20B fork from `step-3000` | `step-4000` | -- | -- | walltime |
+| 0 | 20B 512N fixedpos (on 256N) | `step-12900` | 12,938 | 2.397 | walltime |
+| 1 | 20B 256N fixedpos | `step-25800` | 25,882 | 2.377 | walltime |
+| 2 | 4B v2 cooldown fork (from `step-56100`) | `step-66100` | 66,100 | 2.427 | **complete**, rc 0, 2026-12-10 14:02 UTC |
+| 3 | 4B v2 512N | `step-70000` | 70,100 | 2.464 | walltime; `step-70100` empty |
+| 4 | 10B v2 512N | `step-32500` | 32,555 | 2.422 (32500) / 0.00034 (32555, post-NaN skip) | stalled ~19:47 UTC 2026-12-10 after one non-finite grad at 32,554 |
+| 5 | 20B fork from `step-3000` | `step-4700` | 4,736 | 2.530 | walltime |
 
-Umbrellas between `9094039` and `9146603`: [`9107532`](../2026-11-22-umbrella-9107532.md),
-[`9143762`](../2026-11-30-umbrella-9143762.md), [`9144388`](../2026-12-01-umbrella-9144388.md);
-table in the [production README](../README.md#umbrella-chronology-nov-dec-2026).
+Prior umbrellas: [`9155162`](../2026-12-06-umbrella-9155162.md) (Dec 5-6, walltime; 2B fork `step-46429` complete; three seats lost mid-run), [`9146603`](../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime) (Dec 1-3, walltime; CXI `cxi0` seat-3 crash), [`9144388`](../2026-12-01-umbrella-9144388.md), [`9143762`](../2026-11-30-umbrella-9143762.md), [`9107532`](../2026-11-22-umbrella-9107532.md), [`9094039`](../2026-11-16-umbrella-9094039.md). Table in the [production README](../README.md#umbrella-chronology-nov-dec-2026).
 
 ## Headline (2026-11-17, history): five-seat umbrella `9094039` running
 
