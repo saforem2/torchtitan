@@ -161,7 +161,13 @@ Under a Bonferroni correction over the 15 reported metrics, the pilot passes
 {gsm8k strict, arc_easy acc, arc_easy acc_norm, piqa acc, piqa acc_norm, boolq}; the intersection
 is {gsm8k strict, arc_easy acc, arc_easy acc_norm, boolq}. MMLU does not survive in the
 replication (raw p = 0.077). The ARC-Easy regression, the gsm8k-strict gain and the BoolQ drop are
-the effects that survive multiplicity control in both runs.
+the effects that survive multiplicity control in both runs. Note the gsm8k-strict survivor is
+method-sensitive at the margin: under the report's paired normal approximation p = 2.6e-3 (pilot)
+and 8.5e-4 (replication), but an exact two-sided sign test on the same win/loss counts gives
+p = 3.8e-3 (pilot) and 1.2e-3 (replication); the pilot value sits just above alpha = 0.05/15 =
+0.00333 under the exact test. Treat gsm8k strict as borderline-significant, not a robust survivor.
+All p-values above were recomputed directly from the raw `*.samples.jsonl` on 2026-12-12 and match
+the archived report's normal-approximation values.
 
 
 ### 2026-12-11 — eval job 9191249: seed done, arms failed at HF export
