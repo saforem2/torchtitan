@@ -101,8 +101,8 @@ going?" Tracking is per-model and per-node-count.
 | [Dense (agpt) Production](./production/agpt/README.md) | 2B / 20B / 80B chains, v1-vs-v2 overlays | 2026-12-04 |
 | [2B 256N](./production/agpt/2b/n256/README.md) | step-**92,859** (4.674T tokens, 100.0% of 4.67T), loss 2.6524. | 2026-12-07 |
 | [2B 512N](./production/agpt/2b/n512/README.md) | step-**46429** (4.67T tokens, 100.0% of 4.67T), loss 2.6869. | 2026-12-07 |
-| [20B 512N](./production/agpt/20b/n512/README.md) | step-**12,300** (12,300 x 12,288 x 8,192 = 1.238T tokens), loss 2.418. | 2026-12-07 |
-| [20B 256N](./production/agpt/20b/n256/README.md) | step-**25,200** (25,200 x 6,144 x 8,192 = 1.268T tokens), loss 2.3883. | 2026-12-07 |
+| [20B 512N](./production/agpt/20b/n512/README.md) | step-**12,900** (12,900 x 12,288 x 8,192 = 1.299T tokens), loss 2.397 (step 12,938). Verified on disk 2026-12-12 after umbrella `9176336`. | 2026-12-12 |
+| [20B 256N](./production/agpt/20b/n256/README.md) | step-**25,800** (25,800 x 6,144 x 8,192 = 1.299T tokens), loss 2.377 (step 25,882). Verified on disk 2026-12-12 after umbrella `9176336`. | 2026-12-12 |
 | [agpt 4B, OLMo-3, 4K](./production/agpt/4b/README.md) | Aurora 512N at step-20,700; per-chain `9091877` (Nov 18-19) never got past reloading it. Sirius 2N finished; Polaris queued. | 2026-12-07 |
 | [agpt 10B, OLMo-3, 4K](./production/agpt/10b/README.md) | Aurora 512N at step-4,900 (123.3B tokens); umbrella seat stopped (reloads exceeded the idle watchdog). 768N diverged at step 1. Sirius 8N finished; Polaris queued. | 2026-12-07 |
 | [agpt 80B](./production/agpt/80b/README.md) | **Blocked at scale by a high-dp NaN; root cause unknown.** Optimizer-independent (SophiaG 512N, mano 62N); the earlier "bf16 residual-stream overflow" diagnosis is refuted ([what we know](./guides/known-bugs/80b-nan-what-we-know.md)). fp32 activations prevent it at ~3.4x cost; fp32-residual alone still NaNs at dp=192; no live 80B production, fp32-residual work dormant. Wall 2 (256N init segfault) separate + open. | 2026-12-04 |

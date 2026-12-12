@@ -8,11 +8,10 @@
 
 ## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
-> Last updated: 2026-12-06
+> Last updated: 2026-12-12
 >
-> **Current status (2026-12-03): idle, head `step-24300`** (logged 24,393, loss
-> 2.388; 1.223T tokens, 26.2%). Umbrella `9146603` seat 1 ended at walltime; in
-> queued relaunch `9155162`. The `step-22800` written by `9092662` (below) was
+> **Current status (2026-12-12): idle, head `step-25800`** (logged 25,882, loss
+> 2.377; 1.299T tokens, 27.8%). Umbrella `9146603` seat 1 ended at walltime; `9155162` took it to `step-25200`; `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-25800` (logged 25,882, loss 2.377). `9176668` (20B seats on the token-count backport clones) is queued. The `step-22800` written by `9092662` (below) was
 > NaN: `9092662` went NaN at 22741 before saving it. `9107532` loaded it and
 > stopped on NaN; it was quarantined to `outputs/checkpoints-quarantine-20261130/`
 > and `9143762` rewrote a finite `step-22800` from `step-22700`, passing 22740
@@ -164,16 +163,16 @@
 | `9143762` seat 1 | 2026-11-30 | 2h42m (umbrella) | 22,701 -> 22,807 | -> 2.406 | -- | -- | Passed 22,740 finite; new finite `step-22800`. PBS `-14` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 | `9144388` seat 1 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 23,238 | -> 2.404 | -- | -- | PBS `-14`; head `step-23200` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 1 | 2026-12-01/03 | 24h (umbrella) | 23,201 -> 24,393 | -> 2.388 | -- | -- | Walltime; head `step-24300`. W&B `jwvco32m` ([journal](../../../../journal.md) 2026-12-03). |
+| `9155162` seat 1 | 2026-12-05/06 | 24h (umbrella) | 24,301 -> 25,300 | -> 2.373 | -- | -- | Walltime; head `step-25200` ([journal](../../../../journal.md) 2026-12-06) |
+| `9176336` seat 1 | 2026-12-10/11 | 24h (umbrella) | 25,201 -> 25,882 | -> 2.377 | -- | -- | Walltime; head `step-25800`; three idle-watchdog restarts (`rc=124`). Console log not yet in W&B |
 
-**Latest checkpoint:** step-25,200 in the fixedpos fork (disk-audited on Aurora 2026-12-03; saved by `9146603`). (Corrected 2026-12-04: this line used to say audited 2026-11-19 and saved by `9092662`, which wrote the NaN `step-22800`.)
+**Latest checkpoint:** step-25,800 in the fixedpos fork (disk-audited on Aurora 2026-12-12; written by `9176336`). (Corrected 2026-12-12: this line last read step-25,200 / 2026-12-03 audit; corrected again 2026-12-04 from an 2026-11-19 audit that pointed at the NaN `step-22800`.)
 
-**Cumulative persisted steps:** 25,200 (disk-confirmed)
+**Cumulative persisted steps:** 25,800 (disk-confirmed 2026-12-12)
 
-**Tokens consumed:** 25,200 x 6,144 x 8,192 = 1.268T tokens (27.1% of 4.674T target)
+**Tokens consumed:** 25,800 x 6,144 x 8,192 = 1.299T tokens (27.8% of 4.674T target)
 
-**Loss:** 2.3883 at step 24,393, the tip of the 2026-12-03
-[metrics store](../../../metrics/README.md) (`20b_v2_256`, run `jwvco32m`). (Corrected
-2026-12-04: previously attributed to `l8rbmuhl` at step 22,099.)
+**Loss:** 2.377 at step 25,882 (last logged step of umbrella `9176336`, console log; the 2026-12-03 [metrics store](../../../metrics/README.md) tip was 2.388 at step 24,393 and has not been re-exported).
 
 > **Corrected 2026-08-17** (and again 2026-08-30, see the status header).
 > This page previously carried three different step

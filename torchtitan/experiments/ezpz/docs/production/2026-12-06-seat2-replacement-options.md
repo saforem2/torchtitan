@@ -4,6 +4,7 @@
 > **Executed 2026-12-06 18:23 UTC** (option A): umbrella `9176336` (`Q`) and continuation `9176337`
 > (`H`, `afterany:9176336`) run `umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`);
 > `9176081` and `9176087` were deleted after both were queued. See [section 5](#5-what-was-done-2026-12-06).
+> **Outcome (2026-12-12):** `9176336` ran 2026-12-10 00:30 -> 2026-12-11 00:30 UTC to walltime (`Exit_status=-29`). Seat 2 finished the cooldown: `step-66100`, `Training completed`, rc 0 at 2026-12-10 14:02 UTC (attempt 2 of 2; attempt 1 died on a bad node `x4001c1s6b0n0`, rc 137, swapped, retried). The held continuation `9176337` was `qdel`'ed at ~22:05 the same day and replaced by `9176668` (`umbrella-20261207.pbs`), which is still `Q` on `large` as of 2026-12-12.
 > Sections 1-4 are the plan as written at 17:27 UTC, from read-only `ls`, `du`, `qstat` and `myquota` on
 > `aurora-uan-0012`.
 
