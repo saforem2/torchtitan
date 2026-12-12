@@ -136,7 +136,7 @@ def test_ezpz_engine_installs_xpu_graph_wrapper(monkeypatch):
         debug=SimpleNamespace(spmd_typechecking=False),
         parallelism=SimpleNamespace(
             enable_data_parallel_native_ddp=False,
-            fsdp_defer_gradient_reduction=False,
+            storage_sharding=SimpleNamespace(defer_gradient_reduction=False),
         ),
     )
     engine.model_parts = [object()]
@@ -171,7 +171,7 @@ def test_ezpz_engine_composes_native_ddp_with_post_modelspec_context(monkeypatch
         debug=SimpleNamespace(spmd_typechecking=False),
         parallelism=SimpleNamespace(
             enable_data_parallel_native_ddp=True,
-            fsdp_defer_gradient_reduction=False,
+            storage_sharding=SimpleNamespace(defer_gradient_reduction=False),
         ),
     )
     engine.model_parts = [object()]
