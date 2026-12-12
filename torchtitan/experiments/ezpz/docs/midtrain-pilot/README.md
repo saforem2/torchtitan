@@ -40,6 +40,8 @@ correction):
 | arc_challenge acc_norm | -0.0137 [-0.0272, -0.0001] | -0.0102 [-0.0213, +0.0008] | yes |
 | mmlu_continuation acc_norm | -0.0029 [-0.0064, +0.0006] | -0.0015 [-0.0050, +0.0020] | yes |
 
+![Paired treatment-vs-control deltas, pilot and replication](figures/treatment-vs-control.svg)
+
 Sign agreement on 13 of 15 metrics. The two disagreements (winogrande, mmlu_continuation acc) are
 both sub-0.004 deltas whose intervals straddle zero in both runs, so they carry no signal either way.
 NLL: holdout gap (treatment - control) went from -0.410 (pilot) to -0.467 (replication); base-panel
