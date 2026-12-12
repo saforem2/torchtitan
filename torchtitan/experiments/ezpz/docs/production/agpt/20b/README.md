@@ -2,18 +2,19 @@
 
 > Last updated: 2026-12-12
 >
-> **2026-12-03: all three 20B seats idle after umbrella `9146603` (Dec 1-3, 24h
-> walltime); relaunch `9155162` queued** ([journal](../../../journal.md) 2026-12-03,
+> **2026-12-12: all three 20B seats idle after umbrella `9176336` (Dec 10-11, 24h
+> walltime); continuation `9176668` queued on `large`** ([journal](../../../journal.md) 2026-12-12,
 > [production README](../../README.md#umbrella-chronology-nov-dec-2026)):
 >
 > | Chain | Resumable head | Logged tip / loss | Tokens at head | Nodes |
 > |---|---|---|---|---|
-> | [20B 256N](n256/README.md) | `step-24300` (fixedpos) | 24,393 / 2.388 | 1.223T (26.2%) | 256N, GBS 6144 |
-> | [20B 512N](n512/README.md) | `step-12000` (fixedpos) | 12,075 / 2.418 | 1.208T (25.8%) | 256N since `9107532`, GBS 12288 |
-> | 20B fork from `step-3000` | `step-4000` | not recorded | 0.403T | 256N, GBS 12288 |
+> | [20B 256N](n256/README.md) | `step-25800` (fixedpos) | 25,882 / 2.377 | 1.299T (27.8%) | 256N, GBS 6144 |
+> | [20B 512N](n512/README.md) | `step-12900` (fixedpos) | 12,938 / 2.397 | 1.299T (27.8%) | 256N since `9107532`, GBS 12288 |
+> | 20B fork from `step-3000` | `step-4700` | 4,736 / 2.530 | 0.473T | 256N, GBS 12288 |
 >
-> Tokens = step x GBS x 8192 over 4.674T. Losses: the 2026-12-03
-> [metrics store](../../metrics/README.md) tips.
+> Tokens = step x GBS x 8192 over 4.674T. Losses are the last logged steps in the
+> `9176336` console logs (the 2026-12-03 metrics export predates this umbrella);
+> heads verified on disk 2026-12-12.
 >
 > **2026-11-30 (history): both 20B chains trained in umbrella [`9143762`](../../2026-11-30-umbrella-9143762.md)**,
 > each on 256N, plus a third 20B seat forked from the 512N chain's `step-3000`.
@@ -97,9 +98,9 @@ native auto-retry and then to the ~2,098N umbrellas; see
 ## Per-trajectory detail
 
 - [n512/](n512/README.md) -- **current v2 512N constant-LR fixedpos fork** (idle since
-  2026-12-03; persisted step 12,000)
-- [n256/](n256/README.md) -- v2 256N fixedpos (idle since 2026-12-03; persisted
-  step 24,300, last logged loss 2.388)
+  2026-12-11; persisted step 12,900, logged tip 12,938, loss 2.397)
+- [n256/](n256/README.md) -- v2 256N fixedpos (idle since 2026-12-11; persisted
+  step 25,800, logged tip 25,882, loss 2.377)
 - [n1024/](n1024/README.md) — v2 1024N (8463183 crashed at startup,
   std::bad_alloc / SIGSEGV — needs 768N/896N bracket before retry)
 

@@ -1,6 +1,6 @@
 ---
 author: Sam Foreman
-date: 2026-12-07
+date: 2026-12-12
 ---
 
 # AuroraGPT: State of the Project and Onboarding Guide
@@ -76,7 +76,7 @@ umbrella `9146603` table; details in sections 1.1 and 2.1.
 | [20B 256N `fixedpos`](./production/agpt/20b/n256/README.md) | same | `step-25800` | 2.377 | 1.299T (27.8%) | idle (walltime `9176336`); `9176668` queued |
 | [20B 512N `fixedpos`](./production/agpt/20b/n512/README.md) | same | `step-12900` | 2.397 | 1.299T (27.8%) | idle (walltime `9176336`); `9176668` queued |
 | [4B (agpt-v2, OLMo tokenizer, 4K)](./production/agpt/4b/README.md) | agpt-v2 | `step-70000` | 2.464 | 1.762T (37.7%) | idle (walltime `9176336`); `step-70100` empty; `9176668` queued |
-| [4B cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | agpt-v2 | `step-66100` | 2.427 | 1.663T (100% of target) | **complete** 2026-12-10 14:02 UTC (`9176336` seat 2, rc 0) |
+| [4B cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | agpt-v2 | `step-66100` | 2.427 | 1.663T (100% of its 10,000-step schedule; 35.6% of 4.674T) | **complete** 2026-12-10 14:02 UTC (`9176336` seat 2, rc 0) |
 | [10B (agpt-v2)](./production/agpt/10b/README.md) | agpt-v2 | `step-32500` | 2.422 | 0.818T (17.5%) | stalled in `9176336`: one NaN-grad step at 32,554 (grad skipped), no steps logged after 2026-12-10 ~19:47 UTC; `9176668` queued |
 | [80B](./production/agpt/80b/README.md) | 2B/20B family | -- | NaN | -- | **blocked**: high-dp NaN, root cause unknown (section 1.3.3) |
 | [2B stage-2 dolmino (256N / 512N seeds)](./production/agpt/2b/README.md) | CPT | 28,032 / 22,384 | 2.469 / 2.481 | -- | idle since 2026-08-26 (section 3.1) |
@@ -277,7 +277,7 @@ Tokens = step x GBS x 8,192.
 | [2B 512N const-LR `-REAL-fixedpos`](./production/agpt/2b/n512/README.md) | `...-constlr-from9200-REAL-fixedpos` | **COMPLETE** 2026-12-05 16:38 UTC (`Training completed`, rc 0) | `step-46429` | 46,429 / 2.682 | 4.674T (fork) | `9155162` seat 2 | [2026-12-06-umbrella-9155162.md](./production/2026-12-06-umbrella-9155162.md) |
 | [2B 512N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n512-gbs12288` | idle since 08-26 | 22,384 | 22,384 / 2.481 | 2.253T = 94.3% of a 2.39T stage-2 | umbrellas `8756070`/`8756957` | [production/README.md](./production/README.md) "Status at a glance" |
 | [2B 256N stage-2 dolmino](./production/agpt/2b/README.md) | `agpt-2b-stage2-dolmino-n256-gbs6144` | idle since 08-26 | 28,032 (store tip) | 28,032 / 2.469 | n/a | same | same; **conflict**: [production/agpt/2b/README.md](./production/agpt/2b/README.md) says persisted head 41,300 (verified 2026-09-30) -- see Section 7 |
-| [4B v2 cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | **complete** 2026-12-10 14:02 UTC (`Training completed`, rc 0) | `step-66100` | 66,100 / 2.427 | 1.663T (100% of target) | `9176336` t2 | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
+| [4B v2 cooldown fork](./production/2026-12-06-seat2-replacement-options.md) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` | **complete** 2026-12-10 14:02 UTC (`Training completed`, rc 0) | `step-66100` | 66,100 / 2.427 | 1.663T (100% of its 10,000-step schedule; 35.6% of 4.674T) | `9176336` t2 | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
 | [**20B 512N** (canonical; `fixedpos`)](./production/agpt/20b/n512/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n512-gbs12288-constlr-from9000-fixedpos` | idle (walltime `9176336`) | `step-12900` | 12,938 / 2.397 | 1.299T (27.8%) | `9176336` t0; `9176668` queued | [production/README.md](./production/README.md) |
 | [**20B 256N** (`fixedpos`)](./production/agpt/20b/n256/README.md) | `agpt-20b-sophiag-olmo-mix-1124-n256-gbs6144-fixedpos` | idle (walltime `9176336`) | `step-25800` | 25,882 / 2.377 | 1.299T (27.8%) | `9176336` t1; `9176668` queued | [production/README.md](./production/README.md) |
 | [20B `from3000` fork](./production/agpt/20b/README.md) | `...-n256-gbs12288-from3000-fixedpos` | idle (walltime `9176336`) | `step-4700` | 4,736 / 2.530 | ~0.47T at step 4,700 **(inference: 4,700 x 12,288 x 8,192)** | `9176336` t5; `9176668` queued | [journal.md](./journal.md) 2026-12-12 |
@@ -1039,7 +1039,7 @@ later `qvoynx28`; 10B `21detr4f`, later `tygtm2rs`; failed 768N 10B `12fv8yur`, 
 | Dec 6 | umbrella `9176081` queued; `9176087` held (`afterany`) | queued | queued | same |
 | Dec 6 18:23 | `9176336` queued, `9176337` held (`umbrella-20261206.pbs` (branch `ezpz-followups-20261204`, not merged)); `9176081`/`9176087` deleted | queued (seat 3), plus cooldown fork from `step-56100` (seat 2) | queued | [2026-12-06-seat2-replacement-options.md](./production/2026-12-06-seat2-replacement-options.md) |
 | Dec 6 ~22:05 | `9176668` held on `afterany:9176336` (`umbrella-20261207.pbs` (branch `ezpz-followups-20261204`, not merged)); `9176337` `qdel`ed | same | same, 20B seats on token-count backport clones | this file |
-| Dec 12 | `9176668` still `Q` on `large` (`Not Running: Not enough free nodes available`, est. 2026-12-12 22:21 UTC) | seat 2 already done (cooldown complete in `9176336`); seat 3 resumes from `step-70000` | seat 4 stalls on the NaN-skip from `9176336`; head `step-32500` | this file |
+| Dec 12 | `9176668` still `Q` on `large` (`Not Running: Not enough free nodes available`; est. start 2026-12-12 22:21 UTC, read 2026-12-12; PBS estimate, not a commitment) | seat 2 already done (cooldown complete in `9176336`); seat 3 resumes from `step-70000` | seat 4 stalls on the NaN-skip from `9176336`; head `step-32500` | this file |
 
 Gap: no doc records what `9143762` did. The metrics store has a 4B gap 20,800 -> 41,101 and a 10B gap
 5,000 -> 18,201 ([journal.md](./journal.md) L28), and `9146603`'s 4B console fallback covers 41,101-43,522
