@@ -1,5 +1,45 @@
 # Development Journal
 
+## 2026-12-12: 4B midtrain pilot replication lands (jobs 9187349 / 9191249 -> 9193571 -> 9194136)
+
+**What this is.** The matched 4B-vs-4B midtraining pilot finally has a full replication: same seed checkpoint (`agpt-v2-4b-4k-olmo-mix-n512-20261109` step-56100), forked pair per arm, 40 matched updates, 1,006,632,960 tokens/arm, control 0% reasoning data vs treatment 2%. The replication differs from the pilot only in packed-corpus line order (`olmo-mix-dp6144-shuf0.txt`, byte-identical line set to the pilot's `olmo-mix-dp6144.txt`, 24,576 shards; `debug.seed` unchanged at 42; `base_manifest_match: permuted-lines`).
+
+**Where it lives.** [docs/midtrain-pilot/](./midtrain-pilot/) (branch `feat/ezpz-midtrain-pilot-fix`, PR [#136](https://github.com/saforem2/torchtitan/pull/136)): validator/evaluator/report scripts, contract, audits, README with the full dated log, and a house-style paired-delta chart (`midtrain-pilot/figures/treatment-vs-control.svg`, ambivalent style + Iosevka25 via `utils/plot_style.py`). Linked from [docs/evals/README.md](./evals/README.md). Nothing here is merged; PR #136 is not approved.
+
+**Training (replication).** `9187349` (`midtrain-replicate`, capacity, 8xAurora, 12h wall): submitted 2026-12-10 14:36Z, started 12-11 04:40Z, finished 12-11 07:48Z, `qstat -fx` walltime 03:08:23, `Exit_status = 1`. The training itself succeeded: the log shows `MIDTRAIN_ARM_EXIT arm=control exit=0`, `arm=treatment exit=0`, and ends `MIDTRAIN_REPLICATE_TRAINING_DONE updates=40`. The job's exit 1 comes from the **post-training validator step**, which failed with `ValueError: full base manifest hash mismatch` (validator `62f617f1...`, the pre-fix build that hard-coded the unshuffled manifest sha). Fixed by the permutation-aware validator (`1e4228d6...`) which passed at 2026-12-11 16:45Z. Both arms reached step 56140. Checkpoints at `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/{control,treatment}/pilot/checkpoints/step-56140`. The training-side DCP metadata is unreadable by the frameworks torch build (see export failure below) — use the training env for anything that unpickles DCP metadata.
+
+**Validation.** First pass failed: `ValueError: full base manifest hash mismatch` because the deployed validator hard-coded the unshuffled manifest sha (`b38d4168...`) while the replication contract names the shuffled one. Fixed by accepting a pure line permutation (`digest_sorted_lines`, `require_manifest`, records `base_manifest_match: sha256|permuted-lines`); committed validator is `1e4228d6...` (identical to the Aurora-staged `midtrain_validate-permfix.py`). Re-validated 2026-12-11 16:45Z, PASS, `3840` records/arm, `1.0066e9` tokens/arm, base manifest `permuted-lines`; artifact `pilot-validation.json` in the replication root. Needs `module load frameworks/2026.1.0` on the login node (libimf.so) — plain `python3` on Aurora is 3.6 and cannot parse the validator.
+
+**Eval.** Three attempts:
+- `9190974` (17:14Z Dec 11, 24h wall): died in 4 s. `midtrain_eval.sh` computed an empty `HERE` under PBS and tried to exec `/midtrain_evaluate.py`. Staging typo, not a code bug; the committed script was fixed in the branch, but note the Aurora copies predate the marker-gate fix (see the dated log in the pilot README — committed `.pbs/.sh` are NOT the deployed copies).
+- `9191249` (17:25Z Dec 11, capacity, exit 1 after 4h05m): seed benchmarks + NLL completed and markers verified; control arm died at HF export: frameworks-torch `FileSystemReader.read_metadata` → `pickle.UnpicklingError`-adjacent `ValueError: too many values to unpack (expected 5)`. Root cause: frameworks torch (2.13.0a0+...) unpickling DCP metadata written by the training torch. Fix used, not a repo change: re-export both arms via `MIDTRAIN_EVAL_TORCH_ENV=training` (`midtrain_export_arms.pbs`, `9193571`, exit 0 in 6.5 min, `HF_EXPORT_COMPLETE` for both).
+- `9194136` (`midtrain-repl-eval2`, submitted 04:35Z Dec 12, `capacity`, exit 0, wall 7h28m): seed arm skipped via markers, control + treatment re-ran under frameworks. `MIDTRAIN_POST_EVAL_DONE` 16:16Z. All six markers (`benchmarks`,`nll` × seed/control/treatment) present and verified against the pinned checkpoint/metadata shas.
+
+**Report.** `artifacts/paired-report.json` (replication root) written 16:16Z Dec 12 by the committed `midtrain_report.py` (`47ae4c61...`; matches the repo) — `status: complete`, `runner_sha256` matches, `contract_sha256` `a0c70266...` = the replication root's `artifacts/midtrain_evaluation_contract.json`, which differs from the repo contract in exactly one field (`root`). Training-contract `c4de098d...` is the *training* contract, not the eval one — do not conflate. `validator_sha256` in the report = `1e4228d6...` (committed).
+
+**Result (treatment − control, full splits, paired 95% CI, no multiplicity correction).**
+
+| metric | pilot | replication | sign agrees |
+|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | yes |
+| gsm8k flex | +0.0099 [-0.002, +0.022] | +0.0212 [+0.006, +0.036] | yes |
+| MMLU | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] | yes |
+| ARC-Easy acc / acc_norm | -0.098 / -0.155 | -0.078 / -0.144 | yes / yes |
+| ARC-Challenge acc_norm | -0.0137 | -0.0102 | yes |
+| PIQA acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | yes / yes |
+| HellaSwag acc | +0.0014 | +0.0006 | yes |
+| Winogrande | +0.0039 | -0.0039 | no |
+| mmlu_continuation acc | +0.0011 | -0.0034 | no |
+| BoolQ | -0.0324 | -0.0260 | yes |
+
+13/15 deltas agree in sign; the two disagreements are |Δ| < 0.004 and straddle 0 in both runs. Bonferroni (15 metrics, α=0.05): pilot passes {gsm8k strict, MMLU, ARC-E acc, ARC-E acc_norm, BoolQ}; replication passes {gsm8k strict, ARC-E acc, ARC-E acc_norm, PIQA acc, PIQA acc_norm, BoolQ}. Intersection: **gsm8k strict, ARC-Easy (both), BoolQ**. MMLU does not survive in the replication (p=0.077). Holdout NLL gap −0.410 (pilot) → −0.467 (replication); base-panel gap −0.014 → −0.005.
+
+ARC-Easy decomposition replicates: 422 flips vs 80 reverses (pilot 437/70); near-tie driven (200/422 within 0.1 nat/byte of a tie); gold rank after treatment = 2nd in 270, 3rd in 116, 4th in 35; per-category flip rates 13.5–21.4% (no subpopulation); prediction mass shifts to later option positions; choice entropy flat (1.340 → 1.334). Same miscalibration signature, not a capability cliff.
+
+**Caveats.** n=1 seed per arm; permutation replication covers data order only; CIs are paired normal approximations; no multiple-comparison correction in the headline table; the 4B control NLL on the base panel moved +0.116 in replication (unexplained; pilot was −0.034) — treat absolute NLL anchors cautiously, deltas are the comparison. ARC-Easy regression dominates; nothing here supports a "reasoning mixture helps generally" claim.
+
+**Housekeeping.** Chart added at `midtrain-pilot/figures/treatment-vs-control.{svg,png}`; linked from `evals/README.md` (new 2026-12-12 section) and the pilot README status section; PR #136 body updated with provenance + testing reality. CPU self-tests pass on Polaris/Sunspot/Sirius (`python3.11`; default login `python3` is 3.6 and cannot parse the sources — use `python3.11`). GPU/DCP paths verified **only** on Aurora. `.pbs/.sh` in the branch are not byte-identical to the Aurora-deployed copies; the pilot README flags exactly which and why.
+
 ## 2026-12-07: Aurora maintenance; Sunspot/Polaris coverage for PRs #130 and #131
 
 Aurora login nodes are unreachable (connection timeouts) during the 2026-12-07 maintenance window, so nothing ran on Aurora. `9176336` (`Q`) and `9176668` (`H`) remain queued with no change in state. Sunspot and Polaris are up.

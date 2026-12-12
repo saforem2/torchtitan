@@ -2767,7 +2767,22 @@ Key comparative findings (with caveats):
 | cpt34k-gsm8k-3ep / cpt34k-distill-broad-4N | GSM8K-CoT | 0.025 (fmt 0.505) / 0.000 | same |
 | RL GRPO on B2 (`12479177`, 40/40 Exit 0) | GSM8K-CoT | 0.205 -> 0.215 (flat; gs=4 gives ~41% dead groups) | [evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md) section 2 |
 
-#### 6.1.3 Eval matrix and checkpoint inventory (2026-11-16)
+#### 6.1.3 Midtrain pilot (2026-12): does 2% reasoning data help at 4B?
+
+Not a production lineage; a matched controlled fork of the 4B v2 step-56100 checkpoint. Two arms from one seed, 40 matched updates each, 1.007B tokens, control = 0% reasoning / treatment = 2% reasoning. A second pair, identical except the packed corpus line order was permuted (`olmo-mix-dp6144-shuf0.txt`), replicates it under the same seed. Full evidence, validator and contract: [midtrain-pilot/](./midtrain-pilot/) (PR [#136](https://github.com/saforem2/torchtitan/pull/136), open, not merged); journal entry 2026-12-12. Eval ran `2026-12-12` on Aurora (`9187349` train → `9190974`/`9191249` failed at export → `9193571` re-export under training env → `9194136` full pass, exit 0).
+
+| metric | pilot T-C | replication T-C | Bonferroni |
+|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | both |
+| MMLU | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] | pilot only |
+| ARC-Easy acc / acc_norm | -0.098 / -0.155 | -0.078 / -0.144 | both (regression, not capability loss) |
+| PIQA acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | replication only |
+| BoolQ | -0.0324 | -0.0260 | both |
+| HellaSwag | +0.001 | +0.001 | neither |
+
+Holdout NLL gap (treatment - control): -0.410 (pilot) / -0.467 (replication), in-domain. Base-panel NLL moved +0.116 in replication (pilot -0.014) -- treat absolute anchors cautiously. n=1 seed per arm, paired-normal CIs, no multiplicity correction in the headline. **Do not read as "reasoning data helps generally":** the only robust effects are gsm8k-strict up, ARC-Easy (acc_norm) and BoolQ down, and the ARC-Easy hit is miscalibration (near-tie flips, later option positions), not lost capability. Nothing here is a production gate.
+
+#### 6.1.4 Eval matrix and checkpoint inventory (2026-11-16)
 
 - Plan + measured baseline: [evals/eval-matrix/eval-matrix-2026-11-16.md](./evals/eval-matrix/eval-matrix-2026-11-16.md). Target: one table of `{MDS stages | TT-256N | TT-512N | CPT-FWE ladder}` x `{MMLU MCF/CF/max | HS/ARC-E/PIQA/ARC-C | GSM8K-CoT pre/post-SFT}` plus per-experiment deltas.
 - Inventory: [evals/eval-matrix/checkpoints-inventory-2026-11-16.csv](./evals/eval-matrix/checkpoints-inventory-2026-11-16.csv) has 27 rows covering the CPT-FWE P0-P3 ladder (1k..190,734), dense HF sets (HOME 9, Tegu 70 at 74.4k-88k), MDS stages (gs137650, gs138650, stage3-mix 154,391), TT-256N 92,859, TT-512N 46,429 (path "UNKNOWN pending Aurora verify"), SFT dirs, and the RL run.
