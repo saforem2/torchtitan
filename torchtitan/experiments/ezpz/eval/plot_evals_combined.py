@@ -28,7 +28,9 @@ Run:
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 from pathlib import Path
 
 import matplotlib
@@ -41,9 +43,15 @@ matplotlib.use("Agg")
 # (silent fallback previously gave us months of wrong-style charts).
 import matplotlib.pyplot as plt  # noqa: F401,E402
 
-from torchtitan.experiments.ezpz.utils.plot_style import apply_style  # noqa: E402
-
-apply_style()
+# Load plot_style by path rather than through the package: importing
+# torchtitan.experiments.ezpz pulls in the ezpz runtime (torch, ezpz launcher),
+# which is not importable off-cluster, and this module does not need it.
+_STYLE_PATH = Path(__file__).resolve().parents[1] / "utils" / "plot_style.py"
+_spec = importlib.util.spec_from_file_location("ezpz_plot_style", _STYLE_PATH)
+_plot_style = importlib.util.module_from_spec(_spec)
+assert _spec and _spec.loader
+_spec.loader.exec_module(_plot_style)
+_plot_style.apply_style()
 
 
 def _repo_root() -> Path:
@@ -57,7 +65,13 @@ def _repo_root() -> Path:
 
 
 REPO_ROOT = _repo_root()
-EVALS_DIR = REPO_ROOT / "outputs" / "evals"
+# Off-cluster regeneration (e.g. a laptop holding a mirror of the results
+# tree) sets EZPZ_EVALS_DIR; otherwise the cluster path is used as before.
+EVALS_DIR = (
+    Path(os.environ["EZPZ_EVALS_DIR"])
+    if os.environ.get("EZPZ_EVALS_DIR")
+    else REPO_ROOT / "outputs" / "evals"
+)
 
 # Where the eval docs live. The docs lifecycle reorg moves `docs/evals/` to
 # `docs/records/evals/` (dated, immutable results are `records/`), so the
@@ -94,7 +108,22 @@ OUT_PATH = EVAL_DOCS_DIR / "figures" / "all_production_evals.svg"
 # block under a "keep these consistent with ..." comment, and it drifted: it
 # never even defined COLOR_20B_TT_256N, so the 20B family had no consistent
 # color at all.
-from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
+from importlib import util as _ilu  # noqa: E402
+
+
+def _load_util_module(name: str):
+    # Standalone utils loaded by path so this script runs off-cluster where
+    # the torchtitan.experiments.ezpz package (and its torch dependency) is
+    # not importable. Both modules are stdlib-only.
+    path = Path(__file__).resolve().parents[1] / "utils" / f"{name}.py"
+    spec = _ilu.spec_from_file_location(f"ezpz_{name}", path)
+    mod = _ilu.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_pal = _load_util_module("palette")
 
 COLOR_2B_MDS = _pal.COLOR_MDS
 COLOR_2B_TT_256N = _pal.COLOR_2B_256N
@@ -109,13 +138,13 @@ COLOR_FORK = _pal.COLOR_FORK
 
 # Stage-1 budget of the 512N chain, reused as the stage-2 chains' token
 # offset. Imported rather than re-typed: it is the registry's number.
-from torchtitan.experiments.ezpz.utils.trajectories import (  # noqa: E402
-    OLMO_MIX_1124_TOKENS,
-)
+OLMO_MIX_1124_TOKENS = _load_util_module(
+    "trajectories"
+).OLMO_MIX_1124_TOKENS  # noqa: E402
 
 TRAJECTORIES: list[dict] = [
     {
-        "label": "2B-MDS (SophiaG, n256)",
+        "label": "2B-MDS (SophiaG)",
         "eval_subdir": "agpt-2b-mds",
         # The MDS history is split across sibling result dirs, and reading only
         # the first truncates the flagship run at 7.06T of its 7.77T tokens --
@@ -137,7 +166,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "x",
     },
     {
-        "label": "2B 256N async (GBS=6144)",
+        "label": "2B 256N (6144)",
         "eval_subdir": "agpt-2b-v2-256n",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
@@ -146,7 +175,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "o",
     },
     {
-        "label": "2B 512N sync (GBS=12288)",
+        "label": "2B 512N (12288)",
         "eval_subdir": "agpt-2b-v2-512n",
         "corrected_subdir": "agpt-2b-v2-512n-ropefix",
         "switch_step": 30401,
@@ -163,7 +192,7 @@ TRAJECTORIES: list[dict] = [
     # 43 eval points on disk. The exclusion silently kept all of them off the
     # chart. Restored 2026-08-16.
     {
-        "label": "20B 256N (GBS=6144)",
+        "label": "20B 256N (6144)",
         "eval_subdir": "agpt-20b-v2-256n",
         "corrected_subdir": "agpt-20b-v2-256n-ropefix",
         "switch_step": 3101,
@@ -177,7 +206,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "^",
     },
     {
-        "label": "20B 512N sync -> const-LR (GBS=12288)",
+        "label": "20B 512N -> const-LR",
         "eval_subdir": "agpt-20b-v2-512n",
         # The chain did not stop at 7,600. It forked to a constant LR at
         # step 9,000 and kept running; those evals land in a sibling dir
@@ -199,7 +228,7 @@ TRAJECTORIES: list[dict] = [
     # Stage-2 chains restart their step counter at 1 but carry the parent's
     # tokens, so the token axis needs prior_tokens -- see load_dcp below.
     {
-        "label": "2B 512N stage-2 (dolmino)",
+        "label": "2B 512N stage-2",
         "eval_subdir": "agpt-2b-v2-512n-stage2",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -209,7 +238,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "P",
     },
     {
-        "label": "2B 256N stage-2 (dolmino)",
+        "label": "2B 256N stage-2",
         "eval_subdir": "agpt-2b-v2-256n-stage2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
@@ -222,7 +251,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "X",
     },
     {
-        "label": "2B 512N const-LR (from 9200)",
+        "label": "2B 512N const-LR",
         "eval_subdir": "agpt-2b-v2-512n-constlr",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -234,7 +263,7 @@ TRAJECTORIES: list[dict] = [
     # their eval step numbers are not comparable to the 8k-seq chains; the
     # token axis is.
     {
-        "label": "4B 512N (GBS=6144, seq 4096)",
+        "label": "4B 512N (seq 4096)",
         "eval_subdir": "4b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -243,7 +272,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "o",
     },
     {
-        "label": "10B 512N (GBS=6144, seq 4096)",
+        "label": "10B 512N (seq 4096)",
         "eval_subdir": "10b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -254,7 +283,7 @@ TRAJECTORIES: list[dict] = [
     # Continues the parent 20B-512N step counter (step 3000 seed), so no
     # prior_tokens offset; token axis is comparable to the 20B-512N chain.
     {
-        "label": "20B 256N gbs12288 from3000 (GBS=12288)",
+        "label": "20B 256N from-3000",
         "eval_subdir": "20b-3000-fork",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -264,7 +293,7 @@ TRAJECTORIES: list[dict] = [
     },
     # Steps continue the parent 2B 512N chain (39901-46429); no prior_tokens.
     {
-        "label": "2B 512N const-LR (REAL fixedpos fork)",
+        "label": "2B 512N REAL fixedpos",
         "eval_subdir": "2b-real",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -491,7 +520,7 @@ def _assert_no_missing_live_chains() -> None:
     written and silently wrong for months afterward. Reconcile the two lists
     rather than trusting them to stay in sync.
     """
-    from torchtitan.experiments.ezpz.utils.trajectories import TRAJECTORIES as _ALL
+    _ALL = _load_util_module("trajectories").TRAJECTORIES
 
     # Both plotted classes, not just "live". A chain that stops running becomes
     # wandb_only rather than disappearing, and its eval history stays just as
@@ -547,10 +576,17 @@ def _assert_no_missing_live_chains() -> None:
 def main() -> None:
     _assert_no_missing_live_chains()
     # Grid: 2 columns, enough rows to fit every panel. With 7 panels
-    # that's a 4x2 (one empty cell, hidden below).
+    # that's a 4x2 (one empty cell, hidden below). constrained_layout
+    # (not tight_layout) so the legend and title below, which sit OUTSIDE
+    # the axes area, are measured when the figure extent is computed --
+    # tight_layout only resolves overlapping axes, so the old fixed
+    # bbox_to_anchor=(0.5, 1.02)/y=1.06 offsets collided with the top row
+    # as soon as the legend grew past the height they were tuned for.
     ncols = 2
     nrows = (len(PANELS) + ncols - 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols, figsize=(16, 5.5 * nrows))
+    fig, axes = plt.subplots(
+        nrows, ncols, figsize=(16, 5.5 * nrows), constrained_layout=True
+    )
     axes = axes.flatten()
 
     # Guard against the silent-empty-chart failure. EVALS_DIR holds results
@@ -626,20 +662,23 @@ def main() -> None:
         ax.set_visible(False)
 
     handles, labels = axes[0].get_legend_handles_labels()
+    # One artist, not two: a suptitle plus an "outside upper center" legend
+    # land on the same band and overlap. Putting the title inside the legend
+    # keeps a single outside-axes block and needs no y-coordinate at all --
+    # constrained_layout reserves exactly its height, so the title or any
+    # extra trajectory can grow the legend without clipping a panel title.
     fig.legend(
         handles,
         labels,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1.02),
-        ncol=3,
+        loc="outside upper center",
+        ncols=5,
         frameon=False,
+        fontsize=8,
+        handlelength=1.6,
+        columnspacing=1.0,
+        title="AuroraGPT v2 — Eval Benchmarks vs Training Tokens (all production trajectories)",
+        title_fontsize=13,
     )
-    fig.suptitle(
-        "AuroraGPT v2 — Eval Benchmarks vs Training Tokens (all production trajectories)",
-        y=1.06,
-        fontsize=14,
-    )
-    plt.tight_layout()
 
     if n_series == 0:
         plt.close()

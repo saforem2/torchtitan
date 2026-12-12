@@ -1,0 +1,42 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N midtrain-posteval
+#PBS -l select=1
+#PBS -l walltime=24:00:00
+#PBS -l filesystems=home:flare
+#PBS -q capacity
+#PBS -j oe
+set -eo pipefail
+ROOT=/home/foremans/midtrain-4b-20261206
+cd "$ROOT"
+export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT ZE_AFFINITY_MASK=0
+source "$ROOT/corpus-env.sh"
+source /lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/venvs/aurora/torchtitan-ezpz-aurora_frameworks-2026.1.0/bin/activate
+python - "$ROOT/artifacts/pilot-validation.json" <<'PY'
+import json,sys
+result=json.load(open(sys.argv[1]))
+assert result['status']=='passed' and result['selected_interval']==[56101,56140]
+assert result['matched_global_tokens_per_update']==25165824
+assert all(arm['global_tokens']==1006632960 for arm in result['arms'].values())
+print('MIDTRAIN_PILOT_ACCEPTED botharms1Btokens finiteupdates checkpointstate')
+PY
+# Both arms already have NLL outputs with hash-verified raw samples; `--stage all`
+# would crash on NLL's atomic overwrite guard. Only benchmarks are missing.
+# PBS copies the script to ~/.ezpz-remote-job.sh when submitted via the SSH
+# workflow, so BASH_SOURCE[0] does not point at this directory; resolve the
+# marker helper from $ROOT/artifacts (where the run stages midtrain_*.py).
+HERE="$ROOT/artifacts"
+for ARM in control treatment; do
+  DCP="$ROOT/$ARM/pilot/checkpoints/step-56140"
+  marker="$ROOT/eval/$ARM/benchmarks.complete.json"
+  if [ -f "$marker" ] && python3 "$HERE/midtrain_marker_ok.py" "$marker" "$DCP" "" benchmarks >/dev/null 2>&1; then
+    echo "MIDTRAIN_${ARM^^}_BENCHMARKS_SKIP already complete for pinned checkpoint"
+    continue
+  fi
+  [ -f "$marker" ] && echo "MIDTRAIN_${ARM^^}_BENCHMARKS_MARKER_REJECTED re-running"
+  echo "MIDTRAIN_EVAL_START arm=$ARM"
+  bash "$ROOT/artifacts/midtrain_eval.sh" --label "$ARM" --dcp "$DCP" --output "$ROOT/eval/$ARM" --stage benchmarks
+  echo "MIDTRAIN_EVAL_DONE arm=$ARM"
+done
+echo 'MIDTRAIN_POST_EVAL_DONE'
