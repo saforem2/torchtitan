@@ -5569,7 +5569,7 @@ dies with `ModuleNotFoundError`, so installing them REVEALS the real breaks
 rather than fixing anything. Do not read "it imports now" as "the sync is
 done" -- that is what the 0/14 moe build result already punished once.
 
-## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- UNTESTED
+## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora and Sirius; Polaris/Sunspot not run
 
 Merged `upstream/main` (merge-base `670696006`, 52 commits, ~10.6k insertions,
 no conflicts in `torchtitan/experiments/ezpz/**`) into `ezpz-upstream-sync-20261212`.
@@ -5589,10 +5589,22 @@ is gone in favor of `torchtitan.distributed.storage_sharding` (`FullyShardConfig
 | `moe/parallelize.py`: import + call of `apply_fsdp_to_decoder` | deleted; FSDP applied through the storage_sharding config instead |
 | `tests/test_native_ddp_scope.py`, `tests/test_trainer_engine_contract.py`, `benchmark_agpt_replicated_tt.sh` | field renames to match |
 
-**Not done / not verified (do NOT merge based on this entry):**
+**Smoke runs (2026-12-12):**
 
-- No smoke has been run on this tree. `sync_smoke_{aurora,sunspot,polaris,sirius}.sh` were not
-  executed; Aurora/Sunspot SSH were down for the maintenance window, so nothing has run.
+| system | job | result | notes |
+|---|---|---|---|
+| Aurora (x4009c6s3b0n0) | 9195995 | VERDICT: ok | 2N/24 ranks, debugmodel TP=1 + TP=2 + MoE, 6 steps; TP1 10.88->9.93, TP2 10.86->9.96; resume max_abs_diff=0 (3/3) |
+| Sirius (x3200c0s13b1n0) | 34493 | VERDICT: ok | 2N/8 ranks, torch 2.15.0+cu132, 4 steps; resume max_abs_diff=0 (1/1) |
+| Polaris | not run | -- | queued? no |
+| Sunspot | not run | -- | SSH down during window; not attempted |
+
+Both used the pre-tree smoke harness against this branch's worktree copy, with the
+same venv the production sync smokes use (Aurora `xpu-torch216-sync-5a7a622f16`, Sirius
+`/home/foremans/torchtitan/.venv`). DebugModel only; no production-sized run has been done on this tree.
+
+**Still not done / not verified:**
+
+- Polaris and Sunspot smoke: not run.
 - No unit tests run locally (CPU-only box, no torch build). Syntax-checked only.
 - `full_dtensor` mentions remaining in `agpt/config_registry.py` and `agpt/local_rmsnorm.py` are
   historical comments, not live references.
