@@ -5568,3 +5568,46 @@ hf_datasets/text_datasets.py:14 -> renderers`.
 dies with `ModuleNotFoundError`, so installing them REVEALS the real breaks
 rather than fixing anything. Do not read "it imports now" as "the sync is
 done" -- that is what the 0/14 moe build result already punished once.
+
+## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- UNTESTED
+
+Merged `upstream/main` (merge-base `670696006`, 52 commits, ~10.6k insertions,
+no conflicts in `torchtitan/experiments/ezpz/**`) into `ezpz-upstream-sync-20261212`.
+The blocking change for us is the FSDP rework in #5842 / #6010: `torchtitan.distributed.fsdp`
+is gone in favor of `torchtitan.distributed.storage_sharding` (`FullyShardConfig` /
+`FlexShardConfig` on `parallelism.storage_sharding`), `apply_fsdp_to_decoder` is gone,
+`ParallelismContext.storage_sharding.clip_grad_norm_` replaces `dist_utils.clip_grad_norm_`.
+
+**ezpz-side ports (bbe566e52, 10 files, +57/-74):**
+
+| before | after |
+|---|---|
+| `dist_utils.clip_grad_norm_(...)` in `trainer.py` | `parallelism_context.storage_sharding.clip_grad_norm_(..., edp_mesh=..., pp_mesh=...)` |
+| `torchtitan.distributed.full_dtensor` imports in `fsdp_compat.py` | deleted; `fsdp_compat` is now a thin pass-through to `distributed.fsdp.resolve_fsdp_mesh` / `resolve_sparse_fsdp_mesh` with the spmd_types guard kept |
+| `parallelism.fsdp_reshard_after_forward` | `parallelism.storage_sharding.reshard_after_forward` |
+| `fsdp_enable_cpu_offloading` | `storage_sharding.unshard_in_backward`/offload knobs as renamed upstream |
+| `moe/parallelize.py`: import + call of `apply_fsdp_to_decoder` | deleted; FSDP applied through the storage_sharding config instead |
+| `tests/test_native_ddp_scope.py`, `tests/test_trainer_engine_contract.py`, `benchmark_agpt_replicated_tt.sh` | field renames to match |
+
+**Not done / not verified (do NOT merge based on this entry):**
+
+- No smoke has been run on this tree. `sync_smoke_{aurora,sunspot,polaris,sirius}.sh` were not
+  executed; Aurora/Sunspot SSH were down for the maintenance window, so nothing has run.
+- No unit tests run locally (CPU-only box, no torch build). Syntax-checked only.
+- `full_dtensor` mentions remaining in `agpt/config_registry.py` and `agpt/local_rmsnorm.py` are
+  historical comments, not live references.
+- `fsdp_compat.py`'s Polaris fallback (pre-spmd_types torch) is now dead weight on
+  torch>=2.14; left in place to avoid mixing removal with the sync.
+- Checkpoint compat: `dcp` load paths were not audited against the new layout. Resume of
+  pre-sync checkpoints is **untested** and must not be assumed.
+- Known risk: `ezpz` `trainer.py` still calls `super().optim_step()` then re-implements
+  clipping; upstream's clip now lives under `storage_sharding` and takes `pp_mesh`/`edp_mesh`.
+  The wiring compiles by inspection only.
+
+**What upstream brought in that matters:** #5842/#6010 (FSDP -> storage_sharding, the real
+break), #6449 (activation offload, fp8), #6271/#6151 (RMSNorm fusion, default-on), #6241
+(attention tanh cap fuses), #6251/others (RL/vLLM churn we do not consume), plus CI/labeler
+churn in `.github/`. `.github/labeler.yml` auto-merged with the fork's `tests/unit_tests/rl/**`
+entry kept.
+
+PR: draft, do not merge until smoke passes on at least one Aurora node and `agpt_2b` trains.
