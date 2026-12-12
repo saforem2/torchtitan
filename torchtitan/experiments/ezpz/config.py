@@ -66,7 +66,7 @@ class EzpzTrainingConfig(TrainingConfig):
     They are one-way inputs, ``None`` unless set. ``FaultTolerantTrainer.Config``
     copies each set field to its upstream home in ``__post_init__``; no code
     reads them back. Code reads ``model.max_context_length``, ``precision.*`` and
-    ``parallelism.fsdp_enable_cpu_offloading``.
+    ``parallelism.storage_sharding.enable_cpu_offloading``.
     """
 
     max_context_length: int | None = None
@@ -82,7 +82,7 @@ class EzpzTrainingConfig(TrainingConfig):
     """Legacy alias for ``precision.reduce_dtype``."""
 
     enable_cpu_offload: bool | None = None
-    """Legacy alias for ``parallelism.fsdp_enable_cpu_offloading``."""
+    """Legacy alias for ``parallelism.storage_sharding.enable_cpu_offloading``."""
 
 
 @dataclass(kw_only=True, slots=True)
