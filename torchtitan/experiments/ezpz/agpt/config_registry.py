@@ -1787,14 +1787,16 @@ def agpt_20b_olmo2tok() -> FaultTolerantTrainer.Config:
     one vocab rather than four point designs. The geometry is the gemma-vocab
     "20B" with the tokenizer swapped; the two are NOT checkpoint-compatible.
 
-    n_heads=40 divides 8 (TP) but not 12, so TP=12 is unavailable on this
-    flavor; TP in {2, 4, 5, 8} all divide cleanly.
+    Fused QKV is a single [n_heads + 2*n_kv_heads, head_dim] = [56, 128] ->
+    [7168, 5120] tensor sharded on dim 0, so TP must divide 7168 (i.e. divide
+    56 heads of 128); TP=12 does not, and neither does 5. TP in {2, 4, 8}
+    divides cleanly (TP=8 also shards the 8 KV heads evenly).
 
-    Same caveats as agpt_10b_olmo2tok: the OLMo-2 assets are NOT staged at
-    ./assets/hf/OLMo-2-1124-7B on Aurora (verified 2026-09-17 for the 5B/10B
-    rungs -- every checkout only had gemma-7b, llama-2-7b-hf and DeepSeek
-    variants), and the corpus there is gemma-tokenized, so running this
-    requires staged tokenizer assets and an id-compatible corpus or an
+    The OLMo-2 tokenizer assets are staged on Sunspot (Linux, assets/hf under
+    this repo's checkouts; used by the 2026-12-12 smoke job 12487691 at the
+    dp12 flavor) but NOT on Aurora as of 2026-12-12; the Aurora corpus there is
+    gemma-tokenized. Running this on Aurora requires staging
+    assets/hf/OLMo-2-1124-7B there and an id-compatible corpus or an
     id mismatch that trains to a plausible loss and evaluates as gibberish.
 
     LR is NOT calibrated. agpt() hands every size lr=8e-4 and there is no

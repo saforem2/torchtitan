@@ -1033,7 +1033,8 @@ agpt_configs = {
     ),
     # ~20B dense, sized between the 10B v2 and the 30B v1: dim 5120, 64 layers,
     # 40 heads (head_dim 128), 8 KV heads, OLMo-2 100,352 vocab. Untied
-    # embeddings (default). TP must stay <= 8 (n_kv_heads=8); TP=12 is
+    # embeddings (default). TP must divide the fused QKV row count 7168
+    # (and n_kv_heads=8 for the KV shard), so TP in {2, 4, 8}; TP=12 is
     # impossible. The dp12 variant hardcodes hidden_dim=14592 (+256 over the
     # canonical compute_ffn_hidden_dim(5120, multiple_of=1024) = 14336) because
     # 14336 is NOT divisible by 24 and breaks 24-way FSDP on 2x12-tile nodes;
