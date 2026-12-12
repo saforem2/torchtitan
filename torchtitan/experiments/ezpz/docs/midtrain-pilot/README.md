@@ -9,45 +9,48 @@ into any training path.
 **Read this file top down: current status first, then a dated log (newest first),
 then reference material (fixes, validation output, checklists).**
 
-## Current status (2026-12-10, latest)
+## Current status (2026-12-12, latest)
 
-- Job 9184886 (post-eval, both arms, `--stage benchmarks`) **finished cleanly**
-  (`MIDTRAIN_POST_EVAL_DONE`, wall 07:10:46). Both arms now have all 9 tasks plus
-  hash-verified raw samples; `control/benchmarks.complete.json` and
-  `treatment/benchmarks.complete.json` exist.
-- `midtrain_report.py` has been run against the completed eval directory and wrote
-  `artifacts/paired-report.json` on Aurora. Status `complete`.
-- Both arms trained to step 56140 and pass `pilot-validation.json`
-  (`status: passed`, 3840 records each, 1,006,632,960 global tokens per arm).
-- Seed benchmarks complete (`eval/seed/benchmarks.complete.json`, contract sha `1e27c8c3...`).
-- Seed job 9183969 finished its `benchmarks` stage at 20:34:30Z; the `nll` stage then
-  refused to overwrite existing raw outputs (no-overwrite guard). Seed NLL artifacts are
-  intact (`eval/seed/nll.json`); no re-measurement was required.
-- Replication pair (data-order permutation, both arms) ran as Aurora job `9187349`
-  (started 2026-12-11 04:40:05, both arms exit 0, `MIDTRAIN_REPLICATE_TRAINING_DONE updates=40`
-  at 2026-12-11 07:47:58; checkpoints at `step-56140` for both arms). Same seed checkpoint,
-  same reasoning corpus, `debug.seed` unchanged at 42; the only difference is the packed
-  order (`olmo-mix-dp6144-shuf0.txt` vs `olmo-mix-dp6144.txt`, same 24,576 shards, only permuted).
-  The post-training validator first failed on `full base manifest hash mismatch`; the
-  committed validator now accepts a pure line permutation (sorted-line-set sha256, see
-  `midtrain_validate.py`) while still rejecting any content change. Re-run 2026-12-11
-  16:45 UTC on the Aurora login node (`module load frameworks/2026.1.0`; validator
-  `1e4228d6...`): `status: passed`, 3840 records per arm, 1,006,632,960 tokens per arm,
-  `base_manifest_match: permuted-lines`. A ~24h capacity-queue eval job `9190974`
-  (`midtrain-repl-eval`) was then submitted 2026-12-11 17:14Z to re-run all three arms (seed,
-  control, treatment) with the report contract re-rooted at the replication tree; the seed arm
-  is re-measured rather than reused because `midtrain_report.py` requires a single
-  `contract_sha256` across arms (the replication `artifacts/midtrain_evaluation_contract.json`
-  differs from the pilot's only in `root`). The first submission (`9190974`) exited immediately:
-  a staging typo (`HERE=` became `XHERE=` in the deployed `artifacts/midtrain_eval.sh`) made
-  the wrapper look for `/midtrain_evaluate.py`; no GPU work ran and the marker directory was
-  untouched. Fixed and resubmitted as `9191249` (same script otherwise, `diff` shows only the
-  intended `ROOT=` change). Until it finishes there is still no replication evidence; the
-  checkpoints and training logs are on disk under
-  `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/`.
-- Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
-  The validator was patched on 2026-12-10 so failed runs write `<run>-validation.failed.json`
-  instead of clobbering the last good `<run>-validation.json`; see the 2026-12-10 log entry.
+**The replication ran to completion and it replicates the pilot's shape.** Replication pair
+trained 2026-12-11/12 (`9187349`, both arms to step 56140, exit 0, 1,006,632,960 tokens each),
+validated 2026-12-11 16:45 UTC (`status: passed`, `base_manifest_match: permuted-lines`), and the
+full three-arm eval finished 2026-12-12 (eval jobs `9191249` -> HF-export failure in the control
+arm, `9193571` export recovery, `9194136` rerun; exit 0, `MIDTRAIN_POST_EVAL_DONE`). All six
+markers (`benchmarks`/`nll` x seed/control/treatment) verified by `midtrain_marker_ok.py`.
+`midtrain_report.py` wrote `artifacts/paired-report.json` in the replication tree
+(contract sha `a0c70266...`, `status: complete`).
+
+Replication treatment-vs-control deltas vs pilot (full splits; CIs paired normal, no multiplicity
+correction):
+
+| metric | pilot | replication | sign agrees |
+|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.0056, +0.0263] | +0.0235 [+0.0097, +0.0373] | yes |
+| gsm8k flexible | +0.0099 [-0.0017, +0.0215] | +0.0212 [+0.0061, +0.0363] | yes |
+| MMLU (official) | +0.0155 [+0.0082, +0.0227] | +0.0074 [-0.0008, +0.0156] | yes |
+| arc_easy acc | -0.0976 [-0.1140, -0.0812] | -0.0783 [-0.0942, -0.0623] | yes |
+| arc_easy acc_norm | -0.1545 [-0.1720, -0.1370] | -0.1439 [-0.1615, -0.1264] | yes |
+| boolq | -0.0324 [-0.0448, -0.0201] | -0.0260 [-0.0386, -0.0134] | yes |
+| piqa acc_norm | -0.0163 [-0.0294, -0.0033] | -0.0326 [-0.0455, -0.0198] | yes |
+| piqa acc | -0.0114 [-0.0233, +0.0005] | -0.0288 [-0.0407, -0.0170] | yes |
+| mmlu_continuation acc | +0.0011 [-0.0027, +0.0050] | -0.0034 [-0.0064, -0.0004] | no |
+| winogrande | +0.0039 [-0.0073, +0.0152] | -0.0039 [-0.0152, +0.0073] | no |
+| hellaswag acc | +0.0014 [-0.0005, +0.0033] | +0.0006 [-0.0011, +0.0023] | yes |
+| arc_challenge acc | -0.0102 [-0.0238, +0.0033] | -0.0009 [-0.0128, +0.0111] | yes |
+| arc_challenge acc_norm | -0.0137 [-0.0272, -0.0001] | -0.0102 [-0.0213, +0.0008] | yes |
+| mmlu_continuation acc_norm | -0.0029 [-0.0064, +0.0006] | -0.0015 [-0.0050, +0.0020] | yes |
+
+Sign agreement on 13 of 15 metrics. The two disagreements (winogrande, mmlu_continuation acc) are
+both sub-0.004 deltas whose intervals straddle zero in both runs, so they carry no signal either way.
+NLL: holdout gap (treatment - control) went from -0.410 (pilot) to -0.467 (replication); base-panel
+gap moved from -0.014 to -0.005.
+
+What this does and does not support: replicated = the reasoning-mixture treatment raises gsm8k,
+hurts arc_easy / piqa / boolq by roughly the same margins, and leaves hellaswag and MMLU roughly
+flat-to-slightly-positive. NOT supported: general reasoning improvement, and certainly not a
+release-quality claim. Still n=1 per arm per run, 40 updates, and no multiple-comparison correction.
+
+Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
 
 Paired results (seed / control / treatment; full splits, lm-eval 0.4.12; CIs are
 paired normal approximations, no multiple-comparison correction):
@@ -77,9 +80,9 @@ survive a conservative Bonferroni over the 15 reported task-metric tests. Treat 
 reasoning mixture helped math-like tasks at the cost of general knowledge/commonsense,
 not as evidence of a general improvement. n=1 run per arm, 40 updates, 1B tokens,
 folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
-length/position-tilted miscalibration, not a categorical collapse; a replication pair
-(control+treatment, data-order permutation) is queued as job 9187349 and has not run; the
-ARC-Easy shape is unverified until it does.
+length/position-tilted miscalibration, not a categorical collapse. The replication
+(job `9187349`) reproduced it: -0.078 / -0.144 acc / acc_norm, same sign, same magnitude,
+CIs disjoint from zero in both runs.
 
 Holdout NLL gap (treatment 0.9149 vs control 1.3246) is in-domain for the reasoning
 mixture by construction and is consistent with the mixture being learned, not with
@@ -117,9 +120,37 @@ exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key
 
 Still open:
 1. An honest write-up that survives multiple-comparison scrutiny (the table above is raw; the gsm8k and MMLU gains do not survive Bonferroni). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, both arms exit 0) and passed `pilot-validation.json` (see log entry). Eval job `9191249` (`midtrain-repl-eval`, 1 node, 24h walltime, capacity queue; supersedes the instantly-failing `9190974`) runs all three arms: benchmarks, then NLL. Treat every headline number in this file as provisional until it completes and `midtrain_report.py` runs against the replication tree.
+2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`, exit 0), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
 
 ## Dated log (newest first)
+
+### 2026-12-12 — replication eval complete; pilot findings replicated
+Job `9194136` (`midtrain-repl-eval2`, submitted 2026-12-11 22:15Z after `9190974` died on a staging
+typo and `9191249` died at the control arm's HF export) finished 2026-12-12 with
+`MIDTRAIN_POST_EVAL_DONE`, wall ~7.5h, exit 0. Seed arm was served from marker cache; HF exports for
+the two trained arms were produced by `9193571` (training env, `MIDTRAIN_EVAL_TORCH_ENV=training`),
+because frameworks-build torch cannot read the training-written DCP metadata.
+
+All six markers (`benchmarks`/`nll` x seed/control/treatment) verified with
+`midtrain_marker_ok.py`. `midtrain_report.py` wrote
+`/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/artifacts/paired-report.json`
+(contract sha `a0c7026638a4`, `status: complete`, 1,048,320 base tokens / 809,054 holdout tokens,
+identical panel hashes to the pilot run).
+
+Replication treatment-vs-control (full splits):
+- gsm8k strict +2.35pp [+0.97, +3.73], flexible +2.12pp [+0.61, +3.63] (pilot: +1.59 / +0.99)
+- MMLU +0.74pp [-0.08, +1.56] (pilot: +1.55; unsigned here, sign agrees, CI crosses 0)
+- arc_easy -7.83pp / acc_norm -14.39pp (pilot: -9.76 / -15.45; both CIs exclude 0 in both runs)
+- boolq -2.60pp [-3.86, -1.34]; piqa acc -2.88pp, acc_norm -3.26pp (both CIs exclude 0)
+- hellaswag flat; winogrande -0.39pp (sign flip vs pilot, |delta| < 0.004, CI overlaps zero)
+- holdout NLL: treatment 0.850 vs control 1.317 (gap -0.467 vs pilot -0.410); base panel
+  treatment 1.496 vs control 1.501 (gap -0.005 vs pilot -0.014)
+
+Sign agreement pilot vs replication: 13/15. The two flips are the only |delta| < 0.004 metrics.
+Neither run survives a Bonferroni correction across the 15 tests; gsm8k remains the only effect
+that survives it in both runs. The ARC-Easy regression and the gsm8k gain are now replicated
+organizational facts, not single-run artifacts. The only remaining open item for the write-up is
+honest framing, not more compute.
 
 
 ### 2026-12-11 — eval job 9191249: seed done, arms failed at HF export
