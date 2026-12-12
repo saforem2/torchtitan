@@ -130,9 +130,11 @@ when the frameworks-build `FileSystemReader` tried to unpickle DCP metadata writ
 training torch. The pilot hit the same thing and recovered by exporting with the *training*
 environment (`MIDTRAIN_EVAL_TORCH_ENV=training`, `MIDTRAIN_EXPORT_SOURCE=$ROOT/source`). An empty
 `.hf.staging-9098dbec` was left behind in `eval/control/` and has been removed. A separate
-export job `9193571` (`midtrain_export_arms.pbs`, 2h, capacity) re-exports control and treatment
-with the training env; once it completes, resubmitting `midtrain_replicate_eval.pbs` will skip the
-seed arm via the existing markers and run benchmarks + NLL for the two trained arms.
+export job `9193571` (`midtrain_export_arms.pbs`, 2h, capacity, submitted 2026-12-11 ~22:05Z)
+re-exported control and treatment under the training environment (`MIDTRAIN_EVAL_TORCH_ENV=training`,
+`MIDTRAIN_EXPORT_SOURCE=$ROOT/source`, source pin `988863d082...`); both completed
+(`HF_EXPORT_COMPLETE` for each arm; `export.complete.json` written for both). The eval was then
+resubmitted as job `9194136` (seed arm skips via markers; control/treatment run benchmarks + NLL).
 
 ### 2026-12-11 — replication eval submitted as job 9191249 (superseding 9190974)
 `artifacts/midtrain_evaluation_contract.json` under the replication root was re-rooted to the
