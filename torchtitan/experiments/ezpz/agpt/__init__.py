@@ -1031,6 +1031,32 @@ agpt_configs = {
         vocab_size=100352,
         hidden_dim=11520,
     ),
+    # ~20B dense, sized between the 10B v2 and the 30B v1: dim 5120, 64 layers,
+    # 40 heads (head_dim 128), 8 KV heads, OLMo-2 100,352 vocab. Untied
+    # embeddings (default). TP must stay <= 8 (n_kv_heads=8); TP=12 is
+    # impossible. The dp12 variant hardcodes hidden_dim=14592 (+256 over the
+    # canonical compute_ffn_hidden_dim(5120, multiple_of=1024) = 14336) because
+    # 14336 is NOT divisible by 24 and breaks 24-way FSDP on 2x12-tile nodes;
+    # same +256 bump as 8448/11520 for 5B/10B. Neither flavor is
+    # checkpoint-compatible with the gemma-vocab "20B" above.
+    "20B_olmo2tok": _build_agpt_config(
+        dim=5120,
+        n_layers=64,
+        n_heads=40,
+        n_kv_heads=8,
+        rope_theta=500000,
+        vocab_size=100352,
+        hidden_dim=compute_ffn_hidden_dim(5120, multiple_of=1024),
+    ),
+    "20B_olmo2tok_dp12": _build_agpt_config(
+        dim=5120,
+        n_layers=64,
+        n_heads=40,
+        n_kv_heads=8,
+        rope_theta=500000,
+        vocab_size=100352,
+        hidden_dim=14592,
+    ),
     "50B": _build_agpt_config(
         dim=8192,
         n_layers=56,
@@ -1185,6 +1211,8 @@ agpt_configs["5b_olmo2tok"] = agpt_configs["5B_olmo2tok"]
 agpt_configs["10b_olmo2tok"] = agpt_configs["10B_olmo2tok"]
 agpt_configs["5b_olmo2tok_dp12"] = agpt_configs["5B_olmo2tok_dp12"]
 agpt_configs["10b_olmo2tok_dp12"] = agpt_configs["10B_olmo2tok_dp12"]
+agpt_configs["20b_olmo2tok"] = agpt_configs["20B_olmo2tok"]
+agpt_configs["20b_olmo2tok_dp12"] = agpt_configs["20B_olmo2tok_dp12"]
 agpt_configs["20b_flex_attn"] = agpt_configs["20B_flex_attn"]
 agpt_configs["50b"] = agpt_configs["50B"]
 agpt_configs["50b_wide"] = agpt_configs["50B_wide"]

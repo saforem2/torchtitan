@@ -1779,6 +1779,48 @@ def agpt_30b_olmo2tok() -> FaultTolerantTrainer.Config:
     return agpt("30b_olmo2tok", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
 
 
+def agpt_20b_olmo2tok() -> FaultTolerantTrainer.Config:
+    """~20B on OLMo-2's 100,352 vocab -- between the 10B and 30B v2 rungs.
+
+    dim 5120, 64 layers, 40 heads (head_dim 128), 8 kv. Sits on the same
+    tokenizer as the 5B/10B rungs, so 5B/10B/20B/30B is a scaling series on
+    one vocab rather than four point designs. The geometry is the gemma-vocab
+    "20B" with the tokenizer swapped; the two are NOT checkpoint-compatible.
+
+    n_heads=40 divides 8 (TP) but not 12, so TP=12 is unavailable on this
+    flavor; TP in {2, 4, 5, 8} all divide cleanly.
+
+    Same caveats as agpt_10b_olmo2tok: the OLMo-2 assets are NOT staged at
+    ./assets/hf/OLMo-2-1124-7B on Aurora (verified 2026-09-17 for the 5B/10B
+    rungs -- every checkout only had gemma-7b, llama-2-7b-hf and DeepSeek
+    variants), and the corpus there is gemma-tokenized, so running this
+    requires staged tokenizer assets and an id-compatible corpus or an
+    id mismatch that trains to a plausible loss and evaluates as gibberish.
+
+    LR is NOT calibrated. agpt() hands every size lr=8e-4 and there is no
+    guard for this flavor, so nothing stops this config running at a value
+    far above the 20B's production 2.28e-5. Run a finder first.
+    """
+    return agpt("20b_olmo2tok", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
+def agpt_20b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
+    """~20B with a 14,592-wide FFN for node-local dp_shard=12.
+
+    Same dim 5120 / 64 layers / 40 heads / 8 kv as agpt_20b_olmo2tok, but
+    hidden_dim is hardcoded to 14592 (+256 over the canonical
+    compute_ffn_hidden_dim(5120, multiple_of=1024) = 14336) because 14336 is
+    not divisible by 24 and breaks 24-way FSDP on 2x12-tile nodes (w13
+    [2, F, D] sharded on dim 1). Mirrors the 8448/11520 bumps on the 5B/10B
+    dp12 rungs. Intentionally checkpoint-incompatible with agpt_20b_olmo2tok.
+
+    Same caveats as agpt_20b_olmo2tok: OLMo-2 tokenizer assets must be
+    staged before this can run, and the LR is uncalibrated -- run a finder
+    first.
+    """
+    return agpt("20b_olmo2tok_dp12", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
 def agpt_30b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
     """Fresh 30B variant whose 16,128-wide FFN supports node-local dp_shard=12.
 
@@ -2095,6 +2137,17 @@ def agpt_v2_30b_4k() -> FaultTolerantTrainer.Config:
     return _agpt_v2_4k("30b_olmo2tok_dp12")
 
 
+def agpt_v2_20b_4k() -> FaultTolerantTrainer.Config:
+    """~20B (20B_olmo2tok geometry) at 4K seqlen, OLMo-3 tokenizer, streaming.
+
+    dp12 hidden 14592 (vs 14336 canonical) so FSDP can even-shard w13
+    [2, F, D] on dim 1 at 24-way (2N Aurora/Sunspot debug, 12 tiles/node).
+    LR is uncalibrated -- run a finder before any real run.
+    """
+
+    return _agpt_v2_4k("20b_olmo2tok_dp12")
+
+
 def _olmo_mix_raw_files() -> list[str]:
     """Raw olmo-mix-1124 JSON shards listed in ``$AGPT_V2_DATA_MANIFEST``.
 
@@ -2186,6 +2239,17 @@ def agpt_v2_10b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
     """9.48B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat)."""
 
     return _agpt_v2_4k_olmo_mix("10b_olmo2tok_dp12")
+
+
+def agpt_v2_20b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
+    """~20B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat).
+
+    14592-wide FFN (dp12) for 24-way FSDP on 2x12-tile nodes. LR is
+    uncalibrated -- run a finder before any real run. Not checkpoint-
+    compatible with the gemma-vocab "20B".
+    """
+
+    return _agpt_v2_4k_olmo_mix("20b_olmo2tok_dp12")
 
 
 # Optimizer-comparison arms for the OLMo-2 ladder.
