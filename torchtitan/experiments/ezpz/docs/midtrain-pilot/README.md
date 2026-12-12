@@ -121,6 +121,19 @@ Still open:
 
 ## Dated log (newest first)
 
+
+### 2026-12-11 — eval job 9191249: seed done, arms failed at HF export
+Job `9191249` ran 2026-12-11/12 through the seed arm (benchmarks + NLL both complete, markers
+present under `eval/seed/`), then failed in the control arm at the HF export step:
+`ValueError: too many values to unpack (expected 5)` from `torch/distributed/checkpoint/metadata.py`
+when the frameworks-build `FileSystemReader` tried to unpickle DCP metadata written by the newer
+training torch. The pilot hit the same thing and recovered by exporting with the *training*
+environment (`MIDTRAIN_EVAL_TORCH_ENV=training`, `MIDTRAIN_EXPORT_SOURCE=$ROOT/source`). An empty
+`.hf.staging-9098dbec` was left behind in `eval/control/` and has been removed. A separate
+export job `9193571` (`midtrain_export_arms.pbs`, 2h, capacity) re-exports control and treatment
+with the training env; once it completes, resubmitting `midtrain_replicate_eval.pbs` will skip the
+seed arm via the existing markers and run benchmarks + NLL for the two trained arms.
+
 ### 2026-12-11 — replication eval submitted as job 9191249 (superseding 9190974)
 `artifacts/midtrain_evaluation_contract.json` under the replication root was re-rooted to the
 replication tree (`root` only; `base_manifest` still points at the unshuffled pilot manifest so the
