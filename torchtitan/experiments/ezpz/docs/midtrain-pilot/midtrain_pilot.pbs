@@ -1,0 +1,15 @@
+#!/bin/bash --login
+#PBS -A AuroraGPT
+#PBS -N midtrain-pilot
+#PBS -l select=8
+#PBS -l walltime=12:00:00
+#PBS -l filesystems=home:flare
+#PBS -q capacity
+#PBS -j oe
+set -eo pipefail
+ROOT=/home/foremans/midtrain-4b-20261206
+cd "$ROOT"
+export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+source "$ROOT/training-env.sh"
+bash "$ROOT/artifacts/midtrain_pilot.sh"
