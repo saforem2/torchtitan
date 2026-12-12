@@ -1,5 +1,11 @@
 # Development Journal
 
+## 2026-12-12: eval overlay chart (`all_production_evals.svg`) title/legend collision fixed
+
+The `docs/evals/figures/all_production_evals.svg` that the evals README embeds rendered its suptitle and 16-entry outside-axes legend on the same band, so both overlapped the top panel titles; the grid was also clipped on the right because `bbox_inches="tight"` + fixed `bbox_to_anchor=(0.5, 1.02)`/`y=1.06` never accounted for legend/title height. No data changed; this was a layout bug introduced when the legend outgrew the constants it was tuned against.
+
+Fix in `eval/plot_evals_combined.py` (`780b2eece`): figure now uses `constrained_layout=True` (dropped `plt.tight_layout()`), the legend moved to `loc="outside upper center"` as the **only** outside-axes artist (title folded into the legend as `title=`), `ncols=5`, `fontsize=8`; x-clip came from constraining the axes, which the layout engine now handles. Also: labels shortened (`2B 512N sync -> const-LR (GBS=12288)` → `20B 512N -> const-LR` etc.) so the legend fits 5 columns; `EVALS_DIR` is overridable via `EZPZ_EVALS_DIR`; `palette` / `trajectories` / `plot_style` are loaded by file path (`importlib`) so the script runs off-cluster where the `torchtitan.experiments.ezpz` package is not importable. Regenerated from a mirror of `outputs/evals/**/results.json` rsynced from Aurora (652 files, ~4 MB; 5.7 MB on disk, not committed). Same 80 series drawn; verified visually (no overlap, nothing clipped). `EVALS_DIR` default unchanged, so Aurora regeneration is unchanged.
+
 ## 2026-12-12: 4B midtrain pilot replication lands (jobs 9187349 / 9191249 -> 9193571 -> 9194136)
 
 **What this is.** The matched 4B-vs-4B midtraining pilot finally has a full replication: same seed checkpoint (`agpt-v2-4b-4k-olmo-mix-n512-20261109` step-56100), forked pair per arm, 40 matched updates, 1,006,632,960 tokens/arm, control 0% reasoning data vs treatment 2%. The replication differs from the pilot only in packed-corpus line order (`olmo-mix-dp6144-shuf0.txt`, byte-identical line set to the pilot's `olmo-mix-dp6144.txt`, 24,576 shards; `debug.seed` unchanged at 42; `base_manifest_match: permuted-lines`).
