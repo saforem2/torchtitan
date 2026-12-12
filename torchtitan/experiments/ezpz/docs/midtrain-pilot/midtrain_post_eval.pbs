@@ -23,8 +23,10 @@ print('MIDTRAIN_PILOT_ACCEPTED botharms1Btokens finiteupdates checkpointstate')
 PY
 # Both arms already have NLL outputs with hash-verified raw samples; `--stage all`
 # would crash on NLL's atomic overwrite guard. Only benchmarks are missing.
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-HERE="${HERE:-$ROOT/artifacts}"
+# PBS copies the script to ~/.ezpz-remote-job.sh when submitted via the SSH
+# workflow, so BASH_SOURCE[0] does not point at this directory; resolve the
+# marker helper from $ROOT/artifacts (where the run stages midtrain_*.py).
+HERE="$ROOT/artifacts"
 for ARM in control treatment; do
   DCP="$ROOT/$ARM/pilot/checkpoints/step-56140"
   marker="$ROOT/eval/$ARM/benchmarks.complete.json"

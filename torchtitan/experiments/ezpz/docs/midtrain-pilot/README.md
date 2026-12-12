@@ -18,7 +18,10 @@ full three-arm eval finished 2026-12-12 (eval jobs `9191249` -> HF-export failur
 arm, `9193571` export recovery, `9194136` rerun; exit 0, `MIDTRAIN_POST_EVAL_DONE`). All six
 markers (`benchmarks`/`nll` x seed/control/treatment) verified by `midtrain_marker_ok.py`.
 `midtrain_report.py` wrote `artifacts/paired-report.json` in the replication tree
-(contract sha `a0c70266...`, `status: complete`).
+(contract sha `a0c70266...`, `status: complete`). After the Codex review on PR #136 the
+committed `midtrain_report.py` additionally binds every per-task result's `dcp` and
+`metadata_sha256` to that arm's `benchmarks.complete.json`; the archived report is
+unchanged (see below).
 
 Replication treatment-vs-control deltas vs pilot (full splits; CIs paired normal, no multiplicity
 correction):
@@ -77,8 +80,12 @@ excludes 0) and **worse on ARC-Easy by ~10-15pp** and on PIQA (-1.6pp, CI exclud
 and BoolQ (-3.2pp, CI excludes 0). MMLU-continuation and hellaswag are flat. This is
 **not** a clean win: the gsm8k base rate is ~1-3%, so the absolute gain is 1-2 items
 per hundred; the ARC-Easy regression is large and in the opposite direction. With a Bonferroni
-correction over the 15 reported task-metric tests, gsm8k strict, ARC-Easy (acc and acc_norm) and
-BoolQ survive in both runs; MMLU (positive in the pilot) does not survive in the replication.
+correction over the 15 reported task-metric tests (alpha = 0.05/15 = 0.00333),
+the pilot passes gsm8k strict (p ~ 2.6e-3), MMLU (p ~ 2.8e-5), ARC-Easy (acc and acc_norm) and
+BoolQ; the replication passes gsm8k strict, ARC-Easy (acc and acc_norm), PIQA (acc and acc_norm)
+and BoolQ. MMLU's pilot-run positive survives correction (p << 0.00333) but not in the replication
+(p = 0.077). The intersection of effects that survive in both runs is gsm8k strict, ARC-Easy
+(acc and acc_norm) and BoolQ.
 Treat this as evidence that the mixture trades general knowledge/commonsense for math-like gains,
 not as evidence of a general improvement. One pair of runs, 40 updates, 1B tokens,
 folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
@@ -121,7 +128,7 @@ rewritten by all 96 ranks (the validator reports `resume_rewrite.health` only; t
 exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key appears).
 
 Still open:
-1. An honest write-up that survives multiple-comparison scrutiny. Bonferroni over the 15 metrics is now recorded for both runs (see the 2026-12-12 log entry): the effects surviving in both are gsm8k strict, ARC-Easy (acc and acc_norm) and BoolQ; MMLU does not survive in the replication. Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
+1. An honest write-up that survives multiple-comparison scrutiny. Bonferroni over the 15 metrics is now recorded for both runs (see the 2026-12-12 log entry). Pilot passes gsm8k strict, MMLU, ARC-Easy (acc and acc_norm) and BoolQ; replication passes gsm8k strict, ARC-Easy (acc and acc_norm), PIQA (acc and acc_norm) and BoolQ; the intersection is {gsm8k strict, ARC-Easy (both), BoolQ}. MMLU survives in the pilot only (p=2.8e-5) and does not survive in the replication (p=0.077). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
 2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`; arms exit 0, job exit 1 only from the pre-fix validator), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
 
 ## Dated log (newest first)
@@ -264,7 +271,7 @@ ARC-Easy −9.8pp (acc) / −15.4pp (acc_norm) (strongly negative), PIQA −1.1p
 mmlu_continuation, hellaswag, arc_challenge, winogrande flat. Holdout NLL gap −0.41 nats vs control.
 Interpretation in the status block above: a reasoning-mixture-leaning trade, not a general win.
 Note the report predates the hardening above: it is `paired-report.json` as written by the
-`fca5de40...` evaluator/report pair, and it does not carry the arm-binding checks added afterwards;
+`fca5de40...` evaluator/report pair, and it does not carry the later arm-binding checks;
 its numbers were not recomputed.
 
 ### 2026-12-09 late — seed benchmarks complete; post-eval resubmitted benchmarks-only
@@ -325,6 +332,18 @@ raw hashes match `nll.json`.
   `<run>-validation.failed.json` instead of clobbering the good artifact.
   Committed hashes after these fixes: validator `79714fa9...`, evaluator `5fcce3cd...`,
   report `47ae4c61...`, reasoning-prepare `cbc8c851...`.
+- 2026-12-12 (later): after the PR review, `midtrain_report.py` gained per-task checkpoint
+  binding (task `dcp`/`metadata_sha256` must match the arm's `benchmarks.complete.json`, and the
+  marker itself must be `status: complete` with matching label/contract/metadata). The committed
+  script is now `758f203b...`. The archived replication `paired-report.json` was NOT regenerated
+  in place; instead the patched script was run against a copy of the replication evidence at
+  `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210-paircheck-20261212/`
+  (HF weights excluded; `artifacts/paired-report.orig.json` is byte-identical to the archived
+  report). The rerun printed `MIDTRAIN_PAIRED_REPORT_COMPLETE` and produced a report whose only
+  differing field is `runner_sha256` (`47ae4c61...` -> `758f203b...`); every metric, CI, hash and
+  provenance field is identical. The archived file at
+  `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/artifacts/paired-report.json`
+  (sha256 `df8b9ac2...`) is untouched.
 - The copies on Aurora at `$ROOT/artifacts/` are still the `62f617f1...` / `12af4cea...` builds, and
   the deployed `*.pbs` predate the marker-gate logic described in Fix 4; the committed scripts are a
   newer, different revision. Re-running from this repo is the only way to exercise the new guards.
@@ -481,7 +500,7 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 |---|---|
 | `midtrain_validate.py` | CPU-only contract validator; resume-aware; failed runs write `<run>-validation.failed.json` instead of overwriting the good artifact |
 | `midtrain_evaluate.py` | lm-eval driver; `sandbox_path()` fix; `--stage export\|benchmarks\|nll\|all`; existing `hf/` is re-checked with `hf_check`; runner path captured before export `chdir` |
-| `midtrain_report.py` | post-hoc paired comparison; binds each arm's `nll.json` to its label and the arm checkpoint; refuses to overwrite an existing `paired-report.json` |
+| `midtrain_report.py` | post-hoc paired comparison; binds each arm's `nll.json` and every per-task result to the arm's benchmark marker (`dcp` + `metadata_sha256`); refuses to overwrite an existing `paired-report.json` |
 | `midtrain_config.py`, `midtrain_loader.py` | training-time config and custom loader used by the run |
 | `midtrain_evaluation_contract.json` | frozen eval contract (root still names the pre-symlink path; accepted via realpath) |
 | `midtrain_reasoning_prepare.py`, `midtrain_reasoning_source_audit.json` | corpus build + audit |

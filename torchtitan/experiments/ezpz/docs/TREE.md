@@ -83,6 +83,13 @@ docs/
 │   ├── figures/
 │   └── agpt/{2b,20b,2b-mds}/      <- Per-model results + figures/
 │
+├── midtrain-pilot/        * 4B midtraining control-vs-treatment pilot + replication.
+│   ├── README.md                  <- Status, results, caveats, dated log (start here)
+│   ├── midtrain_validate.py / midtrain_evaluate.py / midtrain_report.py
+│   ├── midtrain_evaluation_contract.json / *_state_audit.json / *_source_audit.json
+│   ├── midtrain_{canary,pilot,train,eval,post_eval,seed_*}.{pbs,sh}
+│   └── figures/                  <- treatment-vs-control paired-delta chart
+│
 ├── guides/                * Big findings + operational notes. Check before suggesting work.
 │   ├── aurora-quickstart-frameworks-rc.md  <- START HERE for new Aurora setups (frameworks/2026.1.0)
 │   ├── aurora-quickstart-tarball.md        <- The pre-RC shared-tarball path

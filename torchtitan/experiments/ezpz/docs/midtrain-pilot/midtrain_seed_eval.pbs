@@ -12,8 +12,11 @@ cd "$ROOT"
 export http_proxy=http://proxy.alcf.anl.gov:3128 https_proxy=http://proxy.alcf.anl.gov:3128
 SEED_DCP=/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/step-56100
 SEED_META_SHA=3290eb21fb95caf82e765fc32d0cca91537ad0923ee83226a8138023944a8608
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-HERE="${HERE:-$ROOT/artifacts}"
+# PBS copies the script to ~/.ezpz-remote-job.sh when submitted via the SSH
+# workflow, so BASH_SOURCE[0] does not point at this directory; resolve the
+# marker helper from $ROOT/artifacts (where the run stages midtrain_*.py)
+# rather than from the script location.
+HERE="$ROOT/artifacts"
 # Each stage is skipped only when its completion marker exists AND its recorded DCP
 # and metadata sha match the pinned seed checkpoint; otherwise the stage re-runs and
 # the evaluator's atomic() refuses to overwrite existing raw outputs. Delete the

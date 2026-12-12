@@ -108,6 +108,18 @@ def run(root):
     output = {'status': 'complete', 'training': validation, 'metrics': {}, 'retention_nll': {},
               'interpretation': 'One matched pilot, not evidence of convergence. Confidence intervals are paired normal approximations; no multiple-comparison correction.',
               'contract_sha256': sha(root / 'artifacts/midtrain_evaluation_contract.json'), 'runner_sha256': sha(__file__)}
+    # Per-arm checkpoint identity from the benchmark completion marker (the same
+    # source the NLL check uses). Every per-task result must come from the same
+    # checkpoint, or a task JSON left over from a different step of this arm
+    # would be mixed into the paired comparison.
+    bench_marker = {label: json.loads((root / 'eval' / label / 'benchmarks.complete.json').read_text()) for label in labels}
+    bench_provenance = {label: bench_marker[label].get('provenance', {}) for label in labels}
+    for label in labels:
+        require(bench_marker[label].get('status') == 'complete', f'Benchmark marker for {label} is not complete')
+        require(bench_provenance[label].get('label') == label, f'Benchmark marker for {label} has the wrong label provenance')
+        require(bench_provenance[label].get('dcp'), f'Benchmark marker for {label} is missing dcp provenance')
+        require(bench_provenance[label].get('metadata_sha256'), f'Benchmark marker for {label} is missing metadata_sha256 provenance')
+        require(bench_provenance[label].get('contract_sha256') == output['contract_sha256'], f'Benchmark marker for {label} used a different evaluation contract')
     for name, spec in contract['tasks'].items():
         results, samples, fingerprints = {}, {}, {}
         for label in labels:
@@ -115,6 +127,10 @@ def run(root):
             results[label] = json.loads((directory / (name + '.json')).read_text())
             require(results[label]['provenance']['label'] == label, 'Evaluation arm provenance mismatch')
             require(results[label]['provenance']['contract_sha256'] == output['contract_sha256'], 'Evaluation contract changed')
+            require(results[label]['provenance'].get('dcp') == bench_provenance[label]['dcp'],
+                    f'{name} for {label} was produced from a different checkpoint than the benchmark marker')
+            require(results[label]['provenance'].get('metadata_sha256') == bench_provenance[label]['metadata_sha256'],
+                    f'{name} for {label} has a different checkpoint metadata hash than the benchmark marker')
             leaves = results[label]['configs']
             require(len(leaves) == spec.get('subjects', 1), 'Subject coverage mismatch')
             require(sum(results[label]['n-samples'][task]['original'] for task in leaves) == spec['count'], 'Incomplete evaluation split')
@@ -140,12 +156,11 @@ def run(root):
                     'treatment_vs_seed': paired(selected['seed'], selected['treatment']),
                     'raw_sample_sha256': {label: results[label]['provenance']['raw_sha256'] for label in labels}}
     nll_results = {label: json.loads((root / 'eval' / label / 'nll.json').read_text()) for label in labels}
-    bench_dcp = {label: json.loads((root / 'eval' / label / 'benchmarks.complete.json').read_text())['provenance']['dcp'] for label in labels}
+    bench_dcp = {label: bench_provenance[label]['dcp'] for label in labels}
     for label in labels:
         prov = nll_results[label].get('provenance', {})
         require(prov.get('label') == label, f'NLL arm label mismatch for {label}: {prov.get("label")!r}')
-        if bench_dcp[label] is not None:
-            require(prov.get('dcp') == bench_dcp[label], f'NLL checkpoint mismatch for {label}')
+        require(prov.get('dcp') == bench_dcp[label], f'NLL checkpoint mismatch for {label}')
     for panel in ('base_panel', 'holdout_panel'):
         require(nll_results['seed'][panel] == nll_results['control'][panel] == nll_results['treatment'][panel], 'NLL panel mismatch')
     for panel in ('base', 'holdout'):
