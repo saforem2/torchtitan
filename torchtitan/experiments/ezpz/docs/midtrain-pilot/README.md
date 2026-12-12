@@ -504,8 +504,13 @@ is the artifact of record (includes per-task hashes, CI, and the `interpretation
 
 `python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
 pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
-for all `midtrain_*.py`. These prove only local consistency, not Aurora state; the Aurora
-copy of the scripts predates these fixes.
+for all `midtrain_*.py`. CPU-only self-tests also pass on the sibling ALCF login nodes
+2026-12-12 using `python3.11` (default `python3` there is 3.6): Polaris
+(`polaris-login-02`, validator exit 0, report exit 0), Sunspot (`sunspot-uan-0001`),
+Sirius (`sirius-uan-0002`). That proves only that the stdlib-only checkers import and
+their synthetic fixtures pass across machines; it does NOT exercise torch, DCP metadata,
+GPU, or any training/eval path off Aurora. The Aurora copies under
+`artifacts/` predate the committed fixes except where noted in the dated log.
 
 ### 2026-12-12 — replication ARC-Easy decomposition + multiplicity check
 Same decomposition as the pilot, run on the replication raw samples:
