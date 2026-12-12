@@ -5569,7 +5569,7 @@ dies with `ModuleNotFoundError`, so installing them REVEALS the real breaks
 rather than fixing anything. Do not read "it imports now" as "the sync is
 done" -- that is what the 0/14 moe build result already punished once.
 
-## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora and Sirius; Polaris/Sunspot not run
+## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora, Sirius, Sunspot; Polaris setup_failed
 
 Merged `upstream/main` (merge-base `670696006`, 52 commits, ~10.6k insertions,
 no conflicts in `torchtitan/experiments/ezpz/**`) into `ezpz-upstream-sync-20261212`.
@@ -5595,16 +5595,42 @@ is gone in favor of `torchtitan.distributed.storage_sharding` (`FullyShardConfig
 |---|---|---|---|
 | Aurora (x4009c6s3b0n0) | 9195995 | VERDICT: ok | 2N/24 ranks, debugmodel TP=1 + TP=2 + MoE, 6 steps; TP1 10.88->9.93, TP2 10.86->9.96; resume max_abs_diff=0 (3/3) |
 | Sirius (x3200c0s13b1n0) | 34493 | VERDICT: ok | 2N/8 ranks, torch 2.15.0+cu132, 4 steps; resume max_abs_diff=0 (1/1) |
-| Polaris | not run | -- | queued? no |
-| Sunspot | not run | -- | SSH down during window; not attempted |
+| Sunspot (x1922c6s5b0n0,x1922c6s6b0n0) | 12487677 | VERDICT: ok | 2N/24 ranks, xpu-torch216-sync-5a7a622f16, torch 2.16.0.dev20261015+xpu, 6 steps; TP1 10.88->9.93, TP2 10.86->9.96, MoE 12.94->10.98; resume max_abs_diff=0 (3/3); exit 0, walltime 00:06:19 |
+| Polaris (x3001c0s13b0n0,x3001c0s1b0n0) | 8055053 | VERDICT: setup_failed (ezpz utils) | job never reached the smoke; compute node could not fetch pinned ezpz utils (see below). exit 2, walltime 00:00:03 |
 
 Both used the pre-tree smoke harness against this branch's worktree copy, with the
 same venv the production sync smokes use (Aurora `xpu-torch216-sync-5a7a622f16`, Sirius
 `/home/foremans/torchtitan/.venv`). DebugModel only; no production-sized run has been done on this tree.
+Sunspot (2026-12-12 ~09:56 CST) used the same `xpu-torch216-sync-5a7a622f16` venv and the
+branch worktree at `/lus/tegu/projects/datascience/foremans/scratch/sync-20261212-sync`
+(HEAD `c45f7cb`); logs in `logs/ezpz-sync-smoke-x1922c6s5b0n0-12487677/`. The import probe
+notes `torch 2.16.0.dev20261015+xpu has no torch.optim.preserve_state_dtype_on_load` --
+the same pre-existing gap recorded for this build, not a new failure; the run proceeded.
+Polaris (2026-12-12 ~16:23 CST) ran on 2 debug nodes (`exec_host x3001c0s1b0n0+x3001c0s13b0n0`,
+both `0*64`, `Submit_arguments torchtitan/experiments/ezpz/scripts/sync_smoke_polaris.sh`),
+but exited 2 after ~3 s of walltime having never started the trainer. The job output ends:
+
+```
+curl: (7) Failed to connect to raw.githubusercontent.com port 443 after 3 ms: Could not connect to server
+ezpz utils download failed; leaving partial file at /lus/eagle/projects/AuroraGPT/foremans/projects/saforem2/sync-20261212/.cache/ezpz-utils/utils-96780300095045e05fdc101fe88e242931b83d7b.sh.building-bJWe1pIA
+VERDICT: setup_failed (ezpz utils)
+```
+
+`load_pinned_ezpz_utils.sh` pins `EZPZ_UTILS_COMMIT=96780300095045e05fdc101fe88e242931b83d7b`
+(sha256 `0702c990d8c635f49af08a4c8dcba69c641f85ce0dd53ec2b3e645e612569007`) and downloads it
+with `curl` from `raw.githubusercontent.com`; compute nodes have no outbound network and the
+worktree's `.cache/ezpz-utils/` held only the 0-byte `.building-bJWe1pIA` partial (sha256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`). A byte-identical copy of
+the pinned utils (sha256 `0702c990d8c635f49af08a4c8dcba69c641f85ce0dd53ec2b3e645e612569007`)
+already exists on the Polaris filesystem at
+`/eagle/AuroraGPT/foremans/torchtitan-smoke/.cache/ezpz-utils/utils-96780300095045e05fdc101fe88e242931b83d7b.sh`,
+so this is a cache-miss in this worktree, not a missing artifact. No re-run was attempted
+(working as instructed, no new jobs submitted). The `.e8055053` stderr file does not exist;
+`qsub -j oe` merged stderr into the `.o8055053` output shown above.
 
 **Still not done / not verified:**
 
-- Polaris and Sunspot smoke: not run.
+- Polaris smoke NOT done: job `8055053` failed in setup before training started. The smoke itself is unverified on Polaris. A same-pin cached copy exists on the filesystem; the fix is to seed the worktree cache or set `EZPZ_UTILS_CACHE_ROOT`, not to change the pin.
 - No unit tests run locally (CPU-only box, no torch build). Syntax-checked only.
 - `full_dtensor` mentions remaining in `agpt/config_registry.py` and `agpt/local_rmsnorm.py` are
   historical comments, not live references.
@@ -5622,4 +5648,4 @@ break), #6449 (activation offload, fp8), #6271/#6151 (RMSNorm fusion, default-on
 churn in `.github/`. `.github/labeler.yml` auto-merged with the fork's `tests/unit_tests/rl/**`
 entry kept.
 
-PR: draft, do not merge until smoke passes on at least one Aurora node and `agpt_2b` trains.
+PR: draft, do not merge until smoke passes on at least one Aurora node and `agpt_2b` trains. Aurora smoke has passed; the Polaris smoke has not (setup_failed, see above).
