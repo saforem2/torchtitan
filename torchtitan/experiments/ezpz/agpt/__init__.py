@@ -1058,6 +1058,33 @@ agpt_configs = {
         vocab_size=100352,
         hidden_dim=14592,
     ),
+    # Same architecture as the gemma-vocab "2B" above (dim 2048, 12 layers,
+    # 16 heads, 4 KV heads, head_dim 128, hidden 11008, complex RoPE at 50000
+    # is NOT used here -- the OLMo-2 ladder uses rope_theta=500000 to match
+    # the OLMo-2 tokenizer), with the OLMo-2 100,352-token vocab and
+    # rope_theta=500000. ~1.35B params vs 1.99B for "2B" -- the delta is the
+    # 156k fewer embedding rows, not a smaller model. dp12 variant bumps
+    # hidden 11008 -> 11520 (+512, 24- and 256-divisible) so 24-way FSDP on
+    # 2x12-tile nodes can even-shard w13 [2, F, D] on dim 1. TP must divide
+    # n_kv_heads=4, so TP in {1, 2, 4}. Not checkpoint-compatible with "2B".
+    "2B_olmo2tok": _build_agpt_config(
+        dim=2048,
+        n_layers=12,
+        n_heads=16,
+        n_kv_heads=4,
+        rope_theta=500000,
+        vocab_size=100352,
+        hidden_dim=11008,
+    ),
+    "2B_olmo2tok_dp12": _build_agpt_config(
+        dim=2048,
+        n_layers=12,
+        n_heads=16,
+        n_kv_heads=4,
+        rope_theta=500000,
+        vocab_size=100352,
+        hidden_dim=11520,
+    ),
     "50B": _build_agpt_config(
         dim=8192,
         n_layers=56,
@@ -1214,6 +1241,8 @@ agpt_configs["5b_olmo2tok_dp12"] = agpt_configs["5B_olmo2tok_dp12"]
 agpt_configs["10b_olmo2tok_dp12"] = agpt_configs["10B_olmo2tok_dp12"]
 agpt_configs["20b_olmo2tok"] = agpt_configs["20B_olmo2tok"]
 agpt_configs["20b_olmo2tok_dp12"] = agpt_configs["20B_olmo2tok_dp12"]
+agpt_configs["2b_olmo2tok"] = agpt_configs["2B_olmo2tok"]
+agpt_configs["2b_olmo2tok_dp12"] = agpt_configs["2B_olmo2tok_dp12"]
 agpt_configs["20b_flex_attn"] = agpt_configs["20B_flex_attn"]
 agpt_configs["50b"] = agpt_configs["50B"]
 agpt_configs["50b_wide"] = agpt_configs["50B_wide"]
