@@ -4,6 +4,88 @@
 
 ---
 
+## 2026-12-14
+
+> [!IMPORTANT]
+> **Headline:** Aurora is not down anymore — `9176668` (2346N, resume of `9176336`) started 2026-12-13 21:20 UTC and was at 21h of its 24h at 17:35 UTC on 2026-12-14. It is **not** healthy. Seat 4 (10B v2) NaN'd at step 32533 on 12-13 16:36 and was stopped by the NaN watchdog; seat 5 (20B fork) went `rc=143` at 02:18 on 12-14 and relaunched. A fresh-init seven-seat v2 umbrella went in behind it as `9203245` (`Q`, 2062N) with a smoke (`9203465`) and a held continuation (`9203243`).
+>
+> The 4B midtrain **seedrun finished both arms and the export gate is open**: `9202857` exited 0 on 12-14, `pilot-validation.json` is `status: passed` (`selected_interval [56101, 56140]`), and the export job `9203064` is still `Q` behind an exclusive-node wait. The eval job has not been submitted.
+>
+> Everything below was read off Aurora (`qstat`, per-seat console logs, checkpoint dirs) and GitHub on 2026-12-14 ~17:35 UTC. Numbers from the 2026-12-07 entry that this one supersedes are called out.
+
+### 1. `9176668` is running; two of six seats are not
+
+`9176336` never started; it was replaced by `9176668` (`afterany:9176336`, submitted 2026-12-06, started 2026-12-13 21:20 UTC). 21:08 of 24:00 walltime used at 12:40 CDT; exit not yet written.
+
+| Seat | Chain | State at check | Head |
+|---|---|---|---|
+| 0 | 20B-512 `constlr-from9000-fixedpos` (tokmetric backport `8a0369541`) | running | `step-13300` (12:32:43, loss 2.389, grad_norm 0.29, 13.9-14.2% MFU) |
+| 1 | 20B-256 `gbs6144-fixedpos` (`a930ae5b2`) | running | `step-26759` (12:33:58, loss 2.367) |
+| 2 | 4B v2 cooldown fork (from `step-56100`, AdamW 1e-4 -> 0) | **done, rc=0** | `step-66100` saved 2026-12-10 14:02; the seat reloaded it 2026-12-13, logged `Training starts at step 66101`, then `Training completed` after 3858 s with no further steps — the cooldown had already reached its terminus, so the seat exited immediately |
+| 3 | 4B v2 (`e106d3aac`) | running | `step-81900` (12:30:56, loss 2.428, grad_norm 0.14, 7.2% MFU); loaded from `step-70000` on 12-13 15:50 |
+| 4 | 10B v2 (`e106d3aac`) | **stopped on NaN** | NaN at steps 32531-32533 on 2026-12-13 16:36 (`n_layers_nonfinite=291`; `tok_embeddings.weight` + `layers.0.*` grads NaN; `weight_absmax_local=4.45`). Watchdog stopped the seat; not relaunched. `step-32500` and `step-32534` were renamed to `*.pre-rollback-20261214` (mtime 12-14 16:18 for the parent dir; `step-32534` renamed 12-13 22:43); the live dir now holds `step-32400` plus the two renamed dirs. Who performed the rollback and under which job is not recorded anywhere I can read |
+| 5 | 20B `from3000` fork (`8a0369541`) | relaunched, running | attempt 2 from 02:19 on 12-14; `step-5106` at 12:34 (loss 2.510, grad_norm 0.19). Attempt 1 ran 39126 s and was SIGTERMed at 02:18; attempt 3 hit the launcher's `stuck_pre_training` verdict (rc=143, no progress lines) and the seat was relaunched with 2 spares left |
+
+20B seats 0/1/5 run the token-count backport, and the metric is live: every logged `step:` line is paired with `global_valid_tokens: 100663296  dp min/max: 100663296/100663296  min/expected: 1.000000`. That is the diagnostic PR #130 was built for, working in production on three seats. It confirms the token count was normal on these seats at these steps; it does not retroactively explain the `9155162` spikes.
+
+### 2. A fresh-init v2 umbrella is queued behind it
+
+Three jobs were submitted 2026-12-14 16:31-17:51 UTC (scripts in `/lus/flare/projects/AuroraGPT/foremans/scratch/`, not in the repo):
+
+- `9203243` (`umbrella-20261214c`, `-W depend=afterany:9176668`, hold `d`, 2346N) — continuation, held.
+- `9203245` (`umbrella-20261214-v2`, `prod`, 2062N requested, `Q`, `Not enough free nodes available`) — **seven fresh-init v2 seats**: 2B@256N (`1e-4`), 2B@512N (`1e-4`), 4B@256N (`1e-4`), 10B@256N x2 (`7e-5`, replica pair), 20B@256N x2 (`5e-5`, replica pair); 4K seq, GBS 6144, OLMo-2 tokenizer, `olmo-mix-dp6144.txt`, constant LR, warmup 2000, 2048 active nodes + 14 spares. Per-seat clones under `projects/saforem2/torchtitan-v2-*` on `ezpz-v2-20b` (`c0f9267` for the 20B seats; `44f5383` / `aa3cb56` / `234a9e0` / `b9bd33b` for the 2B/4B/10B seats). The script itself flags every LR as **uncalibrated**; the 2B smoke (`12487815`) only proved the config runs.
+- `9203465` (`umbrella-20261214-smoke`, debug-scaling, 8N) — smoke for the above; `R` as of 18:35 UTC.
+
+This is a from-scratch v2 run, not a continuation, and it does not address the 10B NaN. Note it launches the 20B seats from `c0f9267`, which is also PR #140's head — #140 is now load-bearing for a production run, not just an experiment.
+
+### 3. 4B midtrain seedrun (shuf1 replication) — training done, export stuck behind a node
+
+`9202857` (`midtrain-seedrun`, capacity, 8 nodes, 12h) ran control 2026-12-14 14:19-15:42 (exit 0) and treatment to step 56140 by ~17:23 (exit 0). `pilot-validation.json` is **passed**: `selected_interval [56101, 56140]`, `base_manifest_match=permuted-lines`, contract `21369d98...`, `cpu_only: true` (the validator does not execute training). `corpus-validation.json` passed 2026-12-14T15:25; the stale `corpus-validation.failed.json` (15:12) is still in `artifacts/`.
+
+`9203064` (`midtrain-seedrun-export`, 1 node, 2h, `depend=afterok:9202857`) is **still `Q`** with `Not Running: Job is requesting an exclusive node...`; eligible time was 00:16 as of 17:49. No ETA from the scheduler. The eval job (`midtrain-seedrun-eval`) has **not** been submitted and `eval/` does not exist yet. Do not report the midtrain result as replicated until the paired report lands.
+
+Context: the first replication landed 2026-12-12 (journal 2026-12-12; PR #136 merged 2026-12-12T21:44). It passed with 13/15 sign agreement; the intersection with the pilot is {gsm8k strict, ARC-E acc/acc_norm, BoolQ}; MMLU did not survive (p=0.077); the ARC-Easy regression replicated (-0.078 / -0.144). The seedrun is the second replication on a different data order (`olmo-mix-dp6144-shuf1.txt`, sha `9c3c04db...`).
+
+### 4. PRs
+
+| PR | State | Note |
+|---|---|---|
+| [#136](https://github.com/saforem2/torchtitan/pull/136) | merged 12-12 | midtrain pilot archive + validator; codex findings addressed in `8a97f2940` |
+| [#134](https://github.com/saforem2/torchtitan/pull/134) | merged 12-09 | drops `patch_vllm_pass_config_without_sp`; RL launcher gets past `PassConfig` |
+| [#137](https://github.com/saforem2/torchtitan/pull/137) | merged 12-10 | `eval_subdir` wired for 4b/10b/20b-fork/2b-real chains |
+| [#138](https://github.com/saforem2/torchtitan/pull/138) | merged 12-10 | `prod_dash` backbone writes hardened (NaN, gutted-refresh promotion) |
+| [#139](https://github.com/saforem2/torchtitan/pull/139) | merged 12-10 | W&B-verified run ids backfilled into trajectories |
+| [#130](https://github.com/saforem2/torchtitan/pull/130) | open draft | token-count metric; still no human review; `global_valid_tokens` now visible in production via the backports |
+| [#140](https://github.com/saforem2/torchtitan/pull/140) | open draft, `ezpz-v2-20b` | v2 20B/2B config; smoke `12487691` passed but loss rose 12.01 -> 16.78; the "TP in {2,4,5,8}" claim in the body is wrong (7168 % 5 != 0); LR uncalibrated. Now depended on by `9203245` |
+| [#141](https://github.com/saforem2/torchtitan/pull/141) | open draft | 2026-12-12 upstream sync; Polaris smoke failed (`raw.githubusercontent.com` unreachable); Sunspot/Aurora/Sirius passed; attn-gym 0.0.17 -> 0.0.21 venv bump on Polaris is outside the branch |
+| [#142](https://github.com/saforem2/torchtitan/pull/142) | open draft | docs refresh; two review notes from 12-12 (9176668 now `R` and heads have moved; the `-W depend=afterany:9176336` self-dependency in the quoted `qsub`); this file lives on that branch |
+| [#143](https://github.com/saforem2/torchtitan/pull/143) | open | trajectories backfill for resumed 20B/4B runs (opened 12-14) |
+
+Standing process note (unchanged): no merge without an independent review posted as a comment, all review comments resolved, and docs updated. #130 and #140 both still need a human reviewer.
+
+### 5. Still open / for the meeting
+
+- **10B seat is dead and its checkpoints were renamed on 12-14.** `step-32500` and `step-32534` are now `*.pre-rollback-20261214`; the live dir holds `step-32400` plus those two. Who rolled it back, and under which job, is not recorded anywhere I can read. If the 10B is to continue it needs an owner and a resume decision.
+- **`9203245` is queued behind an allocation that does not exist yet** (`Not enough free nodes available`); `9203243` is held on `afterany:9176668`. Decide whether the fresh-init run is wanted before it starts: 2048 nodes, every LR uncalibrated.
+- **The 4B/10B NaN is not root-caused.** Same signature as 12-10 (`n_layers_nonfinite=291`, `tok_embeddings` + `layers.0.*`), same 10B seat, one replication. The 20B seats in the same job are clean and the token-count metric is nominal, so this is not the `9155162` signature. The skip-on-non-finite guard fired and the seat was stopped rather than saved.
+- **Midtrain eval chain.** After `9203064` runs: verify `eval/*/export.complete.json`, submit the eval job, then `midtrain_report.py`. Do not overwrite any archived `paired-report.json`.
+- **`*.pre-rollback-20261214` dirs** are the only copies of `step-32534` (NaN weights, useless for training) and `step-32500`; confirm before deleting anything.
+- **20B MMLU-5 is still at chance** (0.246-0.281; always-D = 0.269). Answer-text MMLU (0.372-0.379) remains the only 20B knowledge signal. Not revisited this week.
+- **`stage-2 256N` chain:** `step-47492` still has no doc lineage.
+- **`ezpz-followups-20261204`** is still unmerged and still reverts #131; do not merge it. Its umbrella scripts are the ones production uses; they need their own small PR.
+- **Quota.** `/lus/flare` AuroraGPT was ~98.7% full on 12-06 (~32.7T free). A fresh seven-seat umbrella writing 4K-seq checkpoints at `CKPT_INTERVAL=100` will consume real budget; worth re-measuring before `9203245` starts.
+- **Sirius GRPO validation** (from the 12-12 session, for completeness): job `34562` (1x4 A100) ran 10/10 steps clean. Aurora/Sunspot XPU GRPO hits the same NaN-at-step-3 wall as the original `rl_xpu` env, with `bit_wise/logprob_diff/max` ~40-45 against a guide range of 0.3-8.5; batch-invariant ops cannot run on XPU (`assert input.is_cuda`). Not on the production critical path, but the XPU RL stack is not validated.
+
+### 6. What changed since 2026-12-07
+
+- Aurora maintenance cleared; `9176336` never started and was replaced by `9176668` (started 12-13 21:20).
+- Midtrain pilot: replication merged (#136); seedrun trained and validated; export pending an exclusive node.
+- RL launcher: the `PassConfig` patch was dropped (#134); GRPO-on-XPU still does not get past step 2.
+- Token-count metric is live in production on seats 0/1/5 via the backports; PR #130 still unmerged.
+- Docs refresh #142 and upstream sync #141 are still open; `origin/ezpz` HEAD is `f7fa3c669` (#136).
+
+---
+
 ## 2026-12-07
 
 > [!IMPORTANT]
