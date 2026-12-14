@@ -808,8 +808,15 @@ TRAJECTORIES: list[dict] = [
             # no registry entry, so every chart stopped at 08-26)
             "no8zak98",
             "qzhfr1zi",
+            # a4oghyap (amber-fire-4159) crashed 2026-09-12 at 14399, 25 min
+            # before f1pzca4k (14401+); registered late so the list stays in
+            # creation order. 0 rows for nz1g6ovk (Oct 16) -> omitted.
+            "a4oghyap",  # Sep 12 14301..14399   99 rows
             "f1pzca4k",
             "pltbp016",
+            # Chain's final leg: finished at 23746 (eval head step-23700).
+            # nz1g6ovk (Oct 16) logged 0 rows -> omitted.
+            "rknsh0f8",  # Sep 25 22301..23746  1446 rows  finished
         ],
         "olog_fallbacks": None,
         # 6 results, head step-22300 (all 2026-09-17)
@@ -864,6 +871,18 @@ TRAJECTORIES: list[dict] = [
             "66pg6pzg",
             "lchd8jrs",
             "3ki7erdc",
+            # Post-8828611 legs (umbrella 9176668), creation order; the chain
+            # reached 47492 with qblxwy46 (finished). ohlltavd (Oct 18) has
+            # 0 rows / no _step -> omitted.
+            "gcimkanx",  # Sep 22 28001..32350  4350 rows
+            "kos79sqj",  # Sep 25 32301..35299  2999 rows
+            "l79xp64a",  # Sep 29 35201..39453  4253 rows
+            "67tygjni",  # Sep 29 39401..41382  1982 rows
+            "agdzmod0",  # Oct 04 41301..42287   987 rows
+            "ikqbvjzb",  # Oct 07 42201..43115   915 rows
+            "nxc6jjhv",  # Oct 07 43101..43157    57 rows
+            "87qlhomd",  # Oct 09 43101..44730  1630 rows
+            "qblxwy46",  # Oct 09 44701..47492  2792 rows  finished
         ],
         "olog_fallbacks": None,
         # 14 results, head step-28000 (all 2026-09-17)
