@@ -33,6 +33,7 @@ from torchtitan.config import TrainingConfig
 from torchtitan.config.parallelism import ParallelismConfig
 from torchtitan.distributed.activation_remat import DefaultActivationRematConfig
 from torchtitan.models.common.config_utils import decoder_vocab_size
+from torchtitan.models.muse_spark import build_model_config as build_muse_spark
 from torchtitan.models.qwen3 import build_model_config as build_qwen3
 from torchtitan.models.qwen3_5 import build_model_config as build_qwen3_5
 from torchtitan.observability.metrics import MetricsProcessor
@@ -153,3 +154,32 @@ def qwen35_35b_a3b_2k() -> Trainer.Config:
     return _smoke_config(
         build_qwen3_5, "35B-A3B", hf_assets_path="./assets/hf/Qwen3.5-35B-A3B"
     )
+
+
+def muse_spark_debugmodel_512() -> Trainer.Config:
+    """Muse Spark debug architecture, random-init, no checkpoint required.
+
+    This exercises the Muse Spark attention/MoE structure, including its
+    alternating full and sliding-window layers. It does not use the gated
+    816B-A42B weights or tokenizer. The full architecture needs a large
+    multi-node allocation; this is a one-node correctness smoke.
+    """
+    from torchtitan_recipes.tests.models.muse_spark import muse_spark_debugmodel
+
+    parallelism = ParallelismConfig(
+        data_parallel_shard_degree=3,
+        tensor_parallel_degree=2,
+        expert_parallel_degree=2,
+        enable_sequence_parallel=True,
+    )
+    config = muse_spark_debugmodel(parallelism=parallelism, seq_len=512)
+    config.model = build_muse_spark(
+        "debugmodel",
+        parallelism=parallelism,
+        seq_len=512,
+        attn_backend="varlen",
+    )
+    config.training.steps = _BENCHMARK_STEPS
+    config.training.disable_accelerator_graphs = True
+    set_ezpz_max_context_length(512)
+    return apply_transforms(config, [XPUFullAttentionTransform()])
