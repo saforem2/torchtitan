@@ -1089,6 +1089,13 @@ TRAJECTORIES: list[dict] = [
             # Umbrella 9155162 seat 3 (Nov 30): xnzgei2i (eternal-mountain-6483),
             # live as of 2026-12-05 at ~45800.
             "xnzgei2i",
+            # Umbrella 9176668 seat 3 (Dec  7+): the chain keeps training under the
+            # same ckpt dir. nu0iewcv (resilient-field-6781) resumed from xnzgei2i's
+            # step-56100 checkpoint and died at 69800 on Dec 12; fjzhuf3c
+            # (polar-dew-6895) resumed from step-70000 on Dec 13 and is live.
+            # Both verified: checkpoint.folder == this chain's ckpt_dir.
+            "nu0iewcv",  # Dec 10  56101..69800  13700 rows
+            "fjzhuf3c",  # Dec 13  70001..        live
         ],
         "olog_fallbacks": {
             "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
