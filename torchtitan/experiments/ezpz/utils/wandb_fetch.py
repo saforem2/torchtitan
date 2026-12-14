@@ -186,16 +186,22 @@ def fetch_wandb_run(run_id, keys=OLOG_KEYS, project=PROJECT, api=None,
         return []
     keys = list(keys)
     if not key_aliases:
-        out = []
-        for row in run.scan_history(keys=keys):
-            out.append({k: row.get(k) for k in keys})
-        return out
-    # Ask W&B for the SOURCE names, emit the canonical ones.
-    src_of = {k: key_aliases.get(k, k) for k in keys}
-    out = []
-    for row in run.scan_history(keys=list(src_of.values())):
-        out.append({k: row.get(s) for k, s in src_of.items()})
-    return out
+        req = keys
+    else:
+        # Ask W&B for the SOURCE names, emit the canonical ones.
+        src_of = {k: key_aliases.get(k, k) for k in keys}
+        req = list(src_of.values())
+    # scan_history without page_size can transiently return ZERO rows for a
+    # crashed run (observed repeatedly, e.g. 20b resumes in Dec 2026 that
+    # showed 256 rows with page_size=1000 and 0 without). Always page, and
+    # retry once on an empty result before declaring the run unreadable.
+    for attempt in (1, 2):
+        rows = list(run.scan_history(keys=req, page_size=1000))
+        if rows or attempt == 2:
+            break
+    if not key_aliases:
+        return [{k: row.get(k) for k in keys} for row in rows]
+    return [{k: row.get(s) for k, s in src_of.items()} for row in rows]
 
 
 def _max_step(records):

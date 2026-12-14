@@ -697,11 +697,9 @@ def _eval_scores(eval_subdir):
     all_steps = sorted({st for _, m in per_root for st in m}, reverse=True)
     if not all_steps:
         return {}
-    out = {}
     series = []          # [(step, {task: score})] for every evaluated step
-    # Walk newest-first. The board's summary is the most informative step
-    # seen (most tasks, ties broken by recency) -- see below. Every step that
-    # yields scores contributes a point to the charted history.
+    # Walk every evaluated step; each becomes one point in the charted
+    # history. The board's summary row is derived from that history below.
     for step_n in all_steps:
         scores_list = []
         for root, step_map in per_root:
@@ -720,22 +718,18 @@ def _eval_scores(eval_subdir):
                 scores[task] = round(sum(vals) / len(vals), 4)
         if scores:
             series.append((step_n, scores))
-            # Summary picks the most informative step, not strictly the
-            # newest: the newest eval dir can hold a partial re-run (the MDS
-            # ref has step-140352 with only arc_challenge+mmlu next to
-            # step-140000 with the full battery). Prefer more tasks, then
-            # recency. `history` always carries every step.
-            if not out or (len(scores), step_n) > (len(out["scores"]), out["step"]):
-                out = {"step": step_n, "scores": scores}
-    if out and series:
+    if series:
         # Full history, oldest-first, for charting: {task: [[step, score], ...]}.
-        # `step`/`scores` above stay as the newest-checkpoint summary the board
-        # table renders, so this is additive -- no consumer of the old shape
-        # changes.
         by_task = {}
         for step_n, sc in sorted(series):
             for task, val in sc.items():
                 by_task.setdefault(task, []).append([step_n, val])
+        # Summary row: per-task LATEST value across all evaluated steps (a
+        # newest step may hold only a subset of tasks; per-task latest fills
+        # the row from the freshest measurement each task has). `step` is the
+        # newest step that contributed at least one task.
+        out = {"step": max(step_n for step_n, _ in series),
+               "scores": {task: vals[-1][1] for task, vals in by_task.items()}}
         out["history"] = by_task
     return out
 
