@@ -394,6 +394,11 @@ TRAJECTORIES: list[dict] = [
             # chain on 256N / GBS 12288 (LBS 2 x GAS 2). W&B co4su70j (sage-mountain-6478),
             # live as of 2026-12-05 at ~12119.
             "co4su70j",
+            # Umbrella 9176668 seat 0 (Dec 10+): same fixedpos chain. co4su70j
+            # crashed at 12267; ds8egs0a ran to 12921. 0kdrwlvj/apa50wow logged
+            # 0 rows (not listed). pfkukwqe (dashing-sun-6902) live since Dec 14.
+            "ds8egs0a",  # Dec 10 12301..12921  621 rows
+            "pfkukwqe",  # Dec 14  live
         ],
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
@@ -609,6 +614,14 @@ TRAJECTORIES: list[dict] = [
             # Umbrella 9155162 seat 1 (Nov 30): j72jui8u (eager-salad-6478),
             # live as of 2026-12-05 at ~24500.
             "j72jui8u",
+            # Umbrella 9176668 seat 1 (Dec 10+): same fixedpos chain. fkddof1p,
+            # 41wnlr37, b6yo2d44 and nkjyw70v all crashed; 6eit1y09 logged
+            # 0 rows (not listed). jewtr9ty (balmy-sponge-6900) live since Dec 14.
+            "fkddof1p",  # Dec 10 25201..25361  161 rows
+            "41wnlr37",  # Dec 10 25301..25574  274 rows
+            "b6yo2d44",  # Dec 10 25501..25559   59 rows
+            "nkjyw70v",  # Dec 10 25501..25881  381 rows
+            "jewtr9ty",  # Dec 14  live
         ],
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
@@ -711,6 +724,12 @@ TRAJECTORIES: list[dict] = [
             "srof40h9",  # umbrella 9144388
             "5ed05459",  # umbrella 9146603
             "a1ifpc46",  # umbrella 9146603
+            # Umbrella 9176668 seat 5 (Dec 10+): a1ifpc46 crashed at 4067.
+            # 0ws0scmq logged 0 rows (not listed). 6usa2q67 (dulcet-dragon-6899)
+            # live since Dec 14.
+            "wnptbxkz",  # Dec 10 4301..4567  267 rows
+            "vw3cp1k9",  # Dec 10 4501..4767  267 rows
+            "6usa2q67",  # Dec 14  live
         ],
         "olog_fallbacks": None,
         # Evals land in 20b-3000-fork/ (steps 3200-4000, added 2026-12-03);
