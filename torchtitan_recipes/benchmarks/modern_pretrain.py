@@ -166,8 +166,10 @@ def muse_spark_debugmodel_512() -> Trainer.Config:
     """
     from torchtitan_recipes.tests.models.muse_spark import muse_spark_debugmodel
 
+    # TP=2 x FSDP=6 fills one 12-tile Sunspot node; EP=2 subdivides the
+    # TP group. (The initial DP-shard=3 only covered 6 ranks.)
     parallelism = ParallelismConfig(
-        data_parallel_shard_degree=3,
+        data_parallel_shard_degree=6,
         tensor_parallel_degree=2,
         expert_parallel_degree=2,
         enable_sequence_parallel=True,
