@@ -1,0 +1,155 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
+"""Allocation-friendly modern-model pre-training smoke recipes.
+
+These recipes intentionally use the tiny local C4 test corpus so they can run
+on compute nodes without a staged multi-hundred-GB checkpoint. Tokenizer/config
+assets come from the conventional per-model ``assets/hf/<repo>`` directories
+(tokenizer files only; no weights are loaded). They measure the model,
+parallelism, and optimizer path, not data-pipeline throughput or convergence.
+
+The model flavors themselves live in ``torchtitan/models/``; this module only
+pins the benchmark contract (2K sequence, 20 measured steps, one sequence per
+microbatch) and a consistent FSDP-first parallelism baseline.
+"""
+
+from collections.abc import Callable
+
+from torchtitan.components.data import ConcatThenSplitPackingConfig, GrainDataLoader
+from torchtitan.config.transform import apply_transforms
+from torchtitan.components.data.text_datasets import DATASETS
+from torchtitan.components.loss import ChunkedLossWrapper, CrossEntropyLoss
+from torchtitan.components.optim import (
+    AdamW,
+    LRSchedulersContainer,
+    Optim,
+    OptimizersContainer,
+)
+from torchtitan.config import TrainingConfig
+from torchtitan.config.parallelism import ParallelismConfig
+from torchtitan.distributed.activation_remat import DefaultActivationRematConfig
+from torchtitan.models.common.config_utils import decoder_vocab_size
+from torchtitan.models.qwen3 import build_model_config as build_qwen3
+from torchtitan.models.qwen3_5 import build_model_config as build_qwen3_5
+from torchtitan.observability.metrics import MetricsProcessor
+from torchtitan.trainer import Trainer
+
+from torchtitan.experiments.ezpz.agpt import set_ezpz_max_context_length
+from torchtitan.experiments.ezpz.xpu_attention import XPUFullAttentionTransform
+
+
+_BENCHMARK_SEQ_LEN = 2048
+_BENCHMARK_STEPS = 20
+
+
+def _smoke_config(
+    builder: Callable[..., object],
+    flavor: str,
+    *,
+    hf_assets_path: str,
+    parallelism: ParallelismConfig | None = None,
+) -> Trainer.Config:
+    if parallelism is None:
+        parallelism = ParallelismConfig()
+    model_config = builder(
+        flavor,
+        seq_len=_BENCHMARK_SEQ_LEN,
+        parallelism=parallelism,
+    )
+    # Ezpz SDPA consumes the flattened [T, H, D] layout only when it knows the
+    # sequence length, so configure it before the model is built.
+    set_ezpz_max_context_length(_BENCHMARK_SEQ_LEN)
+    config = Trainer.Config(
+        loss=ChunkedLossWrapper.Config(
+            loss_fn=CrossEntropyLoss.Config(
+                global_vocab_size=decoder_vocab_size(model_config),
+            ),
+        ),
+        hf_assets_path=hf_assets_path,
+        metrics=MetricsProcessor.Config(log_freq=1),
+        model=model_config,
+        dataloader=GrainDataLoader.Config(
+            dataset=ConcatThenSplitPackingConfig(dataset=DATASETS["c4_test"]),
+            max_num_documents=16,
+            shuffle=False,
+        ),
+        optim=Optim.Config(
+            optimizer=OptimizersContainer.Config(
+                optimizers=[AdamW.Config(pattern=r".*", lr=3e-4)]
+            ),
+            lr_scheduler=LRSchedulersContainer.Config(warmup_steps=2),
+        ),
+        training=TrainingConfig(
+            num_tokens_per_microbatch_per_dp_rank=_BENCHMARK_SEQ_LEN,
+            steps=_BENCHMARK_STEPS,
+            # XPU + oneCCL cannot capture collectives into accelerator graphs
+            # with CCL_OP_SYNC=1 (the default required by FSDP2+TP). Keep this
+            # explicit so the benchmark config does not depend on the runtime
+            # default or silently re-enable graph capture.
+            disable_accelerator_graphs=True,
+        ),
+        parallelism=parallelism,
+        checkpointer=None,
+        activation_remat=DefaultActivationRematConfig(),
+    )
+    # The recipe is also imported on login nodes (no XPU). Always build the
+    # XPU-compatible form; on CUDA the transform selects the generic ezpz SDPA
+    # class and leaves the model semantics unchanged.
+    config = apply_transforms(config, [XPUFullAttentionTransform()])
+    return config
+
+
+def qwen3_0_6b_2k() -> Trainer.Config:
+    """Qwen3-0.6B dense; single-device / replicated-DP baseline."""
+    return _smoke_config(
+        build_qwen3, "0.6B", hf_assets_path="./assets/hf/Qwen3-0.6B"
+    )
+
+
+def qwen3_8b_2k() -> Trainer.Config:
+    """Qwen3-8B dense; headline FSDP baseline."""
+    return _smoke_config(
+        build_qwen3, "8B", hf_assets_path="./assets/hf/Qwen3-8B"
+    )
+
+
+def qwen3_8b_2k_tp2() -> Trainer.Config:
+    """Qwen3-8B dense with TP=2 + sequence parallelism."""
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        parallelism=ParallelismConfig(tensor_parallel_degree=2),
+    )
+
+
+def qwen3_32b_2k() -> Trainer.Config:
+    """Qwen3-32B dense; multi-node FSDP baseline."""
+    return _smoke_config(
+        build_qwen3, "32B", hf_assets_path="./assets/hf/Qwen3-32B"
+    )
+
+
+def qwen3_30b_a3b_2k() -> Trainer.Config:
+    """Qwen3-30B-A3B MoE; expert-parallel bring-up baseline."""
+    return _smoke_config(
+        build_qwen3, "30B-A3B", hf_assets_path="./assets/hf/Qwen3-30B-A3B"
+    )
+
+
+def qwen35_4b_2k() -> Trainer.Config:
+    """Qwen3.5-4B text-only dense baseline."""
+    return _smoke_config(
+        build_qwen3_5, "4B", hf_assets_path="./assets/hf/Qwen3.5-4B"
+    )
+
+
+def qwen35_35b_a3b_2k() -> Trainer.Config:
+    """Qwen3.5-35B-A3B text-only MoE baseline."""
+    return _smoke_config(
+        build_qwen3_5, "35B-A3B", hf_assets_path="./assets/hf/Qwen3.5-35B-A3B"
+    )

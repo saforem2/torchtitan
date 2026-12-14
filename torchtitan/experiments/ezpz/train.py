@@ -528,12 +528,15 @@ def main(args: list[str] | None = None) -> None:
             _log_rank0_abort_chain("config.build()", build_exc)
             raise
 
-        # Keep the production default of updating the SophiaG Hessian EMA, but
-        # allow matched runs to reproduce implementations that omit this hook.
-        if isinstance(trainer.optimizers, SophiaGOptimizersContainer):
+        # Upstream ``Trainer`` owns its optimizer under ``trainer.engine.optim``;
+        # ``FaultTolerantTrainer`` exposes the ezpz-specific optimizer surface
+        # directly. SophiaG and the LR finder are ezpz-only features, so guard
+        # both by the attributes that actually exist on the built trainer.
+        ezpz_optimizers = getattr(trainer, "optimizers", None)
+        if isinstance(ezpz_optimizers, SophiaGOptimizersContainer):
             if getattr(config.optim.optimizer, "update_hessian_before_step", True):
-                trainer.optimizers.register_step_pre_hook(
-                    lambda *_args, **_kwargs: trainer.optimizers.update_hessian()
+                ezpz_optimizers.register_step_pre_hook(
+                    lambda *_args, **_kwargs: ezpz_optimizers.update_hessian()
                 )
             elif ezpz.distributed.get_rank() == 0:
                 logger.warning(
@@ -581,7 +584,7 @@ def main(args: list[str] | None = None) -> None:
             # TrainingEngine; it does not expose ``checkpointer`` directly.
             trainer.engine.save_checkpoint(last_step=True)
             logger.info("Created seed checkpoint")
-        elif config.lr_finder.enable:
+        elif getattr(config, "lr_finder", None) is not None and config.lr_finder.enable:
             from torchtitan.experiments.ezpz.lr_finder import run_lr_finder
 
             run_lr_finder(trainer)
