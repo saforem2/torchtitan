@@ -137,6 +137,7 @@ class EzpzScaledDotProductAttention(ScaledDotProductInnerAttention):
         scale: float | None = None,
         enable_gqa: bool = False,
         is_causal: bool = True,
+        attn_mask: torch.Tensor | None = None,
         **kwargs,
     ) -> torch.Tensor:
         # Positional arg names MUST be the shape-suffixed q_THK/k_THK/v_THV to
@@ -214,9 +215,42 @@ class EzpzScaledDotProductAttention(ScaledDotProductInnerAttention):
         # positional-arg names of this forward are contract-checked under TP>1
         # (see the arg-name note above), so the signature must not change. No-op
         # and near-free when disabled -- see diagnostics/attention.py.
+        if attn_mask is not None:
+            if attn_mask.ndim == 2:
+                if folded:
+                    # Flat [T, T] mask for [T, H, D] input. Each row of the
+                    # flattened batch sees only its own [L, L] diagonal
+                    # block; reshaping the whole matrix would mix keys from
+                    # other rows into the same block.
+                    if attn_mask.shape != (batch * seq_len, batch * seq_len):
+                        raise ValueError(
+                            "flat attn_mask must be [T, T] with "
+                            f"T={batch * seq_len}, got {tuple(attn_mask.shape)}"
+                        )
+                    blocks = attn_mask.reshape(batch, seq_len, batch, seq_len)
+                    row = torch.arange(batch, device=attn_mask.device)
+                    attn_mask = blocks[row, :, row, :].unsqueeze(1)
+                else:
+                    attn_mask = attn_mask.unsqueeze(0).unsqueeze(0)
+            elif attn_mask.ndim == 3:
+                attn_mask = attn_mask.unsqueeze(1)
+            if attn_mask.ndim != 4:
+                raise ValueError(
+                    "attn_mask must be a [T, T] or broadcastable [B, H, L, S] "
+                    f"tensor, got shape {tuple(attn_mask.shape)}"
+                )
+            # An explicit mask already encodes causality; SDPA rejects
+            # is_causal=True together with attn_mask.
+            is_causal = False
         _attn_diag.observe(q, k, scale)
         out = self._sdpa(
-            q, k, v, scale=scale, is_causal=is_causal, enable_gqa=enable_gqa
+            q,
+            k,
+            v,
+            scale=scale,
+            is_causal=is_causal,
+            enable_gqa=enable_gqa,
+            attn_mask=attn_mask,
         )
         out = out.transpose(1, 2)
         if folded:
@@ -226,10 +260,18 @@ class EzpzScaledDotProductAttention(ScaledDotProductInnerAttention):
             out = out.reshape(-1, out.shape[-2], out.shape[-1])
         return out
 
-    def _sdpa(self, q, k, v, *, scale, is_causal, enable_gqa):
+    def _sdpa(
+        self, q, k, v, *, scale, is_causal, enable_gqa, attn_mask=None
+    ):
         with sdpa_kernel(self.sdpa_backends):
             return F.scaled_dot_product_attention(
-                q, k, v, scale=scale, is_causal=is_causal, enable_gqa=enable_gqa
+                q,
+                k,
+                v,
+                attn_mask=attn_mask,
+                scale=scale,
+                is_causal=is_causal,
+                enable_gqa=enable_gqa,
             )
 
 
@@ -285,9 +327,12 @@ class XPUScaledDotProductAttention(EzpzScaledDotProductAttention):
         if self.causal_blocks > 1 and not _CAUSAL_BLOCKS_LOGGED:
             _log_causal_blocks(self.causal_blocks)
 
-    def _sdpa(self, q, k, v, *, scale, is_causal, enable_gqa):
+    def _sdpa(
+        self, q, k, v, *, scale, is_causal, enable_gqa, attn_mask=None
+    ):
         if (
-            self.causal_blocks > 1
+            attn_mask is None
+            and self.causal_blocks > 1
             and is_causal
             and q.device.type == "xpu"
             and q.shape[-2] == k.shape[-2]
@@ -301,7 +346,13 @@ class XPUScaledDotProductAttention(EzpzScaledDotProductAttention):
                 q, k, v, n_chunks=self.causal_blocks, scale=scale
             )
         return super()._sdpa(
-            q, k, v, scale=scale, is_causal=is_causal, enable_gqa=enable_gqa
+            q,
+            k,
+            v,
+            scale=scale,
+            is_causal=is_causal,
+            enable_gqa=enable_gqa,
+            attn_mask=attn_mask,
         )
 
 

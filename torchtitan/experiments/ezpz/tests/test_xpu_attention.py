@@ -4,18 +4,28 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-"""XPU full-attention replacement must preserve model semantics and sharding."""
+"""XPU attention replacement must preserve varlen and sharding semantics."""
 
 from types import SimpleNamespace
 
 import pytest
+import torch
 
 from torchtitan.experiments.ezpz.agpt import (
     EzpzScaledDotProductAttention,
+    set_ezpz_max_context_length,
     XPUScaledDotProductAttention,
 )
-from torchtitan.experiments.ezpz.xpu_attention import XPUFullAttentionTransform
+from torchtitan.experiments.ezpz.xpu_attention import (
+    _varlen_attention_mask,
+    SlidingWindowVarlenEzpzScaledDotProductAttention,
+    SlidingWindowVarlenXPUScaledDotProductAttention,
+    VarlenEzpzScaledDotProductAttention,
+    VarlenXPUScaledDotProductAttention,
+    XPUFullAttentionTransform,
+)
 from torchtitan.models.common.attention import (
+    create_varlen_metadata_for_document,
     SlidingWindowVarlenInnerAttention,
     VarlenInnerAttention,
 )
@@ -27,44 +37,174 @@ def _model_with(*entries):
     )
 
 
-def test_replaces_only_full_attention_and_preserves_fields():
-    full = VarlenInnerAttention.Config(preserve_dtype_params=("weight",))
-    sliding = SlidingWindowVarlenInnerAttention.Config(
-        sliding_window_size=128,
-        preserve_dtype_params=("weight",),
-    )
-    full_parent = SimpleNamespace(inner_attention=full)
-    sliding_parent = SimpleNamespace(inner_attention=sliding)
-    model = _model_with(
-        ("layers.0.attention.inner_attention", full, full_parent, "inner_attention"),
+@pytest.mark.parametrize(
+    "source, target_types",
+    [
         (
-            "layers.1.attention.inner_attention",
-            sliding,
-            sliding_parent,
-            "inner_attention",
+            VarlenInnerAttention.Config(preserve_dtype_params=("weight",)),
+            (
+                VarlenEzpzScaledDotProductAttention.Config,
+                VarlenXPUScaledDotProductAttention.Config,
+            ),
         ),
+        (
+            SlidingWindowVarlenInnerAttention.Config(
+                sliding_window_size=128,
+                preserve_dtype_params=("weight",),
+            ),
+            (
+                SlidingWindowVarlenEzpzScaledDotProductAttention.Config,
+                SlidingWindowVarlenXPUScaledDotProductAttention.Config,
+            ),
+        ),
+    ],
+)
+def test_replaces_varlen_and_preserves_fields(source, target_types):
+    parent = SimpleNamespace(inner_attention=source)
+    model = _model_with(
+        ("layers.0.attention.inner_attention", source, parent, "inner_attention"),
     )
 
     XPUFullAttentionTransform().transform(model)
 
-    replacement = full_parent.inner_attention
-    assert isinstance(
-        replacement,
+    replacement = parent.inner_attention
+    assert isinstance(replacement, target_types)
+    assert replacement.preserve_dtype_params == ("weight",)
+    if isinstance(source, SlidingWindowVarlenInnerAttention.Config):
+        assert replacement.sliding_window_size == 128
+        assert not replacement.is_full_attention
+    else:
+        assert replacement.is_full_attention
+
+
+def test_replaces_all_varlen_layers():
+    full = VarlenInnerAttention.Config()
+    sliding = SlidingWindowVarlenInnerAttention.Config(sliding_window_size=4)
+    model = _model_with(
+        ("layers.0", full, SimpleNamespace(inner_attention=full), "inner_attention"),
         (
-            EzpzScaledDotProductAttention.Config,
-            XPUScaledDotProductAttention.Config,
+            "layers.1",
+            sliding,
+            SimpleNamespace(inner_attention=sliding),
+            "inner_attention",
         ),
     )
-    assert replacement.preserve_dtype_params == ("weight",)
-    assert sliding_parent.inner_attention is sliding
+    XPUFullAttentionTransform().transform(model)
 
 
-def test_raises_when_no_full_attention_layer_exists():
-    sliding = SlidingWindowVarlenInnerAttention.Config(sliding_window_size=128)
-    parent = SimpleNamespace(inner_attention=sliding)
+def test_raises_when_no_varlen_layer_exists():
+    other = SimpleNamespace()
     model = _model_with(
-        ("layers.0.attention.inner_attention", sliding, parent, "inner_attention"),
+        ("layers.0.attention.inner_attention", other, SimpleNamespace(), "x"),
     )
-
-    with pytest.raises(ValueError, match="no full-attention"):
+    # The actual traversal only yields VarlenInnerAttention.Config instances.
+    model.traverse = lambda _cls: iter(())
+    with pytest.raises(ValueError, match="no varlen"):
         XPUFullAttentionTransform().transform(model)
+
+
+def _reference_attention(q, k, v, positions, window_size=None):
+    """Explicit float64 per-document attention for small test tensors."""
+    q = q.double()
+    k = k.double()
+    v = v.double()
+    scale = q.shape[-1] ** -0.5
+    out = torch.empty_like(v)
+    for i in range(q.shape[0]):
+        # Document starts are positions == 0; use the last one at/before i.
+        starts = torch.where(positions[: i + 1] == 0)[0]
+        start = starts[-1]
+        idx = torch.arange(start, i + 1)
+        if window_size is not None:
+            idx = idx[i - idx < window_size]
+        # q[i]: [H, D]; k[idx]: [N, H, D]; attend per head.
+        scores = (q[i].unsqueeze(1) @ k[idx].permute(1, 2, 0)) * scale
+        probs = torch.softmax(scores, dim=-1)
+        out[i] = (probs @ v[idx].permute(1, 0, 2)).squeeze(1)
+    return out
+
+
+def test_dense_mask_matches_packed_document_reference():
+    # One document spans the 4-token packed-row boundary; a reshape-based
+    # implementation would incorrectly block token 4 from token 3.
+    set_ezpz_max_context_length(4)
+    torch.manual_seed(0)
+    positions = torch.tensor([0, 1, 2, 3, 4, 5])
+    q = torch.randn(6, 2, 4)
+    k = torch.randn(6, 2, 4)
+    v = torch.randn(6, 2, 4)
+    metadata = create_varlen_metadata_for_document(positions)
+    allowed = _varlen_attention_mask(
+        metadata, q_tokens=6, k_tokens=6, device=q.device
+    )
+    assert allowed.dtype == torch.bool
+    assert allowed[4, 3]
+    assert allowed[5, 0]
+    assert not allowed[0, 1]
+
+    out = VarlenEzpzScaledDotProductAttention.Config().build()(
+        q, k, v, attention_metadata=metadata
+    )
+    expected = _reference_attention(q, k, v, positions)
+    torch.testing.assert_close(out.double(), expected, rtol=1e-6, atol=1e-6)
+
+
+def test_dense_mask_separates_packed_documents():
+    set_ezpz_max_context_length(4)
+    torch.manual_seed(0)
+    positions = torch.tensor([0, 1, 2, 3, 0, 1])
+    q = torch.randn(6, 2, 4)
+    k = torch.randn(6, 2, 4)
+    v = torch.randn(6, 2, 4)
+    metadata = create_varlen_metadata_for_document(positions)
+    allowed = _varlen_attention_mask(
+        metadata, q_tokens=6, k_tokens=6, device=positions.device
+    )
+    assert not allowed[3, 4]
+    assert not allowed[4, 3]
+    assert allowed[3, 0]
+
+    out = VarlenEzpzScaledDotProductAttention.Config().build()(
+        q, k, v, attention_metadata=metadata
+    )
+    expected = _reference_attention(q, k, v, positions)
+    torch.testing.assert_close(out.double(), expected, rtol=1e-6, atol=1e-6)
+
+
+def test_dense_mask_matches_sliding_window_reference():
+    set_ezpz_max_context_length(4)
+    torch.manual_seed(1)
+    positions = torch.tensor([0, 1, 2, 3, 4, 0, 1, 2])
+    q = torch.randn(8, 2, 4)
+    k = torch.randn(8, 2, 4)
+    v = torch.randn(8, 2, 4)
+    config = SlidingWindowVarlenEzpzScaledDotProductAttention.Config(
+        sliding_window_size=3
+    )
+    metadata = config.build_attention_metadata(positions)
+    assert metadata.window_size == (2, 0)
+
+    out = config.build()(q, k, v, attention_metadata=metadata)
+    expected = _reference_attention(q, k, v, positions, window_size=3)
+    torch.testing.assert_close(out.double(), expected, rtol=1e-6, atol=1e-6)
+
+
+def test_flat_masked_sdpa_matches_explicit_reference():
+    """The ezpz wrapper must accept a full [T, T] mask and match SDPA."""
+    set_ezpz_max_context_length(5)
+    torch.manual_seed(2)
+    tokens, heads, dim = 5, 2, 4
+    q = torch.randn(tokens, heads, dim)
+    k = torch.randn(tokens, heads, dim)
+    v = torch.randn(tokens, heads, dim)
+    allowed = torch.tril(torch.ones(tokens, tokens, dtype=torch.bool))
+    out = EzpzScaledDotProductAttention.Config().build()(
+        q, k, v, attn_mask=allowed
+    )
+    expected = torch.nn.functional.scaled_dot_product_attention(
+        q.transpose(0, 1).unsqueeze(0),
+        k.transpose(0, 1).unsqueeze(0),
+        v.transpose(0, 1).unsqueeze(0),
+        attn_mask=allowed,
+    ).squeeze(0).transpose(0, 1)
+    torch.testing.assert_close(out, expected, rtol=1e-5, atol=1e-6)
