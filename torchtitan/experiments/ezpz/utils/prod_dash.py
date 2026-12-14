@@ -606,6 +606,47 @@ EVAL_TASKS = {
 }
 
 
+def _eval_scores_step(root, step_d):
+    """Score one step-<N> dir under `root`, or return None.
+
+    Reads (b) results/results.json first, falls back to (a) per-task trees.
+    See _eval_scores for the two layouts.
+    """
+    blob = {}
+    flat = os.path.join(root, step_d, "results", "results.json")
+    if os.path.isfile(flat):
+        try:
+            with open(flat) as fh:
+                d = json.load(fh)
+            blob = d.get("results") if isinstance(d.get("results"), dict) else d
+        except Exception:
+            blob = {}
+
+    scores = {}
+    for task, metric in EVAL_TASKS.items():
+        res = blob.get(task) if isinstance(blob, dict) else None
+        if not isinstance(res, dict):
+            hits = glob.glob(os.path.join(root, step_d, "results", task,
+                                          "**", "results_*.json"),
+                             recursive=True)
+            if not hits:
+                continue
+            try:
+                with open(max(hits, key=os.path.getmtime)) as fh:
+                    res = json.load(fh).get("results", {}).get(task, {})
+            except Exception:
+                continue
+        val = res.get(metric)
+        if val is None:
+            for k in ("acc_norm,none", "acc,none", "exact_match,strict-match"):
+                if res.get(k) is not None:
+                    val = res[k]
+                    break
+        if isinstance(val, (int, float)):
+            scores[task] = round(float(val), 4)
+    return scores or None
+
+
 def _eval_scores(eval_subdir):
     """Newest evaluated step for one chain, as {task: score}.
 
@@ -615,7 +656,9 @@ def _eval_scores(eval_subdir):
     markdown tables under docs/evals/ are hand-maintained and lag reality, so
     they are deliberately not the source here.
 
-    Takes the chain's `eval_subdir`, NOT its ckpt_base. The two have never
+    `eval_subdir` may be a list of subdirs, whose per-step scores are
+    averaged (replicate eval passes, e.g. the three MDS stage dirs). A chain's
+    `eval_subdir` is used, NOT its ckpt_base -- the two have never
     matched: checkpoints are named for their full config
     (`agpt-2b-sophiag-olmo-mix-1124-n512-gbs12288`) while the eval sweeps write
     to a short alias (`agpt-2b-v2-512n`). Passing ckpt_base made os.path.isdir
@@ -629,75 +672,60 @@ def _eval_scores(eval_subdir):
     """
     if not eval_subdir:
         return {}
-    root = os.path.join(EVAL_ROOT, eval_subdir)
-    if not os.path.isdir(root):
+    # A list of subdirs = replicate eval passes of the same checkpoints
+    # (the MDS reference was evaluated 3x; XPU lm-eval is not bitwise
+    # deterministic). Per step, each task is averaged across the replicates
+    # that produced it -- the same convention as the MDS plotter's load_mds().
+    subdirs = [eval_subdir] if isinstance(eval_subdir, str) else list(eval_subdir)
+    per_root = []
+    for sub in subdirs:
+        root = os.path.join(EVAL_ROOT, sub)
+        if not os.path.isdir(root):
+            continue
+        step_map = {}
+        for d in os.listdir(root):
+            if d.startswith("step-"):
+                try:
+                    step_map[int(d.split("-", 1)[1])] = d
+                except ValueError:
+                    # backup dirs like step-100-20260824-051209 -- skip, they
+                    # are not evaluated checkpoints.
+                    continue
+        per_root.append((root, step_map))
+    if not per_root:
         return {}
-    steps = []
-    for d in os.listdir(root):
-        if d.startswith("step-"):
-            try:
-                steps.append((int(d.split("-", 1)[1]), d))
-            except ValueError:
-                # backup dirs like step-100-20260824-051209 -- skip, they are
-                # not evaluated checkpoints.
-                continue
-    if not steps:
+    all_steps = sorted({st for _, m in per_root for st in m}, reverse=True)
+    if not all_steps:
         return {}
     out = {}
     series = []          # [(step, {task: score})] for every evaluated step
-    # Walk newest-first. The FIRST step that yields any score becomes the
-    # board's summary (the latest dir can exist while its eval is still
-    # running or was killed); every step that yields scores also contributes
-    # a point to the charted history.
-    for step_n, step_d in sorted(steps, reverse=True):
-        # TWO on-disk layouts, and only the second one is what our sweeps
-        # actually write:
-        #   a) results/<task>/**/results_*.json  -- lm_eval's own per-task
-        #      output tree, and what an earlier version of this function
-        #      assumed exclusively
-        #   b) results/results.json              -- ONE file, task names at the
-        #      TOP level (not under a "results" key). This is what
-        #      scripts/eval/convert_and_eval.sh produces, so (a) never matched
-        #      and every chain silently scored {}.
-        # Read (b) first, fall back to (a), so a hand-run lm_eval still works.
-        blob = {}
-        flat = os.path.join(root, step_d, "results", "results.json")
-        if os.path.isfile(flat):
-            try:
-                with open(flat) as fh:
-                    d = json.load(fh)
-                # tolerate both shapes: bare task keys, or nested under
-                # "results" the way lm_eval's own dumps do it
-                blob = d.get("results") if isinstance(d.get("results"), dict) else d
-            except Exception:
-                blob = {}
-
+    # Walk newest-first. The board's summary is the most informative step
+    # seen (most tasks, ties broken by recency) -- see below. Every step that
+    # yields scores contributes a point to the charted history.
+    for step_n in all_steps:
+        scores_list = []
+        for root, step_map in per_root:
+            d = step_map.get(step_n)
+            if d is None:
+                continue
+            sc = _eval_scores_step(root, d)
+            if sc:
+                scores_list.append(sc)
+        if not scores_list:
+            continue
         scores = {}
-        for task, metric in EVAL_TASKS.items():
-            res = blob.get(task) if isinstance(blob, dict) else None
-            if not isinstance(res, dict):
-                hits = glob.glob(os.path.join(root, step_d, "results", task,
-                                              "**", "results_*.json"),
-                                 recursive=True)
-                if not hits:
-                    continue
-                try:
-                    with open(max(hits, key=os.path.getmtime)) as fh:
-                        res = json.load(fh).get("results", {}).get(task, {})
-                except Exception:
-                    continue
-            val = res.get(metric)
-            if val is None:
-                # fall back to whichever acc-like key the task did report
-                for k in ("acc_norm,none", "acc,none", "exact_match,strict-match"):
-                    if res.get(k) is not None:
-                        val = res[k]
-                        break
-            if isinstance(val, (int, float)):
-                scores[task] = round(float(val), 4)
+        for task in EVAL_TASKS:
+            vals = [sc[task] for sc in scores_list if task in sc]
+            if vals:
+                scores[task] = round(sum(vals) / len(vals), 4)
         if scores:
             series.append((step_n, scores))
-            if not out:
+            # Summary picks the most informative step, not strictly the
+            # newest: the newest eval dir can hold a partial re-run (the MDS
+            # ref has step-140352 with only arc_challenge+mmlu next to
+            # step-140000 with the full battery). Prefer more tasks, then
+            # recency. `history` always carries every step.
+            if not out or (len(scores), step_n) > (len(out["scores"]), out["step"]):
                 out = {"step": step_n, "scores": scores}
     if out and series:
         # Full history, oldest-first, for charting: {task: [[step, score], ...]}.
@@ -782,6 +810,12 @@ def build_backbone():
             "kind": "canonical", "ckpt_base": None,
             "prior_tokens": 0,
             "series": mds_series, "curve": mds_series.get("loss", []),
+            # The MDS reference was evaluated in three replicate passes
+            # (stage suffixes are data-mix stages treated as replicates);
+            # average them per step, same as the MDS plotter.
+            "evals": _eval_scores(["agpt-2b-mds/ntok4673B",
+                                   "agpt-2b-mds/ntok7064B",
+                                   "agpt-2b-mds/ntok7770B"]),
             "last_job": None,
         }
         _log("  MDS: %%d rows -> %%d plotted points" %% (
