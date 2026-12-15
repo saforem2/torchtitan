@@ -26,6 +26,8 @@ from torchtitan.experiments.ezpz.xpu_attention import (
 )
 from torchtitan.models.common.attention import (
     create_varlen_metadata_for_document,
+    FlexInnerAttention,
+    SlidingWindowFlexInnerAttention,
     SlidingWindowVarlenInnerAttention,
     VarlenInnerAttention,
 )
@@ -208,3 +210,57 @@ def test_flat_masked_sdpa_matches_explicit_reference():
         attn_mask=allowed,
     ).squeeze(0).transpose(0, 1)
     torch.testing.assert_close(out, expected, rtol=1e-5, atol=1e-6)
+
+
+def test_flex_attention_matches_packed_document_reference(monkeypatch):
+    """Upstream packed-document FlexAttention must match explicit attention."""
+    from torch.nn.attention.flex_attention import create_block_mask, flex_attention
+    import torchtitan.models.common.attention.attention as attention_module
+
+    # Run the real BlockMask construction and flex math eagerly so the test
+    # does not require a GPU compiler. The compiled XPU path is covered by the
+    # hardware smoke and microbenchmark.
+    monkeypatch.setattr(attention_module, "create_attention_mask", create_block_mask)
+    monkeypatch.setattr(
+        FlexInnerAttention,
+        "_compiled_flex_attn",
+        staticmethod(flex_attention),
+    )
+    torch.manual_seed(0)
+    positions = torch.tensor([0, 1, 2, 3, 0, 1, 2, 3])
+    q = torch.randn(8, 2, 4)
+    k = torch.randn(8, 2, 4)
+    v = torch.randn(8, 2, 4)
+    config = FlexInnerAttention.Config(block_size=4)
+    metadata = config.build_attention_metadata(positions)
+
+    with torch.no_grad():
+        out = config.build()(q, k, v, attention_metadata=metadata)
+    expected = _reference_attention(q, k, v, positions)
+    torch.testing.assert_close(out.double(), expected, rtol=1e-6, atol=1e-6)
+
+
+def test_flex_sliding_window_matches_packed_document_reference(monkeypatch):
+    from torch.nn.attention.flex_attention import create_block_mask, flex_attention
+    import torchtitan.models.common.attention.attention as attention_module
+
+    monkeypatch.setattr(attention_module, "create_attention_mask", create_block_mask)
+    monkeypatch.setattr(
+        FlexInnerAttention,
+        "_compiled_flex_attn",
+        staticmethod(flex_attention),
+    )
+    torch.manual_seed(1)
+    positions = torch.tensor([0, 1, 2, 3, 0, 1, 2, 3])
+    q = torch.randn(8, 2, 4)
+    k = torch.randn(8, 2, 4)
+    v = torch.randn(8, 2, 4)
+    config = SlidingWindowFlexInnerAttention.Config(
+        block_size=4, sliding_window_size=3
+    )
+    metadata = config.build_attention_metadata(positions)
+
+    with torch.no_grad():
+        out = config.build()(q, k, v, attention_metadata=metadata)
+    expected = _reference_attention(q, k, v, positions, window_size=3)
+    torch.testing.assert_close(out.double(), expected, rtol=1e-6, atol=1e-6)

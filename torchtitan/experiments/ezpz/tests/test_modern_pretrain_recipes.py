@@ -1,0 +1,68 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
+"""Modern benchmark recipe invariants and tuning variants."""
+
+import pytest
+
+pytest.importorskip("ezpz")
+
+from torchtitan.distributed.activation_remat import (
+    DefaultActivationRematConfig,
+    FullActivationRematConfig,
+)
+from torchtitan.models.common.attention import (
+    FlexInnerAttention,
+    VarlenInnerAttention,
+)
+from torchtitan_recipes.benchmarks import modern_pretrain
+
+
+def _count(config, config_cls):
+    return sum(1 for _ in config.traverse(config_cls))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "qwen3_0_6b_2k",
+        "qwen3_8b_2k",
+        "qwen3_8b_2k_flex",
+        "qwen3_8b_2k_flex_fullremat",
+        "qwen3_8b_2k_flex_fullremat_mb2",
+        "qwen3_8b_2k_tp2",
+        "qwen3_32b_2k",
+        "qwen3_30b_a3b_2k",
+        "qwen35_4b_2k",
+        "qwen35_35b_a3b_2k",
+        "muse_spark_debugmodel_512",
+    ],
+)
+def test_modern_recipes_build(name):
+    config = getattr(modern_pretrain, name)()
+    assert config.training.steps == 20
+    assert config.training.disable_accelerator_graphs
+
+
+def test_flex_recipe_uses_packed_flex_attention():
+    config = modern_pretrain.qwen3_8b_2k_flex()
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 2048
+    assert isinstance(config.activation_remat, DefaultActivationRematConfig)
+    assert _count(config.model, FlexInnerAttention.Config) == 36
+    # The varlen configs must be gone: Flex consumes BlockMask directly.
+    assert _count(config.model, VarlenInnerAttention.Config) == 0
+
+
+def test_flex_fullremat_recipe_recomputes_all_regions():
+    config = modern_pretrain.qwen3_8b_2k_flex_fullremat()
+    assert isinstance(config.activation_remat, FullActivationRematConfig)
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 2048
+
+
+def test_flex_fullremat_mb2_doubles_tokens_per_rank():
+    config = modern_pretrain.qwen3_8b_2k_flex_fullremat_mb2()
+    assert isinstance(config.activation_remat, FullActivationRematConfig)
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 4096

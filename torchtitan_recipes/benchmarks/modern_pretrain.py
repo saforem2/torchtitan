@@ -18,6 +18,7 @@ microbatch) and a consistent FSDP-first parallelism baseline.
 """
 
 from collections.abc import Callable
+from typing import Literal
 
 from torchtitan.components.data import ConcatThenSplitPackingConfig, GrainDataLoader
 from torchtitan.config.transform import apply_transforms
@@ -31,7 +32,11 @@ from torchtitan.components.optim import (
 )
 from torchtitan.config import TrainingConfig
 from torchtitan.config.parallelism import ParallelismConfig
-from torchtitan.distributed.activation_remat import DefaultActivationRematConfig
+from torchtitan.distributed.activation_remat import (
+    ActivationRematConfig,
+    DefaultActivationRematConfig,
+    FullActivationRematConfig,
+)
 from torchtitan.models.common.config_utils import decoder_vocab_size
 from torchtitan.models.muse_spark import build_model_config as build_muse_spark
 from torchtitan.models.qwen3 import build_model_config as build_qwen3
@@ -46,6 +51,8 @@ from torchtitan.experiments.ezpz.xpu_attention import XPUFullAttentionTransform
 _BENCHMARK_SEQ_LEN = 2048
 _BENCHMARK_STEPS = 20
 
+AttentionBackend = Literal["varlen", "flex"]
+
 
 def _smoke_config(
     builder: Callable[..., object],
@@ -53,13 +60,19 @@ def _smoke_config(
     *,
     hf_assets_path: str,
     parallelism: ParallelismConfig | None = None,
+    attn_backend: AttentionBackend = "varlen",
+    microbatch_sequences: int = 1,
+    activation_remat: ActivationRematConfig | None = None,
 ) -> Trainer.Config:
     if parallelism is None:
         parallelism = ParallelismConfig()
+    if activation_remat is None:
+        activation_remat = DefaultActivationRematConfig()
     model_config = builder(
         flavor,
         seq_len=_BENCHMARK_SEQ_LEN,
         parallelism=parallelism,
+        attn_backend=attn_backend,
     )
     # Ezpz SDPA consumes the flattened [T, H, D] layout only when it knows the
     # sequence length, so configure it before the model is built.
@@ -85,7 +98,9 @@ def _smoke_config(
             lr_scheduler=LRSchedulersContainer.Config(warmup_steps=2),
         ),
         training=TrainingConfig(
-            num_tokens_per_microbatch_per_dp_rank=_BENCHMARK_SEQ_LEN,
+            num_tokens_per_microbatch_per_dp_rank=(
+                microbatch_sequences * _BENCHMARK_SEQ_LEN
+            ),
             steps=_BENCHMARK_STEPS,
             # XPU + oneCCL cannot capture collectives into accelerator graphs
             # with CCL_OP_SYNC=1 (the default required by FSDP2+TP). Keep this
@@ -95,12 +110,13 @@ def _smoke_config(
         ),
         parallelism=parallelism,
         checkpointer=None,
-        activation_remat=DefaultActivationRematConfig(),
+        activation_remat=activation_remat,
     )
-    # The recipe is also imported on login nodes (no XPU). Always build the
-    # XPU-compatible form; on CUDA the transform selects the generic ezpz SDPA
-    # class and leaves the model semantics unchanged.
-    config = apply_transforms(config, [XPUFullAttentionTransform()])
+    if attn_backend == "varlen":
+        # The recipe is also imported on login nodes (no XPU). Always build
+        # the XPU-compatible form; on CUDA the transform selects the generic
+        # ezpz SDPA class and leaves the model semantics unchanged.
+        config = apply_transforms(config, [XPUFullAttentionTransform()])
     return config
 
 
@@ -115,6 +131,39 @@ def qwen3_8b_2k() -> Trainer.Config:
     """Qwen3-8B dense; headline FSDP baseline."""
     return _smoke_config(
         build_qwen3, "8B", hf_assets_path="./assets/hf/Qwen3-8B"
+    )
+
+
+def qwen3_8b_2k_flex() -> Trainer.Config:
+    """Qwen3-8B with packed-document FlexAttention (XPU tuning candidate)."""
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+    )
+
+
+def qwen3_8b_2k_flex_fullremat() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B with full activation recomputation."""
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        activation_remat=FullActivationRematConfig(),
+    )
+
+
+def qwen3_8b_2k_flex_fullremat_mb2() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B, full remat, two sequences per DP rank."""
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        activation_remat=FullActivationRematConfig(),
+        microbatch_sequences=2,
     )
 
 
