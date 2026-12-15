@@ -605,6 +605,22 @@ EVAL_TASKS = {
     "piqa": "acc_norm,none",
 }
 
+# lm_eval writes one metric block per shot count, plus a bare `<task>` alias that
+# mirrors whichever group ran LAST. When a second pass at a different shot
+# count is added (ARC-Challenge at 25-shot, MMLU at 5-shot) the bare key flips
+# meaning under the same name, which silently splices shot counts onto one
+# series. Prefer the explicit shot tag, fall back to the bare key only when no
+# tagged variant exists at all (the historical 0-shot sweeps wrote no tags).
+EVAL_TASK_KEYS = {
+    "hellaswag": ("hellaswag@0shot", "hellaswag"),
+    "arc_challenge": ("arc_challenge@0shot", "arc_challenge"),
+    "arc_easy": ("arc_easy@0shot", "arc_easy"),
+    "mmlu": ("mmlu@5shot", "mmlu"),
+    "gsm8k": ("gsm8k@5shot", "gsm8k"),
+    "winogrande": ("winogrande@0shot", "winogrande"),
+    "piqa": ("piqa@0shot", "piqa"),
+}
+
 
 def _eval_scores_step(root, step_d):
     """Score one step-<N> dir under `root`, or return None.
@@ -622,10 +638,28 @@ def _eval_scores_step(root, step_d):
         except Exception:
             blob = {}
 
+    def _task_result(results, task):
+        """Pick the shot-consistent metric block for ``task`` (see EVAL_TASK_KEYS).
+
+        Returns None when only a differently-shot variant of the task exists --
+        that datapoint is dropped rather than spliced onto a 0-shot series.
+        """
+        if not isinstance(results, dict):
+            return None
+        keys = EVAL_TASK_KEYS.get(task, (task,))
+        res = results.get(keys[0])
+        if isinstance(res, dict):
+            return res
+        tagged = [k for k in results if k.startswith(task + "@")]
+        if tagged:
+            return None
+        res = results.get(task)
+        return res if isinstance(res, dict) else None
+
     scores = {}
     for task, metric in EVAL_TASKS.items():
-        res = blob.get(task) if isinstance(blob, dict) else None
-        if not isinstance(res, dict):
+        res = _task_result(blob, task)
+        if res is None:
             hits = glob.glob(os.path.join(root, step_d, "results", task,
                                           "**", "results_*.json"),
                              recursive=True)
@@ -633,9 +667,11 @@ def _eval_scores_step(root, step_d):
                 continue
             try:
                 with open(max(hits, key=os.path.getmtime)) as fh:
-                    res = json.load(fh).get("results", {}).get(task, {})
+                    res = _task_result(json.load(fh).get("results", {}), task)
             except Exception:
                 continue
+        if not isinstance(res, dict):
+            continue
         val = res.get(metric)
         if val is None:
             for k in ("acc_norm,none", "acc,none", "exact_match,strict-match"):
@@ -648,7 +684,13 @@ def _eval_scores_step(root, step_d):
 
 
 def _eval_scores(eval_subdir):
-    """Newest evaluated step for one chain, as {task: score}.
+    """Evaluated-step history and per-task-latest summary for one chain.
+
+    Returns ``{"step": N, "scores": {task: score}, "history": {task:
+    [[step, score], ...]}}`` or ``{}`` when no step under ``eval_subdir`` has a
+    readable score for any task. ``step``/``scores`` are the newest step that
+    contributed at least one task and, per task, its newest value (a newest
+    step missing a task no longer blanks that task's summary).
 
     Reads the results_*.json lm_eval writes under
       outputs/evals/<eval_subdir>/step-N/results/<task>/**/results_*.json
@@ -731,7 +773,8 @@ def _eval_scores(eval_subdir):
         out = {"step": max(step_n for step_n, _ in series),
                "scores": {task: vals[-1][1] for task, vals in by_task.items()}}
         out["history"] = by_task
-    return out
+        return out
+    return {}
 
 
 def build_backbone():
@@ -807,9 +850,14 @@ def build_backbone():
             # The MDS reference was evaluated in three replicate passes
             # (stage suffixes are data-mix stages treated as replicates);
             # average them per step, same as the MDS plotter.
+            # The continuation segment (140,400-154,391) lives in a sibling
+            # dir; the plotters (plot_evals_combined / plot_eval_overview)
+            # fold it in the same way. stage3 (math/code-only sibling, not a
+            # replicate of the reference) is deliberately excluded.
             "evals": _eval_scores(["agpt-2b-mds/ntok4673B",
                                    "agpt-2b-mds/ntok7064B",
-                                   "agpt-2b-mds/ntok7770B"]),
+                                   "agpt-2b-mds/ntok7770B",
+                                   "agpt-2b-mds-7771T/stage3-mix"]),
             "last_job": None,
         }
         _log("  MDS: %%d rows -> %%d plotted points" %% (
