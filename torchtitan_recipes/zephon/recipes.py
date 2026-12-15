@@ -40,7 +40,6 @@ def llama3_debugmodel_zephon_smoke_save() -> Trainer.Config:
         aggregate_store=None if aggregate_dir else "torch://",
         run_id=os.environ.get("ZEPHON_RUN_ID"),
     )
-    config.training.max_context_length = _MAX_CONTEXT_LENGTH
     # The debug model uses varlen attention, and accelerator graphs need a fixed
     # document bound per local microbatch. 16 is what
     # torchtitan_recipes.data.c4_document_capacity gives for 256 tokens.
