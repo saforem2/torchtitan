@@ -31,6 +31,7 @@ def _count(config, config_cls):
         "qwen3_0_6b_2k",
         "qwen3_8b_2k",
         "qwen3_8b_2k_flex",
+        "qwen3_8b_2k_flex_mb6",
         "qwen3_8b_2k_flex_mb4",
         "qwen3_8b_2k_flex_mb2",
         "qwen3_8b_2k_flex_fullremat",
@@ -56,6 +57,12 @@ def test_flex_recipe_uses_packed_flex_attention():
     assert _count(config.model, FlexInnerAttention.Config) == 36
     # The varlen configs must be gone: Flex consumes BlockMask directly.
     assert _count(config.model, VarlenInnerAttention.Config) == 0
+
+
+def test_flex_mb6_uses_six_sequences_per_rank_with_default_remat():
+    config = modern_pretrain.qwen3_8b_2k_flex_mb6()
+    assert isinstance(config.activation_remat, DefaultActivationRematConfig)
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 12288
 
 
 def test_flex_mb4_quadruples_tokens_per_rank_with_default_remat():

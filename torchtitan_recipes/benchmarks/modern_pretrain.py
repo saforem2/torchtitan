@@ -144,6 +144,17 @@ def qwen3_8b_2k_flex() -> Trainer.Config:
     )
 
 
+def qwen3_8b_2k_flex_mb6() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B, default remat, six sequences per DP rank."""
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        microbatch_sequences=6,
+    )
+
+
 def qwen3_8b_2k_flex_mb4() -> Trainer.Config:
     """Packed-Flex Qwen3-8B, default remat, four sequences per DP rank."""
     return _smoke_config(
