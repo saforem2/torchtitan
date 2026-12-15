@@ -5569,7 +5569,7 @@ dies with `ModuleNotFoundError`, so installing them REVEALS the real breaks
 rather than fixing anything. Do not read "it imports now" as "the sync is
 done" -- that is what the 0/14 moe build result already punished once.
 
-## Sync 2026-12-12 (#5404) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora, Sirius, Sunspot and Polaris (after seeding the pinned-utils cache)
+## Sync 2026-12-12 (FSDP -> storage_sharding) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora, Sirius, Sunspot and Polaris (after seeding the pinned-utils cache)
 
 Merged `upstream/main` (merge-base `670696006`, 52 commits, ~10.6k insertions,
 no conflicts in `torchtitan/experiments/ezpz/**`) into `ezpz-upstream-sync-20261212`.
@@ -5585,7 +5585,7 @@ is gone in favor of `torchtitan.distributed.storage_sharding` (`FullyShardConfig
 | `dist_utils.clip_grad_norm_(...)` in `trainer.py` | `parallelism_context.storage_sharding.clip_grad_norm_(..., edp_mesh=..., pp_mesh=...)` |
 | `torchtitan.distributed.full_dtensor` imports in `fsdp_compat.py` | deleted; `fsdp_compat` is now a thin pass-through to `distributed.fsdp.resolve_fsdp_mesh` / `resolve_sparse_fsdp_mesh` with the spmd_types guard kept |
 | `parallelism.fsdp_reshard_after_forward` | `parallelism.storage_sharding.reshard_after_forward` |
-| `fsdp_enable_cpu_offloading` | `storage_sharding.unshard_in_backward`/offload knobs as renamed upstream |
+| `fsdp_enable_cpu_offloading` | `storage_sharding.enable_cpu_offloading` (plus `unshard_in_current_stream` / `defer_gradient_reduction` / `reshard_after_forward` on `StorageShardingConfig`) |
 | `moe/parallelize.py`: import + call of `apply_fsdp_to_decoder` | deleted; FSDP applied through the storage_sharding config instead |
 | `tests/test_native_ddp_scope.py`, `tests/test_trainer_engine_contract.py`, `benchmark_agpt_replicated_tt.sh` | field renames to match |
 
@@ -5623,9 +5623,10 @@ Polaris needed a seeded pinned-utils cache. The first attempt (8055053) died at 
   The wiring compiles by inspection only.
 
 **What upstream brought in that matters:** #5842/#6010 (FSDP -> storage_sharding, the real
-break), #6449 (activation offload, fp8), #6271/#6151 (RMSNorm fusion, default-on), #6241
-(attention tanh cap fuses), #6251/others (RL/vLLM churn we do not consume), plus CI/labeler
-churn in `.github/`. `.github/labeler.yml` auto-merged with the fork's `tests/unit_tests/rl/**`
-entry kept.
+break), #6449 (activation offload, fp8), #5740 (post-attention residual add fused into
+`ffn_norm`, default-on), plus CI/labeler churn in `.github/`. `.github/labeler.yml` auto-merged
+with the fork's `tests/unit_tests/rl/**` entry kept. (Not in this sync: there is no RMSNorm
+fusion PR and no attention tanh-cap fuse PR in the range; #6151 is the graph_trainer
+fusion_finder work, #6251 is a Muse Spark Open renderer change, and #6241 is unmerged.)
 
-PR: draft, do not merge until smoke passes on at least one Aurora node and `agpt_2b` trains. Aurora smoke has passed; the Polaris smoke has not (setup_failed, see above).
+PR status at time of writing: smoke PASSED on Aurora, Sirius, Sunspot and Polaris (table above). Stays draft until merge is explicitly approved.
