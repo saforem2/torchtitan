@@ -2769,18 +2769,18 @@ Key comparative findings (with caveats):
 
 #### 6.1.3 Midtrain pilot (2026-12): does 2% reasoning data help at 4B?
 
-Not a production lineage; a matched controlled fork of the 4B v2 step-56100 checkpoint. Two arms from one seed, 40 matched updates each, 1.007B tokens, control = 0% reasoning / treatment = 2% reasoning. A second pair, identical except the packed corpus line order was permuted (`olmo-mix-dp6144-shuf0.txt`), replicates it under the same seed. Full evidence, validator and contract: [midtrain-pilot/](./midtrain-pilot/) (PR [#136](https://github.com/saforem2/torchtitan/pull/136), open, not merged); journal entry 2026-12-12. Eval ran `2026-12-12` on Aurora (`9187349` train → `9190974`/`9191249` failed at export → `9193571` re-export under training env → `9194136` full pass, exit 0).
+Not a production lineage; a matched controlled fork of the 4B v2 step-56100 checkpoint. Two arms from one seed, 40 matched updates each, 1.007B tokens, control = 0% reasoning / treatment = 2% reasoning. Three pairs run to completion: pilot, replication (permuted packed-corpus order `olmo-mix-dp6144-shuf0.txt`, same seed), and seedrun (second permutation `olmo-mix-dp6144-shuf1.txt`). Full evidence, validator and contract: [midtrain-pilot/](./midtrain-pilot/) (PR [#136](https://github.com/saforem2/torchtitan/pull/136), merged); journal entries 2026-12-12, 2026-12-16. Evals: pilot (pilot eval 2026-12-09/10), replication (`9187349` train → `9194136` eval, 2026-12-12), seedrun (`9202857` train → `9204189` eval, finished 2026-12-16, exit 0, wall 10:55).
 
-| metric | pilot T-C | replication T-C | Bonferroni |
-|---|---|---|---|
-| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | both |
-| MMLU | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] | pilot only |
-| ARC-Easy acc / acc_norm | -0.098 / -0.155 | -0.078 / -0.144 | both (regression, not capability loss) |
-| PIQA acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | replication only |
-| BoolQ | -0.0324 | -0.0260 | both |
-| HellaSwag | +0.001 | +0.001 | neither |
+| metric | pilot T-C | replication T-C | seedrun T-C | Bonferroni |
+|---|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | +0.0129 [+0.000, +0.026] (p=0.046) | replication only (3/3 sign-consistent) |
+| MMLU | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] | -0.0024 [-0.011, +0.006] | pilot only |
+| ARC-Easy acc / acc_norm | -0.098 / -0.155 | -0.078 / -0.144 | -0.064 / -0.085 | **all three** (regression, not capability loss) |
+| PIQA acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | -0.027 / -0.028 | replication + seedrun |
+| BoolQ | -0.0324 | -0.0260 | +0.0067 (n.s.) | pilot + replication only (does NOT replicate) |
+| HellaSwag | +0.001 | +0.001 | -0.000 | neither |
 
-Holdout NLL gap (treatment - control): -0.410 (pilot) / -0.467 (replication), in-domain. Base-panel NLL moved +0.116 in replication (pilot -0.014) -- treat absolute anchors cautiously. n=1 seed per arm, paired-normal CIs, no multiplicity correction in the headline. **Do not read as "reasoning data helps generally":** the only robust effects are gsm8k-strict up, ARC-Easy (acc_norm) and BoolQ down, and the ARC-Easy hit is miscalibration (near-tie flips, later option positions), not lost capability. Nothing here is a production gate.
+Holdout NLL gap (treatment - control): -0.410 / -0.467 / -0.478 (in-domain for the folded holdout panel). Base-panel NLL moved -0.014 / -0.005 / +0.003 -- treat absolute anchors cautiously. n=1 seed per arm, paired-normal CIs, no multiplicity correction in the headline. **Do not read as "reasoning data helps generally":** the only effect that survives Bonferroni in all three runs is the ARC-Easy regression (miscalibration, not lost capability). gsm8k strict is positive three times out of three but clears correction once; BoolQ, which survived the first two runs, flipped in the third; MMLU never survived. Nothing here is a production gate.
 
 #### 6.1.4 Eval matrix and checkpoint inventory (2026-11-16)
 

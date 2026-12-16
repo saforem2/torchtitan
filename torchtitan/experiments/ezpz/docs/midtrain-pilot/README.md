@@ -9,51 +9,74 @@ into any training path.
 **Read this file top down: current status first, then a dated log (newest first),
 then reference material (fixes, validation output, checklists).**
 
-## Current status (2026-12-12, latest)
+## Current status (2026-12-16, latest)
 
-**The replication ran to completion and it replicates the pilot's shape.** Replication pair
-trained 2026-12-11/12 (`9187349`, both arms to step 56140; arms exited 0, job-level exit 1 from the post-train validator's manifest-hash check, fixed and re-validated 16:45Z 2026-12-11; 1,006,632,960 tokens each),
-validated 2026-12-11 16:45 UTC (`status: passed`, `base_manifest_match: permuted-lines`), and the
-full three-arm eval finished 2026-12-12 (eval jobs `9191249` -> HF-export failure in the control
-arm, `9193571` export recovery, `9194136` rerun; exit 0, `MIDTRAIN_POST_EVAL_DONE`). All six
-markers (`benchmarks`/`nll` x seed/control/treatment) verified by `midtrain_marker_ok.py`.
-`midtrain_report.py` wrote `artifacts/paired-report.json` in the replication tree
-(contract sha `a0c70266...`, `status: complete`). After the Codex review on PR #136 the
-committed `midtrain_report.py` additionally binds every per-task result's `dcp` and
-`metadata_sha256` to that arm's `benchmarks.complete.json`; the archived report is
-unchanged (see below).
+**A third, fully independent pair (different data order, same seed) completed; it reproduces the
+gsm8k gain and the ARC-Easy regression, but NOT the BoolQ drop, and MMLU flipped sign.**
+The seedrun used `olmo-mix-dp6144-shuf1.txt` (`9c3c04db...`), i.e. a different permutation of the
+same 24,576 packed shards (same line set, different order); training was `9202857` (capacity,
+8xAurora, 2026-12-14, exit 0), validated 2026-12-14T17:21Z (`status: passed`,
+`selected_interval: [56101, 56140]`, `base_manifest_match: permuted-lines`, matched 25,165,824
+tokens/update, 1,006,632,960 tokens/arm), exported via `9204047` (`debug-scaling`, 7m06s, exit 0;
+raced against `9204048` on `debug` and `9203064` on `capacity` behind an atomic `mkdir` lock +
+both-markers gate in `artifacts/midtrain_export_arms.pbs`), evaluated by `9204189`
+(`capacity`, exit 0, 10h55m, 2026-12-14T19:24 -> 2026-12-15T06:19Z). `artifacts/paired-report.json`
+(`status: complete`, contract sha `c3193bdf...`, lm-eval 0.4.12) in
+`/lus/flare/projects/AuroraGPT/foremans/midtrain-seedrun-20261212`.
 
-Replication treatment-vs-control deltas vs pilot (full splits; CIs paired normal, no multiplicity
-correction):
+Treatment-vs-control across all three runs (full splits; paired normal 95% CIs; p from
+normal approximation; no multiplicity correction):
 
-| metric | pilot | replication | sign agrees |
-|---|---|---|---|
-| gsm8k strict EM | +0.0159 [+0.0056, +0.0263] | +0.0235 [+0.0097, +0.0373] | yes |
-| gsm8k flexible | +0.0099 [-0.0017, +0.0215] | +0.0212 [+0.0061, +0.0363] | yes |
-| MMLU (official) | +0.0155 [+0.0082, +0.0227] | +0.0074 [-0.0008, +0.0156] | yes |
-| arc_easy acc | -0.0976 [-0.1140, -0.0812] | -0.0783 [-0.0942, -0.0623] | yes |
-| arc_easy acc_norm | -0.1545 [-0.1720, -0.1370] | -0.1439 [-0.1615, -0.1264] | yes |
-| boolq | -0.0324 [-0.0448, -0.0201] | -0.0260 [-0.0386, -0.0134] | yes |
-| piqa acc_norm | -0.0163 [-0.0294, -0.0033] | -0.0326 [-0.0455, -0.0198] | yes |
-| piqa acc | -0.0114 [-0.0233, +0.0005] | -0.0288 [-0.0407, -0.0170] | yes |
-| mmlu_continuation acc | +0.0011 [-0.0027, +0.0050] | -0.0034 [-0.0064, -0.0004] | no |
-| winogrande | +0.0039 [-0.0073, +0.0152] | -0.0039 [-0.0152, +0.0073] | no |
-| hellaswag acc | +0.0014 [-0.0005, +0.0033] | +0.0006 [-0.0011, +0.0023] | yes |
-| arc_challenge acc | -0.0102 [-0.0238, +0.0033] | -0.0009 [-0.0128, +0.0111] | yes |
-| arc_challenge acc_norm | -0.0137 [-0.0272, -0.0001] | -0.0102 [-0.0213, +0.0008] | yes |
-| mmlu_continuation acc_norm | -0.0029 [-0.0064, +0.0006] | -0.0015 [-0.0050, +0.0020] | yes |
+| metric | pilot | replication | seedrun | sign agrees |
+|---|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] p=2.6e-03 | +0.0235 [+0.010, +0.037] p=8.5e-04 | +0.0129 [+0.0002, +0.0256] p=4.6e-02 | yes (3/3 +) |
+| gsm8k flexible | +0.0099 [-0.002, +0.022] p=9.6e-02 | +0.0212 [+0.006, +0.036] p=5.9e-03 | +0.0144 [+0.001, +0.028] p=3.7e-02 | yes (3/3 +) |
+| MMLU (official) | +0.0155 [+0.008, +0.023] p=2.9e-05 | +0.0074 [-0.001, +0.016] p=7.6e-02 | -0.0024 [-0.011, +0.006] p=5.8e-01 | no (sign flips) |
+| mmlu_continuation acc | +0.0011 | -0.0034 | +0.0003 | no |
+| mmlu_continuation acc_norm | -0.0029 | -0.0015 | -0.0004 | yes (all ~0) |
+| arc_easy acc | -0.0976 [-0.114, -0.081] p<1e-06 | -0.0783 [-0.094, -0.062] p<1e-06 | -0.0640 [-0.078, -0.050] p<1e-06 | yes (3/3 -) |
+| arc_easy acc_norm | -0.1545 [-0.172, -0.137] p<1e-06 | -0.1439 [-0.162, -0.126] p<1e-06 | -0.0846 [-0.099, -0.070] p<1e-06 | yes (3/3 -) |
+| arc_challenge acc | -0.0102 [-0.024, +0.003] p=1.4e-01 | -0.0009 [-0.013, +0.011] p=8.9e-01 | -0.0068 [-0.017, +0.004] p=2.1e-01 | yes (all n.s.) |
+| arc_challenge acc_norm | -0.0137 [-0.027, -0.0001] p=4.9e-02 | -0.0102 [-0.021, +0.001] p=7.0e-02 | -0.0094 [-0.021, +0.002] p=1.0e-01 | yes |
+| hellaswag acc | +0.0014 | +0.0006 | -0.0001 | flat |
+| hellaswag acc_norm | +0.0012 | +0.0008 | +0.0004 | flat |
+| piqa acc | -0.0114 [-0.023, +0.001] p=6.0e-02 | -0.0288 [-0.041, -0.017] p=1.9e-06 | -0.0267 [-0.040, -0.014] p=5.6e-05 | yes (2/3 sig) |
+| piqa acc_norm | -0.0163 [-0.029, -0.003] p=1.4e-02 | -0.0326 [-0.046, -0.020] p=6.9e-07 | -0.0283 [-0.041, -0.016] p=1.3e-05 | yes (3/3 -, 2/3 sig) |
+| winogrande | +0.0039 | -0.0039 | -0.0039 | no (all n.s.) |
+| boolq | -0.0324 [-0.045, -0.020] p=2.7e-07 | -0.0260 [-0.039, -0.013] p=5.2e-05 | +0.0067 [-0.006, +0.019] p=2.9e-01 | NO - sign flips |
 
-![Paired treatment-vs-control deltas, pilot and replication](figures/treatment-vs-control.svg)
+![Paired treatment-vs-control deltas across pilot, replication, seedrun](figures/treatment-vs-control-3run.svg)
 
-Sign agreement on 13 of 15 metrics. The two disagreements (winogrande, mmlu_continuation acc) are
-both sub-0.004 deltas whose intervals straddle zero in both runs, so they carry no signal either way.
-NLL: holdout gap (treatment - control) went from -0.410 (pilot) to -0.467 (replication); base-panel
-gap moved from -0.014 to -0.005.
+Sign agreement across the three runs is 10/15 on the strict sign test (flips: MMLU, MMLU-continuation acc, HellaSwag acc, Winogrande, BoolQ). The robust
+effects that survive in **all three** runs are (a) the ARC-Easy acc/acc_norm regression
+(shrinking: -9.8/-15.5 -> -7.8/-14.4 -> -6.4/-8.5 acc / acc_norm; still far outside zero)
+and (b) gsm8k strict (+1.6 / +2.3 / +1.3 pp; the seedrun p=0.046 does NOT survive a
+Bonferroni correction over 15 tests, nor does pilot under an exact sign test).
 
-What this does and does not support: replicated = the reasoning-mixture treatment raises gsm8k,
-hurts arc_easy / piqa / boolq by roughly the same margins, and leaves hellaswag and MMLU roughly
-flat-to-slightly-positive. NOT supported: general reasoning improvement, and certainly not a
-release-quality claim. Still n=1 per arm per run, 40 updates, and no multiple-comparison correction.
+What does **not** survive: BoolQ, which was the third "survives Bonferroni in both runs"
+claim. It went +0.67pp (n.s.) in the seedrun, so BoolQ is no longer replicated. PIQA
+(acc and acc_norm) is significant in replication and seedrun but not in the pilot. MMLU was
+never replicated (positive pilot, null replication, negative seedrun). The honest reading
+after three runs: the reasoning mixture buys gsm8k-at-the-low-end and loses ARC-Easy;
+perplexity on the reasoning holdout falls by ~0.41-0.48 nats in every run (base panel flat:
+-0.014 / -0.005 / +0.003). Nothing here supports "reasoning data helps generally".
+
+Bonferroni (alpha = 0.05/15 = 0.00333) per run: pilot {gsm8k strict? no under exact sign test,
+MMLU, ARC-E acc, ARC-E acc_norm, boolq}; replication {gsm8k strict, ARC-E acc, ARC-E acc_norm,
+piqa acc, piqa acc_norm, boolq}; seedrun {ARC-E acc, ARC-E acc_norm, piqa acc, piqa acc_norm}.
+The intersection across all three runs is **ARC-Easy (acc and acc_norm)** and, on the
+replication-consistent reading, PIQA. gsm8k strict is positive in all three runs but only
+survives correction in the replication.
+
+Holdout NLL delta (treatment - control): -0.410 (pilot) / -0.467 (replication) / -0.478 (seedrun).
+Base-panel delta: -0.014 / -0.005 / +0.003. The holdout gap is in-domain for the reasoning
+mixture; it is evidence the mixture was learned, not that it generalizes.
+
+What this does and does not support: replicated three times = the 2% reasoning mixture
+improves gsm8k point estimates (unsigned in two of three under strict correction),
+reliably costs ARC-Easy, and reliably lowers in-domain holdout NLL. NOT supported:
+general reasoning improvement, MMLU gains, BoolQ retention, or a release-quality claim.
+Still n=1 per arm per run, 40 updates, no multiple-comparison correction in headlines.
 
 Local (torchrun-less) CPU validator and report self-tests pass; see "Local checks".
 
@@ -74,28 +97,29 @@ paired normal approximations, no multiple-comparison correction):
 | winogrande | acc | 0.6314 | 0.6354 | +0.0039 [-0.0073, +0.0152] |
 | boolq | acc | 0.6966 | 0.6642 | -0.0324 [-0.0448, -0.0201] |
 
-Interpretation, stated plainly: treatment is **better on the two reasoning-adjacent
-tasks** (gsm8k strict +1.6pp, 95% CI excludes 0; MMLU +1.5pp over 14,042 items, CI
-excludes 0) and **worse on ARC-Easy by ~10-15pp** and on PIQA (-1.6pp, CI excludes 0)
-and BoolQ (-3.2pp, CI excludes 0). MMLU-continuation and hellaswag are flat. This is
-**not** a clean win: the gsm8k base rate is ~1-3%, so the absolute gain is 1-2 items
-per hundred; the ARC-Easy regression is large and in the opposite direction. With a Bonferroni
-correction over the 15 reported task-metric tests (alpha = 0.05/15 = 0.00333),
-the pilot passes gsm8k strict (p ~ 2.6e-3), MMLU (p ~ 2.8e-5), ARC-Easy (acc and acc_norm) and
-BoolQ; the replication passes gsm8k strict, ARC-Easy (acc and acc_norm), PIQA (acc and acc_norm)
-and BoolQ. MMLU's pilot-run positive survives correction (p << 0.00333) but not in the replication
-(p = 0.077). The intersection of effects that survive in both runs is gsm8k strict, ARC-Easy
-(acc and acc_norm) and BoolQ.
-Treat this as evidence that the mixture trades general knowledge/commonsense for math-like gains,
-not as evidence of a general improvement. One pair of runs, 40 updates, 1B tokens,
-folded holdout NLL. ARC-Easy decomposition is in the dated log: a broad, near-tie,
-length/position-tilted miscalibration, not a categorical collapse. The replication
-(job `9187349`) reproduced it: -0.078 / -0.144 acc / acc_norm, same sign, same magnitude,
-CIs disjoint from zero in both runs.
+Interpretation, stated plainly: after three runs the only effect that survives in all
+three is the ARC-Easy regression (acc -9.8/-7.8/-6.4 pp; acc_norm -15.5/-14.4/-8.5 pp;
+all p<1e-6). gsm8k strict is directionally positive in all three (+1.59 / +2.35 / +1.29 pp)
+but only clears a Bonferroni bar (alpha = 0.05/15 = 0.00333) in the replication (p = 8.5e-4);
+pilot is p = 2.6e-3, seedrun p = 4.6e-2. PIQA is negative in replication and seedrun
+(both p < 1e-4) and not significant in the pilot. BoolQ flipped from -0.032 / -0.026
+(both Bonferroni-significant) to +0.007 (n.s.) in the seedrun, so the
+"BoolQ drops" claim did not survive. MMLU was positive in the pilot (p = 2.9e-5),
+nominally positive in the replication (p = 0.076), negative in the seedrun (p = 0.58);
+it is not a real effect. HellaSwag, HellaSwag acc_norm, ARC-Challenge and
+MMLU-continuation are flat in all three.
+This is **not** a clean win: the gsm8k base rate is ~2-5%, so the absolute gain is
+1-2 items per hundred; the ARC-Easy regression is large and in the opposite direction.
+ARC-Easy decomposition (2026-12-10 log) is a broad, near-tie, length/position-tilted
+miscalibration, not a categorical collapse; the replication reproduced it (see log).
+Do not quote "the reasoning mixture helps" without that caveat.
 
-Holdout NLL gap (treatment 0.9149 vs control 1.3246) is in-domain for the reasoning
-mixture by construction and is consistent with the mixture being learned, not with
-generalization. Base-panel NLL barely moved (1.3507 -> 1.3362).
+Holdout NLL gap (treatment - control) is the one quantity that improves in every run:
+-0.410 (pilot) / -0.467 (replication) / -0.478 (seedrun). Base-panel gap: -0.014 /
+-0.005 / +0.003. The holdout panel is in-domain for the reasoning mixture by
+construction, so this is evidence the mixture was learned, not that it generalizes.
+
+### Seed reference (unchanged across all three runs; seed = step-56100 checkpoint)
 
 Seed benchmark results (all tasks, full splits, lm-eval 0.4.12) — seed only; the
 paired table above is the current evidence:
@@ -120,18 +144,75 @@ Arm NLL, hash-verified, identical 256-row panel and token counts:
 | control (pilot, 40 updates) | 1.350673 | 1.324628 | 1,048,320 | 809,054 |
 | treatment (pilot, 40 updates) | 1.336195 | **0.914912** | 1,048,320 | 809,054 |
 
-Caveats that stand regardless: single pilot (n=1 per arm), 40 updates, 1B tokens,
+All three runs share the seed NLL panel (1.384642 base / 1.309183 holdout, identical
+1,048,320 / 809,054 tokens). Per-run arm NLLs: pilot 1.3507/1.3362 base, 1.3246/0.9149 holdout;
+replication 1.5011/1.4962 base, 1.3167/0.8501 holdout; seedrun 1.4083/1.4112 base,
+1.3050/0.8267 holdout (control/treatment).
+
+Caveats that stand regardless: single run per arm, 40 updates, 1B tokens,
 4B model; holdout NLL is folded (in-domain for the reasoning mixture), not a
-pre-registered generalization test; no multiple-comparison correction; the control
+pre-registered generalization test; no multiple-comparison correction; the pilot control
 arm resumed after a disk-quota crash at step-56130, so steps 56121-56130 were
 rewritten by all 96 ranks (the validator reports `resume_rewrite.health` only; the
 exposure stream had no divergent duplicates, so no `resume_rewrite.exposure` key appears).
+The `base_manifest_match` for replication and seedrun is `permuted-lines` (line set identical
+to the pilot manifest, order permuted); validator `1e4228d6...` accepts this by line-hash sort.
 
 Still open:
-1. An honest write-up that survives multiple-comparison scrutiny. Bonferroni over the 15 metrics is now recorded for both runs (see the 2026-12-12 log entry). Pilot passes gsm8k strict, MMLU, ARC-Easy (acc and acc_norm) and BoolQ; replication passes gsm8k strict, ARC-Easy (acc and acc_norm), PIQA (acc and acc_norm) and BoolQ; the intersection is {gsm8k strict, ARC-Easy (both), BoolQ}. MMLU survives in the pilot only (p=2.8e-5) and does not survive in the replication (p=0.077). Nothing in this directory should be quoted as "the reasoning mixture helps" without that caveat.
-2. Replication pair (data-order permutation, both arms) trained 2026-12-11 (job `9187349`; arms exit 0, job exit 1 only from the pre-fix validator), passed validation 2026-12-11 16:45Z, and completed the full eval 2026-12-12 (job `9194136`; `artifacts/paired-report.json` in the replication root). 13 of 15 task-metric deltas agree in sign with the pilot; the two that do not (winogrande, mmlu_continuation acc) are sub-0.004 and straddle zero in both runs. The headline shape holds: gsm8k up, ARC-Easy/PIQA/BoolQ down, in both orders.
+1. An honest write-up that survives multiple-comparison scrutiny. After three runs, the
+only Bonferroni-surviving effect common to all runs is ARC-Easy acc and acc_norm.
+   gsm8k strict survives in the replication only; BoolQ was in the pilot+replication
+   intersection and is **not** replicated in the seedrun. Nothing in this directory
+   should be quoted as "the reasoning mixture helps" without that caveat.
+2. Seedrun pair (second data-order permutation, both arms) trained 2026-12-14 (job
+   `9202857`, exit 0; both arms to step 56140, 1,006,632,960 tokens each), validated
+   2026-12-14T17:21Z, exported 2026-12-14 (`9204047`, debug-scaling, exit 0), full eval
+   completed 2026-12-16 (job `9204189`, exit 0, 10h55m). 10 of 15 metric deltas agree in
+   sign across all three runs; the flips are MMLU, mmlu_continuation acc, hellaswag acc,
+   winogrande, BoolQ. The headline shape does NOT hold unchanged: gsm8k up and ARC-Easy
+   down in all three, PIQA down in two of three, BoolQ no longer down, MMLU now negative.
+3. BoolQ is the lesson: a 2/2 sign-consistent Bonferroni survivor did not survive the
+   third draw. Treat any two-run-only claim here as unproven; only ARC-Easy is
+   three-for-three.
 
 ## Dated log (newest first)
+
+### 2026-12-16 — seedrun (second data-order permutation) complete; BoolQ does NOT replicate
+Second permutation `olmo-mix-dp6144-shuf1.txt` (`9c3c04db...`, 24,576 shards, seed 1234, `debug.seed` 42),
+same seed checkpoint and 40-update budget as the pilot/replication. Fully independent of the
+replication's `shuf0` draw.
+
+- Training `9202857` (capacity, 8xAurora, submitted 2026-12-14 13:42Z, both arms exit 0,
+  walltime 03:07:55, 1,006,632,960 tokens each arm).
+- Manifest permutation re-validated post-training 2026-12-14T17:21Z: `status: passed`,
+  `selected_interval: [56101, 56140]`, `matched_global_tokens_per_update: 25165824`,
+  `base_manifest_match: permuted-lines`; contract sha `c3193bdfb9...`; validator `1e4228d6...`.
+- HF export under `MIDTRAIN_EVAL_TORCH_ENV=training` had to be raced: `9203064` (capacity) sat
+  queued behind an exclusive-node wait for ~7.5h; `debug-scaling` (`9204047`) won a three-way
+  submission after the export script was given an atomic `mkdir` lock plus a both-markers gate
+  (a plain `flock` is not cross-node safe on Aurora Lustre). Export wall 7m06s, exit 0;
+  `9204048` (debug) exited 0 via the lock; `9203064` was cancelled after markers landed.
+- Eval `9204189` (`midtrain-seedrun-eval`, capacity, 24h wall, submitted 2026-12-14 19:34Z,
+  started late, exit 0, wall 10:54:53, finished 2026-12-16). All six markers
+  (`benchmarks`/`nll` x seed/control/treatment) present; `artifacts/paired-report.json`
+  (`status: complete`, `runner_sha256` `47ae4c61...`) in
+  `/lus/flare/projects/AuroraGPT/foremans/midtrain-seedrun-20261212`. `ezpz status --remote
+  aurora --backend iri` was the reliable queue probe; `squeue`-style `qstat` from a login node is
+  fine for state but not for ETA (always `--` while `capacity` waits on exclusive nodes).
+- Headline: gsm8k strict +1.29pp [+0.02, +2.56] (p=0.046); gsm8k flexible +1.44pp [+0.09, +2.79]
+  (p=0.037); ARC-Easy acc -6.40pp [-7.80, -4.99] and acc_norm -8.46pp [-9.93, -6.99] (both
+  p<1e-6); PIQA acc -2.67pp [-3.96, -1.37], acc_norm -2.83pp [-4.10, -1.56] (p<1e-4);
+  MMLU -0.24pp (n.s.); BoolQ +0.67pp (n.s.); hellaswag/winogrande/arc-challenge/mmlu_continuation flat.
+- Base panel NLL moved +0.003 (vs -0.005 replication, -0.014 pilot); holdout gap -0.478
+  (vs -0.467 / -0.410). Seed panel identical across all three runs.
+- Three-run Bonferroni (alpha = 0.00333): pilot {gsm8k strict? (exact-test borderline), MMLU,
+  arc_easy x2, boolq}; replication {gsm8k strict, arc_easy x2, piqa x2, boolq}; seedrun
+  {arc_easy x2, piqa x2}. Only ARC-Easy survives in all three. BoolQ drops out. gsm8k strict
+  is sign-consistent (+) in all three runs but survives correction in only one.
+- Conclusion: the earlier "intersection of surviving effects = gsm8k strict + ARC-Easy + BoolQ"
+  is not stable across a third permutation. Do not quote BoolQ. The durable claim is: 2%
+  reasoning mixture -> gsm8k point estimate up, ARC-Easy down by 6-10pp, in-domain holdout NLL
+  down ~0.4-0.5 nats. That is all.
 
 ### 2026-12-12 — replication eval complete; pilot findings replicated
 Job `9194136` (`midtrain-repl-eval2`, submitted 2026-12-11 22:15Z after `9190974` died on a staging
@@ -325,7 +406,8 @@ is internally consistent; says nothing about real arm quality.
 
 Seed NLL stage (that day, debug job 9184075, 00:07:42 wall, exit 0, node x4117c3s1b0n0):
 base 1.38464 (1,048,320 tokens), holdout 1.30918 (809,054 tokens), 256 rows each,
-raw hashes match `nll.json`.
+raw hashes match `nll.json`. All three seed runs share the identical seed panels
+(seed base NLL 1.384642, seed holdout NLL 1.309183).
 
 ### 2026-12-10 — tooling hardened after audit; deployment caveat
 - Aurora runs used the validator/evaluator as deployed there at the time (validator `62f617f1...`,
@@ -487,6 +569,11 @@ reads JSONL/checkpoint metadata, it does not re-run training.
 | Dec 7-8 | Pilot `9177714` ran 02:11 wall: control and treatment both wrote `step-56140`, 40 updates each. |
 | Dec 8 02:11 | `MIDTRAIN_TRAINING_DONE mode=pilot updates=40`. |
 | Dec 9 | Seed-eval failure root-caused and fixed; validator taught about resumed arms; pilot re-validated: **passed**. |
+| Dec 14 13:42 | Seedrun (second permutation `-shuf1`) trained: job `9202857`, both arms exit 0, 1,006,632,960 tokens each; both to step-56140. |
+| Dec 14 17:21 | Seedrun validated: `status: passed`, `base_manifest_match: permuted-lines`. |
+| Dec 14 | Seedrun HF export raced across queues; `9204047` (debug-scaling) won via atomic lock, exit 0 in 7m06s; `9203064` (capacity) cancelled. |
+| Dec 14 -> 16 | Seedrun eval `9204189` (capacity) ran to completion, exit 0, wall 10:54:53; all six markers verified. |
+| Dec 16 | `paired-report.json` written (`status: complete`, contract `c3193bdf`); three-run comparison published; ARC-Easy is the only effect surviving Bonferroni in all three runs. |
 | Dec 9 | Seed NLL measured (job 9184075): base 1.3846, holdout 1.3092; raw hashes match. |
 | Dec 9 | Control-arm DCP->HF export completed (job 9184263), `hf_check` passes. Treatment export followed. |
 | Dec 9 | Seed benchmarks complete (9183969, 20:34:30Z). |
@@ -530,6 +617,13 @@ is the artifact of record (includes per-task hashes, CI, and the `interpretation
 ## Local checks
 
 `python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
+were last run 2026-12-12; this docs-only change does not touch any `.py`/`.pbs`/`.sh`
+file. The three-run chart was generated on Aurora (`xpu-torch216-sync-5a7a622f16` venv,
+matplotlib 3.11.2) directly from the three archived `paired-report.json` files; the
+generator is `/tmp/seedrun_make_chart.py` and the JSON it read are byte-identical copies
+of the archived artifacts (`pilot` 120416 B, `replication` 119798 B, `seedrun` 119771 B).
+No training, eval, or checkpoint code was executed for this session.
+`python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
 pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
 for all `midtrain_*.py`. CPU-only self-tests also pass on the sibling ALCF login nodes
 2026-12-12 using `python3.11` (default `python3` there is 3.6): Polaris
@@ -551,3 +645,17 @@ Bonferroni over the 15 reported task-metrics (alpha=0.05/15=0.00333):
 - Pilot passes: gsm8k strict (p=2.6e-3), mmlu (2.8e-5), arc_easy acc (p~2e-31), arc_easy acc_norm (p~5e-67), boolq (p=2.7e-7).
 - Replication passes: gsm8k strict (8.5e-4), arc_easy acc (p~7e-22), arc_easy acc_norm (p~4e-58), piqa acc (1.9e-6), piqa acc_norm (6.6e-7), boolq (5.3e-5).
 - Intersection surviving Bonferroni in both runs: gsm8k strict, arc_easy (both metrics), boolq. MMLU does not survive Bonferroni in the replication (raw p=0.077). PIQA passes in replication but was raw-only in pilot.
+
+### 2026-12-16 — three-run Bonferroni summary (pilot + replication + seedrun)
+
+Per-run Bonferroni survivors (alpha = 0.05/15):
+- Pilot: MMLU (2.9e-5), arc_easy acc, arc_easy acc_norm, boolq. gsm8k strict (2.6e-3) passes the
+  normal-approx bar but NOT the exact two-sided sign test (3.8e-3 > 3.33e-3).
+- Replication: gsm8k strict (8.5e-4), arc_easy acc, arc_easy acc_norm, piqa acc (1.9e-6),
+  piqa acc_norm (6.9e-7), boolq (5.2e-5).
+- Seedrun: arc_easy acc (<1e-6), arc_easy acc_norm (<1e-6), piqa acc (5.6e-5),
+  piqa acc_norm (1.3e-5). gsm8k strict raw p = 4.6e-2, does not survive.
+- Intersection across all three runs: **arc_easy acc and arc_easy acc_norm only.**
+  gsm8k strict is sign-consistent (+) in all three but survives correction in one.
+  BoolQ survived in two of three and flipped sign in the seedrun (+0.67pp, n.s.).
+  MMLU never replicated (positive pilot, null replication, negative seedrun).
