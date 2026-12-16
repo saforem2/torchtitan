@@ -20,7 +20,9 @@ def _state_and_adapter():
     )
     model = Llama3Model(config)
     model.init_states()
-    return ModelWrapper(model).snapshot_state_dict(), Llama3StateDictAdapter(config, None)
+    return ModelWrapper(model).snapshot_state_dict(), Llama3StateDictAdapter(
+        config, None
+    )
 
 
 def test_checkpoint_load_state_dict_keeps_current_fused_schema() -> None:
