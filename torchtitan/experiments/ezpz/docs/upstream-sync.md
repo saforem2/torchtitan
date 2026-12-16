@@ -5630,3 +5630,55 @@ fusion PR and no attention tanh-cap fuse PR in the range; #6151 is the graph_tra
 fusion_finder work, #6251 is a Muse Spark Open renderer change, and #6241 is unmerged.)
 
 PR status at time of writing: smoke PASSED on Aurora, Sirius, Sunspot and Polaris (table above). Stays draft until merge is explicitly approved.
+
+## Sync 2026-12-16 (UNTESTED) -- upstream/main 65e6abf2 -- NOT smoke-tested on any ALCF machine
+
+Merged `upstream/main` (`65e6abf25`, `[rl] Generator: one pinned prefetch buffer`, #6535) into
+`ezpz-upstream-sync-20261212` on 2026-12-16 in the sync worktree. 36 upstream commits, 167 files,
++6070/-1478. Merge was clean (no conflicts; `git merge-tree` reported a clean result). Local
+import checks pass with the pinned 0.2.x toolchain (`torchtitan`, `ezpz.train`,
+`ezpz.agpt.config_registry`, `ezpz.eval.convert_to_hf`) and `tests/test_convert_to_hf_schema.py`
+passed 3/3 on a fresh Python 3.12 venv with `torch==2.15.0`. **No GPU run, no smoke, and no
+end-to-end training has been performed on this tree.** Do not merge, do not treat as validated.
+
+Notable upstream work in the 36 commits (grouped by surface, not by merge order):
+
+- RL/weight-sync path: #6535 (one pinned prefetch buffer), #6588 (no full GC inside the weight
+  pull), #6656 (double-buffered reader for gpu_fetch load groups), #6624 + #6309 + #6623 + #6622
+  (delta model-state-dict transport + XOR delta codec, wired through metadata), #6237 (GPU direct
+  weight sync), #6769 (require torchmonarch >= 0.8.1, fixes a host memory leak per generate call).
+- Models / graph trainer: new Inkling 2 (Mini) family #6495 (tied recurrent layers), Muse Glimmer
+  `get_vision_embeds` #6773, Kimi-K2.7/K3 MoE and vision merge batching, `local_compile` now gates
+  regions on a declared bitwise property (#6666), graph-trainer backward/optimizer capture
+  (#5626, #6703/#6704/#6705/#6707), MoE router score multiplication compiled without changing
+  dispatch order (#6320) plus a fix for its `local_compile` arguments (#6788).
+- Optimizers: #6663 fixes optimizer hyperparameters when checkpoint and configs differ.
+- Batch invariance / numerics: remat policy now controls Inkling 2 attention and checks HF parity
+  offline (#6751); golden numerics for Qwen3.8-Flash-Next and Kimi K3 without a seed checkpoint
+  (#6447).
+- CI/ops: tokenizers capped at <1.0 (#6839, upstream `encode`/`token_to_id` move), GPU CI skips
+  the unused HF-cache setup (#6276), golden-numerics CI runs without local_compile regions (#6695).
+- MoE: expert outputs now summed in FP32 reusing the route permutation (#6326).
+
+Interplay with the 2026-12-12 sync: (1) nothing here reverses the `storage_sharding` rename
+landed in bbe566e52; (2) #6320 and #6326 touch the MoE dispatch path, which the 2026-12-12 doc
+treats as semantics-preserving for dispatch order -- that claim is still valid for dispatch
+order, but the FP32 accumulation change is a numerics delta for MoE and needs the same
+loss-parity check the sync called out; (3) `.pre-commit-config.yaml` keeps the union of
+excluded paths; hooks still pass.
+
+Blockers / open before this can land:
+- No hardware smoke on any of the four machines for this tree. Aurora is the only machine that
+  runs this stack and the umbrella is held; nothing here has been run.
+- `ezpz` `trainer.py` still calls `super().optim_step()` and then re-implements clipping;
+  upstream's clip now lives under `storage_sharding` (see the 2026-12-12 section). Unchanged.
+- Checkpoint load of a pre-sync checkpoint is still untested end to end.
+- torch_remat / activation recompute path exercised only by the Inkling 2 / attention change in
+  #6751; not exercised by any agpt flavor.
+- Golden numerics in this tree have drifted vs. the A10G/MI350X goldens (8/8 files in both
+  a10g and mi350x were updated upstream). The ezpz smoke harness does not read those files, so
+  this does not block a smoke, but anyone diffing XPU vs. GPU losses here needs to know the
+  baselines moved.
+
+Next step: run the 2N smoke from the 2026-12-12 section against this tree on Aurora and
+Sunspot; keep it draft until those pass.
