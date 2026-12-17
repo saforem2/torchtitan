@@ -22,7 +22,10 @@ from torchtitan.distributed.fsdp import (
     maybe_store_frozen_params_in_param_dtype_,
     mixed_precision_policy,
 )
-from torchtitan.distributed.fsdp_lifecycle import _manual_backward_finalization
+from torchtitan.distributed.fsdp_lifecycle import (
+    _manual_backward_finalization,
+    _post_backward_pending,
+)
 from torchtitan.distributed.parallelism_context import ParallelismContext
 from torchtitan.models.base.module import Module
 from torchtitan.models.common.decoder import TransformerBlock
@@ -226,6 +229,24 @@ def test_manual_backward_finalization_defaults_false_without_torch_attr() -> Non
         manual_backward_finalization = True
 
     assert _manual_backward_finalization(CurrentStateContext()) is True
+
+
+def test_post_backward_pending_uses_accumulated_grads_on_torch_2_15() -> None:
+    class Param:
+        def __init__(self, accumulated_grad):
+            self.unsharded_accumulated_grad = accumulated_grad
+
+    class LegacyGroup:
+        def __init__(self, *params):
+            self.fsdp_params = params
+
+    assert not _post_backward_pending(LegacyGroup(Param(None), Param(None)))
+    assert _post_backward_pending(LegacyGroup(Param(None), Param(object())))
+
+    class CurrentGroup:
+        _post_backward_pending = True
+
+    assert _post_backward_pending(CurrentGroup())
 
 
 def test_maybe_store_frozen_params_in_param_dtype() -> None:

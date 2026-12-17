@@ -41,6 +41,22 @@ def _manual_backward_finalization(state_ctx: Any) -> bool:
     return getattr(state_ctx, "manual_backward_finalization", False)
 
 
+def _post_backward_pending(group: FSDPParamGroup) -> bool:
+    """Whether a group has gradients waiting for a later backward to reduce.
+
+    Newer torch tracks this in ``_post_backward_pending``. Torch 2.15 instead
+    keeps the unreduced gradient on each parameter's
+    ``unsharded_accumulated_grad``; reduce-scatter clears it only after the
+    deferred reduction has consumed the gradient.
+    """
+    if hasattr(group, "_post_backward_pending"):
+        return group._post_backward_pending
+    return any(
+        param.unsharded_accumulated_grad is not None
+        for param in group.fsdp_params
+    )
+
+
 def complete_fsdp_grouped_forward(module: FSDPModule, output: Any) -> Any:
     """Finish a partial FSDP grouped forward, retaining its output hooks."""
     # TODO: Use public partial-group forward completion for repeated standalone
@@ -101,7 +117,7 @@ def fsdp_partial_backwards(
         manual_finalization
         or outer_backward_follows
         and any(
-            policy.group._post_backward_pending
+            _post_backward_pending(policy.group)
             or policy.group._partial_reduce_output is not None
             for policy in policies
         )
