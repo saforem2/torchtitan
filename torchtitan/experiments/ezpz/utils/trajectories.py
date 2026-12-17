@@ -1077,6 +1077,11 @@ TRAJECTORIES: list[dict] = [
             # both target this Polaris ckpt folder and are ordered by resume.
             "shcl72f6",
             "thmd4sge",
+            # ilgn2l02=7753579 (6201-6580), rq0kbuej=7753580 (6501-6859,
+            # grad_norm guard abort at 6859). Verified 2026-12-17 against the
+            # Polaris logs; last complete checkpoint is step-6800.
+            "ilgn2l02",
+            "rq0kbuej",
         ],
         # .o-log fallbacks are Polaris-only paths under /eagle; they are
         # unreachable off-cluster, and every leg above returned rows from
