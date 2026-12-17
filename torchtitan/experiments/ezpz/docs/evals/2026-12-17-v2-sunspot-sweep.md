@@ -184,6 +184,36 @@ the bare `arc_challenge` key still points at the 25-shot result.
 | 10b-v2-step30600 | 0.4241 | 0.4684 | 0.4104 | 0.4420 |
 | 10b-v2-step32400 | 0.4445 | 0.4718 | 0.4206 | 0.4480 |
 
+## Early checkpoints (Aurora, not part of this Sunspot sweep)
+
+These ran earlier on Aurora (`outputs/evals/4b-v2/step-*`,
+`outputs/evals/10b-v2/step-*`, same harness and metric definitions) and were
+not re-run here. They are included for completeness of the 4B/10B curves.
+MMLU is the same MCF `acc,none` aggregate as the Sunspot `MMLU5` column;
+there is no GSM8K at these steps. ARC-C 0-shot is still being backfilled
+into these files (the missing ones are marked `pending`); the 25-shot column
+is final. If you need a fully-populated early-step table, wait for the
+backfill and re-read the files rather than trusting the `pending` cells.
+
+| label | HS | ARC-E | PIQA | Wino | OBQA | BoolQ | ARC-C25 | MMLU5 | ARC-C0 |
+|---|---|---|---|---|---|---|---|---|---|
+| 4b-v2-step5000 | 0.465 | 0.513 | 0.700 | 0.519 | 0.306 | 0.581 | 0.294 | 0.259 | 0.282 |
+| 4b-v2-step10000 | 0.568 | 0.604 | 0.730 | 0.549 | 0.352 | 0.591 | 0.371 | 0.248 | 0.343 |
+| 4b-v2-step15000 | 0.611 | 0.657 | 0.745 | 0.600 | 0.348 | 0.612 | 0.390 | 0.246 | 0.381 |
+| 4b-v2-step20000 | 0.635 | 0.682 | 0.750 | 0.618 | 0.362 | 0.633 | 0.420 | 0.252 | 0.383 |
+| 4b-v2-step25000 | 0.647 | 0.684 | 0.754 | 0.614 | 0.374 | 0.597 | 0.416 | 0.253 | 0.390 |
+| 4b-v2-step30000 | 0.655 | 0.682 | 0.763 | 0.635 | 0.400 | 0.660 | 0.440 | 0.275 | pending |
+| 4b-v2-step35000 | 0.661 | 0.679 | 0.760 | 0.642 | 0.388 | 0.650 | 0.445 | 0.252 | pending |
+| 10b-v2-step5000 | 0.489 | 0.556 | 0.701 | 0.541 | 0.308 | 0.572 | 0.317 | 0.268 | 0.265 |
+| 10b-v2-step10000 | 0.612 | 0.663 | 0.752 | 0.594 | 0.370 | 0.636 | 0.404 | 0.258 | 0.363 |
+| 10b-v2-step15000 | 0.652 | 0.686 | 0.766 | 0.619 | 0.382 | 0.654 | 0.439 | 0.248 | pending |
+| 10b-v2-step20000 | 0.675 | 0.718 | 0.776 | 0.628 | 0.404 | 0.663 | 0.451 | 0.254 | pending |
+| 10b-v2-step25000 | 0.686 | 0.723 | 0.783 | 0.653 | 0.394 | 0.682 | 0.488 | 0.254 | pending |
+
+Note: no 10B cooldown checkpoints exist on Aurora or tegu; the only cooldown
+results are the 4B ones already in the main table. `10b-v2-step30600/32400`
+are the final 10B steps, not cooldowns.
+
 ## Caveats
 
 - One run per checkpoint, no seed variance. Deltas under ~0.01 are noise.
