@@ -624,8 +624,11 @@ generator is `/tmp/seedrun_make_chart.py` and the JSON it read are byte-identica
 of the archived artifacts (`pilot` 120416 B, `replication` 119798 B, `seedrun` 119771 B).
 No training, eval, or checkpoint code was executed for this session.
 `python3 midtrain_report.py --self-test` and `python3 midtrain_validate.py --self-test`
-pass on the workstation; `bash -n` clean for all PBS/shell scripts; `py_compile` clean
-for all `midtrain_*.py`. CPU-only self-tests also pass on the sibling ALCF login nodes
+pass on the workstation (2026-12-12). The 2026-12-16 three-run ARC-Easy decomposition
+re-derived flip counts directly from the archived per-item `arc_easy.samples.jsonl` via
+`ssh aurora` (read-only); no training, eval, or checkpoint code ran. All reported deltas and
+CIs in this document's tables were re-read from the archived `paired-report.json` files on
+2026-12-16 (pilot `cb3cbe63007c`, replication `47ae4c6177f0`, seedrun `47ae4c6177f0`). CPU-only self-tests also pass on the sibling ALCF login nodes
 2026-12-12 using `python3.11` (default `python3` there is 3.6): Polaris
 (`polaris-login-02`, validator exit 0, report exit 0), Sunspot (`sunspot-uan-0001`),
 Sirius (`sirius-uan-0002`). That proves only that the stdlib-only checkers import and
@@ -645,6 +648,48 @@ Bonferroni over the 15 reported task-metrics (alpha=0.05/15=0.00333):
 - Pilot passes: gsm8k strict (p=2.6e-3), mmlu (2.8e-5), arc_easy acc (p~2e-31), arc_easy acc_norm (p~5e-67), boolq (p=2.7e-7).
 - Replication passes: gsm8k strict (8.5e-4), arc_easy acc (p~7e-22), arc_easy acc_norm (p~4e-58), piqa acc (1.9e-6), piqa acc_norm (6.6e-7), boolq (5.3e-5).
 - Intersection surviving Bonferroni in both runs: gsm8k strict, arc_easy (both metrics), boolq. MMLU does not survive Bonferroni in the replication (raw p=0.077). PIQA passes in replication but was raw-only in pilot.
+
+### 2026-12-16 — seedrun ARC-Easy decomposition (raw per-item samples, all three runs)
+
+Per-item analysis of `eval/<arm>/arc_easy.samples.jsonl` (n=2376 per arm, paired by doc_id),
+re-derived from the archived samples on Aurora, not from the aggregate report. Flip counts use
+lm-eval's own recorded per-item `acc` / `acc_norm` fields (my own re-argmax disagrees with the
+recorded `acc_norm` on ~1.8% of items under a byte-length normalization, so the recorded fields
+are the source of truth). Margin statistics use normalized logprobs (bytes) and are indicative.
+
+- Flips (control -> treatment, acc_norm): pilot 437 / reverse 70 (net +367, +15.45pp);
+  replication 422 / 80 (net +342, +14.39pp; earlier doc says 80, matches); seedrun 267 / 66
+  (net +201, +8.46pp). Raw-acc flips: pilot 325/93 (+9.76pp), replication 287/101 (+7.83pp),
+  seedrun 226/74 (+6.40pp). The seedrun shows roughly half the pilot's flip mass — the
+  regression is attenuated, not absent.
+- Flip margins (control, gold minus best other option, acc_norm): mean +0.161 / +0.154 / +0.104
+  (pilot/replication/seedrun); median +0.131 / +0.111 / +0.076. Near-ties (<=0.1 nat/byte) among
+  flips: 202/430, 200/422, 152/267. The seedrun's flips sit at meaningfully tighter margins —
+  the mixture is tilting the model over a narrower set of coin-flip decisions.
+- Gold option's rank under treatment on flipped items (avg): 2.45 / 2.39 / 2.13; gold still
+  finishes 2nd in 205/267 seedrun flips. Rank distribution narrows toward 2nd place as the
+  effect shrinks; it is a one-rank demotion pattern in all three runs, not a collapse.
+- Both-metrics flips (acc and acc_norm): 145 / 127 / 72. Shared cause across metrics in all three.
+- Seed-agreement (acc_norm vs the step-56100 base): control 0.944 / 0.950 / 0.946; treatment
+  0.790 / 0.792 / 0.858. Treatment moves further from the seed in all three runs; the gap
+  narrows in the seedrun (consistent with the smaller flip count).
+- Category split still flat (keyword heuristic): pilot 16-20% across biology/physics/chem/earth/
+  space/other; replication 14-19%; seedrun 9-13%. Still not a subpopulation effect.
+- Position bias replicates in direction in all three: treatment shifts predicted mass toward later
+  option positions (pilot T pos0 0.202/pos3 0.312; replication 0.202/0.312; seedrun 0.217/0.288);
+  predicted-choice length rises in all three (+0.89 / +0.88 / +0.36 bytes mean); choice entropy flat
+  (within 0.004 nats of control in every run). Miscalibration, not collapse — same signature,
+  smaller amplitude in the seedrun.
+- Caveats: the seedrun's own margin medians sit near the near-tie threshold, so the
+  "near-tie" fraction is not strictly comparable across runs; keyword categories are coarse;
+  margins are byte-normalized logprobs, not calibrated probabilities.
+
+Interpretation update: the ARC-Easy regression survives three independent permutation draws but
+is *attenuating* (net +367 -> +342 -> +201 flips; acc_norm delta -0.155 / -0.144 / -0.085). The
+mechanism (near-tie miscalibration, later-position tilt, gold demoted one rank) is identical in
+sign and qualitatively identical in shape in all three runs. Treat it as a real, dose-like effect
+of the 2% reasoning mixture on 4B, not as noise, but note the magnitude is run-dependent and not
+guaranteed at other scales/mixtures.
 
 ### 2026-12-16 — three-run Bonferroni summary (pilot + replication + seedrun)
 
