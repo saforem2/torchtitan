@@ -139,12 +139,12 @@ def test_runner_selects_resumable_or_disabled_checkpoint_contract():
 def test_runner_allows_non_resumable_sweeps_without_checkpoints():
     script = REPO_ROOT / "torchtitan/experiments/ezpz/scripts/run_lr_finder.sh"
     text = script.read_text()
-    assert 'checkpoint_args=(--checkpoint.no-enable)' in text
+    assert "checkpoint_args=(--checkpoint.no-enable)" in text
     assert "LR Finder requires checkpointing" not in text
     # The old fail-closed guard (exit 2 before launch) must stay removed, so a
     # non-resumable sweep can run without a checkpointer.
     assert "checkpointing is required for resumable LR sweeps" not in text
-    assert 'checkpoint_args=(--checkpoint.no-enable)' in text
+    assert "checkpoint_args=(--checkpoint.no-enable)" in text
 
 
 def test_ezpz_translation_preserves_checkpoint_component_selection_flags():
