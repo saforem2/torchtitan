@@ -38,6 +38,43 @@ are unspecified in these files.
 | `agpt-2b-v2-256n-stage2` | 28,000 | 0.5574 | 0.6637 | 0.3524 | 0.5556 |
 | `agpt-2b-v2-512n-stage2` | 22,300 | 0.5443 | 0.6730 | 0.3643 | 0.5320 |
 
+### Recovered September endpoint results
+
+The 2B results are under `/flare/AuroraGPT/foremans/scratch/evals/stage2-tail-current/outputs/evals`.
+The 20B results are under the sibling `tail-current/outputs/evals` archive.
+Each row comes from `<directory>/step-<step>/results/results.json`.
+
+| Job | Directory | Step | HellaSwag norm 0-shot | ARC-E raw 0-shot | ARC-C norm 25-shot |
+|---|---|---:|---:|---:|---:|
+| `8880872` | `agpt-2b-v2-512n-stage2` | 23,746 | 0.5446 | 0.6789 | 0.4053 |
+| `8880873` | `agpt-2b-v2-256n-stage2` | 41,300 | 0.5557 | 0.6717 | 0.3968 |
+| `8880564` | `agpt-20b-v2-512n-constlr` | 11,100 | 0.6875 | 0.7050 | 0.4437 |
+| `8880658` | `agpt-20b-v2-256n` | 17,500 | 0.6786 | 0.6814 | 0.4505 |
+
+The 2B 256N checkpoint at `step-47492` was saved later. A score for that
+checkpoint requires a separate eval.
+
+### Remaining 20B RoPE backfill
+
+The alternate `torchtitan-production-reporting-3d252867c0` checkout
+contains 37 corrected 256N JSONs and 36 corrected 512N JSONs. All 73
+match the primary checkout. The table lists 177 missing 0-shot task/step
+pairs against the original post-switch evals. The referenced DCP
+directories have checkpoint metadata. Re-export with the `20b_real`
+flavor and rerun only the missing task/step pairs. Ranges below use
+100-step increments.
+
+| Chain | 0-shot tasks | Steps |
+|---|---|---|
+| 256N | HellaSwag, ARC-Easy | 4000, 4200, 5300–6100, 6400–8300, 10000, 12000, 15200 |
+| 256N | ARC-Challenge | 6000, 7900–8300, 10000, 12000, 15200 |
+| 256N | Winogrande, PIQA, OpenBookQA, BoolQ | 10000, 12000, 15200 |
+| 512N | HellaSwag, ARC-Easy | 4500–7600, plus 6010, 6550, 7150, 7250 |
+| 512N | ARC-Challenge | 4500–4900, 5100–5400, 7150, 7200, 7250, 7300–7600 |
+
+The four other 512N tasks are covered at the archived post-switch steps.
+The recovered 25-shot ARC-Challenge endpoints remain in the table above.
+
 ## Historical December production eval dispatch (Aurora `capacity`)
 
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
@@ -120,7 +157,7 @@ robust and HellaSwag/Winogrande are flat.
 
 ## All-production overlay (vs tokens)
 
-Rebuilt from the Aurora result archive on 2026-12-17. The chart draws 84
+Rebuilt from the Aurora result archive and the four recovered endpoints on 2026-12-17. The chart draws 84
 series across seven tasks and uses consumed tokens on the x-axis. The
 ARC-Challenge panel uses 0-shot scores. For the older 20B RoPE transition,
 post-switch points appear only where the corrected sweep produced that task.

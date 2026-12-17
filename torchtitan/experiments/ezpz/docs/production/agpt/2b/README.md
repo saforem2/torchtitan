@@ -1,9 +1,9 @@
 # Production Training — agpt 2B
 
 > **2026-12-17 Aurora artifact check:** the 256N stage-2 Dolmino chain has
-> checkpoint metadata through `step-47492` and a stored eval at `step-28000`.
-> The 512N stage-2 chain has metadata through `step-23746` and a stored eval
-> at `step-22300`. See the [eval artifact table](../../../evals/README.md#aurora-eval-artifacts-checked-2026-12-17).
+> checkpoint metadata through `step-47492` and an archived tail eval at `step-41300`.
+> The 512N stage-2 chain has metadata through `step-23746` and an archived tail eval
+> at `step-23746`. See the [recovered endpoint results](../../../evals/README.md#recovered-september-endpoint-results).
 
 > Last updated: 2026-12-04
 >
@@ -81,10 +81,8 @@ being backfilled.**
   ([../../cpt/](../../cpt/README.md)) + SFT.
 - **Follow-on chains.** Aurora checkpoint metadata was present at
   `step-23746` (512N stage 2), `step-47492` (256N stage 2), and
-  `step-46429` (512N constant-LR `REAL-fixedpos`). The September journal
-  records endpoint eval jobs `8880872` and `8880873`. The result archive
-  checked on December 17 has stage-2 scores through 22,300 and 28,000,
-  respectively.
+  `step-46429` (512N constant-LR `REAL-fixedpos`). Archived jobs
+  `8880872` and `8880873` cover stage-2 steps 23,746 and 41,300, respectively.
 
 **Headlines (2026-07-24) -- superseded, kept as the record of that day.
 The "LIVE" and step figures in this block are NOT current:**
