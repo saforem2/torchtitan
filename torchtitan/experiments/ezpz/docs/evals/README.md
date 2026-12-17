@@ -51,8 +51,20 @@ Each row comes from `<directory>/step-<step>/results/results.json`.
 | `8880564` | `agpt-20b-v2-512n-constlr` | 11,100 | 0.6875 | 0.7050 | 0.4437 |
 | `8880658` | `agpt-20b-v2-256n` | 17,500 | 0.6786 | 0.6814 | 0.4505 |
 
-The 2B 256N checkpoint at `step-47492` was saved later. A score for that
-checkpoint requires a separate eval.
+The 2B 256N checkpoint at `step-47492` completed evaluation on Aurora in
+job `9224163` (PBS exit 0). The job recorded `STEP_VALIDATED` and
+`CAMPAIGN_SHARD_VALIDATED`. Its scores come from
+`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde/results/agpt-2b-v2-256n-stage2/step-47492/results/results.json`.
+
+| Task | Shots | Metric | Score |
+|---|---:|---|---:|
+| `hellaswag` | 0 | `acc_norm` | 0.5595 |
+| `arc_easy` | 0 | `acc` | 0.6806 |
+| `arc_challenge` | 25 | `acc_norm` | 0.4096 |
+| `winogrande` | 0 | `acc` | 0.5438 |
+| `piqa` | 0 | `acc_norm` | 0.7165 |
+| `openbookqa` | 0 | `acc_norm` | 0.3920 |
+| `boolq` | 0 | `acc` | 0.5413 |
 
 ### Remaining 20B RoPE backfill
 
