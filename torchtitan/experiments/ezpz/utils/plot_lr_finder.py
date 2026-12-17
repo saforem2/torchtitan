@@ -31,7 +31,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from torchtitan.experiments.ezpz.lr_finder import find_optimal_lr
+from torchtitan.experiments.ezpz.lr_finder import analyze_lr_curve
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 
@@ -117,20 +117,22 @@ def plot_single_model(
             linewidths=1.5,
         )
 
-        # Derivative-based suggested LR (use blow-up closest to min loss)
-        blow_ups = find_optimal_lr(lrs.tolist(), losses.tolist())
-        if blow_ups:
-            min_lr = lrs[min_idx]
-            best_blowup = min(
-                blow_ups, key=lambda b: abs(np.log10(b) - np.log10(min_lr))
-            )
-            suggested = best_blowup / 10
+        # Suggested LR: argmin of the smoothed curve.
+        analysis = analyze_lr_curve(lrs.tolist(), losses.tolist())
+        if analysis is not None:
+            suggested = analysis["lr"]
             ax.axvline(
                 x=suggested,
                 color=color,
                 linestyle=":",
                 alpha=0.6,
                 linewidth=1.5,
+            )
+            ax.axvspan(
+                analysis["band_lo"],
+                analysis["band_hi"],
+                color=color,
+                alpha=0.08,
             )
             ax.annotate(
                 f"{label}: {suggested:.1e}",
@@ -219,15 +221,10 @@ def plot_comparison(
                 linewidths=1.5,
             )
 
-            blow_ups = find_optimal_lr(lrs.tolist(), losses.tolist())
-            if blow_ups:
-                min_lr = lrs[min_idx]
-                best_blowup = min(
-                    blow_ups, key=lambda b: abs(np.log10(b) - np.log10(min_lr))
-                )
-                suggested = best_blowup / 10
+            analysis = analyze_lr_curve(lrs.tolist(), losses.tolist())
+            if analysis is not None:
                 ax.axvline(
-                    x=suggested,
+                    x=analysis["lr"],
                     color=color,
                     linestyle=":",
                     alpha=0.6,
@@ -286,14 +283,9 @@ def plot_optimal_lr_summary(
         for model in models:
             if opt in results[model]:
                 lrs, losses = results[model][opt]
-                blow_ups = find_optimal_lr(lrs.tolist(), losses.tolist())
-                if blow_ups:
-                    # Use the blow-up closest to the global min loss
-                    min_lr = lrs[np.argmin(losses)]
-                    best = min(
-                        blow_ups, key=lambda b: abs(np.log10(b) - np.log10(min_lr))
-                    )
-                    optimal_lrs.append(best / 10)
+                analysis = analyze_lr_curve(lrs.tolist(), losses.tolist())
+                if analysis is not None:
+                    optimal_lrs.append(analysis["lr"])
                 else:
                     min_idx = np.argmin(losses)
                     optimal_lrs.append(lrs[min_idx])
@@ -320,7 +312,7 @@ def plot_optimal_lr_summary(
                 )
 
     ax.set_yscale("log")
-    ax.set_ylabel("Suggested LR (blow-up / 10)")
+    ax.set_ylabel("Suggested LR (smoothed-min)")
     ax.set_xticks(x)
     ax.set_xticklabels([f"agpt {m}" for m in models])
     ax.set_title("Suggested Learning Rate by Model & Optimizer")

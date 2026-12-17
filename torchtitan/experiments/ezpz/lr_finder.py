@@ -7,8 +7,8 @@
 """Learning rate finder for torchtitan-ezpz.
 
 Sweeps learning rates exponentially from init_lr to max_lr, recording
-EMA-smoothed loss at each step. The resulting curve identifies the optimal
-learning rate (steepest descent point or blow-up point / 10).
+EMA-smoothed loss at each step. The reported suggestion is the LR at the
+minimum of the smoothed curve, together with the log-flat band around it.
 
 Reference:
   - Smith 2015: https://arxiv.org/abs/1506.01186
@@ -67,8 +67,13 @@ class LRFinderConfig:
     Lets the model settle before measuring LR sensitivity."""
 
     smooth_frac: float = 0.05
-    """Moving-average window fraction for derivative-based analysis.
+    """Moving-average window fraction for curve analysis.
     Increase for noisier curves or fewer steps (e.g. 0.1 for <50 steps)."""
+
+    flat_margin: float = 0.05
+    """Loss tolerance (nats) above the smoothed-curve minimum used to report
+    the flat band: the contiguous LR range around the minimum where the
+    smoothed loss stays within this margin. Used only for reporting."""
 
 
 @dataclass
@@ -250,56 +255,99 @@ def _trajectory_fingerprint(trainer: FaultTolerantTrainer) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def smooth_losses(
+    losses: list[float],
+    smooth_frac: float = 0.05,
+) -> list[float]:
+    """Moving-average smoothing shared by the sweep and its analysis."""
+    import numpy as np
+
+    loss_arr = np.array(losses)
+    n = len(loss_arr)
+    window = max(1, int(n * smooth_frac))
+    if window <= 1:
+        return loss_arr.tolist()
+    kernel = np.ones(window) / window
+    smoothed = np.convolve(loss_arr, kernel, mode="same")
+    # Fix boundary effects
+    for i in range(window // 2):
+        smoothed[i] = loss_arr[: i + window // 2 + 1].mean()
+        smoothed[-(i + 1)] = loss_arr[-(i + window // 2 + 1) :].mean()
+    return smoothed.tolist()
+
+
 def find_optimal_lr(
     lrs: list[float],
     losses: list[float],
     smooth_frac: float = 0.05,
+    flat_margin: float = 0.05,
 ) -> list[float]:
-    """Find optimal learning rates using derivative analysis.
+    """Find the LR at the minimum of the smoothed loss curve.
 
-    Smooths the loss curve, computes derivative vs log10(LR), and finds
-    zero-crossings from negative to positive (local minima = blow-up points).
+    Smooths the loss curve and returns a single LR -- the sweep grid point
+    at which the smoothed loss is lowest. Use `analyze_lr_curve` to also get
+    the loss there and the flat band around it.
 
-    Returns sorted list of candidate LRs (blow-up points). Divide by 10
-    for suggested training LR.
+    Kept as a list-returning wrapper for existing callers
+    (`summarize_lr_finder_ladder.py`, `plot_lr_finder.py`,
+    `test_lr_finder_resume.py`). Returns an empty list when fewer than 5
+    points are available.
+    """
+    analysis = analyze_lr_curve(
+        lrs, losses, smooth_frac=smooth_frac, flat_margin=flat_margin
+    )
+    if analysis is None:
+        return []
+    return [analysis["lr"]]
 
-    Ported from argonne-lcf/Megatron-DeepSpeed.
+
+def analyze_lr_curve(
+    lrs: list[float],
+    losses: list[float],
+    smooth_frac: float = 0.05,
+    flat_margin: float = 0.05,
+) -> dict[str, float] | None:
+    """Locate the global minimum of the smoothed loss curve.
+
+    Returns a dict with:
+      - ``lr``: LR at the minimum of the smoothed curve,
+      - ``min_loss``: the smoothed loss at that point,
+      - ``band_lo`` / ``band_hi``: edges of the flat band, i.e. the LR range
+        over which the smoothed loss stays <= ``min_loss + flat_margin``.
+        The band is the contiguous run of grid points containing the
+        argmin. ``flat_margin`` is the flatness tolerance in loss units
+        (default 0.05 nats).
+
+    Returns ``None`` when fewer than 5 points are available.
     """
     import numpy as np
 
     lr_arr = np.array(lrs)
-    loss_arr = np.array(losses)
     n = len(lr_arr)
-
     if n < 5:
-        return []
+        return None
 
-    # Moving-average smoothing
-    window = max(1, int(n * smooth_frac))
-    if window > 1:
-        kernel = np.ones(window) / window
-        smoothed = np.convolve(loss_arr, kernel, mode="same")
-        # Fix boundary effects
-        for i in range(window // 2):
-            smoothed[i] = loss_arr[: i + window // 2 + 1].mean()
-            smoothed[-(i + 1)] = loss_arr[-(i + window // 2 + 1) :].mean()
-    else:
-        smoothed = loss_arr.copy()
+    smoothed = np.array(smooth_losses(losses, smooth_frac))
+    min_idx = int(np.argmin(smoothed))
+    min_loss = float(smoothed[min_idx])
+    threshold = min_loss + flat_margin
 
-    # Derivative of smoothed loss vs log10(LR)
-    log_lr = np.log10(lr_arr)
-    dloss = np.gradient(smoothed, log_lr)
+    # Walk outward from the argmin while the smoothed curve stays under the
+    # threshold; the flat band is that contiguous run.
+    lo = min_idx
+    while lo > 0 and smoothed[lo - 1] <= threshold:
+        lo -= 1
+    hi = min_idx
+    while hi < n - 1 and smoothed[hi + 1] <= threshold:
+        hi += 1
 
-    # Find zero-crossings: negative -> positive (local minima)
-    minima_lrs = []
-    for i in range(1, len(dloss)):
-        if dloss[i - 1] < 0 and dloss[i] >= 0:
-            # Interpolate the crossing point
-            frac = -dloss[i - 1] / (dloss[i] - dloss[i - 1] + 1e-12)
-            crossing_log_lr = log_lr[i - 1] + frac * (log_lr[i] - log_lr[i - 1])
-            minima_lrs.append(10**crossing_log_lr)
-
-    return sorted(minima_lrs)
+    return {
+        "lr": float(lr_arr[min_idx]),
+        "min_loss": min_loss,
+        "band_lo": float(lr_arr[lo]),
+        "band_hi": float(lr_arr[hi]),
+        "flat_margin": float(flat_margin),
+    }
 
 
 def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
@@ -487,13 +535,15 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
     lrs = finder_state.lrs
     losses = finder_state.losses
     validate_sweep_results(lrs, losses, expected_points=sweep_steps)
-    blow_up_lrs = find_optimal_lr(lrs, losses, smooth_frac=config.smooth_frac)
-    if not blow_up_lrs:
+    analysis = analyze_lr_curve(
+        lrs, losses, smooth_frac=config.smooth_frac, flat_margin=config.flat_margin
+    )
+    if analysis is None:
         raise RuntimeError(
-            "LR Finder could not detect a blow-up point; refusing to mark "
+            "LR Finder could not analyze the loss curve; refusing to mark "
             "the sweep successful. Run a wider coarse sweep or inspect the curve."
         )
-    suggested = blow_up_lrs[0] / 10
+    suggested = analysis["lr"]
     # Only a semantically valid curve earns the terminal checkpoint. Otherwise
     # the latest automatic resume point remains the preceding periodic save.
     checkpointer.save(trainer.step, last_step=True)
@@ -596,16 +646,13 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
         except ImportError:
             logger.warning("numpy not available, skipping NPZ output")
 
-        # Derivative-based optimal LR analysis (validated before artifacts).
+        # Optimal-LR analysis (validated before artifacts).
         logger.info(
             f"LR Finder: suggested LR = {suggested:.2e} "
-            f"(blow-up at {blow_up_lrs[0]:.2e})"
+            f"(min smoothed loss {analysis['min_loss']:.4f}, "
+            f"flat band [{analysis['band_lo']:.2e}, {analysis['band_hi']:.2e}] "
+            f"at +{analysis['flat_margin']:.2f} nats)"
         )
-        if len(blow_up_lrs) > 1:
-            logger.info(
-                f"LR Finder: all blow-up points: "
-                f"{[f'{lr:.2e}' for lr in blow_up_lrs]}"
-            )
 
         # Plot
         try:
@@ -630,8 +677,9 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
             ax.set_title("LR Finder: Learning Rate vs. Loss")
             ax.grid(True, alpha=0.3)
 
-            # Mark the minimum loss point
-            min_idx = losses.index(min(losses))
+            # Mark the minimum of the smoothed curve and its flat band.
+            smoothed = smooth_losses(losses, config.smooth_frac)
+            min_idx = min(range(len(smoothed)), key=lambda i: smoothed[i])
             ax.axvline(
                 x=lrs[min_idx],
                 color="b",
@@ -639,25 +687,24 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
                 alpha=0.7,
                 label=f"Min loss @ lr={lrs[min_idx]:.2e}",
             )
-
-            # Mark blow-up and suggested LR
-            if blow_up_lrs:
-                ax.axvline(
-                    x=blow_up_lrs[0],
-                    color="r",
-                    linestyle="-.",
-                    alpha=0.7,
-                    label=f"Blow-up @ lr={blow_up_lrs[0]:.2e}",
-                )
-            if suggested is not None:
-                ax.axvline(
-                    x=suggested,
-                    color="g",
-                    linestyle=":",
-                    linewidth=2,
-                    alpha=0.8,
-                    label=f"Suggested lr={suggested:.2e}",
-                )
+            ax.axvspan(
+                analysis["band_lo"],
+                analysis["band_hi"],
+                color="g",
+                alpha=0.15,
+                label=(
+                    f"Flat band [{analysis['band_lo']:.2e}, "
+                    f"{analysis['band_hi']:.2e}]"
+                ),
+            )
+            ax.axvline(
+                x=suggested,
+                color="g",
+                linestyle=":",
+                linewidth=2,
+                alpha=0.8,
+                label=f"Suggested lr={suggested:.2e}",
+            )
 
             ax.legend()
 
