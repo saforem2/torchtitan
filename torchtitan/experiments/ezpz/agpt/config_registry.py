@@ -2208,11 +2208,22 @@ def _olmo_mix_raw_files() -> list[str]:
     """
     manifest = os.environ.get("AGPT_V2_DATA_MANIFEST", "")
     if not manifest:
-        raise ValueError("AGPT_V2_DATA_MANIFEST must name a raw olmo-mix file manifest")
+        raise ValueError(
+            "AGPT_V2_DATA_MANIFEST must name a raw olmo-mix file manifest. "
+            "Build one with "
+            "torchtitan/experiments/ezpz/scripts/build_olmo_mix_manifest.py "
+            "--dp <DP world size> --out <path> (the file list must be "
+            "divisible by the DP size; the script takes the largest multiple "
+            "it can). Point AGPT_V2_DATA_MANIFEST at the result."
+        )
     files = [line.strip() for line in Path(manifest).read_text().splitlines()]
     files = [f for f in files if f]
     if not files:
-        raise ValueError(f"empty data manifest: {manifest}")
+        raise ValueError(
+            f"empty data manifest: {manifest}. Rebuild it with "
+            "torchtitan/experiments/ezpz/scripts/build_olmo_mix_manifest.py "
+            "--dp <DP world size> --out <path>."
+        )
     return files
 
 
