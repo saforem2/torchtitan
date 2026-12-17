@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-17: v2 4B/10B Sunspot eval sweep (jobs 12488567/12488570/12488574/12488575, top-up 12488582)
+
+Full sweep of the `agpt-v2-*` 4B/10B chains on Sunspot `workq` (`-A datascience`, one 12-tile PVC node), because Aurora `capacity` was saturated. Harness: `lm_eval` HF backend, bf16, batch 16, `HF_HUB_OFFLINE=1` against a pre-warmed `hf_cache` (shared egress IP returned HTTP 429 otherwise), CPU backend, 12 `lm_eval` processes pinned one per tile via `ZE_AFFINITY_MASK`. Cancelled probe `12488574` after 4 min; final sweep `12488575` exited clean, `failures: 0`; ARC-C 0-shot top-up `12488582` exited clean with 18/18 written. Parity run vs Aurora on the same HF exports (`12488570`): max abs delta 0.008 on every metric over 3 anchor checkpoints, so cross-site numbers are comparable for this harness.
+
+Results: [docs/evals/2026-12-17-v2-sunspot-sweep.md](./evals/2026-12-17-v2-sunspot-sweep.md). Artifacts on tegu under `/lus/tegu/projects/datascience/foremans/projects/saforem2/agpt-v2-eval/{hf,evals,summary}` (HF exports, per-checkpoint `results.json`, aggregate `summary/eval_summary.{md,csv}`); Aurora `outputs/evals/` was not touched. ARC-C keeps both shot counts: bare `arc_challenge` is the 25-shot result, `arc_challenge@0shot` is the top-up, `n-shot` records both; the 0-shot pass merged into `results.json` without touching the 25-shot keys (verified against pre-top-up snapshots). The two shot counts do **not** rank checkpoints the same way (best 0-shot = 10b-v2-step32400 0.4445; best 25-shot = 4b-v2-step75000 0.4838), so keep them separate.
+
+4B MMLU-5 rises late in the run (0.259 @60000 -> 0.373 @80000, 0.357 @83400) and is letter-MCF (see [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md) before reading it as signal). Cooldown branch matches the main run at equal steps. GSM8K ~0.04 across the board: no signal at this scale. ARC-C flat in both shot counts.
+
+Open: ~190 GB of redundant `sharded/` dirs on tegu from the first Globus transfer (each export's `index.json` points at the consolidated `model-*.safetensors`) are not deleted. Aurora-side copy also unverified as redundant. PR #148 (branch `docs/v2-sunspot-evals-20261217-clean`, base `ezpz`) carries the writeup; `docs/v2-sunspot-evals-20261217` (stacked on #143) is superseded and can be deleted.
+
 ## 2026-12-12: eval overlay chart (`all_production_evals.svg`) title/legend collision fixed
 
 The `docs/evals/figures/all_production_evals.svg` that the evals README embeds rendered its suptitle and 16-entry outside-axes legend on the same band, so both overlapped the top panel titles; the grid was also clipped on the right because `bbox_inches="tight"` + fixed `bbox_to_anchor=(0.5, 1.02)`/`y=1.06` never accounted for legend/title height. No data changed; this was a layout bug introduced when the legend outgrew the constants it was tuned against.
