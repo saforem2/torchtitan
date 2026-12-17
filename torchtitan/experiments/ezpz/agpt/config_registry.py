@@ -1779,6 +1779,81 @@ def agpt_30b_olmo2tok() -> FaultTolerantTrainer.Config:
     return agpt("30b_olmo2tok", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
 
 
+def agpt_20b_olmo2tok() -> FaultTolerantTrainer.Config:
+    """~20B on OLMo-2's 100,352 vocab -- between the 10B and 30B v2 rungs.
+
+    dim 5120, 64 layers, 40 heads (head_dim 128), 8 kv. Sits on the same
+    tokenizer as the 5B/10B rungs, so 5B/10B/20B/30B is a scaling series on
+    one vocab rather than four point designs. The geometry is the gemma-vocab
+    "20B" with the tokenizer swapped; the two are NOT checkpoint-compatible.
+
+    Fused QKV is a single [n_heads + 2*n_kv_heads, head_dim] = [56, 128] ->
+    [7168, 5120] tensor sharded on dim 0, so TP must divide 7168 (i.e. divide
+    56 heads of 128); TP=12 does not, and neither does 5. TP in {2, 4, 8}
+    divides cleanly (TP=8 also shards the 8 KV heads evenly).
+
+    The OLMo-2 tokenizer assets are staged on Sunspot (Linux, assets/hf under
+    this repo's checkouts; used by the 2026-12-12 smoke job 12487691 at the
+    dp12 flavor) but NOT on Aurora as of 2026-12-12; the Aurora corpus there is
+    gemma-tokenized. Running this on Aurora requires staging
+    assets/hf/OLMo-2-1124-7B there and an id-compatible corpus or an
+    id mismatch that trains to a plausible loss and evaluates as gibberish.
+
+    LR is NOT calibrated. agpt() hands every size lr=8e-4 and there is no
+    guard for this flavor, so nothing stops this config running at a value
+    far above the 20B's production 2.28e-5. Run a finder first.
+    """
+    return agpt("20b_olmo2tok", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
+def agpt_2b_olmo2tok() -> FaultTolerantTrainer.Config:
+    """~1.35B on OLMo-2's 100,352 vocab -- the low rung of the OLMo-2 ladder.
+
+    Same architecture as the gemma-vocab "2B" (dim 2048, 12 layers, 16 heads,
+    4 KV heads, head_dim 128) with the vocab and rope_theta swapped to OLMo-2's
+    (100,352 vocab, rope_theta=500000). The 1.99B -> 1.35B delta is the
+    156k fewer embedding rows, not a smaller model.
+
+    TP must divide n_kv_heads=4: TP in {1, 2, 4}.
+
+    OLMo-2 assets are NOT staged on Aurora by default; they live in the v2
+    production checkouts (e.g. torchtitan-v2-olmomix-e106d3aac/assets/hf/OLMo-2-1124-7B).
+    The corpus is olmo-mix-1124. LR is NOT calibrated; the 2B gemma flavor
+    trains around 2e-4, but the LR must come from a finder for this vocab.
+    Not checkpoint-compatible with "2B".
+    """
+    return agpt("2b_olmo2tok", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
+def agpt_2b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
+    """~1.39B on OLMo-2's vocab with an 11,520-wide FFN for 24-way FSDP.
+
+    Same as agpt_2b_olmo2tok but hidden_dim=11520 (+512 over the canonical
+    11008) because 11008 is not divisible by 24 and breaks 24-way FSDP on
+    2x12-tile nodes (w13 [2, F, D] sharded on dim 1). Mirrors the
+    8448/11520/14592 bumps on the 5B/10B/20B dp12 rungs. Intentionally
+    checkpoint-incompatible with agpt_2b_olmo2tok.
+    """
+    return agpt("2b_olmo2tok_dp12", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
+def agpt_20b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
+    """~20B with a 14,592-wide FFN for node-local dp_shard=12.
+
+    Same dim 5120 / 64 layers / 40 heads / 8 kv as agpt_20b_olmo2tok, but
+    hidden_dim is hardcoded to 14592 (+256 over the canonical
+    compute_ffn_hidden_dim(5120, multiple_of=1024) = 14336) because 14336 is
+    not divisible by 24 and breaks 24-way FSDP on 2x12-tile nodes (w13
+    [2, F, D] sharded on dim 1). Mirrors the 8448/11520 bumps on the 5B/10B
+    dp12 rungs. Intentionally checkpoint-incompatible with agpt_20b_olmo2tok.
+
+    Same caveats as agpt_20b_olmo2tok: OLMo-2 tokenizer assets must be
+    staged before this can run, and the LR is uncalibrated -- run a finder
+    first.
+    """
+    return agpt("20b_olmo2tok_dp12", hf_assets_path="./assets/hf/OLMo-2-1124-7B")
+
+
 def agpt_30b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
     """Fresh 30B variant whose 16,128-wide FFN supports node-local dp_shard=12.
 
@@ -2095,6 +2170,29 @@ def agpt_v2_30b_4k() -> FaultTolerantTrainer.Config:
     return _agpt_v2_4k("30b_olmo2tok_dp12")
 
 
+def agpt_v2_2b_4k() -> FaultTolerantTrainer.Config:
+    """~1.39B (2B_olmo2tok geometry) at 4K seqlen, OLMo-3 tokenizer, streaming.
+
+    dp12 hidden 11520 (vs 11008 canonical) so FSDP can even-shard w13
+    [2, F, D] on dim 1 at 24-way (2N Aurora/Sunspot debug, 12 tiles/node).
+    LR is uncalibrated -- run a finder before any real run. Not checkpoint-
+    compatible with the gemma-vocab "2B".
+    """
+
+    return _agpt_v2_4k("2b_olmo2tok_dp12")
+
+
+def agpt_v2_20b_4k() -> FaultTolerantTrainer.Config:
+    """~20B (20B_olmo2tok geometry) at 4K seqlen, OLMo-3 tokenizer, streaming.
+
+    dp12 hidden 14592 (vs 14336 canonical) so FSDP can even-shard w13
+    [2, F, D] on dim 1 at 24-way (2N Aurora/Sunspot debug, 12 tiles/node).
+    LR is uncalibrated -- run a finder before any real run.
+    """
+
+    return _agpt_v2_4k("20b_olmo2tok_dp12")
+
+
 def _olmo_mix_raw_files() -> list[str]:
     """Raw olmo-mix-1124 JSON shards listed in ``$AGPT_V2_DATA_MANIFEST``.
 
@@ -2110,11 +2208,22 @@ def _olmo_mix_raw_files() -> list[str]:
     """
     manifest = os.environ.get("AGPT_V2_DATA_MANIFEST", "")
     if not manifest:
-        raise ValueError("AGPT_V2_DATA_MANIFEST must name a raw olmo-mix file manifest")
+        raise ValueError(
+            "AGPT_V2_DATA_MANIFEST must name a raw olmo-mix file manifest. "
+            "Build one with "
+            "torchtitan/experiments/ezpz/scripts/build_olmo_mix_manifest.py "
+            "--dp <DP world size> --out <path> (the file list must be "
+            "divisible by the DP size; the script takes the largest multiple "
+            "it can). Point AGPT_V2_DATA_MANIFEST at the result."
+        )
     files = [line.strip() for line in Path(manifest).read_text().splitlines()]
     files = [f for f in files if f]
     if not files:
-        raise ValueError(f"empty data manifest: {manifest}")
+        raise ValueError(
+            f"empty data manifest: {manifest}. Rebuild it with "
+            "torchtitan/experiments/ezpz/scripts/build_olmo_mix_manifest.py "
+            "--dp <DP world size> --out <path>."
+        )
     return files
 
 
@@ -2186,6 +2295,40 @@ def agpt_v2_10b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
     """9.48B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat)."""
 
     return _agpt_v2_4k_olmo_mix("10b_olmo2tok_dp12")
+
+
+def agpt_v2_2b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
+    """~1.39B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat).
+
+    11520-wide FFN (dp12) for 24-way FSDP on 2x12-tile nodes. LR is
+    uncalibrated -- run a finder before any real run. Not checkpoint-
+    compatible with the gemma-vocab "2B".
+    """
+
+    return _agpt_v2_4k_olmo_mix("2b_olmo2tok_dp12")
+
+
+def agpt_v2_20b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
+    """~20B at 4K seqlen on the full raw olmo-mix-1124 (umbrella seat).
+
+    14592-wide FFN (dp12) for 24-way FSDP on 2x12-tile nodes. LR is
+    uncalibrated -- run a finder before any real run. Not checkpoint-
+    compatible with the gemma-vocab "20B".
+
+    Unlike its 2B/4B/10B siblings this config turns full activation
+    rematerialization on by default: at 4K context it does not fit in 64 GiB
+    with AC off (job 9204832, 19x UR_RESULT_ERROR_OUT_OF_RESOURCES in the
+    FSDP reduce-scatter), and it trains at ~36.8 GiB reserved with AC on
+    (job 9205473, rc=0).
+    """
+
+    cfg = _agpt_v2_4k_olmo_mix("20b_olmo2tok_dp12")
+    # This config does not fit a 64 GiB tile without rematerialization:
+    # job 9204832 (2N/dp_shard=12, gbs=6144, seq 4096) died in the FSDP
+    # reduce-scatter with 19x UR_RESULT_ERROR_OUT_OF_RESOURCES; the same shape with
+    # `activation-checkpoint:full` (job 9205473) ran 6 steps rc=0 at 36.8 GiB.
+    cfg.activation_remat = FullActivationRematConfig()
+    return cfg
 
 
 # Optimizer-comparison arms for the OLMo-2 ladder.
