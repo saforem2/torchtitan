@@ -91,6 +91,16 @@ def test_flex_mb2_doubles_tokens_per_rank_with_default_remat():
     assert config.training.num_tokens_per_microbatch_per_dp_rank == 4096
 
 
+def test_flex_noremat_disables_activation_remat():
+    for name, tokens in (
+        ("qwen3_8b_2k_flex_noremat", 2048),
+        ("qwen3_8b_2k_flex_mb2_noremat", 4096),
+    ):
+        config = getattr(modern_pretrain, name)()
+        assert config.activation_remat is None
+        assert config.training.num_tokens_per_microbatch_per_dp_rank == tokens
+
+
 def test_flex_mb2_profile_traces_step_four_without_changing_timed_recipe():
     timed = modern_pretrain.qwen3_8b_2k_flex_mb2()
     config = modern_pretrain.qwen3_8b_2k_flex_mb2_profile()

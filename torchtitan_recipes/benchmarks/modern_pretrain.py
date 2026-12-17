@@ -197,6 +197,38 @@ def qwen3_8b_2k_flex_mb2() -> Trainer.Config:
     )
 
 
+def qwen3_8b_2k_flex_noremat() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B, one sequence per DP rank, no remat.
+
+    Diagnostic counterpart to ``qwen3_8b_2k_flex``: the profiled default-remat
+    path spends most of its wall time in per-block recompute triggers and
+    launch gaps, so this removes activation remat entirely.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        activation_remat=None,
+    )
+
+
+def qwen3_8b_2k_flex_mb2_noremat() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B, two sequences per DP rank, no remat.
+
+    Memory-gated counterpart to ``qwen3_8b_2k_flex_mb2``. Use the mb1
+    no-remat recipe first when capacity is unknown.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        microbatch_sequences=2,
+        activation_remat=None,
+    )
+
+
 def qwen3_8b_2k_flex_mb2_profile() -> Trainer.Config:
     """Profiled ``qwen3_8b_2k_flex_mb2``: trace step 4 on rank 0 only.
 
