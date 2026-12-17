@@ -6,11 +6,12 @@
 
 """Allocation-friendly modern-model pre-training smoke recipes.
 
-These recipes intentionally use the tiny local C4 test corpus so they can run
-on compute nodes without a staged multi-hundred-GB checkpoint. Tokenizer/config
-assets come from the conventional per-model ``assets/hf/<repo>`` directories
-(tokenizer files only; no weights are loaded). They measure the model,
-parallelism, and optimizer path, not data-pipeline throughput or convergence.
+The smoke recipes intentionally use the tiny local C4 test corpus so they can
+run on compute nodes without a staged multi-hundred-GB checkpoint;
+``qwen3_8b_2k_flex_mb4_c4`` is the explicit production-data counterpart.
+Tokenizer/config assets come from the conventional per-model
+``assets/hf/<repo>`` directories (tokenizer files only; no weights are loaded).
+They measure the model, parallelism, and optimizer path, not convergence.
 
 The model flavors themselves live in ``torchtitan/models/``; this module only
 pins the benchmark contract (2K sequence, 20 measured steps, one sequence per
@@ -63,6 +64,7 @@ def _smoke_config(
     attn_backend: AttentionBackend = "varlen",
     microbatch_sequences: int = 1,
     activation_remat: ActivationRematConfig | None = None,
+    dataset_name: str = "c4_test",
 ) -> Trainer.Config:
     if parallelism is None:
         parallelism = ParallelismConfig()
@@ -87,7 +89,7 @@ def _smoke_config(
         metrics=MetricsProcessor.Config(log_freq=1),
         model=model_config,
         dataloader=GrainDataLoader.Config(
-            dataset=ConcatThenSplitPackingConfig(dataset=DATASETS["c4_test"]),
+            dataset=ConcatThenSplitPackingConfig(dataset=DATASETS[dataset_name]),
             max_num_documents=16,
             shuffle=False,
         ),
@@ -163,6 +165,22 @@ def qwen3_8b_2k_flex_mb4() -> Trainer.Config:
         hf_assets_path="./assets/hf/Qwen3-8B",
         attn_backend="flex",
         microbatch_sequences=4,
+    )
+
+
+def qwen3_8b_2k_flex_mb4_c4() -> Trainer.Config:
+    """Production-data counterpart of ``qwen3_8b_2k_flex_mb4``.
+
+    Uses the same Qwen3-8B packed-Flex, four-sequence, 20-step, default-remat
+    configuration, but streams the production C4 corpus.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        microbatch_sequences=4,
+        dataset_name="c4",
     )
 
 
