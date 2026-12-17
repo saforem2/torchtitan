@@ -192,8 +192,14 @@ class _Trainer:
 def test_lr_finder_accepts_checkpointer_without_legacy_enable_field(monkeypatch):
     monkeypatch.setenv("RANK", "1")
     monkeypatch.setattr(
-        "torchtitan.experiments.ezpz.lr_finder.find_optimal_lr",
-        lambda lrs, losses, smooth_frac: [lrs[-1]],
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
+        lambda lrs, losses, smooth_frac, flat_margin: {
+            "lr": lrs[-1],
+            "min_loss": losses[-1],
+            "band_lo": lrs[0],
+            "band_hi": lrs[-1],
+            "flat_margin": flat_margin,
+        },
     )
     trainer = _Trainer([8.0, 7.0, 6.0, 5.0, 6.0])
     del trainer.checkpointer.enable
@@ -207,8 +213,14 @@ def test_lr_finder_accepts_checkpointer_without_legacy_enable_field(monkeypatch)
 def test_interrupted_resume_matches_uninterrupted_lr_and_ema(monkeypatch):
     monkeypatch.setenv("RANK", "1")  # suppress rank-zero artifact publication
     monkeypatch.setattr(
-        "torchtitan.experiments.ezpz.lr_finder.find_optimal_lr",
-        lambda lrs, losses, smooth_frac: [lrs[-1]],
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
+        lambda lrs, losses, smooth_frac, flat_margin: {
+            "lr": lrs[-1],
+            "min_loss": losses[-1],
+            "band_lo": lrs[0],
+            "band_hi": lrs[-1],
+            "flat_margin": flat_margin,
+        },
     )
     losses = [8.0, 7.0, 6.0, 5.0, 5.5, 6.0]
 
