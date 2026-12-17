@@ -13,14 +13,13 @@
 > with the diagnosis link.
 
 > [!IMPORTANT]
-> **2026-12-03 heads** (production README [glance table](../../README.md#status-at-a-glance)):
+> **Historical 2026-12-03 snapshot** (production README [glance table](../../README.md#status-at-a-glance)):
 > 512N `-REAL-fixedpos` const-LR fork `step-45900` (logged 45,953, loss 2.683;
 > umbrella `9146603` walltime, relaunch `9155162` queued, legs in
 > [n512](n512/README.md#constant-lr-fork--real-fixedpos-from-step-39900-umbrella-9094039)).
-> Stage-2 dolmino heads are unchanged since the 2026-09-30 audit: 512N
-> **23,746**, 256N **41,300** (journal 2026-09-30 calls both complete). The
-> metrics store stops earlier (22,384 / 28,032), which is why the production
-> README used to show 28,032 for the 256N stage-2 arm.
+> The 2026-09-30 audit recorded stage-2 Dolmino heads of 23,746 (512N)
+> and 41,300 (256N). The metrics export stops at 22,384 and 28,032.
+> The later 256N checkpoint at 47,492 is recorded above.
 >
 > **2026-11-17 (history): the 512N constant-LR fork is running again** as seat 2 of
 > umbrella [`9094039`](../../2026-11-16-umbrella-9094039.md). The `-REAL` fork
@@ -80,11 +79,12 @@ being backfilled.**
 - **256N is COMPLETE** at step-92,859 / 4.674T / loss 2.652, finished by
   cont12 (8558531) on 2026-06-29. It is the base for CPT
   ([../../cpt/](../../cpt/README.md)) + SFT.
-- **The active work is downstream of those two.** The current persisted heads
-  are **23,746 / 41,300 / 39,200** (512N stage 2 / 256N stage 2 / 512N
-  constant-LR). Umbrella `8870515` advanced the 256N stage-2 arm to 41,300;
-  the other two heads remained unchanged. Endpoint evals `8880872` and
-  `8880873` both completed with validated seven-measurement artifacts.
+- **Follow-on chains.** Aurora checkpoint metadata was present at
+  `step-23746` (512N stage 2), `step-47492` (256N stage 2), and
+  `step-46429` (512N constant-LR `REAL-fixedpos`). The September journal
+  records endpoint eval jobs `8880872` and `8880873`. The result archive
+  checked on December 17 has stage-2 scores through 22,300 and 28,000,
+  respectively.
 
 **Headlines (2026-07-24) -- superseded, kept as the record of that day.
 The "LIVE" and step figures in this block are NOT current:**
