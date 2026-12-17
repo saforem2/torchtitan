@@ -37,8 +37,11 @@ def _count(config, config_cls):
         "qwen3_8b_2k_flex_fullremat",
         "qwen3_8b_2k_flex_fullremat_mb2",
         "qwen3_8b_2k_tp2",
+        "qwen3_8b_2k_flex_tp2",
         "qwen3_32b_2k",
+        "qwen3_32b_2k_tp2",
         "qwen3_30b_a3b_2k",
+        "qwen3_30b_a3b_2k_ep2",
         "qwen35_4b_2k",
         "qwen35_35b_a3b_2k",
         "muse_spark_debugmodel_512",
@@ -87,3 +90,37 @@ def test_flex_fullremat_mb2_doubles_tokens_per_rank():
     config = modern_pretrain.qwen3_8b_2k_flex_fullremat_mb2()
     assert isinstance(config.activation_remat, FullActivationRematConfig)
     assert config.training.num_tokens_per_microbatch_per_dp_rank == 4096
+
+
+def test_flex_tp2_uses_packed_flex_attention_with_sequence_parallelism():
+    config = modern_pretrain.qwen3_8b_2k_flex_tp2()
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 2048
+    assert config.parallelism.tensor_parallel_degree == 2
+    assert config.parallelism.enable_sequence_parallel
+    assert _count(config.model, FlexInnerAttention.Config) == 36
+    # Flex consumes BlockMask directly, so no varlen-to-SDPA transform applies.
+    assert _count(config.model, VarlenInnerAttention.Config) == 0
+
+
+def test_qwen3_32b_tp2_is_config_validated_multinode_variant():
+    config = modern_pretrain.qwen3_32b_2k_tp2()
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 2048
+    assert config.parallelism.tensor_parallel_degree == 2
+    assert config.parallelism.pipeline_parallel_degree == 1
+    assert config.parallelism.expert_parallel_degree == 1
+    assert config.parallelism.enable_sequence_parallel
+    # The default varlen backend is rewritten to the XPU/generic SDPA family.
+    assert _count(config.model, VarlenInnerAttention.Config) == 64
+    assert _count(config.model, FlexInnerAttention.Config) == 0
+
+
+def test_qwen3_30b_a3b_ep2_is_config_validated_multinode_variant():
+    config = modern_pretrain.qwen3_30b_a3b_2k_ep2()
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 2048
+    assert config.parallelism.tensor_parallel_degree == 2
+    assert config.parallelism.pipeline_parallel_degree == 1
+    assert config.parallelism.expert_parallel_degree == 2
+    assert config.parallelism.enable_sequence_parallel
+    # The default varlen backend is rewritten to the XPU/generic SDPA family.
+    assert _count(config.model, VarlenInnerAttention.Config) == 48
+    assert _count(config.model, FlexInnerAttention.Config) == 0

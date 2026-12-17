@@ -210,6 +210,22 @@ def qwen3_8b_2k_tp2() -> Trainer.Config:
     )
 
 
+def qwen3_8b_2k_flex_tp2() -> Trainer.Config:
+    """Packed-document FlexAttention Qwen3-8B with TP=2 + sequence parallel.
+
+    This is the packed-Flex counterpart to the ``qwen3_8b_2k_tp2`` SDPA
+    control: it uses the Flex attention backend directly, without the XPU
+    varlen-to-SDPA transform.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        parallelism=ParallelismConfig(tensor_parallel_degree=2),
+        attn_backend="flex",
+    )
+
+
 def qwen3_32b_2k() -> Trainer.Config:
     """Qwen3-32B dense; multi-node FSDP baseline."""
     return _smoke_config(
@@ -217,10 +233,44 @@ def qwen3_32b_2k() -> Trainer.Config:
     )
 
 
+def qwen3_32b_2k_tp2() -> Trainer.Config:
+    """Qwen3-32B dense, multi-node-oriented with TP=2/PP=1 and FSDP.
+
+    Config-validated only; no multi-node hardware run is claimed.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "32B",
+        hf_assets_path="./assets/hf/Qwen3-32B",
+        parallelism=ParallelismConfig(
+            tensor_parallel_degree=2,
+            pipeline_parallel_degree=1,
+            expert_parallel_degree=1,
+        ),
+    )
+
+
 def qwen3_30b_a3b_2k() -> Trainer.Config:
     """Qwen3-30B-A3B MoE; expert-parallel bring-up baseline."""
     return _smoke_config(
         build_qwen3, "30B-A3B", hf_assets_path="./assets/hf/Qwen3-30B-A3B"
+    )
+
+
+def qwen3_30b_a3b_2k_ep2() -> Trainer.Config:
+    """Qwen3-30B-A3B MoE, multi-node-oriented with TP=2/PP=1 and EP=2.
+
+    Config-validated only; no multi-node hardware run is claimed.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "30B-A3B",
+        hf_assets_path="./assets/hf/Qwen3-30B-A3B",
+        parallelism=ParallelismConfig(
+            tensor_parallel_degree=2,
+            pipeline_parallel_degree=1,
+            expert_parallel_degree=2,
+        ),
     )
 
 
