@@ -338,9 +338,11 @@ has its own token/step goal in the linked page.
 
 All canonical chains overlaid on shared axes (Loss / TPS-per-GPU / MFU)
 against tokens consumed (loss y-axis cropped to the post-warmup band).
-Direct cross-GBS comparison. Commit `04e81285b` refreshed this overlay and
-the per-chain charts from W&B. The separate [offline metrics export](metrics/README.md)
-is dated 2026-12-03. Fresh W&B renders matched the committed dashboard endpoints
+Direct cross-GBS comparison. The combined and per-model overlays were rebuilt
+on 2026-12-17 from W&B and the MDS training CSV. The separate
+[offline metrics export](metrics/README.md) is dated 2026-12-03.
+The W&B stage-2 2B traces end at steps 22,384 (512N) and 28,032 (256N),
+before the checkpoint heads. Fresh W&B renders matched the committed dashboard endpoints
 for 20B-256 (26,899), 20B-512 (13,347), 4B (83,500), and 10B (32,500).
 The [checkpoint and console table](#active-runs) records the on-disk heads
 and observed trainer-console endpoints.
