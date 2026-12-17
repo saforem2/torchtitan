@@ -1874,8 +1874,13 @@ def agpt_30b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
 # tokens: comfortably more than the 10B-per-arm budget, so no arm repeats data,
 # while staying small enough to materialize. Sorted + sliced, never sampled, so
 # every arm reads byte-identical input.
-_FINEWEB_EDU_DIR = "/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT"
-_FINEWEB_EDU_NUM_SHARDS = 16
+_FINEWEB_EDU_DIR = os.environ.get(
+    "AGPT_FINEWEB_EDU_DIR",
+    "/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT",
+)
+# 140 shards, ~100.4B tokens total. The 16-shard slice is ~11.4B tokens;
+# set AGPT_FINEWEB_NUM_SHARDS alongside AGPT_FINEWEB_EDU_DIR for larger budgets.
+_FINEWEB_EDU_NUM_SHARDS = int(os.environ.get("AGPT_FINEWEB_NUM_SHARDS", "16"))
 
 
 def _fineweb_edu_shards() -> list[str]:
