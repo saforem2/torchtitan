@@ -110,6 +110,13 @@ class BaseModel(Module, ABC):
         An empty ``regions`` list runs named regions eagerly.
         """
 
+        compile_transformer_blocks: bool = False
+        """Compile each transformer block as one full-graph Inductor region.
+
+        This is the whole-block counterpart to ``local_compile.regions``.
+        It is applied after activation remat and before FSDP wrapping.
+        """
+
         @abstractmethod
         def get_parameter_counts(self, model: Module) -> tuple[int, int]:
             """Return unique total and architecturally active parameter counts."""
@@ -165,12 +172,33 @@ class BaseModel(Module, ABC):
                 activation_remat.apply(
                     self, block_container_fqns=self._remat_block_container_fqns()
                 )
+            self._maybe_compile_transformer_blocks()
             self._apply_fsdp(
                 parallelism_context=parallelism_context,
                 precision=precision,
                 parallelism=parallelism,
             )
         return self
+
+    def _maybe_compile_transformer_blocks(self) -> None:
+        """Compile each transformer block as one full-graph region when enabled.
+
+        Mirrors the AGPT ``EZPZ_AGPT_COMPILE_BLOCKS`` path: remat is already
+        applied, so the compiled block includes its recompute regions. FSDP
+        wrapping must happen after compilation, hence the call order in
+        ``parallelize``. In-place WGRAD accumulation cannot be traced.
+        """
+        config = getattr(self, "config", None)
+        if not getattr(config, "compile_transformer_blocks", False):
+            return
+        layers = getattr(self, "layers", None)
+        if layers is None:
+            return
+        for _, block in layers.named_children():
+            for module in block.modules():
+                if getattr(module, "inplace_wgrad_accum", False):
+                    module.inplace_wgrad_accum = False
+            block.compile(backend="inductor", fullgraph=True)
 
     def _remat_block_container_fqns(self) -> list[str]:
         """FQNs of the submodules whose children are the transformer blocks

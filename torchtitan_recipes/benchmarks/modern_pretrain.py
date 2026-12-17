@@ -52,6 +52,7 @@ from torchtitan.experiments.ezpz.xpu_attention import XPUFullAttentionTransform
 
 
 _BENCHMARK_SEQ_LEN = 2048
+_BENCHMARK_LONG_SEQ_LEN = 8192
 _BENCHMARK_STEPS = 20
 
 AttentionBackend = Literal["varlen", "flex"]
@@ -68,6 +69,7 @@ def _smoke_config(
     activation_remat: ActivationRematConfig | None = None,
     use_default_remat: bool = True,
     dataset_name: str = "c4_test",
+    seq_len: int = _BENCHMARK_SEQ_LEN,
 ) -> Trainer.Config:
     if parallelism is None:
         parallelism = ParallelismConfig()
@@ -77,13 +79,13 @@ def _smoke_config(
         activation_remat = DefaultActivationRematConfig()
     model_config = builder(
         flavor,
-        seq_len=_BENCHMARK_SEQ_LEN,
+        seq_len=seq_len,
         parallelism=parallelism,
         attn_backend=attn_backend,
     )
     # Ezpz SDPA consumes the flattened [T, H, D] layout only when it knows the
     # sequence length, so configure it before the model is built.
-    set_ezpz_max_context_length(_BENCHMARK_SEQ_LEN)
+    set_ezpz_max_context_length(seq_len)
     config = Trainer.Config(
         loss=ChunkedLossWrapper.Config(
             loss_fn=CrossEntropyLoss.Config(
@@ -106,7 +108,7 @@ def _smoke_config(
         ),
         training=TrainingConfig(
             num_tokens_per_microbatch_per_dp_rank=(
-                microbatch_sequences * _BENCHMARK_SEQ_LEN
+                microbatch_sequences * seq_len
             ),
             steps=_BENCHMARK_STEPS,
             # XPU + oneCCL cannot capture collectives into accelerator graphs
@@ -173,6 +175,17 @@ def qwen3_8b_2k_flex_mb4() -> Trainer.Config:
     )
 
 
+def qwen3_8b_2k_flex_mb4_blockcompile() -> Trainer.Config:
+    """Packed-Flex Qwen3-8B mb4 with whole-block Inductor compilation.
+
+    A/B counterpart to ``qwen3_8b_2k_flex_mb4``: same shape and remat policy,
+    with each transformer block compiled as one full-graph region.
+    """
+    config = qwen3_8b_2k_flex_mb4()
+    config.model.compile_transformer_blocks = True
+    return config
+
+
 def qwen3_8b_2k_flex_mb4_c4() -> Trainer.Config:
     """Production-data counterpart of ``qwen3_8b_2k_flex_mb4``.
 
@@ -230,6 +243,31 @@ def qwen3_8b_2k_flex_mb2_noremat() -> Trainer.Config:
         microbatch_sequences=2,
         use_default_remat=False,
     )
+
+
+def qwen3_8b_8k_flex_mb2() -> Trainer.Config:
+    """AGPT-comparable Qwen3-8B: seq 8192, two sequences per DP rank.
+
+    Uses full activation remat to match the historical AGPT-2B recipe's
+    ``AC=full`` setting. The sequence length and microbatch shape are the
+    important comparison; the model architecture remains Qwen3-8B.
+    """
+    return _smoke_config(
+        build_qwen3,
+        "8B",
+        hf_assets_path="./assets/hf/Qwen3-8B",
+        attn_backend="flex",
+        microbatch_sequences=2,
+        activation_remat=FullActivationRematConfig(),
+        seq_len=_BENCHMARK_LONG_SEQ_LEN,
+    )
+
+
+def qwen3_8b_8k_flex_mb2_blockcompile() -> Trainer.Config:
+    """AGPT-comparable Qwen3-8B with whole-block Inductor compilation."""
+    config = qwen3_8b_8k_flex_mb2()
+    config.model.compile_transformer_blocks = True
+    return config
 
 
 def qwen3_8b_2k_flex_mb2_profile() -> Trainer.Config:

@@ -33,10 +33,13 @@ def _count(config, config_cls):
         "qwen3_8b_2k_flex",
         "qwen3_8b_2k_flex_mb6",
         "qwen3_8b_2k_flex_mb4",
+        "qwen3_8b_2k_flex_mb4_blockcompile",
         "qwen3_8b_2k_flex_mb4_c4",
         "qwen3_8b_2k_flex_mb2",
         "qwen3_8b_2k_flex_noremat",
         "qwen3_8b_2k_flex_mb2_noremat",
+        "qwen3_8b_8k_flex_mb2",
+        "qwen3_8b_8k_flex_mb2_blockcompile",
         "qwen3_8b_2k_flex_fullremat",
         "qwen3_8b_2k_flex_fullremat_mb2",
         "qwen3_8b_2k_tp2",
@@ -77,6 +80,13 @@ def test_flex_mb4_quadruples_tokens_per_rank_with_default_remat():
     assert config.training.num_tokens_per_microbatch_per_dp_rank == 8192
 
 
+def test_flex_mb4_blockcompile_only_changes_block_compilation():
+    config = modern_pretrain.qwen3_8b_2k_flex_mb4_blockcompile()
+    assert config.model.compile_transformer_blocks
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 8192
+    assert isinstance(config.activation_remat, DefaultActivationRematConfig)
+
+
 def test_flex_mb4_c4_uses_production_data_with_same_model_config():
     config = modern_pretrain.qwen3_8b_2k_flex_mb4_c4()
     assert config.dataloader.dataset.dataset is modern_pretrain.DATASETS["c4"]
@@ -104,6 +114,21 @@ def test_flex_noremat_disables_activation_remat():
     # The default-remat recipes must remain unchanged.
     assert modern_pretrain.qwen3_8b_2k_flex().activation_remat is not None
     assert modern_pretrain.qwen3_8b_2k_flex_mb2().activation_remat is not None
+
+
+def test_8k_flex_mb2_matches_agpt_shape_and_remat():
+    config = modern_pretrain.qwen3_8b_8k_flex_mb2()
+    assert config.model.max_context_length == 8192
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 16384
+    assert isinstance(config.activation_remat, FullActivationRematConfig)
+    assert not config.model.compile_transformer_blocks
+
+
+def test_8k_flex_mb2_blockcompile_enables_whole_block_compilation():
+    config = modern_pretrain.qwen3_8b_8k_flex_mb2_blockcompile()
+    assert config.model.compile_transformer_blocks
+    assert config.model.max_context_length == 8192
+    assert isinstance(config.activation_remat, FullActivationRematConfig)
 
 
 def test_flex_mb2_profile_traces_step_four_without_changing_timed_recipe():
