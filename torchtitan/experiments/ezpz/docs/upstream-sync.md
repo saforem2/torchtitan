@@ -5718,3 +5718,29 @@ Blockers / open before this can land:
 Next step: rebase the branch onto `ezpz`, re-verify lint, then merge. Golden numerics vs.
 A10G/MI350X still drift; the MoE FP32-accumulation change (#6326) and `storage_sharding` rework
 have not had a loss-parity check.
+
+## 2026-12-17 -- post-merge verification on the merged `ezpz` tip (4872c4217)
+
+The 2026-12-16 smoke was run on the sync branch before it landed. After the merge
+(`87bb326c7` + `222447a16` + `4872c4217`: upstream sync, v2 2B/20B configs, LR-finder fix),
+the same smoke was re-run on the merged tip:
+
+| Machine | Job | Tree | Result |
+|---|---|---|---|
+| Sunspot | 12488571 | `4872c4217` | VERDICT ok; all rows rc=0; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Aurora (x4217c1s5b0n0) | 9220934 | `4872c4217` | VERDICT ok; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Sirius | 34845 | `4872c4217` | VERDICT ok; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Aurora v2 configs (x4217c1s5b0n0) | 9221263 | `4872c4217` | all four v2 configs rc=0 at seq 512 / 3 steps; **loss diverged at step >=2** for 4B/10B/20B (e.g. 20B 12.02 -> 17.85 -> 19.32, grad_norm 2.9 -> 118 -> 124). Not a correctness pass; only shows the configs load, shard, and step. |
+| Sunspot v2 configs | 12488572 | `4872c4217` | same four configs, rc=0, three steps; same qualitative pattern (20B 12.01 -> 15.88 -> 22.83). |
+| Sirius / Polaris second GPU | -- | -- | not re-run for the v2 configs; debug-queue blocked on Polaris |
+
+What the v2 runs do establish: the four `agpt_v2_*_4k_olmo_mix` configs build,
+shard across 24 ranks, and complete 3 optimizer steps at 4K context on both
+XPU and the smoke harness, and the 20B seat no longer OOMs (it now carries
+`FullActivationRematConfig`). They do not establish an LR, convergence, or
+any long-horizon behaviour. The LR-finder sweeps (10B `12488381`,
+20B `12488382`, both GBS=192) have not been analysed yet; do not read
+production LRs off them without a higher-GBS sweep.
+
+The 2B v2 segfault at 4K is still open. The 20B seat's activation-remat change
+is merged but the v2 umbrella job (`9203245`) remains held.
