@@ -43,7 +43,8 @@ are unspecified in these files.
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
 `9b08e85a0a`); source artifacts `outputs/evals/<chain>/step-*/results/results.json`
 on Aurora. This table records the December dispatch snapshot, including queue states
-observed at the time. ARC-C uses 25-shot for the two 2B rows. MMLU-5 uses
+observed at the time. ARC-C uses 25-shot throughout. HellaSwag, ARC-C, ARC-E, PIQA and OBQA
+report normalized accuracy. Winogrande reports raw accuracy. MMLU-5 uses
 letter/MCF accuracy. GSM8K-5 was recorded for final steps only. The
 per-step ladders are in the journal entry.
 
@@ -52,10 +53,10 @@ per-step ladders are in the journal entry.
 | 2B 512N `REAL` fixedpos (const-LR fork, DONE) | `9156526`, `9176241` | 41000..46429 | 46,429 | 0.550 | 0.367 | 0.583 | 0.549 | 0.724 | 0.332 | 0.2537 | 0.0030 / 0.0121 |
 | 2B 512N canonical (same harness, reference) | `9176241` | 46429 | 46,429 | 0.540 | 0.356 | 0.612 | 0.519 | 0.721 | 0.326 | 0.2515 | 0.0053 / 0.0114 |
 | 4B v2 512N | `9156527` | 5000..35000 | 35,000 | 0.661 | 0.445 | 0.679 | 0.643 | 0.760 | 0.388 | 0.2522 | 0.0258 / 0.0311 |
-| 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.254 | 0.0265 / 0.0425 |
-| 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | -- | 0.779 | 0.380 | 0.2631 | 0.0220 / 0.0235 |
-| 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | 0.2661 | pending |
-| 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | 0.2727 | pending |
+| 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.2536 | 0.0265 / 0.0425 |
+| 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | 0.613 | 0.779 | 0.380 | 0.2631 | 0.0220 / 0.0235 |
+| 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | 0.2658 | — |
+| 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | 0.2727 | — |
 
 - 2B: fork vs canonical at step 46,429 is in
   [agpt/2b/README.md](agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429)
