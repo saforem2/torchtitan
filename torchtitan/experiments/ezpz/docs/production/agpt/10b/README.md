@@ -3,7 +3,8 @@
 > **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
 > 2026-12-17; job rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03;
-> Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
+> Sirius/Polaris rows re-read on both machines (checkpoint dirs, job logs,
+> `qstat`) 2026-12-17; no `foremans` jobs are queued on either.
 
 The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 8 KV heads, vocab 100352), OLMo-3 tokenizer (byte-identical to OLMo-2-1124-7B),
@@ -15,10 +16,10 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
 | Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-32400` | idle: loss 2.436 at 32,400 (W&B `rzdnx8ju`); 0.815T (17.4%). Two later relaunches did not advance it: `7ys8bzdk` (Dec 10) trained 32,501-32,555, and `sd109633` (Dec 13) logged NaN at every step 32,501-32,534. `step-32500` and `step-32534` were set aside as `*.pre-rollback-20261214`. |
-| Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
-| Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
+| Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | none complete (`step-100` has 32/32 shards, no `.metadata`) | idle: last job `33537` trained 1 -> 200 (loss 6.294), then Gloo `Connection closed by peer` and `FAILOVER STOP: exhausted` (rc=143) |
+| Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | failed before step 1 on 2026-11-24: `7832132` / `7832133` (`torch.distributed` has no `set_timeout`, `FAILOVER STOP: stuck_pre_training`); nothing queued |
 
-Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). The 6144-rank reload of `step-4900` then stalled until the replica-aware load (#114, pin `e106d3aac`) went into umbrella `9107532`; since then the seat loads on its first attempt. Sirius has no checkpoint past `step-100`.
+Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). The 6144-rank reload of `step-4900` then stalled until the replica-aware load (#114, pin `e106d3aac`) went into umbrella `9107532`; since then the seat loads on its first attempt. Sirius has no complete checkpoint: `step-100` holds all 32 shards (written 2026-11-14 18:05 and 18:44 UTC) but no `.metadata`.
 
 ## Aurora: 512N
 
@@ -84,9 +85,9 @@ Full detail: [Sirius hedge report](../sirius-olmo3-5b-10b.md).
 | `33527` | fresh `1 -> 200` | `12.03 -> 6.33` | died at step 200 |
 | `33528` | fresh `1 -> 19` | `12.02 -> 8.64` | stopped |
 | `33529` | fresh `1 -> 200` | `12.01 -> 6.30` | died at step 200 |
-| `33537` | fresh `1 -> 197+` | `12.02 -> 6.35` | finished, `Exit_status=143` |
+| `33537` | fresh `1 -> 200` | `12.02 -> 6.294` | died after step 200: Gloo `Connection closed by peer` and 1800 s timeouts, `FAILOVER STOP: exhausted (no spare nodes left, rc=143)` |
 
-**Every attempt dies at step 200.** `33469`, `33488`, `33527` and `33529` each reached
+**Every attempt dies at step 200.** `33469`, `33488`, `33527`, `33529` and `33537` each reached
 exactly step 200 and stopped with `FAILOVER STOP`. In `33529` the traceback is in
 the async checkpoint path (`_wait_for_saving` -> DCP `save` -> `all_reduce("write")`
 -> Gloo `gather_object`): `Connection closed by peer`, then other ranks exit 1 or die
@@ -108,8 +109,10 @@ Charts (Sirius 8N, current attempt `e4ejewmg`, from W&B via `plot_production_wan
 
 ## Polaris: 16N and 32N on Dolma
 
-Same config as Sirius; GBS 64 at 16N, 128 at 32N. Both jobs have waited since
-Nov 9 with `Not enough free nodes`.
+Same config as Sirius; GBS 64 at 16N, 128 at 32N. Both jobs waited from
+Nov 9, started 2026-11-24, and failed before step 1 with
+`AttributeError: module 'torch.distributed' has no attribute 'set_timeout'`
+and `FAILOVER STOP: stuck_pre_training`. Nothing is queued.
 
 ## Links
 
