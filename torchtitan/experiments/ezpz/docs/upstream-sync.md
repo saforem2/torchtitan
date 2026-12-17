@@ -5662,8 +5662,18 @@ seeded, `--debug.deterministic`, XPU/CUDA as noted):
   (sha256 0702c990d8c6...) and the rerun passed. Any fresh Polaris checkout needs the same
   seeding, or the download step moved into the login node.
 
-The 2026-12-16 merge is smoke-clean on every machine where it has run. Polaris
-remains unverified. Do not merge until Polaris is green or explicitly waived.
+The 2026-12-16 merge is smoke-clean on all four machines (Aurora, Sunspot,
+Sirius, Polaris; all `VERDICT: ok`, resume `max_abs_diff=0`).
+
+Update 2026-12-17: the branch was rebased/merged onto current `ezpz`
+(`origin/ezpz` @ `5e4e1d6b15`, PR #144) to close the staleness called out in the
+sync review. That brought in docs, `eval/plot_evals_combined.py` and the midtrain
+pilot tree; no code paths that the 2026-12-16 smokes exercised were touched
+(`agpt/`, `ezpz/train.py`, `torchtitan/distributed/`, `torchtitan/components/`
+all unchanged). The four smoke results above were collected against `b403c6900`
+and remain valid for anything they cover; they are NOT a smoke of the merged
+tree, and nothing in this branch re-runs the suite. Treat the merged tree as
+requiring its own smoke before it is called verified.
 
 Notable upstream work in the 36 commits (grouped by surface, not by merge order):
 
