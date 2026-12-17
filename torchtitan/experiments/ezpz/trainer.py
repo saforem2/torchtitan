@@ -501,10 +501,14 @@ class EzpzTrainingEngine(TorchFTTrainingEngine):
 
     def _optim_update(self, loss: torch.Tensor) -> torch.Tensor:
         """Preserve ezpz's skip-on-nonfinite policy inside Optim.step()."""
-        grad_norm = dist_utils.clip_grad_norm_(
+        from torchtitan.distributed.fsdp import resolve_sparse_fsdp_mesh
+
+        edp_mesh, _ = resolve_sparse_fsdp_mesh(self.parallelism_context)
+        grad_norm = self.parallelism_context.storage_sharding.clip_grad_norm_(
             self.optim.parameters,
             self.config.optim.max_norm,
             foreach=_clip_foreach(),
+            edp_mesh=edp_mesh,
             pp_mesh=self.parallelism_context.get_optional_mesh("pp"),
         )
         loss_is_finite = torch.isfinite(loss).all().to(torch.int32)
@@ -774,8 +778,8 @@ class FaultTolerantTrainer(TorchFTTrainer):
                 "mixed_precision_param": (self.precision, "param_dtype"),
                 "mixed_precision_reduce": (self.precision, "reduce_dtype"),
                 "enable_cpu_offload": (
-                    self.parallelism,
-                    "fsdp_enable_cpu_offloading",
+                    self.parallelism.storage_sharding,
+                    "enable_cpu_offloading",
                 ),
             }
             for name, (target, attr) in legacy.items():

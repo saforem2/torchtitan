@@ -125,6 +125,7 @@ ARC-Challenge / Winogrande vs the (frozen-norm) v1 baseline.
 | [agpt 20B evals](./evals/agpt/20b/README.md) | **🏁 20B 512N sync full sweep step 900-3,200: ARC-Easy 0.463→0.665 (+20pp), HellaSwag norm 0.296→0.574 (+28pp). Now beating 2B 256N async per token.** v1 vs v2 step 100-800 (ARC-Easy 0.27 → 0.44) + 256N-vs-512N comparator. | 2026-12-07 |
 | [agpt 2B-MDS evals](./evals/agpt/2b-mds/README.md) | Pre-torchtitan reference scores | 2026-12-07 |
 | [Eval Index](./evals/README.md) | Top-level eval landing page | 2026-12-07 |
+| [4B midtrain pilot](./midtrain-pilot/README.md) | Matched 4B-vs-4B midtraining pilot (control 0% vs treatment 2% reasoning), plus data-order replication. ARC-Easy regression and GSM8K-strict gain replicate; **not** a general capability gain. Full evidence, validator, contract and caveats. | 2026-12-12 |
 
 ## Big Findings (post-mortems and live workarounds)
 

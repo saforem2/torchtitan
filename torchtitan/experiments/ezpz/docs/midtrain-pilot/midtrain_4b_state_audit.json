@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "scope": "Read-only Aurora investigation; only this local JSON artifact was created. No source edits, submissions, model construction, weight loads, moment-tensor loads, or production/runtime mutations.",
+  "checkpoint": {
+    "path": "/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-4b-4k-olmo-mix-n512-20261109/step-56100",
+    "step": 56100,
+    "freeze_policy": "Use this exact path and metadata hash for both arms, not an automatically selected future latest step.",
+    "metadata_sha256": "3290eb21fb95caf82e765fc32d0cca91537ad0923ee83226a8138023944a8608",
+    "metadata_bytes": 17165337,
+    "metadata_mtime_utc": "2026-12-06T12:08:54Z",
+    "metadata_mtime_ns": 1796558934000000000,
+    "files_count_including_metadata": 6145,
+    "distcp_count": 6144,
+    "distcp_bytes": 56949580085,
+    "metadata_referenced_files": 6144,
+    "missing_referenced_files": [],
+    "latest_directory_with_metadata_observed": 56100,
+    "inventory_name_size_mtime_sha256": "df9fdd61307b31decb3b373fe27e4eb1e84e26253d474bde9c8529a2a0ed7dcd",
+    "inventory_hash_encoding": "sha256(json.dumps(sorted((filename,size,mtime_ns)),separators=(',',':')).encode())",
+    "shard_filename_examples": ["__0_0.distcp", "__1000_0.distcp", "__1001_0.distcp"],
+    "integrity_limit": "Existence, byte lengths, metadata hash and inventory fingerprint verified. Shard contents were not comprehensively hashed or decoded; a successful full canary load remains necessary.",
+    "state_key_counts": {
+      "train_state": 2,
+      "dataloader": 61442,
+      "layers": 240,
+      "optimizer": 3402,
+      "norm": 1,
+      "lm_head": 1,
+      "tok_embeddings": 1,
+      "lr_scheduler": 1
+    }
+  },
+  "serialized_state": {
+    "train_state.step": 56100,
+    "train_state.ntokens_seen": 229785600,
+    "lr_scheduler.last_epoch": 56100,
+    "dataloader.version": 1,
+    "dataloader.dp_world_size": 6144,
+    "ntokens_unit": "Per original data-parallel rank, not global tokens: 56100 * 4096 = 229785600.",
+    "historical_global_tokens": 1411802726400,
+    "resharded_reporting_policy": "Preserve serialized ntokens_seen as requested. For a new effective DP world W, report new-arm tokens as (current_ntokens_seen - 229785600) * W. To report lifetime global tokens, add frozen historical_global_tokens rather than multiplying the entire restored counter by W."
+  },
+  "optimizer": {
+    "class": "torchtitan.components.optim.optimizer.AdamW (subclass of torch.optim.AdamW)",
+    "class_evidence": "Writer pinned source AdamW class and production launch --optimizer=adamw; checkpoint exp_avg/exp_avg_sq state and decoupled_weight_decay=true.",
+    "live_grouping": "One AdamW config matching pattern .* per model part; PP=1. The 243 FQN-keyed serialized param_groups records are flattened per-parameter settings, not 243 distinct live optimizer groups.",
+    "model_parameter_tensor_count": 243,
+    "parameters_with_settings": 243,
+    "state_fields": {"step": 243, "exp_avg": 243, "exp_avg_sq": 243},
+    "all_parameter_steps": 56100.0,
+    "all_parameters_share_settings": true,
+    "settings": {
+      "lr": 0.0001,
+      "initial_lr": 0.0001,
+      "betas": [0.9, 0.95],
+      "eps": 1e-8,
+      "weight_decay": 0.1,
+      "amsgrad": false,
+      "maximize": false,
+      "foreach": null,
+      "differentiable": false,
+      "fused": true,
+      "decoupled_weight_decay": true
+    },
+    "scalar_proof": "All eleven stored setting fields had one unique serialized value repeated across all 243 parameter FQNs; all 243 optimizer step scalars decoded to 56100.0.",
+    "moment_dtype": "fp32: writer moment_dtype=parameter and checkpoint model parameters fp32. Large moment tensors inspected only via metadata, never loaded.",
+    "cpu_probe": {
+      "reader_runtime": "frameworks/2026.1.0 torch 2.13.0a0+gitcf30153; metadata inspection only, not the training runtime",
+      "all_optimizer_scalar_keys_read": 2916,
+      "all_optimizer_scalar_bytes_read": 3753864,
+      "representative_plus_train_scheduler_loader_keys_read": 41,
+      "representative_plus_train_scheduler_loader_bytes_read": 52649,
+      "per_entry_cap_bytes": 32768,
+      "total_optimizer_scalar_cap_bytes": 8388608,
+      "bounded_parallel_read_threads": 32,
+      "method": "FileSystemReader.read_metadata(), storage_data offsets, exact small payload reads, torch.load(map_location='cpu'); only optimizer param-group settings/step scalars and small train/scheduler/loader keys.",
+      "weights_or_moment_tensors_loaded": false,
+      "note": "Sequential many-file scalar probes were aborted by short deadlines; bounded parallel reads completed in 22.12 seconds."
+    }
+  },
+  "model": {
+    "config": "agpt_v2_4b_4k_olmo_mix",
+    "flavor": "5b_olmo2tok_dp12",
+    "rope": "complex",
+    "sequence_length": 4096,
+    "fp32_master_parameters": true,
+    "metadata_examples": {
+      "layers.0.feed_forward.w13.weight": {"shape": [2, 8448, 3072], "dtype": "torch.float32", "chunks": 12},
+      "layers.0.attention.qkv_linear.wqkv.weight": {"shape": [5120, 3072], "dtype": "torch.float32", "chunks": 12},
+      "tok_embeddings.weight": {"shape": [100352, 3072], "dtype": "torch.float32", "chunks": 12},
+      "lm_head.weight": {"shape": [100352, 3072], "dtype": "torch.float32", "chunks": 12}
+    },
+    "tokenizer_assets": "/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac/assets/hf/OLMo-2-1124-7B"
+  },
+  "production": {
+    "writer_tree": "/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac",
+    "writer_sha": "e106d3aac1056134357be9c0dd8b932d3f49865a",
+    "writer_sha_live_verified": true,
+    "writer_job_provenance": "Production umbrella 9155162 ran December 5-6; documented seat 3 continued to step-56100 before walltime. No checkpoint payload field embeds the job id or source SHA.",
+    "writer_launch_script": "/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-20261130/umbrella-20261130.pbs",
+    "writer_launch_sha256": "951a7de2b143f241721e047856c9f4f2fc4ce3ae7c3d317d1fd49fddc987884f",
+    "current_queued_job_observed": "9176336",
+    "current_queued_launch_script": "/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-20261206/umbrella-20261206.pbs",
+    "current_queued_launch_sha256": "77f01a18d34ef7d20b30844155f2bb248224a64dd0e53b6c662b7523726aa6c8",
+    "current_queued_seat_policy": "Seat 3 continues this 4B chain at constant LR; seat 2 is a separate production cooldown fork. Do not inherit seat 2 cooldown settings for the matched reasoning experiment.",
+    "runtime_overlay": "/flare/AuroraGPT/foremans/venvs/torchtitan-v2-frameworks-2026.1.0-zstd",
+    "runtime_base": "frameworks/2026.1.0",
+    "runtime_utils": "/flare/AuroraGPT/foremans/scratch/diagnostics/runtime-artifacts/ezpz-utils-20261109.sh",
+    "runtime_utils_sha256": "12c2e056d45c8a4ce15f5097f83eda86caa08353ac645cde0133c9087a3cc8cd",
+    "batch": {
+      "nodes": 512,
+      "tiles_per_node": 12,
+      "dp_shard": 12,
+      "dp_replicate": 512,
+      "effective_dp_world": 6144,
+      "local_microbatch_sequences": 1,
+      "tokens_per_microbatch_per_dp_rank": 4096,
+      "global_sequences_per_update": 6144,
+      "tokens_per_update": 25165824,
+      "gradient_accumulation_steps": 1,
+      "tp": 1,
+      "pp": 1,
+      "cp": 1
+    },
+    "schedule": {
+      "optimizer_lr": 0.0001,
+      "warmup_steps": 2000,
+      "decay_ratio": 0.0,
+      "min_lr_factor": 1.0,
+      "train_token_target": 4673780159710,
+      "training_steps_floor": 185719,
+      "meaning": "Warmup already completed; restored last_epoch 56100 yields constant 1e-4. Scheduler checkpoint saves only last_epoch, so recipe settings must be reconstructed accurately."
+    }
+  },
+  "base_manifest": {
+    "path": "/flare/AuroraGPT/foremans/scratch/umbrella-v2-manifests/olmo-mix-dp6144.txt",
+    "sha256": "b38d4168f52b6ef4750cdfb67563b104b6b5636368ad47162fe369d959273de7",
+    "nonempty_file_lines_observed": 24576,
+    "ordering": "Production sorted manifest; preserve exact file set and order in both arms.",
+    "pipeline": "Full raw olmo-mix JSON shards, HF streaming with explicit string Features, Grain TextProcessor using OLMo tokenizer; not blendcorpus.",
+    "files_per_rank": {"dp24": 1024, "dp48": 512, "dp96": 256},
+    "divisible_by_candidate_dp_worlds": [24, 48, 96],
+    "subset_warning": "Earlier resume smoke used a 96-file olmo-mix-dp24 test subset. That is not an unchanged production mix and must not replace this manifest."
+  },
+  "candidate_source_runtime": {
+    "source_tree": "/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/tt-umbrella-merged",
+    "source_sha": "988863d08296cd15fa793689df86eebf15b6f7d6",
+    "clean_tracked_tree_live_verified": true,
+    "contains_first_fetch_sync_29fadfb0f": true,
+    "contains_inductor_hash_sync_b31863343": true,
+    "ancestry_verified_with_git": true,
+    "runtime": "/lus/flare/projects/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16",
+    "python": "3.12.12",
+    "runtime_versions_observed": {
+      "torch": "2.16.0.dev20261015+xpu",
+      "ezpz": "0.34.1",
+      "grain": "0.2.18",
+      "datasets": "4.7.0",
+      "tyro": "1.0.16",
+      "numpy": "2.5.4",
+      "huggingface_hub": "1.33.0",
+      "oneccl": "2022.1.2",
+      "spmd_types": "0.3.1",
+      "torch_remat": "0.2.2",
+      "torch_checkpointing": "0.1.1"
+    },
+    "requirements_gaps": [
+      "Candidate source requires datasets>=5.2.0; observed runtime metadata is 4.7.0.",
+      "Candidate source pins attn-gym[linear] git 755691f3fe5da772a6e4023ea08bbb4db8173b49; attn-gym distribution metadata was absent.",
+      "Source pins torch_remat git 6c05e8d8d6895a60dcc02674af0774b28155b5af and torch_checkpointing git 5c45dc320441d62feb319ed752cdab982bef843c; installed version numbers alone do not prove these revisions."
+    ],
+    "setup_contract": [
+      "Use an isolated child source and scratch cache/output directories; do not edit the source tree or runtime above.",
+      "source TREE/torchtitan/experiments/ezpz/scripts/load_pinned_ezpz_utils.sh; load_pinned_ezpz_utils; ezpz_setup VENV",
+      "Set EZPZ_UTILS_CACHE_ROOT to owned scratch. Default utils commit f7deda794532a5727ec34345f94fe3f33a3051a6, SHA256 b817504d9417968fd33f0033db38c00c22a3f04828bc50cfdb0919a224cc5be0.",
+      "After module setup prepend an owned selective library symlink directory containing VENV/lib/libur_*, libsycl.so*, libumf*, libtcm*. Never prepend the whole VENV/lib for distributed training, which can shadow MPI/libfabric.",
+      "Existing read-only selective library directory: /lus/flare/projects/AuroraGPT/foremans/projects/saforem2/umbrella-merged-20261204/xpu-ld-first/xpu-torch216-sync-5a7a622f16.",
+      "Set ZE_FLAT_DEVICE_HIERARCHY=FLAT; use ezpz launch with 12 ranks per node and an explicit owned hostfile. Use bare --optimizer adamw, not --optimizer=adamw on the merged CLI.",
+      "Keep compile and package caches in owned scratch/node-local paths. Perform the actual compute-node import and load canary before claiming this exact tree/runtime pair works."
+    ],
+    "verification_limit": "An initial direct torch import succeeded when VENV/lib was first, but that is not a distributed-safe setup. Plain import failed with libsycl urGraphGetIdExp; later selective-LD CPU imports timed out before completing torch import. No complete candidate config construction or current exact-tree GPU canary was run in this assignment.",
+    "alternative_camp_source": "/home/foremans/eval-prod-chain-jobs/mmlu5-20261204.jfkt5T/source",
+    "alternative_camp_sha": "af46f8a2bff02c4955e7a5e387a7af99ed7664cb",
+    "alternative_note": "Live pin verified but not selected: lacks the newer resume fixes and cannot be declared dependency-compatible merely because evaluation runs use it."
+  },
+  "resharding": {
+    "full_model_optimizer_scheduler_supported": true,
+    "mechanism": "DCP global tensor metadata and DTensor placements permit a different replica count. Preserve shard12 per node so the 12 model/moment shard chunks remain unchanged; only dp_replicate changes. Full FQN optimizer state is reshardable; LRSchedulersContainer restores last_epoch independently of scheduler count.",
+    "evidence": "Documented Aurora job 9162218 loaded production 4B step-43500 from DP6144 into DP24 HSDP shard12 x replicate2, full AdamW plus LR/train state, and performed updates. Load 165.78s, peak 29.58GiB. Grain was excluded. Source then was 60b5fcb9c, not the current 988863d08; exact latest step and chosen source still need a canary.",
+    "candidate_shapes": [
+      {"nodes": 2, "ranks": 24, "dp_shard": 12, "dp_replicate": 2, "local_sequences": 1, "gradient_accumulation": 256, "global_sequences": 6144},
+      {"nodes": 4, "ranks": 48, "dp_shard": 12, "dp_replicate": 4, "local_sequences": 1, "gradient_accumulation": 128, "global_sequences": 6144},
+      {"nodes": 8, "ranks": 96, "dp_shard": 12, "dp_replicate": 8, "local_sequences": 1, "gradient_accumulation": 64, "global_sequences": 6144}
+    ],
+    "current_4_or_8_node_compute_proof": false,
+    "warnings": [
+      "Do not copy old smoke GBS24 with production LR1e-4; use the production 25165824-token global update in both arms.",
+      "The 988 source uses a gloo DCP coordination group and a 2-hour timeout. Later branch reverted gloo after 20B diagnostics. Do not infer 4B failure from 20B, but do not call 4/8-node resume proven either.",
+      "OneCCL can corrupt >=32MiB per-rank unaligned inter-node allgathers; shard12 keeps large model gathers intra-node. Avoid blanket production env workarounds."
+    ]
+  },
+  "dataloader_reset_recommendation": {
+    "cannot_blind_restore": "Checkpoint Grain state explicitly records dp_world_size=6144 and dp_rank_0..6143 iterator graphs; chosen source raises ValueError when effective DP degree changes. Mapping old dp_rank_0..23 to new DP24 would not preserve global iterator semantics even if the guard were removed.",
+    "first_seed_load": "Both arms must exclude ONLY the top-level dataloader state when loading the exact frozen production seed; retain model, optimizer, lr_scheduler and train_state. Existing exclude_from_loading=['dataloader'] provides this selection, but a permanent flag also excludes future arm resumes.",
+    "preferred_parent_owned_implementation": "A checkpointer subclass should drop only dataloader from states when loading the exact initial production checkpoint id, leaving later arm checkpoint loads unchanged. Use an identity comparison that follows any scratch seed symlink (resolved canonical path), and never classify an arm resume merely by absolute step number.",
+    "later_arm_resumes": "Load the complete arm dataloader state, including mixer counters/base iterator and reasoning iterator positions, at the arm's same effective DP world. Do not reset it again.",
+    "common_base_policy": "Initialize identical deterministic new-rank Grain base streams from the exact full production manifest, same tokenizer, seed, shuffle, packing, batching and rank mapping in both arms. Control is 100% this base stream; treatment retains the same base stream and introduces only the authorized token-accounted reasoning ramp.",
+    "caveat": "This is a matched full-state model continuation with an intentional common data-position reset, not exact continuation of the production data stream. It can replay previously seen production examples; report that explicitly. No global Grain consumed-sample cursor was found that can safely reconstruct the old DP6144 stream at a new DP world."
+  },
+  "matched_experiment_accounting": {
+    "updates": 40,
+    "first_absolute_update": 56101,
+    "final_absolute_update": 56140,
+    "tokens_per_update": 25165824,
+    "new_tokens_per_arm": 1006632960,
+    "lr": 0.0001,
+    "warmup_restart": false,
+    "treatment_ramp_updates": 10,
+    "treatment_final_valid_loss_token_fraction": 0.02,
+    "control_base_fraction": 1.0,
+    "treatment_final_base_fraction": 0.98
+  },
+  "evidence_paths": [
+    "torchtitan/experiments/ezpz/docs/production/2026-12-04-umbrella-on-merged-tree.md",
+    "torchtitan/experiments/ezpz/docs/journal.md sections dated 2026-12-06",
+    "torchtitan/experiments/ezpz/scripts/oneoff/umbrella_merged_resume_smoke.sh",
+    "ssh://aurora/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-20261206/umbrella-20261206.pbs",
+    "ssh://aurora/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/tt-umbrella-merged/torchtitan/components/data/loader.py",
+    "ssh://aurora/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/tt-umbrella-merged/torchtitan/components/optim/lr_scheduler.py",
+    "ssh://aurora/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/tt-umbrella-merged/torchtitan/experiments/ezpz/replica_aware_load.py"
+  ]
+}

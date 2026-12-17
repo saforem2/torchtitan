@@ -258,7 +258,7 @@ def agpt(
     # See docs/guides/known-bugs/training-dtype-bf16-norm-freeze.md.
     dtype: Literal["bfloat16", "float32"] = "float32",
     compile: bool = True,
-    fsdp_reshard_after_forward: Literal["default", "always", "never"] = "default",
+    reshard_after_forward: Literal["default", "always", "never"] = "default",
     tensor_parallel_degree: int = 1,
     checkpoint_interval: int = 50,
     hf_assets_path: str = "./assets/hf/gemma-7b",
@@ -361,7 +361,7 @@ def agpt(
     cfg.metrics.loggers = [EzpzWandBLogger.Config()]
     if compile:
         cfg.compile = CompileConfig()
-    cfg.parallelism.fsdp_reshard_after_forward = fsdp_reshard_after_forward
+    cfg.parallelism.storage_sharding.reshard_after_forward = reshard_after_forward
     cfg.parallelism.tensor_parallel_degree = tensor_parallel_degree
     assert cfg.checkpointer is not None
     cfg.checkpointer.interval = checkpoint_interval

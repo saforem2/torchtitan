@@ -53,8 +53,40 @@ in the journal entry.
 > lineages and several MDS endpoints, while older 2B-v2 MMLU artifacts omit
 > shot metadata. GSM8K coverage is endpoint-sparse. See the strategy review's
 > coverage audit for exact counts and the policy for separate modern-task
-> reporting; these artifacts must not be merged into shared curves by task
+> reporting; these artifacts must not be merged into shared curve> by task
 > name alone.
+
+## 2026-12-12 -- 4B midtrain pilot (Aurora `capacity`, not a production head)
+
+Matched 4B-vs-4B midtraining pilot: control (0% reasoning data) vs treatment
+(2% reasoning mixture), both forked from `agpt-v2-4b-4k-olmo-mix-n512-20261109`
+step-56100, 40 matched updates (~1B tokens each). A second pair trained on a
+line-permuted packed corpus order replicates the pair (same seed). Full evidence,
+validator, contract and caveats live in [../midtrain-pilot/](../midtrain-pilot/)
+(PR [#136](https://github.com/saforem2/torchtitan/pull/136)); this is an isolated
+experiment, not a production trajectory, and does not belong on the overlay above.
+
+Deltas below are treatment - control, full test/validation splits, paired 95% CIs,
+no multiplicity correction (Bonferroni in the pilot README):
+
+| metric | pilot | replication |
+|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] |
+| arc_easy acc / acc_norm | -0.098 / -0.155 (CI excl. 0) | -0.078 / -0.144 (CI excl. 0) |
+| arc_challenge acc_norm | -0.0137 [-0.027, -0.0001] | -0.0102 [-0.021, +0.001] |
+| piqa acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 |
+| hellaswag acc | +0.0014 (n.s.) | +0.0006 (n.s.) |
+| boolq | -0.0324 [-0.045, -0.020] | -0.0260 [-0.039, -0.013] |
+| mmlu acc | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] (n.s.) |
+
+Survives Bonferroni in both runs: gsm8k strict, ARC-Easy (both), BoolQ. The
+ARC-Easy drop is miscalibration under acc_norm, not a capability cliff (near-tie
+flips, prediction shifts to later positions); MMLU does not survive correction in
+the replication. Holdout NLL improves (-0.41 / -0.47 nats) but is in-domain for
+the reasoning mixture. Do not read this as a general reasoning gain; MMLU is not
+robust and HellaSwag/Winogrande are flat.
+
+![Paired treatment-vs-control deltas, pilot and replication](../midtrain-pilot/figures/treatment-vs-control.svg)
 
 ## All-production overlay (vs tokens)
 
