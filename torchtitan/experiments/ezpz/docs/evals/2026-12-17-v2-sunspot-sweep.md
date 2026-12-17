@@ -34,8 +34,9 @@ PBS jobs: probe `12488567`, parity `12488570`, first sweep `12488574`
 
 GSM8K only ran for `4b-v2-step83400`, `4b-v2-cooldown-step66100`,
 `10b-v2-step30600`, `10b-v2-step32400`; `-` in the tables means not run, not
-zero. arc_challenge is 25-shot only here (no 0-shot numbers); the Aurora
-board's shot-pinned keys will not find `@0shot` from this run.
+zero. ARC-C was also topped up at 0-shot (job 12488582) into the same
+`results.json` files as `arc_challenge@0shot`; the bare `arc_challenge` key
+remains the 25-shot result.
 
 ## Parity vs Aurora (same HF exports, same harness)
 
@@ -53,7 +54,7 @@ Full per-metric deltas: see the `Delta vs Aurora` block in
 acc / acc_norm as labelled by harness; mmlu is MCF `acc,none` (see
 [mmlu-letter-prior-gating.md](mmlu-letter-prior-gating.md) before reading it
 as signal). The table is 0-shot commonsense + ARC-C 25-shot + MMLU-5 + GSM8K-5
-(where present).
+(where present). ARC-C 0-shot is a separate top-up; see below.
 
 | label | HS | ARC-E | PIQA | Wino | OBQA | BoolQ | ARC-C25 | MMLU5 | GSM8K-5 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -84,12 +85,43 @@ Observations, not conclusions:
   the same steps; no clean separation. Treat the small offsets as noise until
   replicated.
 - GSM8K is ~0.04 across the board: no signal at this scale.
-- ARC-C is flat ~0.45-0.48 everywhere; no movement worth trading on.
+- ARC-C is flat in both shot counts: 25-shot ~0.45-0.48, 0-shot ~0.41-0.44.
+  No movement worth trading on.
+
+### ARC-C 0-shot top-up (job 12488582)
+
+A separate 0-shot pass ran on the same tegu HF exports and added
+`arc_challenge@0shot` to every `results.json` without touching the existing
+25-shot keys. Merge integrity was verified against pre-top-up snapshots
+(0 mismatched pre-existing keys). `n-shot` records `arc_challenge@0shot: 0`;
+the bare `arc_challenge` key still points at the 25-shot result.
+
+| label | ARC-C 0-shot acc_norm | ARC-C 25-shot acc_norm | ARC-C 0-shot acc | ARC-C 25-shot acc |
+|---|---|---|---|---|
+| 4b-v2-step40000 | 0.4147 | 0.4497 | 0.3805 | 0.4113 |
+| 4b-v2-step45000 | 0.4087 | 0.4428 | 0.3823 | 0.4104 |
+| 4b-v2-step48800 | 0.4164 | 0.4505 | 0.3823 | 0.4121 |
+| 4b-v2-step50000 | 0.4283 | 0.4676 | 0.4010 | 0.4181 |
+| 4b-v2-step55000 | 0.4377 | 0.4667 | 0.4061 | 0.4454 |
+| 4b-v2-step60000 | 0.4206 | 0.4659 | 0.3899 | 0.4317 |
+| 4b-v2-step65000 | 0.4428 | 0.4684 | 0.3951 | 0.4309 |
+| 4b-v2-step70000 | 0.4206 | 0.4710 | 0.3959 | 0.4326 |
+| 4b-v2-step75000 | 0.4403 | 0.4838 | 0.4002 | 0.4445 |
+| 4b-v2-step80000 | 0.4266 | 0.4701 | 0.3874 | 0.4249 |
+| 4b-v2-step83400 | 0.4198 | 0.4667 | 0.3959 | 0.4317 |
+| 4b-v2-cooldown-step56100 | 0.4206 | 0.4616 | 0.3925 | 0.4241 |
+| 4b-v2-cooldown-step60000 | 0.4249 | 0.4744 | 0.3916 | 0.4309 |
+| 4b-v2-cooldown-step62500 | 0.4283 | 0.4701 | 0.3985 | 0.4249 |
+| 4b-v2-cooldown-step65000 | 0.4283 | 0.4667 | 0.3942 | 0.4283 |
+| 4b-v2-cooldown-step66100 | 0.4317 | 0.4727 | 0.3968 | 0.4292 |
+| 10b-v2-step30600 | 0.4241 | 0.4684 | 0.4104 | 0.4420 |
+| 10b-v2-step32400 | 0.4445 | 0.4718 | 0.4206 | 0.4480 |
 
 ## Caveats
 
 - One run per checkpoint, no seed variance. Deltas under ~0.01 are noise.
-- arc_challenge is 25-shot here; comparing to 0-shot numbers elsewhere is wrong.
+- ARC-C 0-shot and 25-shot are both present. Keep them distinct;
+  `arc_challenge@0shot` is the top-up, bare `arc_challenge` is 25-shot.
 - HF backend, not vLLM. Numbers are comparable to prior Aurora HF-backend
   results, not to future vLLM numbers.
 - tegu also carries ~190 GB of redundant `sharded/` dirs from the first Globus
