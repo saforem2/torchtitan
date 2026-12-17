@@ -7,7 +7,13 @@
 > Last updated: 2026-12-17 (refresh_all from Aurora disk + W&B: 20B-512 `step-13300`, 20B-256 `step-26800`, 4B `step-83400`, 10B rolled back to `step-32400` after NaN relaunch, 4B cooldown fork at its `step-66100` target; umbrella `9176668` ended at walltime 2026-12-14; earlier: 2026-12-06 token-count backport clones on Aurora; continuation `9176668` on `umbrella-20261207.pbs`; PR #130; quota 2119403388101 / 2147483648000; seat 2 -> 4B cooldown fork, umbrella `9176336`; umbrella `9155162` outcome; earlier: 2026-12-04 consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
 
 > [!IMPORTANT]
-> **2026-12-06 status:** umbrella `9155162` ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime. Heads: 20B-512 `step-12300`, 20B-256 `step-25200`, 2B fork `step-46429` (**complete**, exited 0), 4B `step-56100`, 10B `step-32500`, 20B fork `step-4300`. Seats 0, 4 and 5 died mid-run; all three 20B seats logged one ~1000x loss step and recovered ([spike analysis](2026-12-06-20b-loss-spikes.md): two allocation-wide stalls at 02:10 and 07:46 UTC, ~1000x grad_norm with normal max loss, so most likely a bad token-count all-reduce; not data or restart). Empty `step-25300` (20B-256) and `step-56152` (4B) moved to `outputs/checkpoints-quarantine-20261206/`. Relaunch `9176081`/`9176087` was replaced at 18:23 UTC by **`9176336`** (`Q`, `large`) and continuation **`9176337`** (`H`, `afterany:9176336`), running `umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`). At 22:0x UTC the continuation was replaced again: **`9176668`** (`H`, `afterany:9176336`, umbrella-20261207.pbs) runs the three 20B seats on the token-count backport clones (`8a0369541` on seats 0/5, `a930ae5b2` on seat 1) so the 20B loss-spike all-reduce diagnostic reaches production without waiting for a full re-pin; `9176337` was `qdel`'ed. `9176336` is untouched and still runs `umbrella-20261206.pbs`, so the first 24 h after start still has the uninstrumented 20B seats. seat 2 now runs a 4B v2 WSD cooldown fork from `step-56100` (AdamW 1e-4 -> 0 over 10,000 steps, to `step-66100`) into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](2026-12-06-seat2-replacement-options.md)). Write-up: [2026-12-06-umbrella-9155162.md](2026-12-06-umbrella-9155162.md).
+> **Aurora queue, 2026-12-17:** `qstat -u foremans` showed continuation
+> `9203243` queued on `large` and the fresh-init v2 umbrella `9203245` held.
+> Eval jobs `9223267`, `9223268`, and `9223582` were queued on
+> `capacity`. No jobs in this listing were running.
+
+> [!IMPORTANT]
+> **Historical status (2026-12-06):** umbrella `9155162` ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime. Heads: 20B-512 `step-12300`, 20B-256 `step-25200`, 2B fork `step-46429` (**complete**, exited 0), 4B `step-56100`, 10B `step-32500`, 20B fork `step-4300`. Seats 0, 4 and 5 died mid-run; all three 20B seats logged one ~1000x loss step and recovered ([spike analysis](2026-12-06-20b-loss-spikes.md): two allocation-wide stalls at 02:10 and 07:46 UTC, ~1000x grad_norm with normal max loss, so most likely a bad token-count all-reduce; not data or restart). Empty `step-25300` (20B-256) and `step-56152` (4B) moved to `outputs/checkpoints-quarantine-20261206/`. Relaunch `9176081`/`9176087` was replaced at 18:23 UTC by **`9176336`** (`Q`, `large`) and continuation **`9176337`** (`H`, `afterany:9176336`), running `umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`). At 22:0x UTC the continuation was replaced again: **`9176668`** (`H`, `afterany:9176336`, umbrella-20261207.pbs) runs the three 20B seats on the token-count backport clones (`8a0369541` on seats 0/5, `a930ae5b2` on seat 1) so the 20B loss-spike all-reduce diagnostic reaches production without waiting for a full re-pin; `9176337` was `qdel`'ed. `9176336` is untouched and still runs `umbrella-20261206.pbs`, so the first 24 h after start still has the uninstrumented 20B seats. seat 2 now runs a 4B v2 WSD cooldown fork from `step-56100` (AdamW 1e-4 -> 0 over 10,000 steps, to `step-66100`) into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](2026-12-06-seat2-replacement-options.md)). Write-up: [2026-12-06-umbrella-9155162.md](2026-12-06-umbrella-9155162.md).
 > 20B forks (`from3000`, 20B-512 `fixedpos`, 20B-256 `fixedpos`) against parents and siblings at matched tokens: [2026-12-06-20b-forks-status.md](2026-12-06-20b-forks-status.md). 20B-512 `fixedpos` beats its parent (validator loss 2.4651 vs 2.5029 at 10,900) but trails 20B-256 by 0.023-0.030. `from3000` is level with its parent at step 4,000. Its step-3001 loss of 6.03 was a complex -> cos_sin RoPE switch, the same event as the parent's step-4,410 spike it was forked to avoid.
 > Seat 2 replacement: done 2026-12-06 ([2026-12-06-seat2-replacement-options.md](2026-12-06-seat2-replacement-options.md)): seat 2 is the 4B v2 WSD cooldown fork. AuroraGPT `/lus/flare` quota now `2119403388101 / 2147483648000` (~1.93P of 2.00P soft, ~98.7% full; free ~32.7T; [journal](../journal.md) 2026-12-06).
 
@@ -215,8 +221,8 @@ chain total); it is an artifact. The 4B row now reads W&B instead.
 | [agpt 4B cooldown fork](2026-12-06-seat2-replacement-options.md) | **reached target** (disk `step-66100`, 2026-12-10) | **66,100** | -- | -- | target `step-66100` (1.663T) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`; AdamW 1e-4 -> 0 linear over 56,101-66,100, 512N, GBS 6144, saves every 250. Paired with seat 3 (constant LR, same seed and data). |
 | [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle**; rolled back to `step-32400` | **32,400** | 32,555 | 2.436 (W&B, step 32,400) | 17.4% (0.815T) | GBS 6144 x 4096. Relaunch `sd109633` (Dec 13) logged NaN at every step 32,501-32,534; `step-32500`/`step-32534` set aside as `*.pre-rollback-20261214`. |
 | [**80B**](agpt/80b/README.md) | **blocked** (high-dp NaN) | — | — | nan | — | 🔴 NaN at dp >~186, optimizer-independent, **not** an overflow; root cause unknown ([what we know](../guides/known-bugs/80b-nan-what-we-know.md)) |
-| [2B 512N stage-2 dolmino](cpt/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
-| [2B 256N stage-2 dolmino](cpt/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29); disk now holds `step-47492` (metadata present, 2026-10-10), no doc records the leg that wrote it | **41,300** (doc-verified 2026-09-30; disk shows a later unrecorded `step-47492`) | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); tail eval `8880873` exit 0. The store stops at 28,032; it lacks the `8870515` leg. |
+| [2B 512N stage-2 dolmino](agpt/2b/n512/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
+| [2B 256N stage-2 dolmino](agpt/2b/n256/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29); disk now holds `step-47492` (metadata present, 2026-10-10), no doc records the leg that wrote it | **41,300** (doc-verified 2026-09-30; disk shows a later unrecorded `step-47492`) | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); tail eval `8880873` exit 0. The store stops at 28,032; it lacks the `8870515` leg. |
 
 ### Post-training stages (CPT / SFT / RL)
 
@@ -343,7 +349,31 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 
 ## Active Runs
 
-> **Nothing is training right now (2026-12-06 ~18:30 UTC).** Umbrella `9155162` (2346N) hit its 24h walltime on 2026-12-06 12:13 UTC ([write-up](2026-12-06-umbrella-9155162.md)). Umbrella `9176336` (`umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`)) is queued on `large`; continuation `9176337` is held on `afterany:9176336`. They replaced `9176081`/`9176087`, deleted at 18:23 UTC. `9176337` was `qdel`'ed at ~22:05 and replaced by `9176668` on `umbrella-20261207.pbs`; seats resume from their last persisted `step-*` dirs via `consumed_samples`; seat 2 is now the 4B v2 cooldown fork from `step-56100` ([seat 2 replacement](2026-12-06-seat2-replacement-options.md)).
+> **Aurora PBS, 2026-12-17:** continuation `9203243` was queued, v2 umbrella
+> `9203245` was held, and eval jobs `9223267`, `9223268`, and `9223582`
+> were queued. No `foremans` jobs were running.
+
+Aurora checkpoint metadata on 2026-12-17 showed 20B heads at `step-13300`
+(512N lineage), `step-26800` (256N), and `step-5100` (from3000). The v2
+heads were 4B `step-83400`, 4B cooldown `step-66100`, and 10B
+`step-32400`. The 20B-256 `step-26900` and 4B `step-83500` directories
+had no `.metadata`. The [eval artifact table](../evals/README.md#aurora-eval-artifacts-checked-2026-12-17)
+records evaluated steps separately.
+
+Final training metric lines from the Aurora `9176668` trainer consoles
+(`logs/logs/multi-autoretry-9176668/`):
+
+| Chain | Seat | Last console step | Train loss | Checkpoint head |
+|---|---:|---:|---:|---:|
+| 20B-512 fixedpos | 0 | 13,316 | 2.39315 | 13,300 |
+| 20B-256 fixedpos | 1 | 26,900 | 2.36338 | 26,800 |
+| 4B v2 | 3 | 83,500 | 2.42437 | 83,400 |
+| 10B v2 | 4 | 32,533 | NaN | 32,400 |
+| 20B from3000 | 5, attempt 2 | 5,196 | 2.50713 | 5,100 |
+
+### Historical Aurora queue snapshots
+
+> **2026-12-06 ~18:30 UTC.** Umbrella `9155162` (2346N) hit its 24h walltime on 2026-12-06 12:13 UTC ([write-up](2026-12-06-umbrella-9155162.md)). Umbrella `9176336` (`umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`)) is queued on `large`; continuation `9176337` is held on `afterany:9176336`. They replaced `9176081`/`9176087`, deleted at 18:23 UTC. `9176337` was `qdel`'ed at ~22:05 and replaced by `9176668` on `umbrella-20261207.pbs`; seats resume from their last persisted `step-*` dirs via `consumed_samples`; seat 2 is now the 4B v2 cooldown fork from `step-56100` ([seat 2 replacement](2026-12-06-seat2-replacement-options.md)).
 >
 > Aurora eval jobs on `capacity` (not training), per [journal](../journal.md) 2026-12-03: `9156526` (2b), `9156527` (4b), `9156528` (10b), `9156529` (20b-512) done; `9156530` (20b-256) and `9157499` (20b `step-3000` fork) running as of 2026-12-04. 20B MMLU-5 OOMs (`UR_RESULT_ERROR_OUT_OF_RESOURCES`) on every step.
 >
@@ -353,7 +383,7 @@ Reproduce: `python3 -m torchtitan.experiments.ezpz.utils.plot_production_combine
 
 > **Failover wrapper production-validated 2026-05-23**: [`8505298`](agpt/2b/n256/README.md) (2B 8N smoke) caught a real silent hang at step 37, watchdog tripped, blind-swapped the bad node, attempt-2 recovered cleanly + persisted DCP checkpoints. **First end-to-end real-world validation of the swap-and-retry path on a true silent-hang failure.** See [incident report](../experiments/agpt/aurora/20260523-failover-silent-hang-recovery-8505298.md).
 
-### Canonical chains (one per model)
+### Canonical chains (2026-12-03 snapshot)
 
 | Model | Nodes | Persisted step | Loss | Tokens | Latest job | Status |
 |-------|------:|---------------:|-----:|-------:|-----------|--------|

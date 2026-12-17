@@ -77,6 +77,9 @@ declare -A SCRIPTS=(
     # which works from anywhere. Verified rendering off-cluster.
     [polaris_20b]="torchtitan/experiments/ezpz/utils/plot_polaris_20b.py"
     [polaris_20b_evals]="torchtitan/experiments/ezpz/utils/plot_polaris_20b_evals.py"
+    # 20B fork chains vs parents (figure of the 2026-12-06 fork-status page).
+    # Uses the tracked CSV and shared plot style, so it runs off-cluster.
+    [forks_20b_20261206]="torchtitan/experiments/ezpz/docs/production/figures/plot_20b_forks_20261206.py"
     [mds_2b_loss]="torchtitan/experiments/ezpz/docs/production/agpt/2b-mds/loss_data/plot_loss.py"
     [sft_curves]="torchtitan/experiments/ezpz/docs/production/sft/agpt/2b-mds/tulu_math_uc_mix/scripts/plot_sft_curves.py"
     [sft_curves_full]="torchtitan/experiments/ezpz/docs/production/sft/agpt/2b-mds/tulu_math_uc_mix_full/scripts/plot_sft_curves.py"

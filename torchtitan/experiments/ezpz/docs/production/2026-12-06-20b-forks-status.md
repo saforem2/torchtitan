@@ -1,7 +1,7 @@
 # 20B fork chains -- status after umbrella `9155162` (2026-12-06)
 
 > [!IMPORTANT]
-> Three live 20B chains are forks: the `from3000` fork, the 20B-512 `fixedpos`
+> As of 2026-12-06, three active 20B chains were forks: the `from3000` fork, the 20B-512 `fixedpos`
 > fork from `step-10800`, and the 20B-256 `fixedpos` fork from `step-20900`.
 > None has trained since `9155162`. All three seats are queued in `9176336`
 > (`Q`, `large`) and, once it starts, its held continuation `9176668` runs them
@@ -19,6 +19,8 @@
 >   is the RoPE switch, which the fork repeated instead of avoiding (below).
 
 ![20B forks: validator loss vs tokens, and the from3000 fork against its parent](figures/20b-forks-20261206.svg)
+
+This figure is a 2026-12-06 snapshot. See the [production index](README.md#active-runs) for later checkpoint heads.
 
 Left: validator loss for every 20B chain against tokens. Right: the `from3000` fork
 against its parent from 0.25 to 0.60T, with train loss (solid) and validator loss

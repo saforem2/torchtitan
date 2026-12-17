@@ -1,5 +1,7 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
+The Aurora v2 chain has eval results at its rollback checkpoint, `step-32400`. See the [Aurora eval artifact table](../../../evals/README.md#aurora-eval-artifacts-checked-2026-12-17).
+
 > **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
 > 2026-12-17; job rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03;

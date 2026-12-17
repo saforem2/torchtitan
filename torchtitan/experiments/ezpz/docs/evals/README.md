@@ -11,6 +11,24 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 > **2026-12-01 — MMLU letter vs answer text, every production head:** letter is at chance for all 8 models (0.243-0.270); answer text ranks them 20B (0.372-0.379) > v2-4B/10B (0.361-0.363) > 2B finals (0.320-0.332). See [mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md).
 > **2026-12-17 — v2 4B/10B sweep on Sunspot (`workq`, datascience):** 18 checkpoints, parity with Aurora within 0.01 on every metric; MMLU rises late in the 4B run (0.26→0.37). ARC-C has both 25-shot and a separate 0-shot top-up. See [v2-sunspot-sweep-2026-12-17.md](2026-12-17-v2-sunspot-sweep.md).
 
+## Aurora eval artifacts checked 2026-12-17
+
+Highest step with a result file in each listed directory, read from
+`outputs/evals/<directory>/step-*/results/results.json` on Aurora. ARC-E
+uses raw accuracy here. The December dispatch table below preserves the
+metrics reported for that dispatch.
+
+| Directory | Eval step | HellaSwag norm 0-shot | ARC-E raw 0-shot | ARC-C norm 25-shot | Winogrande raw 0-shot |
+|---|---:|---:|---:|---:|---:|
+| `10b-v2` | 32,400 | 0.7019 | 0.7580 | 0.4718 | 0.6622 |
+| `4b-v2` | 83,400 | 0.6880 | 0.7361 | 0.4667 | 0.6361 |
+| `4b-v2-cooldown` | 66,100 | 0.6910 | 0.7428 | 0.4727 | 0.6488 |
+| `20b-256-fixedpos` | 24,300 | 0.7131 | 0.7508 | 0.4915 | 0.6480 |
+| `20b-512-fixedpos` | 12,000 | 0.6905 | 0.7378 | 0.4625 | 0.6125 |
+| `20b-3000-fork` | 4,000 | 0.6183 | 0.6768 | 0.4044 | 0.5738 |
+| `2b-real` | 46,429 | 0.5499 | 0.6439 | 0.3669 | 0.5485 |
+| `2b-512-prodchain` | 46,429 | 0.5395 | 0.6511 | 0.3558 | 0.5185 |
+
 ## 2026-12 production-head evals (Aurora `capacity`)
 
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
