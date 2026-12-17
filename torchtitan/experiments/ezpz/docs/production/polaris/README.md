@@ -2,12 +2,15 @@
 
 > **Living document** -- updated as jobs complete and new runs are submitted.
 >
-> Last updated: 2026-12-04 (glance table and leg table made consistent with this header) -- the 20B chain is idle at step 6800 (Oct 18). Both
-> re-armed legs stopped before training: `7803246` (Nov 1, `No module named
-> 'torch_remat'`) and `7803247` (Nov 2, unknown Lmod module, exit 2), each with
-> `FAILOVER STOP: stuck_pre_training`. Nothing 20B is queued on Polaris.
+> Last updated: 2026-12-17 (checkpoint dir and `qstat` re-read on Polaris)
+> -- the 20B chain is idle at step 6800 (Oct 18) and no `foremans` jobs are
+> queued or running on Polaris. Both Oct 31 re-armed legs stopped before
+> training: `7803246` (Nov 1, `No module named 'torch_remat'`) and `7803247`
+> (Nov 2, unknown Lmod module, exit 2), each with
+> `FAILOVER STOP: stuck_pre_training`. The step-6800 eval `7910536` (Dec 5)
+> exited 143 after 52 s in the DCP->HF convert; nothing was written.
 >
-> Previously: 2026-10-31 -- chain advanced to step 6800; queue re-armed 2-deep (7803246 Q / 7803247 H)
+> Previously: 2026-12-04 -- glance table and leg table made consistent; 2026-10-31 -- chain advanced to step 6800; queue re-armed 2-deep (7803246 Q / 7803247 H)
 
 Polaris (NVIDIA A100-SXM4-40GB) production trajectories. Distinct from the
 Aurora/Sunspot (Intel XPU) chains tracked in the
@@ -33,7 +36,7 @@ absolute (not % of a budget).
 | Trajectory | State | Persisted step | Live step | Loss | Tokens | Notes |
 |------------|-------|---------------:|----------:|-----:|-------:|-------|
 | **2B n128** (`gbs512`) | idle (last leg done) | **5,300** | 5,383 | **2.36** | ~22.6B | 53 ckpts; last leg 7228272 ran full 12h |
-| **20B n128** (`gbs1024`) | **idle** since Oct 18 (both Oct 31 re-arms stopped before training, see note) | **6,800** | 6,859 | **2.05** | 57.0B | 23 legs trained -> step-6800; +1200 steps since Aug docs went stale (legs 5601-6800). Last leg 7753580 self-aborted at 6859 via grad_norm guard (28.9x) -- last checkpoint 6800 intact. Re-arms `7803246` / `7803247` stopped before training (Nov 1-2); nothing queued |
+| **20B n128** (`gbs1024`) | **idle** since Oct 18 (both Oct 31 re-arms stopped before training, see note) | **6,800** | 6,859 | **2.05** (train, last logged) | 57.0B | 23 legs trained -> step-6800; +1200 steps since Aug docs went stale (legs 5601-6800). Last leg 7753580 self-aborted at 6859 via grad_norm guard (28.9x) -- last checkpoint 6800 intact. Re-arms `7803246` / `7803247` stopped before training (Nov 1-2); nothing queued |
 
 Smaller/earlier 2B node-count variants also exist on disk (comparison
 runs, not the canonical chain): n64 -> step ~1,970 / loss 2.57;
@@ -89,7 +92,7 @@ New chain brought up 2026-07-06/07. This is the current production focus.
 | Activation checkpoint | full (20b config default) |
 | Checkpoint mode | **`async`** (REQUIRED override on Polaris -- see Known Issues) |
 | Checkpoint interval | 100 |
-| Checkpoint dir | `outputs/checkpoints/agpt-20b-sophiag-dolma-n128-gbs1024` (234 GB per ckpt, **~16 TB** total across 68 dirs, 66 complete) |
+| Checkpoint dir | `outputs/checkpoints/agpt-20b-sophiag-dolma-n128-gbs1024` (234 GB per ckpt, **~16 TB** total across 70 dirs, 68 complete) |
 
 ### Bring-up (2026-07-06)
 
@@ -118,33 +121,39 @@ Loss / throughput / MFU across all legs, stitched from the per-leg W&B
 runs (each `ezpz launch` leg is a separate run; resume points are merged
 latest-wins into one continuous curve).
 
-> **These figures are stale.** Rendered 2026-07-22 at step ~2,499 (9 legs); the chain is at **6,800 across 23 legs** (Oct 18). Wiring was fixed on HEAD (`trajectories.py` + `update_all_charts.sh`) -- regenerate via `bash torchtitan/experiments/ezpz/scripts/update_all_charts.sh` (needs W&B creds).
+Rendered 2026-12-17 from W&B through step 6,859 (all 22 registered runs).
+`update_all_charts.sh` runs both Polaris plotters, so a refresh picks
+these up; it needs W&B credentials, not Polaris.
 
 ![20B Polaris production training](figures/production_20b_polaris_128n.svg)
 
 ![20B Polaris diagnostics](figures/diagnostics_20b_polaris_128n.svg)
 
-Regenerate (from the Polaris repo, whose venv has W&B creds + the
-plotting stack):
+Regenerate (any checkout with W&B credentials; the plotter reads W&B,
+not `/eagle`):
 
 ```bash
 python3 torchtitan/experiments/ezpz/utils/plot_polaris_20b.py
 ```
 
-Append each new leg's W&B run-id to `RUN_IDS` in
-[`plot_polaris_20b.py`](../../../utils/plot_polaris_20b.py) as legs
-start, then rerun (add an `OLOG_FALLBACKS` entry too if a leg's
-`scan_history` returns empty). W&B runs (oldest first): `jgjd0qbf`
+Append each new leg's W&B run-id to the `20b_polaris_128` entry's
+`wandb_run_ids` in [`trajectories.py`](../../../utils/trajectories.py)
+(which [`plot_polaris_20b.py`](../../../utils/plot_polaris_20b.py) reads
+as `RUN_IDS`) as legs start, then rerun (add an `olog_fallbacks` entry
+too if a leg's `scan_history` returns empty). W&B runs (oldest first): `jgjd0qbf`
 (leg1), `h8uzg2om` (leg2), `u81yhgtb` (leg3), `j56diiz9` (leg4),
 `nm41nsbj` (leg5), `nvmf9hnj` (leg6), `j0jnww7s` (leg7), `8snyuaxk`
 (leg8), `rnf9tfhw` (leg9), `wac80rns` (leg10), `a1xhz7lz` (leg11),
 `3czoa3j1` (leg12), `whaml9cf` (leg13), `simu81ix` (leg14), `4nbdynj0`
-(leg15), `k944ah6j` (leg16), `rlxko4n7` (leg17), `5u38mvef` (leg18).
-Also `mgabak1q` (job 7237697, steps 1-100) which predates leg1 and is absent from `RUN_IDS`. Recent: `rq0kbuej` (6501-6859, Oct 17-18, grad_norm abort at 6859). Project `aurora_gpt/torchtitan.ezpz.train`.
+(leg15), `k944ah6j` (leg16), `rlxko4n7` (leg17), `5u38mvef` (leg18),
+`shcl72f6` (leg19, 5601-5978), `thmd4sge` (leg20, 5901-6263),
+`ilgn2l02` (leg21, 6201-6580), `rq0kbuej` (leg22, 6501-6859, grad_norm
+abort). Also `mgabak1q` (job 7237697, steps 1-100) which predates leg1
+and is not registered. Project `aurora_gpt/torchtitan.ezpz.train`.
 
-> `RUN_IDS` in `plot_polaris_20b.py` currently lists only the first 9 --
-> **10 runs are missing.** Append oldest-first: last-listed wins a
-> contested step, and 1,172 steps are contested by more than one leg.
+> Order is semantic: the last-listed run wins a contested step. Append
+> oldest-first and run `utils/audit_run_order.py --chain 20b_polaris_128`
+> (2026-12-17: 22 runs, 0 inversions).
 
 ### Trajectory
 
@@ -173,9 +182,9 @@ Also `mgabak1q` (job 7237697, steps 1-100) which predates leg1 and is absent fro
 | (no leg) | 7560196 | `Exit_status=124` 3h03m -- FQDN failover bug, zero steps | -- | -- |
 | (no leg) | 7560197 | `Exit_status=124` 4h04m -- blind rotation, zero steps | -- | -- |
 | (no leg) | 7567541 | `Exit_status=124` 4h04m -- `stuck_pre_training`, zero steps | -- | -- |
-| **leg 19** | 7567542/7753579* | full ~12h, clean | 5601 -> **5,979** | 1.70 -> 1.86 |
-| **leg 20** | 7753579 | full ~12h, clean | 5901 -> **6,265**† | 1.63 -> 1.93 |
-| **leg 21** | 7753579 cont | full ~12h, clean | 6201 -> **6,582**† | 1.31 -> 1.99 |
+| **leg 19** | 7567542 | full ~12h, clean | 5601 -> **5,979** | 1.70 -> 1.86 |
+| **leg 20** | 7575650 | full ~12h, clean (`step-6265` left without `.metadata`) | 5901 -> **6,264** | 1.63 -> 1.93 |
+| **leg 21** | 7753579 | full ~12h, clean (`step-6582` left without `.metadata`) | 6201 -> **6,581** | 1.31 -> 1.99 |
 | **leg 22** | 7753580 | **grad_norm abort** at 6859 (28.9x, threshold 20x) -- last ckpt 6800 intact | 6501 -> **6,859** | 1.19 -> 2.05 |
 | (no leg) | 7803246 | Nov 1: `No module named 'torch_remat'`, `FAILOVER STOP: stuck_pre_training`, zero steps (was queued since 2026-10-31 16:12) | -- | -- |
 | (no leg) | 7803247 | Nov 2: unknown Lmod module, exit 2, `FAILOVER STOP: stuck_pre_training`, zero steps | -- | -- |
@@ -197,17 +206,17 @@ the chain was stalled at step-5600 from 2026-08-16 to 2026-08-31, then resumed A
 deletion batch, `mtime` 2026-08-24 13:47:21) and 7559749/50 (submitted
 against the wrong clone, deleted while queued).
 
-**Persisted checkpoints:** **68 dirs**, step-100 .. **step-6800** at
-interval 100, **66 carrying `.metadata`** (each 234 GB / 512
-shards; `step-6265` and `step-6582` are 4K aborted fragments with no `.metadata`, correctly ignored by DCP). A checkpoint is only complete when it has a **`.metadata`**
+**Persisted checkpoints (re-read 2026-12-17):** **70 dirs**: step-100 ..
+**step-6800** at interval 100, all **68 carrying `.metadata`** (each 234 GB / 512
+shards), plus `step-6265` and `step-6582`, 4K aborted fragments with no `.metadata`, correctly ignored by DCP). A checkpoint is only complete when it has a **`.metadata`**
 file (DCP writes it LAST, after all 512 shards); **512 `.distcp` shards
 alone do NOT mean complete.** Boundary dirs from walltime-kills landing
 between the shard flush and the `.metadata` write would be metadata-less
 and DCP correctly skips them, resuming from the last checkpoint WITH
 `.metadata` (up to ~`CKPT_INTERVAL`=100 steps rework). No corruption;
 safe fallback. (An earlier revision named step-400/1100/1400 as
-metadata-less; **all three carry `.metadata` today** and the census is
-56/56 complete. Whether that described a real transient later repaired
+metadata-less; **all three carry `.metadata` today** and every
+interval-100 dir through step-6800 is complete (68/68). Whether that described a real transient later repaired
 is unknown -- it is false as a present-tense claim.) When auditing which ckpt a leg resumes from, check
 `ls step-N/.metadata`, not the shard count.
 
@@ -219,12 +228,13 @@ retries). Both left step-2400 (leg 9) / step-1400 (leg 5) intact. The
 chain went dry twice because it was only 1-2 deep at the time. The
 7270694+3 restart ran **4-deep**; the Oct 31 re-arm was **2-deep**
 (7803246 Q + 7803247 H), and both stopped before training (see the header);
-nothing is queued as of 2026-12-03.
+nothing is queued as of 2026-12-17.
 
-**Current state (last disk/queue check 2026-10-31):** step **6,800** persisted (Oct 18 12:41, 159MB `.metadata`, 513 files), last logged
-step **6,859** (59 steps past last save, lost on resume -- last leg self-aborted via grad_norm guard at 6859, not walltime).
-Validation loss at step-6800 is **0.883** (train), grad_norm 0.33 at that step; last logged train loss 2.05 (post-abort spike). Tokens **57.0B** =
-`1024 x 8192 x 6800`. (Superseded 2026-12-04: the Oct 31 re-arm **7803246** (Q) + **7803247** (H) both stopped before training, Nov 1-2; nothing is queued. A re-arm first needs an env with the `torch_remat` module.)
+**Current state (last disk/queue check 2026-12-17):** step **6,800** persisted (`.metadata` mtime Oct 18 12:41 UTC, 159MB `.metadata`, 513 files), last logged
+step **6,859** (59 steps past last save, lost on resume -- last leg self-aborted at 6859 when grad_norm 5.4992 hit 28.9x the trailing median, then `FAILOVER STOP: success (attempt 1)`; not walltime).
+At step 6800 the **train** loss is **0.883** (grad_norm 0.33) and the
+**validation** loss is **3.485**; the last logged train loss is 2.05
+(step 6859). Tokens **57.0B** = `1024 x 8192 x 6800` (57,042,534,400). (Superseded 2026-12-04: the Oct 31 re-arm **7803246** (Q) + **7803247** (H) both stopped before training, Nov 1-2; nothing is queued. A re-arm first needs an env with the `torch_remat` module.)
 
 
 
@@ -235,43 +245,25 @@ Validation loss at step-6800 is **0.883** (train), grad_norm 0.33 at that step; 
 > end. That sawtooth is an artifact of the replay, not a regression.
 > (Leading hypothesis, not isolated by experiment -- consistent with
 > BlendCorpus persisting no cursor.)
+>
+> Observed trend, cause not established: validation loss sat at ~2.26-2.28
+> over steps 1800-2800, then rose to 2.53 (step 3500), 2.90 (5000), 3.07
+> (5700), 3.30 (6300) and 3.49 (6800) while the train loss kept falling.
 
-**Milestone:** past the mature 2B chain's token count (47.0B vs ~22.6B)
-at a comparable loss (2.36 val vs 2.36). An earlier revision claimed
-this milestone at step 2,400, where tokens were **20.1B < 22.6B** --
-the claim inverted at the time it was published, and holds now only
-because the chain advanced 3,200 further steps.
+**Milestone:** past the mature 2B chain's token count (57.0B vs ~22.6B).
+An earlier revision also claimed a comparable loss; that does not hold
+for validation loss, which has risen since ~step 2800 (above). An even
+earlier revision claimed this milestone at step 2,400, where tokens were
+**20.1B < 22.6B**.
 
-### Charts are not wired into the catch-all
+### Charts and registry
 
-**This is why the 20B section above sat 35 days stale without anything
-flagging it.** Two independent wires are missing, and each alone is
-enough to make a refresh silently no-op:
-
-1. `utils/trajectories.py` contains **zero** occurrences of `polaris` or
-   `dolma`. The chain is unregistered, so `check_stale_docs.sh`,
-   `fill_trajectory_fields.py`, `refresh_docs_readme_table.py`, and
-   `check_dashboard_drift.py` are all structurally blind to it. The
-   drift-detector built to catch exactly this iterates
-   `live_trajectories()` and cannot see Polaris.
-2. `scripts/update_all_charts.sh` contains **zero** occurrences of
-   `plot_polaris`. Neither Polaris plotter is invoked, so
-   `update_all_charts.sh` reports `0/15 scripts failed` and
-   `refresh_all.sh` exits 0 while these figures are never regenerated.
-
-That is both halves of the known trap at once: absent from the registry,
-**and** absent from the catch-all that would have run the plotter anyway.
-
-Wiring them up is not free. `plot_polaris_20b.py` needs W&B credentials
-and its four `OLOG_FALLBACKS` are absolute `/eagle` paths, so it only
-runs **on Polaris** -- an Aurora-side refresh would fail it.
-`trajectories.py` also assumes every chain lives under
-`/flare/AuroraGPT/foremans/runs`, and `prod_dash.py` hardcodes
-`PD_SSH=aurora`. Registry membership alone would not put Polaris on the
-dashboard.
-
-Until that is resolved, **regenerate these figures by hand on Polaris**
-and do not trust a green `refresh_all.sh` as evidence they are current.
+The chain is registered in `utils/trajectories.py` (`20b_polaris_128`) and
+both Polaris plotters run from `scripts/update_all_charts.sh`. Both read
+W&B, so they render off-cluster. `prod_dash.py` still hardcodes
+`PD_SSH=aurora`, so Polaris is not on the dashboard. Check the rendered
+step in the chart title after a refresh rather than trusting the exit
+code.
 
 ### Failover: bad-node attribution (Polaris)
 
@@ -372,7 +364,9 @@ the 256128-vocab logits) across the sampled checkpoint sweep
 
 ![20B Polaris eval trajectory](figures/evals_20b_polaris_128n_llama2tok.png)
 
-> **The evals stop at step-2,400; the chain is at step-6,800.** Only
+> **The evals stop at step-2,400; the chain is at step-6,800.** The
+> step-6800 eval `7910536` (2026-12-05) exited 143 after 52 s during the
+> DCP->HF convert; `step-6800/hf` and `results-llama2tok` are empty. Only
 > step-100/500/1000/1500/2000/2400 exist under
 > `outputs/evals/agpt-20b-dolma-n128`, so the table above is 4,400
 > steps behind. Note also that `plot_polaris_20b_evals.py:174` defaults
@@ -437,11 +431,12 @@ to the previous checkpoint. When auditing which checkpoint a leg will
 resume from, check for `.metadata`
 (`ls <ckpt>/step-N/.metadata`), do not just count `.distcp` files. Empty
 or metadata-less boundary dirs were reported at step-400, step-1100,
-step-1400 -- **all three carry `.metadata` today** and the census is
-56/56 complete, so treat that list as historical, not current.
+step-1400 -- **all three carry `.metadata` today** and every interval-100
+dir through step-6800 is complete (68/68, 2026-12-17), so treat that list
+as historical, not current.
 
 ### Chain continuation
 
 Each leg is chained with `qsub -W depend=afterany:<prev>`. Keep one
 `+1` continuation held behind the newest job so training never runs dry
-at a walltime handoff. Depth as of 2026-12-03: **0** (the 2026-10-31 pair `7803246` + `7803247` stopped before training). Re-arm to 2-deep once the env is fixed, and re-arm whenever it drops to 1.
+at a walltime handoff. Depth as of 2026-12-17: **0** (the 2026-10-31 pair `7803246` + `7803247` stopped before training). Re-arm to 2-deep once the env is fixed, and re-arm whenever it drops to 1.
