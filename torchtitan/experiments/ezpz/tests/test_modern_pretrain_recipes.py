@@ -101,6 +101,9 @@ def test_flex_noremat_disables_activation_remat():
         config = getattr(modern_pretrain, name)()
         assert config.activation_remat is None
         assert config.training.num_tokens_per_microbatch_per_dp_rank == tokens
+    # The default-remat recipes must remain unchanged.
+    assert modern_pretrain.qwen3_8b_2k_flex().activation_remat is not None
+    assert modern_pretrain.qwen3_8b_2k_flex_mb2().activation_remat is not None
 
 
 def test_flex_mb2_profile_traces_step_four_without_changing_timed_recipe():
