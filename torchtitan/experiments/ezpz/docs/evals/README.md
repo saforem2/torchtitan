@@ -29,6 +29,15 @@ metrics reported for that dispatch.
 | `2b-real` | 46,429 | 0.5499 | 0.6439 | 0.3669 | 0.5485 |
 | `2b-512-prodchain` | 46,429 | 0.5395 | 0.6511 | 0.3558 | 0.5185 |
 
+The stage-2 Dolmino artifacts use task names without shot suffixes. The
+scores below retain the metric identities from the JSON. The shot counts
+are unspecified in these files.
+
+| Directory | Eval step | HellaSwag norm | ARC-E raw | ARC-C norm | Winogrande raw |
+|---|---:|---:|---:|---:|---:|
+| `agpt-2b-v2-256n-stage2` | 28,000 | 0.5574 | 0.6637 | 0.3524 | 0.5556 |
+| `agpt-2b-v2-512n-stage2` | 22,300 | 0.5443 | 0.6730 | 0.3643 | 0.5320 |
+
 ## Historical December production eval dispatch (Aurora `capacity`)
 
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in

@@ -1,5 +1,10 @@
 # Production Training — agpt 2B
 
+> **2026-12-17 Aurora artifact check:** the 256N stage-2 Dolmino chain has
+> checkpoint metadata through `step-47492` and a stored eval at `step-28000`.
+> The 512N stage-2 chain has metadata through `step-23746` and a stored eval
+> at `step-22300`. See the [eval artifact table](../../../evals/README.md#aurora-eval-artifacts-checked-2026-12-17).
+
 > Last updated: 2026-12-04
 >
 > Current v2 production runs on `--training.dtype=float32`.
