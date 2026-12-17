@@ -20,7 +20,7 @@ ported from [argonne-lcf/Megatron-DeepSpeed](https://github.com/argonne-lcf/Mega
    - Compute EMA-smoothed loss: `avg = beta * avg + (1 - beta) * loss`
    - Apply bias correction: `smoothed = avg / (1 - beta^i)`
    - Update learning rate: `lr *= mult`
-4. Analyze curve with derivative-based blow-up detection (`find_optimal_lr()`)
+4. Locate the minimum of the smoothed curve (`analyze_lr_curve()`)
 5. Save results (CSV, NPZ, plot) and exit
 
 ### The LR-vs-Loss Curve
@@ -43,7 +43,7 @@ Loss
   |              \                          .
   |               \________________________/
   |                      (5) minimum
-  |                suggested LR ~= blow-up / 10
+  |                suggested LR = LR at the smoothed minimum
   +---|----------------------|--------------|--------> LR (log scale)
    init_lr               optimal          max_lr
 ```
@@ -53,25 +53,31 @@ Loss
 (2) flat     - LR still too small to matter; loss ~ constant
 (3) descent  - useful range; the optimal LR is on this slope (toward the min)
 (4) blow-up  - LR too large; loss diverges, NaN at the extreme (curve ends HIGH)
-(5) minimum  - lowest loss; suggested LR ~= blow-up point / 10 (conservative)
+(5) minimum  - lowest smoothed loss; the suggestion is the LR grid point
+                at the minimum (no extra /10 factor); the reported flat band
+                is the contiguous region within 0.05 nats of that minimum
 ```
 
 ### Selecting the Optimal LR
 
-Two heuristics (both implemented):
+`analyze_lr_curve()` smooths the recorded loss curve and returns the LR grid
+point at the global minimum of the smoothed curve, together with the flat band
+where the smoothed loss stays within `flat_margin` (0.05 nats by default) of
+that minimum. The old "blow-up point / 10" heuristic is gone: the first
+negative-to-positive zero crossing of the derivative is often a spurious
+wiggle far from the minimum, and the extra /10 made the suggestion depend on
+an unexplained margin.
 
-1. **Blow-up point / 10**: `find_optimal_lr()` detects where the smoothed
-   loss derivative crosses from negative to positive, then divides by 10.
-   Conservative, safe for production.
-2. **Steepest descent**: Pick the LR at the steepest part of the loss curve.
-   More aggressive, potentially faster convergence.
+`find_optimal_lr()` is kept as a thin wrapper that returns the single minimum
+LR for callers that only need the scalar. It no longer means "all candidate
+blow-up points", and it does not apply a margin.
 
 ### Knobs to Tune
 
 | Parameter | Effect | When to change |
 |-----------|--------|---------------|
 | `init_lr` | Starting LR | Lower if the flat region is too short |
-| `max_lr` | Ending LR | Raise if blow-up isn't reached |
+| `max_lr` | Ending LR | Must cover the min-loss region; if the minimum is at the last grid point the tool warns that the sweep ended before reaching a minimum |
 | `fraction` | Sweep length | Increase for smoother curves (more steps) |
 | `beta` | EMA smoothing | Lower (0.9) for noisier curves, higher (0.99) for smoother |
 | `warmup_fraction` | Hold at init_lr before sweep | Set 0.05-0.1 to let model settle |
@@ -103,8 +109,8 @@ LRF_MODE=fine LRF_INIT_LR=3e-6 LRF_MAX_LR=3e-4 LRF_FRACTION=0.20 \
 Fine mode deliberately has no inferred bounds: both `LRF_INIT_LR` and
 `LRF_MAX_LR` are required so a missing/failed coarse result cannot silently
 turn into a plausible fine run. A sweep with fewer than five points, any
-non-finite LR/loss, no detected blow-up, or a nonzero launcher exit fails the
-job and is not reported as `OK`. Coarse and fine launchers force checkpoint
+non-finite LR/loss, too few measured points, or a nonzero launcher exit
+fails the job and is not reported as `OK`. Coarse and fine launchers force checkpoint
 loading off after any caller arguments, so neither stage can resume the other.
 
 ### Important Notes
@@ -185,7 +191,8 @@ Our LR finder is ported from
 Both implementations follow Smith 2015 / Gugger:
 - Exponential LR sweep with power-law increase
 - EMA-smoothed loss tracking
-- "Blow-up point / 10" heuristic
+- Smoothed-curve minimum heuristic (the previous "blow-up point / 10"
+  behavior was removed)
 - Same output format (CSV + NPZ + plots)
 
 ### What we adopted from Megatron-DeepSpeed
@@ -213,7 +220,7 @@ Both implementations follow Smith 2015 / Gugger:
 
 Megatron-DeepSpeed uses `LR=0.0002` as the default for Muon training,
 which aligns with our 20B Muon finding of ~2-4e-5 (suggested, i.e.
-conservative). The blow-up point itself is ~2e-4, matching their default.
+conservative). The swept minimum itself is ~2e-4, matching their default.
 
 Our data on optimizer sensitivity ordering (AdamW > Muon > SophiaG) and
 the scaling law (larger models need lower LRs) extends beyond what's

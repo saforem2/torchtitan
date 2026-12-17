@@ -391,23 +391,24 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
         trajectory_fingerprint=_trajectory_fingerprint(trainer),
         base_seeds=base_seeds,
     )
+    # Checkpointing is optional so a finder can run without leaving multi-TB
+    # of optimizer state for a 100-step sweep (the 20B sweep used ~2 TB before
+    # dying on quota). Without it the sweep is not resumable: it cannot read or
+    # save LRFinderState, so an interrupted run must start over.
     checkpointer = getattr(trainer, "checkpointer", None)
-    if checkpointer is None:
-        raise RuntimeError(
-            "LR Finder requires checkpointing so interrupted sweeps can resume"
+    if checkpointer is not None:
+        checkpointer.states["lr_finder"] = finder_state
+        checkpointer_config = getattr(trainer.config, "checkpointer", None)
+        if checkpointer_config is None:
+            checkpointer_config = getattr(trainer.config, "checkpoint", None)
+        checkpoint_loaded = checkpointer.load(
+            step=getattr(checkpointer_config, "load_step", -1)
         )
-    checkpointer.states["lr_finder"] = finder_state
-    checkpointer_config = getattr(trainer.config, "checkpointer", None)
-    if checkpointer_config is None:
-        checkpointer_config = getattr(trainer.config, "checkpoint", None)
-    checkpoint_loaded = checkpointer.load(
-        step=getattr(checkpointer_config, "load_step", -1)
-    )
-    if checkpoint_loaded and not finder_state.loaded and trainer.step != 0:
-        raise RuntimeError(
-            "Loaded a non-seed checkpoint without LR Finder state; refusing to "
-            "continue from already-updated weights"
-        )
+        if checkpoint_loaded and not finder_state.loaded and trainer.step != 0:
+            raise RuntimeError(
+                "Loaded a non-seed checkpoint without LR Finder state; refusing "
+                "to continue from already-updated weights"
+            )
 
     logger.info(
         f"LR Finder: sweeping from {config.init_lr:.2e} to {config.max_lr:.2e} "
@@ -519,7 +520,7 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
                     for param_group in optimizer.param_groups:
                         param_group["lr"] = curr_lr
             finder_state.next_iter = i + 1
-            if finder_state.next_iter < total_iters:
+            if finder_state.next_iter < total_iters and checkpointer is not None:
                 checkpointer.save(trainer.step)
     finally:
         if _orig_step is not None:
@@ -530,8 +531,9 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
     # Validate before creating or appending any artifact. A partial, empty, or
     # non-finite curve is not a successful finder run and must make the launcher
     # fail instead of leaving success-looking CSV/NPZ/PNG files behind.
-    checkpointer.maybe_wait_for_staging()
-    checkpointer.maybe_wait_for_saving()
+    if checkpointer is not None:
+        checkpointer.maybe_wait_for_staging()
+        checkpointer.maybe_wait_for_saving()
     lrs = finder_state.lrs
     losses = finder_state.losses
     validate_sweep_results(lrs, losses, expected_points=sweep_steps)
@@ -546,9 +548,10 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
     suggested = analysis["lr"]
     # Only a semantically valid curve earns the terminal checkpoint. Otherwise
     # the latest automatic resume point remains the preceding periodic save.
-    checkpointer.save(trainer.step, last_step=True)
-    checkpointer.maybe_wait_for_staging()
-    checkpointer.maybe_wait_for_saving()
+    if checkpointer is not None:
+        checkpointer.save(trainer.step, last_step=True)
+        checkpointer.maybe_wait_for_staging()
+        checkpointer.maybe_wait_for_saving()
 
     # Save results on rank 0
     rank = int(os.environ.get("RANK", "0"))

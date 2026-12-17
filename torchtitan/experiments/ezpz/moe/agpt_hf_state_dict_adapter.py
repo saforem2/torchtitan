@@ -10,9 +10,10 @@ from typing import Any
 import torch
 from torch.distributed.tensor import DTensor, Replicate
 
+from torchtitan.models.base.state_dict_adapter import dtensor_safe
+
 from torchtitan.models.common.rope import ComplexRoPE
 from torchtitan.models.utils import MoEStateDictAdapter
-from torchtitan.protocols.state_dict_adapter import dtensor_safe
 
 
 class AGPTMoEStateDictAdapter(MoEStateDictAdapter):
