@@ -104,28 +104,52 @@ def _native_initial_state_conv(
     x_TC: torch.Tensor,
     weight_C1W: torch.Tensor,
     initial_state: torch.Tensor,
+    cu_seqlens: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Torch-native short convolution with ``[B, W-1, C]`` history.
+    """Torch-native short convolution with ``[N, W-1, C]`` history.
 
     A valid convolution over ``[history, x]`` yields exactly one output per
-    current token, matching ``causal_conv1d(..., initial_state=...)``.
+    current token, matching ``causal_conv1d(..., initial_state=...)``. Packed
+    inputs use one history row per document.
     """
-    x_with_history = torch.cat(
-        [initial_state.transpose(1, 2), x_TC.unsqueeze(0).transpose(1, 2)],
-        dim=2,
-    )
-    return (
-        F.silu(
-            F.conv1d(
-                x_with_history,
-                weight_C1W,
-                None,
-                groups=weight_C1W.shape[0],
+    if cu_seqlens is None:
+        if initial_state.shape[0] != 1:
+            raise ValueError(
+                "A single convolution history is required without cu_seqlens, "
+                f"got {initial_state.shape[0]} rows"
             )
+        histories = [initial_state[0]]
+        spans = [(0, x_TC.shape[0])]
+    else:
+        offsets = cu_seqlens.detach().cpu().tolist()
+        spans = list(zip(offsets[:-1], offsets[1:], strict=False))
+        if initial_state.shape[0] != len(spans):
+            raise ValueError(
+                "initial_state must have one row per packed document, "
+                f"got {initial_state.shape[0]} rows for {len(spans)} documents"
+            )
+        histories = list(initial_state)
+
+    out_TD = x_TC.new_zeros((x_TC.shape[0], weight_C1W.shape[0]))
+    for history, (start, end) in zip(histories, spans, strict=True):
+        if start == end:
+            continue
+        x_with_history = torch.cat(
+            [history.transpose(0, 1), x_TC[start:end].transpose(0, 1)], dim=1
+        ).unsqueeze(0)
+        out_TD[start:end] = (
+            F.silu(
+                F.conv1d(
+                    x_with_history,
+                    weight_C1W,
+                    None,
+                    groups=weight_C1W.shape[0],
+                )
+            )
+            .squeeze(0)
+            .transpose(0, 1)
         )
-        .squeeze(0)
-        .transpose(0, 1)
-    )
+    return out_TD
 
 
 def _causal_conv1d_varlen(
@@ -614,7 +638,7 @@ class InnerGDN(InnerAttention):
         if initial_state is not None:
             if x_TC.device.type == "xpu":
                 return _native_initial_state_conv(
-                    x_TC, weight_C1W, initial_state
+                    x_TC, weight_C1W, initial_state, cu_seqlens
                 )
             output_1TC = causal_conv1d(
                 x_TC.unsqueeze(0),

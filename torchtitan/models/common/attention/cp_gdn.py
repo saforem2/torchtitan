@@ -38,6 +38,14 @@ from .linear_attention import chunk_kernel_options, LinearAttentionMetadata
 # Q/K and V may have different head counts.
 
 
+def _require_cuda_for_context_parallel_gdn(device: torch.device) -> None:
+    if device.type == "xpu":
+        raise NotImplementedError(
+            "Context-parallel GDN (ring) requires Attention Gym's CUDA-only "
+            "kernels on XPU. Use CP=1 for the native XPU fallback."
+        )
+
+
 class UlyssesInnerGDN(Ulysses[LinearAttentionMetadata], InnerGDN):
     """Run convolution and GDN on full sequences with CP-sharded heads."""
 
@@ -200,6 +208,7 @@ class ContextParallelInnerGDN(
         value_head_dim: int,
         attention_metadata: LinearAttentionMetadata | None,
     ) -> torch.Tensor:
+        _require_cuda_for_context_parallel_gdn(mixed_qkv_TC.device)
         query_TC, key_TC, value_TC = mixed_qkv_TC.split(
             [
                 conv_q_weight_C1W.shape[0],

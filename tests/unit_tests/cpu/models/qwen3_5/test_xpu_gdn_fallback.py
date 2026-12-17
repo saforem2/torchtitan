@@ -6,9 +6,13 @@
 
 """Device-generic tests for the torch GDN fallback used on XPU."""
 
+import pytest
 import torch
 import torch.nn.functional as F
 
+from torchtitan.models.common.attention.cp_gdn import (
+    _require_cuda_for_context_parallel_gdn,
+)
 from torchtitan.models.common.attention.gdn import (
     _causal_conv1d_varlen_native,
     _native_initial_state_conv,
@@ -89,3 +93,43 @@ def test_native_initial_state_conv_matches_history_prefix() -> None:
     # on XPU tensors. Validate the history-prefix convolution contract here.
     actual = _native_initial_state_conv(x, weight, history)
     torch.testing.assert_close(expected, actual)
+
+
+def test_native_initial_state_conv_packed_documents() -> None:
+    torch.manual_seed(3)
+    channels, width = 4, 3
+    x = torch.randn(7, channels)
+    weight = torch.randn(channels, 1, width)
+    offsets = torch.tensor([0, 3, 3, 7], dtype=torch.int32)
+    histories = torch.randn(3, width - 1, channels)
+
+    expected = torch.zeros_like(x)
+    for index, (start, end) in enumerate(((0, 3), (3, 3), (3, 7))):
+        if start == end:
+            continue
+        x_with_history = torch.cat(
+            [histories[index].transpose(0, 1), x[start:end].transpose(0, 1)],
+            dim=1,
+        ).unsqueeze(0)
+        expected[start:end] = (
+            F.silu(F.conv1d(x_with_history, weight, None, groups=channels))
+            .squeeze(0)
+            .transpose(0, 1)
+        )
+
+    actual = _native_initial_state_conv(x, weight, histories, offsets)
+    torch.testing.assert_close(actual, expected)
+
+
+def test_native_initial_state_conv_rejects_wrong_history_rows() -> None:
+    x = torch.randn(4, 3)
+    weight = torch.randn(3, 1, 3)
+    offsets = torch.tensor([0, 2, 4], dtype=torch.int32)
+    with pytest.raises(ValueError, match="one row per packed document"):
+        _native_initial_state_conv(x, weight, torch.randn(1, 2, 3), offsets)
+
+
+def test_context_parallel_gdn_xpu_guard_names_supported_fallback() -> None:
+    with pytest.raises(NotImplementedError, match="Use CP=1"):
+        _require_cuda_for_context_parallel_gdn(torch.device("xpu"))
+    _require_cuda_for_context_parallel_gdn(torch.device("cpu"))
