@@ -4,7 +4,7 @@
 > Run `scripts/refresh_all.sh` to regenerate the tables/charts below from
 > disk + W&B.
 >
-> Last updated: 2026-12-06 (token-count backport clones on Aurora; continuation `9176668` on `umbrella-20261207.pbs`; PR #130; quota 2119403388101 / 2147483648000; seat 2 -> 4B cooldown fork, umbrella `9176336`; umbrella `9155162` outcome; earlier: 2026-12-04 consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
+> Last updated: 2026-12-17 (refresh_all from Aurora disk + W&B: 20B-512 `step-13300`, 20B-256 `step-26800`, 4B `step-83400`, 10B rolled back to `step-32400` after NaN relaunch, 4B cooldown fork at its `step-66100` target; umbrella `9176668` ended at walltime 2026-12-14; earlier: 2026-12-06 token-count backport clones on Aurora; continuation `9176668` on `umbrella-20261207.pbs`; PR #130; quota 2119403388101 / 2147483648000; seat 2 -> 4B cooldown fork, umbrella `9176336`; umbrella `9155162` outcome; earlier: 2026-12-04 consistency pass: umbrella chronology, stage-2 heads, 80B wording, Known Issues #3). Heads/losses below are from the 2026-12-03 metrics re-export plus on-disk checkpoint inspection that day; the `2026-11-19` per-chain job table further down is kept as history.
 
 > [!IMPORTANT]
 > **2026-12-06 status:** umbrella `9155162` ran 2026-12-05 12:10 -> 12-06 12:13 UTC to walltime. Heads: 20B-512 `step-12300`, 20B-256 `step-25200`, 2B fork `step-46429` (**complete**, exited 0), 4B `step-56100`, 10B `step-32500`, 20B fork `step-4300`. Seats 0, 4 and 5 died mid-run; all three 20B seats logged one ~1000x loss step and recovered ([spike analysis](2026-12-06-20b-loss-spikes.md): two allocation-wide stalls at 02:10 and 07:46 UTC, ~1000x grad_norm with normal max loss, so most likely a bad token-count all-reduce; not data or restart). Empty `step-25300` (20B-256) and `step-56152` (4B) moved to `outputs/checkpoints-quarantine-20261206/`. Relaunch `9176081`/`9176087` was replaced at 18:23 UTC by **`9176336`** (`Q`, `large`) and continuation **`9176337`** (`H`, `afterany:9176336`), running `umbrella-20261206.pbs` (not merged; on `ezpz-followups-20261204`). At 22:0x UTC the continuation was replaced again: **`9176668`** (`H`, `afterany:9176336`, umbrella-20261207.pbs) runs the three 20B seats on the token-count backport clones (`8a0369541` on seats 0/5, `a930ae5b2` on seat 1) so the 20B loss-spike all-reduce diagnostic reaches production without waiting for a full re-pin; `9176337` was `qdel`'ed. `9176336` is untouched and still runs `umbrella-20261206.pbs`, so the first 24 h after start still has the uninstrumented 20B seats. seat 2 now runs a 4B v2 WSD cooldown fork from `step-56100` (AdamW 1e-4 -> 0 over 10,000 steps, to `step-66100`) into `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100` ([seat 2 replacement](2026-12-06-seat2-replacement-options.md)). Write-up: [2026-12-06-umbrella-9155162.md](2026-12-06-umbrella-9155162.md).
@@ -193,26 +193,27 @@ per-seat jobs (2026-11-14) and umbrella `9094039` (2026-11-16) ran after it. See
 ### Pre-training
 
 One row per trajectory. **Persisted step** is the newest checkpoint dir with
-`.metadata` on Aurora (audited 2026-12-03, [^head]); **logged tip** and
-**Loss** are the last row of the 2026-12-03 metrics re-export
-([metrics/](metrics/README.md)). `% target` = persisted step x GBS x seq len
+`.metadata` on Aurora (audited 2026-12-03, [^head]; the 20B, 4B and 10B rows
+re-read from disk 2026-12-17); **logged tip** and **Loss** are the last row of
+the 2026-12-03 metrics re-export ([metrics/](metrics/README.md)), except where
+a row says W&B (read 2026-12-17). `% target` = persisted step x GBS x seq len
 over the 4.674T olmo-mix budget (stage-2: over its 2.39T budget,
 [dispatch log](dispatch-log.md) 2026-08-16). The store's last `4b_v2_512` row
 (step 43,522) is a W&B row with loss `0.000276` and `n_tokens_seen`
 178,266,112 (~7 steps' worth, so a per-attempt counter from a relaunch, not the
-chain total); it is an artifact, so the 4B loss shown is the 43,500 row.
+chain total); it is an artifact. The 4B row now reads W&B instead.
 
 | Trajectory | State | Persisted step | Logged tip | Loss | % target | Notes |
 |------------|-------|---------------:|-----------:|-----:|---------:|-------|
 | [**2B 256N**](agpt/2b/n256/README.md) async | **COMPLETE** ✅ | **92,859** | 92,859 | 2.652 | **100.0%** | Finished 2026-06-29 (umbrella 8558531). Chain done; stage-2 continues below. |
 | [2B 512N](agpt/2b/n512/README.md) sync | **COMPLETE** | 46,429 | 46,429 | **2.687** | **100.0%** | Finished 2026-08-13 19:11 UTC (umbrella 8744247 t0). Full 4.674T budget. |
-| [20B 256N](agpt/20b/n256/README.md) | **idle** (walltime `9155162`); relaunch `9176336` queued | **25,200** | 25,300 | 2.373 | 27.1% (1.268T) | GBS 6144 x 8192. |
-| [20B 512N](agpt/20b/n512/README.md) | **idle** (seat died in `9155162`); relaunch `9176336` queued | **12,300** | 12,320 | 2.413 | 26.5% (1.238T) | `fixedpos` fork, GBS 12288 x 8192, run on 256N since `9107532`. The 6144-rank save segfault (#115) is avoided by the 256N move, not by the fork ([guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)). |
+| [20B 256N](agpt/20b/n256/README.md) | **idle** (umbrella `9176668` walltime, 2026-12-14) | **26,800** | 26,899 | 2.364 (W&B, step 26,899) | 28.9% (1.349T) | GBS 6144 x 8192. |
+| [20B 512N](agpt/20b/n512/README.md) | **idle** (umbrella `9176668` walltime, 2026-12-14) | **13,300** | 13,347 | 2.387 (W&B, step 13,314) | 28.6% (1.339T) | `fixedpos` fork, GBS 12288 x 8192, run on 256N since `9107532`. The 6144-rank save segfault (#115) is avoided by the 256N move, not by the fork ([guide](../guides/known-bugs/dcp-save-scatter-segfault-6144-ranks.md)). |
 | [2B 512N `-REAL-fixedpos` fork](agpt/2b/n512/README.md) | **COMPLETE** (`9155162`, 2026-12-05 16:38 UTC) | **46,429** | 46,429 | 2.682 | n/a (fork; 4.674T at head) | Branched from step-39,900 after the `-REAL` NaN. |
 | [2B 512N `from9200` fork](agpt/2b/n512/README.md) | **idle** | **38,300** | 38,363 | 2.693 | n/a (fork) | Constant-LR branch at LR 2.28e-5. |
-| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (walltime `9155162`); relaunch `9176336` (seat 3) queued | **56,100** | 56,151 | 2.472 (step 56,100) | 30.2% (1.412T) | GBS 6144 x 4096. Empty `step-56152` quarantined (`checkpoints-quarantine-20261206`). |
-| [agpt 4B cooldown fork](2026-12-06-seat2-replacement-options.md) | **queued** (`9176336` seat 2) | `step-56100` (seed) | -- | -- | target `step-66100` (1.663T) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`; AdamW 1e-4 -> 0 linear over 56,101-66,100, 512N, GBS 6144, saves every 250. Paired with seat 3 (constant LR, same seed and data). |
-| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle** (seat died in `9155162`); relaunch `9176336` queued | **32,500** | 32,500 | 2.422 | 17.5% (0.818T) | GBS 6144 x 4096. |
+| [agpt 4B, OLMo-3, 4K](agpt/4b/README.md) | **idle** (umbrella `9176668` walltime, 2026-12-14) | **83,400** | 83,500 | 2.422 (W&B, step 83,400) | 44.9% (2.099T) | GBS 6144 x 4096. `step-83500` is an empty cut-off save. Earlier empty `step-56152` quarantined (`checkpoints-quarantine-20261206`). |
+| [agpt 4B cooldown fork](2026-12-06-seat2-replacement-options.md) | **reached target** (disk `step-66100`, 2026-12-10) | **66,100** | -- | -- | target `step-66100` (1.663T) | `agpt-v2-4b-4k-olmo-mix-n512-20261109-cooldown-from56100`; AdamW 1e-4 -> 0 linear over 56,101-66,100, 512N, GBS 6144, saves every 250. Paired with seat 3 (constant LR, same seed and data). |
+| [agpt 10B, OLMo-3, 4K](agpt/10b/README.md) | **idle**; rolled back to `step-32400` | **32,400** | 32,555 | 2.436 (W&B, step 32,400) | 17.4% (0.815T) | GBS 6144 x 4096. Relaunch `sd109633` (Dec 13) logged NaN at every step 32,501-32,534; `step-32500`/`step-32534` set aside as `*.pre-rollback-20261214`. |
 | [**80B**](agpt/80b/README.md) | **blocked** (high-dp NaN) | — | — | nan | — | 🔴 NaN at dp >~186, optimizer-independent, **not** an overflow; root cause unknown ([what we know](../guides/known-bugs/80b-nan-what-we-know.md)) |
 | [2B 512N stage-2 dolmino](cpt/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
 | [2B 256N stage-2 dolmino](cpt/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29); disk now holds `step-47492` (metadata present, 2026-10-10), no doc records the leg that wrote it | **41,300** (doc-verified 2026-09-30; disk shows a later unrecorded `step-47492`) | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); tail eval `8880873` exit 0. The store stops at 28,032; it lacks the `8870515` leg. |
