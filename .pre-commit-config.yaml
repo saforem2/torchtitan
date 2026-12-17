@@ -23,6 +23,9 @@ repos:
     hooks:
     -   id: insert-license
         files: \.py$
+        # Hash-pinned evidence scripts (sha256 recorded in audit JSON/README);
+        # bytes are load-bearing, do not add headers.
+        exclude: '^torchtitan/experiments/ezpz/docs/midtrain-pilot/'
         args:
         - --license-filepath
         - assets/license_header.txt
@@ -31,6 +34,8 @@ repos:
     rev: 34cbf8ef3950f43d09b85e2e45c15ae5717dc37b
     hooks:
     -   id: flake8
+        # Hash-pinned evidence scripts; long URLs/data lines are intentional.
+        exclude: '^torchtitan/experiments/ezpz/docs/midtrain-pilot/'
         additional_dependencies:
           - flake8-bugbear == 22.4.25
           - pep8-naming == 0.12.1
@@ -43,6 +48,8 @@ repos:
     rev: v2.3.0
     hooks:
     -   id: ufmt
+        # Hash-pinned evidence scripts; reformatting breaks recorded sha256.
+        exclude: '^torchtitan/experiments/ezpz/docs/midtrain-pilot/'
         additional_dependencies:
           - black == 22.12.0
           - usort == 1.0.5

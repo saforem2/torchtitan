@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "root": "/home/foremans/midtrain-4b-20261206",
+  "source": "/home/foremans/eval-prod-chain-jobs/mmlu5-20261204.jfkt5T/source",
+  "source_sha": "af46f8a2bff02c4955e7a5e387a7af99ed7664cb",
+  "hf_config": "/home/foremans/eval-prod-chain-configs/agpt_4b_olmo2tok_config.json",
+  "tokenizer": "/lus/flare/projects/AuroraGPT/foremans/projects/saforem2/torchtitan-v2-olmomix-e106d3aac/assets/hf/OLMo-2-1124-7B",
+  "tokenizer_sha256": "73fd5254624f39a88e3faac6a8e11300fc3c735ed37880d4f4f08db898eaecca",
+  "base_manifest": "/flare/AuroraGPT/foremans/scratch/umbrella-v2-manifests/olmo-mix-dp6144.txt",
+  "base_manifest_sha256": "b38d4168f52b6ef4750cdfb67563b104b6b5636368ad47162fe369d959273de7",
+  "seed_metadata_sha256": "3290eb21fb95caf82e765fc32d0cca91537ad0923ee83226a8138023944a8608",
+  "flavor": "5b_olmo2tok_dp12",
+  "rope": "complex",
+  "dtype": "bfloat16",
+  "batch_size": 1,
+  "apply_chat_template": false,
+  "generation": {"do_sample": false, "temperature": 0.0, "max_gen_toks": 256},
+  "seeds": {"random": 0, "numpy": 1234, "torch": 1234, "fewshot": 1234},
+  "tasks": {
+    "gsm8k": {"shots": 5, "count": 1319, "split": "test", "filters": ["strict-match", "flexible-extract"]},
+    "mmlu": {"shots": 5, "count": 14042, "subjects": 57, "split": "test"},
+    "mmlu_continuation": {"shots": 5, "count": 14042, "subjects": 57, "split": "test"},
+    "arc_easy": {"shots": 0, "count": 2376, "split": "test"},
+    "arc_challenge": {"shots": 25, "count": 1172, "split": "test"},
+    "hellaswag": {"shots": 0, "count": 10042, "split": "validation"},
+    "piqa": {"shots": 0, "count": 1838, "split": "validation"},
+    "winogrande": {"shots": 0, "count": 1267, "split": "validation"},
+    "boolq": {"shots": 0, "count": 3270, "split": "validation"}
+  },
+  "panels": {"rows": 256, "sequence_length": 4096, "base_selection": "smallest four compressed files among first 64 unique manifest paths, size then path order; document-order concatenation with EOS; first 256 full chunks", "holdout_selection": "first256indices of fixed coprime permutation of all holdout rows; next-token targets moved one position right into HF labels before HF causal shift; tail -100 retained"}
+}
