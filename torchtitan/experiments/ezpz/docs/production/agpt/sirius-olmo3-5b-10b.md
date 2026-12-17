@@ -1,5 +1,9 @@
 # Sirius hedge: agpt 5B and 10B on the OLMo-3 tokenizer (Nov 2026)
 
+> **2026-12-17 checkpoint check:** the 5B 2N hedge has metadata through
+> `step-9100`. The `step-9200` directory has no `.metadata`. The 10B 8N
+> hedge has 32 shards in `step-100` and no `.metadata`.
+
 Compiled 2026-11-14 from the [journal](../../journal.md) entries of Nov 13-14. Numbers
 are as logged there; nothing here was re-measured.
 
