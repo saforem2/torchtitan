@@ -1,8 +1,9 @@
 # Production Training Runs -- Polaris (A100)
 
 > **2026-12-17 checkpoint check:** the 20B Dolma 128N checkpoint tree has
-> metadata through `step-6800`. The W&B training series reaches step 6,859.
-> Eval job `7910536` for `step-6800` ended with PBS exit 143 after 52 s.
+> metadata through `step-6800`. The `7753580` console and the W&B series
+> both reach step 6,859. The final console training loss was `2.05058`.
+> Eval job `7910536` for `step-6800` ended with PBS exit 143 after 52 s and left empty HF and result directories.
 
 > **Living document** -- updated as jobs complete and new runs are submitted.
 >

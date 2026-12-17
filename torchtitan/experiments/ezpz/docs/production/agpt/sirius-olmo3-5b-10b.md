@@ -40,7 +40,7 @@ starts it.
 | `33469` | 10B | `1 -> 200` | `12.00` -> `6.38` | `tps 185`, MFU `3.8%` | `E 143` at `01:24` Nov 13: `FAILOVER STOP exhausted`, no spare node; `step-100` (`106G`) |
 | `33471` | 5B | `2900 -> 5058` | `6.50` -> `6.14` | `tps 409`, MFU `4.2%` | walltime (`21658` s); `50` ckpts `step-600..5000` |
 | `33488` | 10B | `200` steps | `12.00` -> `6.19` | `tps 182` | `Gloo` crash on node `x3200c0s13b0` at `step 200` (`FAILOVER exhausted`); resubmit rejected, allocation spent. The Nov 13 entry calls the 10B resubmit `33486` (resume from `step-100`); the Nov 14 entry calls it `33488` and starts its loss at `12.00`. |
-| `33487` | 5B | `5058 -> 7092` | `6.05` -> `5.90` | `tps 416`, MFU `4.27%` | walltime (`21667` s); last good checkpoint `step-7000` |
+| `33487` | 5B | `5058 -> 7091` | `6.05` -> `5.90942` | `tps 416`, MFU `4.27%` | walltime (`21667` s); last good checkpoint `step-7000` |
 | `33525` | 5B | `7000 -> 7454+` | `5.97` -> `6.02` | `tps 416`, MFU `4.27%` | running at `15:44 UTC` Nov 14, `-A datascience` |
 | `33527` | 10B | fresh `1 -> 197+` | `12.03` -> `6.31` | `tps 186`, MFU `3.81%` | running at `15:44 UTC` Nov 14 |
 
@@ -54,7 +54,7 @@ running jobs.
   hit it.
 - **5B trains steadily.** `2900 -> 7454` across four slices, loss `6.50 -> ~6.0`.
 - **Walltime kills can corrupt the newest checkpoint.** `33487` was killed at `21667` s
-  against a `21600` s limit; resume took `step-7000`, not `step-7092`. The 10B `step-100`
+  against a `21600` s limit; resume took `step-7000` after the last logged step, 7,091. The 10B `step-100`
   was left without `.metadata` (`32` shards) and the 10B run restarted fresh.
 
 ## LR finder (Nov 11-12, journal only)

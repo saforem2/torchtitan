@@ -104,7 +104,7 @@ Started while Polaris could not place its jobs. Full detail:
 | Job | Steps | Loss | Outcome |
 |---|---|---|---|
 | `33471` | `2900 -> 5058` | `6.50 -> 6.14` | walltime |
-| `33487` | `5058 -> 7092` | `6.05 -> 5.90` | walltime; last good checkpoint `step-7000` |
+| `33487` | `5058 -> 7091` | `6.05 -> 5.90942` | walltime; last good checkpoint `step-7000` |
 | `33525` | `7001 -> 8551` | `5.97 -> 6.07` | ended Nov 14 18:43; `-A datascience` |
 
 Earlier legs: `33376` (1-1080), `33456` (901-1260), `33460` (1101-3029). W&B runs, in

@@ -11,6 +11,10 @@
 > **Last updated: 2026-12-07.** The newest production-path validation remains the
 > two-host Monarch/TorchStore/vLLM job `12478711` (Sunspot). Guoqiong's Aurora trial `rl/xpu_trial/` (PR #69 → `66744493dc`, `xpu-all` pins at `a769b21418`) is merged but not yet gated — first `prod`-queue smokes `xpu-smoke-sunspot`/`aurora` are queued. Historical result tables remain below for context.
 
+> **2026-12-17 log check:** Sunspot job `12483252` failed preflight because
+> its configured B2 `checkpoint-93-hf` was missing model files. Source:
+> `~/torchtitan/rl-grpo-b2-2n.o12483252`.
+
 > [!IMPORTANT]
 > **For the 2B model's post-training results, start at
 > [AuroraGPT-2B post-training status](../POST-TRAINING-2B.md)** -- SFT and RL

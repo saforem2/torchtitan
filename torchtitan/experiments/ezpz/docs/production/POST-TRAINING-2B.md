@@ -99,7 +99,7 @@ Base for everything below is the MDS stage-3 checkpoint `global_step138650` (not
 
 CPT-FineWeb-Edu 4N (`agpt_2b_mds_mix_owm_edu_6040` 60/40 FineWeb-Edu, `PPN=8 GBS=64 seq=8192`, 100B=190734 steps) chain `12483048 0→4091 → 12483075 4091→7869 → 12483245 7800→10143+ R` (walltime 02:00 chained, ckpt every 200, base `gs138650/step-0`, VENV `xpu-torch216-sync-5a7a622f16`) — new low **loss 1.856 at 10108** MBH, MFU 18.16%, `~5.3%` of budget. Pretok `12483253 R -- 1N` (`_pretokenize_distill_cot_mix_1n.sh` 50/50 OpenThoughts+gsm8k-r1cot → `/tegu/.../len8192 num_proc=4`, gate `dataset_info.json`+`[decontam]`) unblocks stage-2 SFT `sft_distill_cot_4n.sh`. GRPO `12483252 R -- 3(2+1) 06:00` on B2 `checkpoint-93-hf 0.205` (`gs=8 lr=5e-6 100 steps`) — Monarch TorchStore+XPU [monarch.md](rl/monarch.md). SFT narrow `12483074 10/10 11.02→10.72 completed`. _Provisional_: `R` numbers not exit-verified; finalize on `12483245/252/253` exit with pretok `dataset_info.json`+decontam + GSM8K-CoT delta vs `B2=0.205`. Journal: [journal](../../docs/journal.md).
 
-> **Note 2026-12-04:** "50/50 OpenThoughts+gsm8k-r1cot" above is wrong; the pretok built OpenThoughts + OpenR1-Math-220k (see the 2026-11-12 note). `12483252` (GRPO on B2) has no recorded result in any doc.
+> **Note 2026-12-04:** "50/50 OpenThoughts+gsm8k-r1cot" above is wrong; the pretok built OpenThoughts + OpenR1-Math-220k (see the 2026-11-12 note). Sunspot stdout `~/torchtitan/rl-grpo-b2-2n.o12483252` records a preflight failure. The launcher could not find the B2 `checkpoint-93-hf` model files.
 
 ---
 

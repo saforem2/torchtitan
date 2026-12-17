@@ -246,7 +246,7 @@ has its own token/step goal in the linked page.
 | SFT (B) | stage-3 STaR | 4,294 self-sampled traces, 100 steps (`12478715`) | **rejected** | 37/200 vs 43/200 | [stage-3 doc](../experiments/2026-09-25-mds154391-stage3-star.md) |
 | SFT (B) | **`agpt2b-stage4-metamath-alpha65`** | MetaMath GSM distill (`12478743`) + interpolation alpha 0.65 with stage-1 step 600 | **accepted** | GSM8K **385/1,319 = 29.19%** (reproduced exactly by `12486539`); broad sanity 8/8 bounded; IFEval 0.198 raw / 0.203 AGPT template (`12486545`) | **2B math deliverable** (2026-12-04, [deciding evals](../experiments/agpt/sunspot/2026-12-04-2b-posttrain-deciding-evals.md)); [stage-4 doc](../experiments/2026-09-26-agpt2b-stage4-metamath.md) |
 | SFT | [2b-v2-256n](sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) | tulu_math_uc_mix | **blocked** | -- | v2-base oneCCL scale crash at 32N (`12470254/258/262`); never retried at 8N |
-| RL (A) | B2 ckpt-93 | `rl_grpo_b2_2n.sh`: GRPO, `gs=8 lr=5e-6`, 100 steps, Monarch + TorchStore + XPU vLLM | **launched 2026-11-11** (`12483252`) | no result recorded | Earlier gated GRPO on B2: 0.205 -> 0.215 (noise) |
+| RL (A) | B2 ckpt-93 | `rl_grpo_b2_2n.sh`: GRPO, `gs=8 lr=5e-6`, 100 steps, Monarch + TorchStore + XPU vLLM | **failed at preflight** (`12483252`) | Sunspot stdout reports missing `checkpoint-93-hf` | Earlier gated GRPO on B2: 0.205 -> 0.215 (noise) |
 | RL | Monarch two-host stack | [monarch.md](rl/monarch.md) | **Sunspot validated**; **Aurora two-host smoke passed** | Sunspot `12478711`/`12479177`; Aurora `9089138`, `9092336` (3 steps, exit 0) | Aurora formal `prod` gate still open: explicit Gloo, rollout artifacts, queue not recorded ([monarch.md](rl/monarch.md) 2026-12-04 note) |
 | RL (A) | 2b-mds-sft-729 | [sum_digits arithmetic (GRPO)](rl/grpo/aurora2b/sft_arithmetic/README.md) | **complete** | 1000 steps, acc **0.76** (last-10 raw mean) | The "~0.4 -> ~0.9" in the run README is the EWMA curve, same run (W&B `7ktk55uz`) |
 > Full SFT index: [production/sft/README.md](sft/README.md) · GRPO index:
@@ -338,7 +338,9 @@ has its own token/step goal in the linked page.
 
 All canonical chains overlaid on shared axes (Loss / TPS-per-GPU / MFU)
 against tokens consumed (loss y-axis cropped to the post-warmup band).
-Direct cross-GBS comparison.
+Direct cross-GBS comparison. The checked-in metrics export predates
+umbrella `9176668`. Use the [current checkpoint and console table](#active-runs)
+for the later Aurora endpoints.
 
 ![All-production training overlay](figures/all_production_training.svg)
 

@@ -29,13 +29,14 @@ metrics reported for that dispatch.
 | `2b-real` | 46,429 | 0.5499 | 0.6439 | 0.3669 | 0.5485 |
 | `2b-512-prodchain` | 46,429 | 0.5395 | 0.6511 | 0.3558 | 0.5185 |
 
-## 2026-12 production-head evals (Aurora `capacity`)
+## Historical December production eval dispatch (Aurora `capacity`)
 
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
 `9b08e85a0a`); source artifacts `outputs/evals/<chain>/step-*/results/results.json`
-on Aurora. All 0-shot except MMLU-5 (`mmlu`, letter/MCF, `acc,none`) and
-GSM8K-5 (final step only). Last evaluated step shown; the per-step ladders are
-in the journal entry.
+on Aurora. This table records the December dispatch snapshot, including queue states
+observed at the time. ARC-C uses 25-shot for the two 2B rows. MMLU-5 uses
+letter/MCF accuracy. GSM8K-5 was recorded for final steps only. The
+per-step ladders are in the journal entry.
 
 | Chain | Job | Steps | Last step | HellaSwag | ARC-C | ARC-E | Winogrande | PIQA | OBQA | MMLU-5 | GSM8K-5 strict / flex |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
