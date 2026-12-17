@@ -5631,7 +5631,7 @@ fusion_finder work, #6251 is a Muse Spark Open renderer change, and #6241 is unm
 
 PR status at time of writing: smoke PASSED on Aurora, Sirius, Sunspot and Polaris (table above). Stays draft until merge is explicitly approved.
 
-## Sync 2026-12-16 -- upstream/main 65e6abf2 -- smoke PASS on Aurora, Sunspot, Sirius; Polaris queued
+## Sync 2026-12-16 -- upstream/main 65e6abf2 -- smoke PASS on all four machines
 
 Merged `upstream/main` (`65e6abf25`, `[rl] Generator: one pinned prefetch buffer`, #6535) into
 `ezpz-upstream-sync-20261212` on 2026-12-16 in the sync worktree. 36 upstream commits, 167 files,
@@ -5654,8 +5654,13 @@ seeded, `--debug.deterministic`, XPU/CUDA as noted):
   First attempt (34824) failed with `EADDRINUSE` on the torch TCPStore port
   (`_get_free_port` returns a probed-then-released port); not a code defect.
   Re-run: `VERDICT: ok`, `RESUME_OK`, `max_abs_diff=0`.
-- **Polaris** (job 8068448): still queued on `debug` (moved to `debug-scaling`;
-  now waiting on a reservation conflict, not on us). NOT YET RUN.
+- **Polaris** (job 8068655, 2026-12-17, `debug`, 8 ranks, `torch 2.15.0+cu132`): PASS.
+  `VERDICT: ok`; losses 10.88036 -> 10.10732; resume `RESUME_OK`, `max_abs_diff=0`.
+  Note: the first attempt (8068448) failed at setup with `curl: (7) Failed to connect to
+  raw.githubusercontent.com` -- the harness re-downloads the pinned ezpz utils on compute
+  nodes, which have no outbound network. The cache was seeded from Aurora's verified copy
+  (sha256 0702c990d8c6...) and the rerun passed. Any fresh Polaris checkout needs the same
+  seeding, or the download step moved into the login node.
 
 The 2026-12-16 merge is smoke-clean on every machine where it has run. Polaris
 remains unverified. Do not merge until Polaris is green or explicitly waived.
@@ -5687,7 +5692,8 @@ loss-parity check the sync called out; (3) `.pre-commit-config.yaml` keeps the u
 excluded paths; hooks still pass.
 
 Blockers / open before this can land:
-- Polaris smoke not yet green (queued). Aurora, Sunspot, Sirius pass.
+- Polaris smoke green (see above). All four machines pass. Remaining before merge:
+  rebase onto current `ezpz` (branch is behind; #144 landed on `ezpz` since) and reconcile the PR body.
 - `ezpz` `trainer.py` still calls `super().optim_step()` and then re-implements clipping;
   upstream's clip now lives under `storage_sharding` (see the 2026-12-12 section). Unchanged.
 - Checkpoint load of a pre-sync checkpoint is still untested end to end.
@@ -5698,6 +5704,6 @@ Blockers / open before this can land:
   this does not block a smoke, but anyone diffing XPU vs. GPU losses here needs to know the
   baselines moved.
 
-Next step: land the Polaris smoke; then this section can be promoted from
-"smoke-tested" to merged. The 2026-12-12 section's gate (smoke before merge) is met on
-three of four machines.
+Next step: rebase the branch onto `ezpz`, re-verify lint, then merge. Golden numerics vs.
+A10G/MI350X still drift; the MoE FP32-accumulation change (#6326) and `storage_sharding` rework
+have not had a loss-parity check.
