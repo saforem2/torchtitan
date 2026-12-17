@@ -1,7 +1,8 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-06. Aurora rows from the umbrella write-ups and
-> [journal](../../../journal.md) 2026-12-03 (heads read from disk 2026-12-03);
+> **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
+> 2026-12-17; job rows from the umbrella write-ups and
+> [journal](../../../journal.md) 2026-12-03;
 > Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
 
 The agpt-v2 4.64B model: `5b_olmo2tok` geometry (dim 3072, 40 layers, 24 heads,
@@ -13,7 +14,7 @@ names use the geometry name `5b`. Its 9.48B twin is [agpt 10B](../10b/README.md)
 
 | Machine | Config | Shape | Head | Tokens | Now |
 |---|---|---|---|---:|---|
-| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-43500` | 1.095T (23.4%) | idle: umbrella `9146603` seat 3 died on CXI `cxi0` I/O errors (Dec 1-3); in queued relaunch `9155162` |
+| Aurora | `agpt_v2_4b_4k_olmo_mix` | 512N, GBS 6144 | `step-83400` | 2.099T (44.9%) | idle: umbrella `9176668` ended at walltime 2026-12-14; loss 2.422 at 83,400 (W&B `fjzhuf3c`). `step-83500` is an empty cut-off save. Cooldown fork `-cooldown-from56100` reached its `step-66100` target on 2026-12-10. |
 | Sirius | `agpt_5b_olmo3_polaris` | 2N, GBS 8 | `step-7400` | 0.24B | finished, `33525` (`Exit_status=-29`, walltime) |
 | Polaris | `agpt_5b_olmo3_polaris` | 16N / 32N | -- | -- | queued since Nov 9, `7832130` / `7832131` |
 

@@ -1,7 +1,8 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-06. Aurora rows from the umbrella write-ups and
-> [journal](../../../journal.md) 2026-12-03 (heads read from disk 2026-12-03);
+> **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
+> 2026-12-17; job rows from the umbrella write-ups and
+> [journal](../../../journal.md) 2026-12-03;
 > Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
 
 The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
@@ -13,7 +14,7 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 
 | Machine | Config | Shape | Head | Now |
 |---|---|---|---|---|
-| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-27100` | idle: umbrella `9146603` seat 4 ended at walltime (Dec 3), loss 2.455 at 27,173; 0.682T (14.6%); in queued relaunch `9155162` |
+| Aurora | `agpt_v2_10b_4k_olmo_mix` | 512N, GBS 6144 | `step-32400` | idle: loss 2.436 at 32,400 (W&B `rzdnx8ju`); 0.815T (17.4%). Two later relaunches did not advance it: `7ys8bzdk` (Dec 10) trained 32,501-32,555, and `sd109633` (Dec 13) logged NaN at every step 32,501-32,534. `step-32500` and `step-32534` were set aside as `*.pre-rollback-20261214`. |
 | Sirius | `agpt_10b_olmo3_polaris` | 8N (32 GPUs), GBS 32 | `step-100` | finished: `33527` (`Exit_status=1`), `33537` (`Exit_status=143`) |
 | Polaris | `agpt_10b_olmo3_polaris` | 16N / 32N | -- | queued since Nov 9, `7832132` / `7832133` |
 

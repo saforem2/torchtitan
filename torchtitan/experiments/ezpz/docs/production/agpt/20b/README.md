@@ -1,6 +1,6 @@
 # Production Training — agpt 20B
 
-> Last updated: 2026-12-06
+> Last updated: 2026-12-17
 >
 > **2026-12-03: all three 20B seats idle after umbrella `9146603` (Dec 1-3, 24h
 > walltime); relaunch `9155162` queued** ([journal](../../../journal.md) 2026-12-03,
@@ -77,8 +77,8 @@ per-task table.
 
 | Trajectory | Status | Cumulative steps | Loss | Tokens |
 |------------|--------|-----------------:|-----:|-------:|
-| [**v2 512N**](n512/README.md) (`constlr-from9000-fixedpos` fork) | **Idle since 2026-12-03** (umbrella `9146603` walltime; relaunch `9155162` queued). Runs on 256N since `9107532`. | **12,300** (disk, 2026-12-03) | **2.418** (step 12,075) | **1.238T (26.5%)** |
-| [v2 256N](n256/README.md) (`fixedpos`) | **Idle since 2026-12-03** (umbrella `9146603` walltime; relaunch `9155162` queued). Per-token comparator to the 512N chain. | **25,200** (disk, 2026-12-03) | **2.3883** (step 24,393) | **1.268T (27.1%)** |
+| [**v2 512N**](n512/README.md) (`constlr-from9000-fixedpos` fork) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Runs on 256N since `9107532`. | **13,300** (disk, 2026-12-17) | **2.3873** (step 13,314) | **1.339T (28.6%)** |
+| [v2 256N](n256/README.md) (`fixedpos`) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Per-token comparator to the 512N chain. | **26,800** (disk, 2026-12-17) | **2.3643** (step 26,899) | **1.349T (28.9%)** |
 | [v2 1024N](n1024/README.md) | First attempt 8463183 crashed at startup (SIGSEGV at 12,288 ranks); not retried | — | — | — |
 
 **Canonical 512N chain (sync-mode)**: 8505258 (🏁 sync-mode
