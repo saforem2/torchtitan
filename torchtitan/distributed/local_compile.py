@@ -84,7 +84,11 @@ def _compile_with_recompile_limit(
         return torch.compile(
             reference, recompile_limit=recompile_limit, **compile_kwargs
         )
-    except TypeError:
+    except TypeError as exc:
+        # Only the known torch 2.10 gap. Any other TypeError is a real
+        # compile error and must surface.
+        if "recompile_limit" not in str(exc):
+            raise
         compiled = torch.compile(reference, **compile_kwargs)
 
     @functools.wraps(reference)

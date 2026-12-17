@@ -91,6 +91,17 @@ def test_recompile_limit_falls_back_to_dynamo_cache_limit(monkeypatch) -> None:
     assert torch._dynamo.config.cache_size_limit == 8
 
 
+def test_recompile_limit_does_not_swallow_unrelated_type_errors(monkeypatch) -> None:
+    def fake_compile(reference, **kwargs):
+        if "recompile_limit" in kwargs:
+            raise TypeError("unrelated compile failure")
+        return reference
+
+    monkeypatch.setattr(torch, "compile", fake_compile)
+    with pytest.raises(TypeError, match="unrelated compile failure"):
+        LocalCompileConfig._compile(lambda: None, recompile_limit=16)
+
+
 def test_local_compile_forwards_compile_kwargs(monkeypatch) -> None:
     compiled_calls = []
     options = {"max_autotune": True}

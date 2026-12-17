@@ -21,9 +21,11 @@ import torch.cuda.nccl
 import torch.distributed._functional_collectives as funcol
 try:
     import torch.distributed.config as dist_config
-except ModuleNotFoundError:
+except ModuleNotFoundError as exc:
     # torch 2.10 (Aurora Frameworks) predates this module. The only use below
     # is a guarded attribute write, so a missing module is equivalent.
+    if exc.name != "torch.distributed.config":
+        raise
     dist_config = SimpleNamespace()
 import torch.distributed.distributed_c10d as c10d
 import torch.distributed.tensor._random

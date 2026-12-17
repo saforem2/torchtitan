@@ -16,10 +16,13 @@ from typing import Any, cast, Literal
 import torch
 try:
     from torch.cuda._graph_annotations import get_kernel_annotations
-except ModuleNotFoundError:
+except ModuleNotFoundError as exc:
     # torch 2.10 (Aurora Frameworks) predates this module; accelerator graphs
     # are disabled in the benchmark recipes, so an empty annotation map is
     # the correct fallback.
+    if exc.name != "torch.cuda._graph_annotations":
+        raise
+
     def get_kernel_annotations() -> dict[str, object]:
         return {}
 from torch.nn.attention.flex_attention import BlockMask
