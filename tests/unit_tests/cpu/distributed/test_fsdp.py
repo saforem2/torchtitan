@@ -22,6 +22,7 @@ from torchtitan.distributed.fsdp import (
     maybe_store_frozen_params_in_param_dtype_,
     mixed_precision_policy,
 )
+from torchtitan.distributed.fsdp_lifecycle import _manual_backward_finalization
 from torchtitan.distributed.parallelism_context import ParallelismContext
 from torchtitan.models.base.module import Module
 from torchtitan.models.common.decoder import TransformerBlock
@@ -213,6 +214,18 @@ class _MixedFrozenModel(Module):
         self.tied.weight = self.frozen.weight
         self.preserved = nn.Parameter(torch.ones(4), requires_grad=False)
         self._preserve_dtype_params = ("preserved",)
+
+
+def test_manual_backward_finalization_defaults_false_without_torch_attr() -> None:
+    class LegacyStateContext:
+        pass
+
+    assert _manual_backward_finalization(LegacyStateContext()) is False
+
+    class CurrentStateContext:
+        manual_backward_finalization = True
+
+    assert _manual_backward_finalization(CurrentStateContext()) is True
 
 
 def test_maybe_store_frozen_params_in_param_dtype() -> None:

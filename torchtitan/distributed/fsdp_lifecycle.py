@@ -30,6 +30,17 @@ class _PartialBackwardHooks(NamedTuple):
     after_forward: Callable[[Any], Any]
 
 
+def _manual_backward_finalization(state_ctx: Any) -> bool:
+    """Read FSDP's manual-finalization mode across supported torch versions.
+
+    Some torch 2.15 builds predate
+    ``FSDPStateContext.manual_backward_finalization``;
+    its upstream default is ``False``, which is also the normal eager
+    training path. Newer torch versions expose the caller-selected value.
+    """
+    return getattr(state_ctx, "manual_backward_finalization", False)
+
+
 def complete_fsdp_grouped_forward(module: FSDPModule, output: Any) -> Any:
     """Finish a partial FSDP grouped forward, retaining its output hooks."""
     # TODO: Use public partial-group forward completion for repeated standalone
@@ -85,7 +96,7 @@ def fsdp_partial_backwards(
         for owner in states
         for group in owner._fsdp_param_groups
     ]
-    manual_finalization = state_ctx.manual_backward_finalization
+    manual_finalization = _manual_backward_finalization(state_ctx)
     defer_reduction = (
         manual_finalization
         or outer_backward_follows
