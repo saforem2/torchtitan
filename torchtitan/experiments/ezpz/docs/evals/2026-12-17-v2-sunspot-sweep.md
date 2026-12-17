@@ -120,7 +120,11 @@ xychart-beta
 ```
 
 0-shot ARC-C acc_norm (bar) trails the 25-shot value (line) at every
-checkpoint; the small offsets do not change the ranking of the checkpoints:
+checkpoint. The two shot counts are not interchangeable for ranking: the
+best checkpoint flips (10b-v2-step32400 at 0-shot 0.4445 vs 4b-v2-step75000
+at 25-shot 0.4838), and e.g. 4b-v2-step65000 > 4b-v2-step70000 at 0-shot
+(0.4428 vs 0.4206) but < at 25-shot (0.4684 vs 0.4710). Do not use the two
+as substitutes:
 
 ```mermaid
 ---
