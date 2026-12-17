@@ -35,6 +35,8 @@ def _count(config, config_cls):
         "qwen3_8b_2k_flex_mb4",
         "qwen3_8b_2k_flex_mb4_c4",
         "qwen3_8b_2k_flex_mb2",
+        "qwen3_8b_2k_flex_noremat",
+        "qwen3_8b_2k_flex_mb2_noremat",
         "qwen3_8b_2k_flex_fullremat",
         "qwen3_8b_2k_flex_fullremat_mb2",
         "qwen3_8b_2k_tp2",

@@ -66,11 +66,14 @@ def _smoke_config(
     attn_backend: AttentionBackend = "varlen",
     microbatch_sequences: int = 1,
     activation_remat: ActivationRematConfig | None = None,
+    use_default_remat: bool = True,
     dataset_name: str = "c4_test",
 ) -> Trainer.Config:
     if parallelism is None:
         parallelism = ParallelismConfig()
-    if activation_remat is None:
+    # ``activation_remat=None`` normally selects the default policy; the
+    # no-remat recipes set ``use_default_remat=False`` to disable remat.
+    if use_default_remat and activation_remat is None:
         activation_remat = DefaultActivationRematConfig()
     model_config = builder(
         flavor,
@@ -209,7 +212,7 @@ def qwen3_8b_2k_flex_noremat() -> Trainer.Config:
         "8B",
         hf_assets_path="./assets/hf/Qwen3-8B",
         attn_backend="flex",
-        activation_remat=None,
+        use_default_remat=False,
     )
 
 
@@ -225,7 +228,7 @@ def qwen3_8b_2k_flex_mb2_noremat() -> Trainer.Config:
         hf_assets_path="./assets/hf/Qwen3-8B",
         attn_backend="flex",
         microbatch_sequences=2,
-        activation_remat=None,
+        use_default_remat=False,
     )
 
 
