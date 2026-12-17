@@ -206,7 +206,7 @@ xychart-beta horizontal
     bar [282, 416, 378]
 ```
 
-Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts: `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` (243K/235K) and `submit_cot_eval.sh.o12482572/73` on `/lus/tegu`. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
+Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts live under `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan`. The original logs `submit_cot_eval.sh.o12482572` and `submit_cot_eval.sh.o12482573` both record `COT-EVAL EXIT rc=0`. The per-item JSONL files `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` contain 18/200 and 21/200 correct, with 172/200 and 182/200 passing the format check. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
 
 **Run:** 2N Sunspot, `torchtitan/experiments/ezpz/rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`, base `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf`, TRL `SFTTrainer` FSDP `full_shard`, LR 2e-5 cosine, batch 2 / GAS 8 / seq 2048 (GBS 384), 3→6 epochs (6→12 steps), `dataset_num_proc=8`, bf16, `save_strategy=epoch`. W&B **`xakno7kg`** (ep3) / **`ur6pqqhp`** (ep6), checkpoints at 2/4/6+final and 2/4/6/8/10/12+final. Loss 0.8069, acc 0.8198 — descends cleanly.
 

@@ -338,9 +338,12 @@ has its own token/step goal in the linked page.
 
 All canonical chains overlaid on shared axes (Loss / TPS-per-GPU / MFU)
 against tokens consumed (loss y-axis cropped to the post-warmup band).
-Direct cross-GBS comparison. The checked-in metrics export predates
-umbrella `9176668`. Use the [current checkpoint and console table](#active-runs)
-for the later Aurora endpoints.
+Direct cross-GBS comparison. Commit `04e81285b` refreshed this overlay and
+the per-chain charts from W&B. The separate [offline metrics export](metrics/README.md)
+is dated 2026-12-03. Fresh W&B renders matched the committed dashboard endpoints
+for 20B-256 (26,899), 20B-512 (13,347), 4B (83,500), and 10B (32,500).
+The [checkpoint and console table](#active-runs) records the on-disk heads
+and observed trainer-console endpoints.
 
 ![All-production training overlay](figures/all_production_training.svg)
 
