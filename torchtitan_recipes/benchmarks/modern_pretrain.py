@@ -18,6 +18,7 @@ pins the benchmark contract (2K sequence, 20 measured steps, one sequence per
 microbatch) and a consistent FSDP-first parallelism baseline.
 """
 
+import os
 from collections.abc import Callable
 from typing import Literal
 
@@ -43,6 +44,7 @@ from torchtitan.models.muse_spark import build_model_config as build_muse_spark
 from torchtitan.models.qwen3 import build_model_config as build_qwen3
 from torchtitan.models.qwen3_5 import build_model_config as build_qwen3_5
 from torchtitan.observability.metrics import MetricsProcessor
+from torchtitan.observability.profiler import KinetoTraceProfiler, Profiler
 from torchtitan.trainer import Trainer
 
 from torchtitan.experiments.ezpz.agpt import set_ezpz_max_context_length
@@ -193,6 +195,32 @@ def qwen3_8b_2k_flex_mb2() -> Trainer.Config:
         attn_backend="flex",
         microbatch_sequences=2,
     )
+
+
+def qwen3_8b_2k_flex_mb2_profile() -> Trainer.Config:
+    """Profiled ``qwen3_8b_2k_flex_mb2``: trace step 4 on rank 0 only.
+
+    Kept separate from the timed recipe so profiling never changes the
+    benchmark contract. Five steps are enough for the trace and its warmup;
+    the trace is diagnostic, not a throughput result.
+    """
+    config = qwen3_8b_2k_flex_mb2()
+    config.training.steps = 5
+    rank = int(os.environ.get("RANK", "0"))
+    config.profiler = Profiler.Config(
+        trace=(
+            KinetoTraceProfiler.Config(
+                freq=5,
+                warmup=3,
+                active=1,
+                repeat=1,
+                skip_first=0,
+            )
+            if rank == 0
+            else None
+        ),
+    )
+    return config
 
 
 def qwen3_8b_2k_flex_fullremat() -> Trainer.Config:

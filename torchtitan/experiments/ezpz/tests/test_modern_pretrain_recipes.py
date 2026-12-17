@@ -91,6 +91,20 @@ def test_flex_mb2_doubles_tokens_per_rank_with_default_remat():
     assert config.training.num_tokens_per_microbatch_per_dp_rank == 4096
 
 
+def test_flex_mb2_profile_traces_step_four_without_changing_timed_recipe():
+    timed = modern_pretrain.qwen3_8b_2k_flex_mb2()
+    config = modern_pretrain.qwen3_8b_2k_flex_mb2_profile()
+    assert config.training.steps == 5
+    assert config.training.num_tokens_per_microbatch_per_dp_rank == 4096
+    assert config.profiler.trace is not None
+    assert config.profiler.trace.freq == 5
+    assert config.profiler.trace.warmup == 3
+    assert config.profiler.trace.active == 1
+    assert config.profiler.trace.repeat == 1
+    # The timed recipe remains unprofiled.
+    assert timed.profiler.trace is None
+
+
 def test_flex_fullremat_recipe_recomputes_all_regions():
     config = modern_pretrain.qwen3_8b_2k_flex_fullremat()
     assert isinstance(config.activation_remat, FullActivationRematConfig)
