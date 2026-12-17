@@ -120,10 +120,12 @@ robust and HellaSwag/Winogrande are flat.
 
 ## All-production overlay (vs tokens)
 
-One chart, 4 panels (HellaSwag acc_norm, ARC-Easy acc, ARC-C acc_norm,
-Winogrande acc), 4 trajectories overlaid: 2B-MDS reference, 2B 256N async,
-2B 512N sync, 20B 512N sync. X-axis = tokens consumed (linear) so
-GBS-different trajectories are directly comparable.
+Rebuilt from the Aurora result archive on 2026-12-17. The chart draws 84
+series across seven tasks and uses consumed tokens on the x-axis. The
+ARC-Challenge panel uses 0-shot scores. For the older 20B RoPE transition,
+post-switch points appear only where the corrected sweep produced that task.
+Use the [artifact table above](#aurora-eval-artifacts-checked-2026-12-17) for
+the separate 25-shot ARC-Challenge results.
 
 ![All-production eval overlay](figures/all_production_evals.svg)
 
