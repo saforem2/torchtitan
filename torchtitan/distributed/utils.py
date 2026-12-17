@@ -621,7 +621,14 @@ def set_pg_timeouts(
         for mesh in parallelism_context.get_all_one_dimensional_meshes().values()
     ] + [None]
     for group in groups:
-        torch.distributed.set_timeout(timeout, group)
+        if hasattr(torch.distributed, "set_timeout"):
+            torch.distributed.set_timeout(timeout, group)
+            continue
+        # torch 2.13 (Aurora Frameworks) has no torch.distributed.set_timeout. Its
+        # c10d._set_pg_timeout dispatch only covers CPU/CUDA, so on XPU it
+        # silently skips XCCL. Set the timeout on the ProcessGroup directly.
+        pg = c10d._get_default_group() if group is None else group
+        pg.set_timeout(timeout)
 
 
 @torch.no_grad()

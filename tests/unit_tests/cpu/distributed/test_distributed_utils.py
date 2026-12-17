@@ -5,6 +5,7 @@
 # LICENSE file in the root directory of this source tree.
 
 import contextlib
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -20,6 +21,34 @@ from torchtitan.distributed import DistributedTopology, utils as dist_utils
 from torchtitan.distributed.parallelism_context import ParallelismContext
 from torchtitan.distributed.spmd_types import set_spmd_meshes, spmd_dense_sp_enabled
 from torchtitan.distributed.utils import get_local_tensor, init_distributed
+
+
+def test_set_pg_timeouts_uses_process_group_api_without_dist_set_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    timeout = timedelta(seconds=7)
+    mesh_group = MagicMock()
+    default_group = MagicMock()
+    mesh = MagicMock()
+    mesh.get_group.return_value = mesh_group
+    parallelism_context = SimpleNamespace(
+        get_all_one_dimensional_meshes=lambda: {"dp": mesh}
+    )
+    monkeypatch.delattr(dist_utils.torch.distributed, "set_timeout", raising=False)
+    monkeypatch.setattr(
+        dist_utils,
+        "device_module",
+        SimpleNamespace(current_device=lambda: 0, synchronize=lambda: None),
+    )
+    monkeypatch.setattr(dist_utils.torch.distributed, "barrier", lambda **kwargs: None)
+    monkeypatch.setattr(
+        dist_utils.c10d, "_get_default_group", lambda: default_group
+    )
+
+    dist_utils.set_pg_timeouts(timeout, parallelism_context)
+
+    mesh_group.set_timeout.assert_called_once_with(timeout)
+    default_group.set_timeout.assert_called_once_with(timeout)
 
 
 def test_get_local_tensor_uses_dtensor_local_shard_without_to_local() -> None:
