@@ -1,0 +1,99 @@
+# v2 4B/10B evals on Sunspot (2026-12-17)
+
+HF-export evals of the `agpt-v2-*` 4B/10B production chains, run on Sunspot
+(`workq`, `-A datascience`, one 12-tile PVC node) because Aurora `capacity`
+was saturated and Aurora→Sunspot Globus DTN is the supported data path for
+this size class. This is a second measurement series, not a replacement for
+the Aurora ladder; on the three checkpoints both sides have run, the two
+match to within 0.01 on every metric (mostly within 0.005), so cross-site
+comparisons are safe for these harness settings.
+
+Source artifacts live on Sunspot, not in the repo:
+
+- HF exports: `/lus/tegu/projects/datascience/foremans/projects/saforem2/agpt-v2-eval/hf/<label>/`
+- Per-checkpoint `results.json`: `.../agpt-v2-eval/evals/<label>/results.json`
+- Aggregate CSV/Markdown: `.../agpt-v2-eval/summary/eval_summary.{csv,md}`
+- Runner: `.../agpt-v2-eval/run_eval_tiles.sh` (one `lm_eval` process per tile,
+  `ZE_AFFINITY_MASK=<tile>`, `device=xpu:0`, bf16, batch 16, `HF_HUB_OFFLINE=1`
+  with a pre-warmed `hf_cache/`; `HF_HUB_OFFLINE=1` is mandatory - 12 workers
+  against the shared egress IP hit HTTP 429 from huggingface.co otherwise.)
+
+PBS jobs: probe `12488567`, parity `12488570`, first sweep `12488574`
+(cancelled after 4 min), final sweep `12488575` (`F`, `failures: 0`).
+
+## Harness
+
+`lm_eval` on `frameworks/2026.1.0`, HF backend. Tasks and shots:
+
+| task | shots | metric |
+|---|---|---|
+| hellaswag, arc_easy, winogrande, piqa, openbookqa, boolq | 0 | acc (acc_norm for hellaswag/arc_easy/piqa/openbookqa) |
+| arc_challenge | **25** | acc_norm |
+| mmlu | **5** | acc |
+| gsm8k | 5 | exact_match, flexible-extract |
+
+GSM8K only ran for `4b-v2-step83400`, `4b-v2-cooldown-step66100`,
+`10b-v2-step30600`, `10b-v2-step32400`; `-` in the tables means not run, not
+zero. arc_challenge is 25-shot only here (no 0-shot numbers); the Aurora
+board's shot-pinned keys will not find `@0shot` from this run.
+
+## Parity vs Aurora (same HF exports, same harness)
+
+| label | hellaswag | arc_easy | arc_challenge | mmlu | gsm8k | max abs delta |
+|---|---|---|---|---|---|---|
+| 4b-v2-step48800 | +0.0007 | +0.0000 | +0.0000 | +0.0000 | - | 0.0063 (winogrande -0.0063) |
+| 4b-v2-step83400 | -0.0007 | -0.0004 | +0.0000 | +0.0000 | +0.0000 | 0.0080 (openbookqa +0.0080) |
+| 10b-v2-step30600 | -0.0001 | -0.0004 | +0.0000 | +0.0000 | +0.0023 | 0.0022 (piqa -0.0022) |
+
+Full per-metric deltas: see the `Delta vs Aurora` block in
+`summary/eval_summary.md` (local copy: `/tmp/eval_summary.md`).
+
+## Results (Sunspot, this sweep)
+
+acc / acc_norm as labelled by harness; mmlu is MCF `acc,none` (see
+[mmlu-letter-prior-gating.md](mmlu-letter-prior-gating.md) before reading it
+as signal). The table is 0-shot commonsense + ARC-C 25-shot + MMLU-5 + GSM8K-5
+(where present).
+
+| label | HS | ARC-E | PIQA | Wino | OBQA | BoolQ | ARC-C25 | MMLU5 | GSM8K-5 |
+|---|---|---|---|---|---|---|---|---|---|
+| 4b-v2-step40000 | 0.671 | 0.706 | 0.762 | 0.631 | 0.380 | 0.660 | 0.450 | 0.263 | - |
+| 4b-v2-step45000 | 0.669 | 0.712 | 0.763 | 0.630 | 0.400 | 0.654 | 0.443 | 0.288 | - |
+| 4b-v2-step48800 | 0.676 | 0.721 | 0.764 | 0.637 | 0.388 | 0.681 | 0.450 | 0.267 | - |
+| 4b-v2-step50000 | 0.676 | 0.727 | 0.763 | 0.641 | 0.402 | 0.693 | 0.468 | 0.261 | - |
+| 4b-v2-step55000 | 0.687 | 0.728 | 0.775 | 0.635 | 0.388 | 0.690 | 0.467 | 0.275 | - |
+| 4b-v2-step60000 | 0.679 | 0.712 | 0.765 | 0.636 | 0.398 | 0.687 | 0.466 | 0.259 | - |
+| 4b-v2-step65000 | 0.683 | 0.712 | 0.774 | 0.637 | 0.404 | 0.692 | 0.468 | 0.297 | - |
+| 4b-v2-step70000 | 0.682 | 0.731 | 0.767 | 0.655 | 0.406 | 0.691 | 0.471 | 0.302 | - |
+| 4b-v2-step75000 | 0.685 | 0.723 | 0.770 | 0.647 | 0.400 | 0.693 | 0.484 | 0.335 | - |
+| 4b-v2-step80000 | 0.687 | 0.719 | 0.774 | 0.646 | 0.396 | 0.691 | 0.470 | 0.373 | - |
+| 4b-v2-step83400 | 0.687 | 0.720 | 0.778 | 0.639 | 0.394 | 0.698 | 0.467 | 0.357 | 0.038 |
+| 4b-v2-cooldown-step56100 | 0.682 | 0.713 | 0.770 | 0.644 | 0.406 | 0.703 | 0.462 | 0.260 | - |
+| 4b-v2-cooldown-step60000 | 0.684 | 0.718 | 0.767 | 0.646 | 0.394 | 0.692 | 0.474 | 0.274 | - |
+| 4b-v2-cooldown-step62500 | 0.687 | 0.729 | 0.777 | 0.639 | 0.400 | 0.702 | 0.470 | 0.279 | - |
+| 4b-v2-cooldown-step65000 | 0.690 | 0.732 | 0.774 | 0.639 | 0.402 | 0.697 | 0.467 | 0.287 | - |
+| 4b-v2-cooldown-step66100 | 0.691 | 0.732 | 0.776 | 0.649 | 0.394 | 0.697 | 0.473 | 0.289 | 0.042 |
+| 10b-v2-step30600 | 0.700 | 0.732 | 0.778 | 0.651 | 0.416 | 0.695 | 0.468 | 0.269 | 0.038 |
+| 10b-v2-step32400 | 0.702 | 0.726 | 0.784 | 0.662 | 0.412 | 0.692 | 0.472 | 0.275 | 0.043 |
+
+Observations, not conclusions:
+
+- MMLU letter climbs late in the 4B main run (0.259 @60000 -> 0.373 @80000,
+  softening to 0.357 @83400). Winogrande and HellaSwag move much less.
+- The cooldown branch MMLU (0.260-0.289) sits within the main-run envelope at
+  the same steps; no clean separation. Treat the small offsets as noise until
+  replicated.
+- GSM8K is ~0.04 across the board: no signal at this scale.
+- ARC-C is flat ~0.45-0.48 everywhere; no movement worth trading on.
+
+## Caveats
+
+- One run per checkpoint, no seed variance. Deltas under ~0.01 are noise.
+- arc_challenge is 25-shot here; comparing to 0-shot numbers elsewhere is wrong.
+- HF backend, not vLLM. Numbers are comparable to prior Aurora HF-backend
+  results, not to future vLLM numbers.
+- tegu also carries ~190 GB of redundant `sharded/` dirs from the first Globus
+  transfer (index.json in each export points at the consolidated
+  `model-*.safetensors`). Not yet deleted.
+- Results live only on tegu + local copies; Aurora `outputs/evals/` was not
+  modified by this sweep.

@@ -9,6 +9,7 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 > OLMo-2.
 
 > **2026-12-01 — MMLU letter vs answer text, every production head:** letter is at chance for all 8 models (0.243-0.270); answer text ranks them 20B (0.372-0.379) > v2-4B/10B (0.361-0.363) > 2B finals (0.320-0.332). See [mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md).
+> **2026-12-17 — v2 4B/10B sweep on Sunspot (`workq`, datascience):** 18 checkpoints, parity with Aurora within 0.01 on every metric; MMLU rises late in the 4B run (0.26→0.37). arc_challenge is 25-shot only. See [v2-sunspot-sweep-2026-12-17.md](2026-12-17-v2-sunspot-sweep.md).
 
 ## 2026-12 production-head evals (Aurora `capacity`)
 
