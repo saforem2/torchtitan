@@ -12,11 +12,13 @@ model config (``moe/sharding.py``) and applied by ``model._parallelize``.
 
 Differences vs the upstream lifecycle:
 
-- FSDP is upstream's ``apply_fsdp_to_decoder`` (dense and routed-expert
-  meshes). The previous local copy existed to avoid ``ShardPlacementResult``
-  on Aurora's PyTorch and to add a Shard(0) fallback; both are covered by
-  current upstream, and the ``efsdp`` mesh axis it indexed no longer exists
-  (``edp_shard``).
+- FSDP is upstream's ``parallelism.storage_sharding`` (``FullyShardConfig``
+  by default): ``Decoder._apply_fsdp`` shards with the same config object the
+  context carries, so the call below passes the context's mesh arguments
+  straight through. The previous local copy existed to avoid
+  ``ShardPlacementResult`` on Aurora's PyTorch and to add a Shard(0) fallback;
+  both are covered by current upstream, and the ``efsdp`` mesh axis it indexed
+  no longer exists (``edp_shard``).
 - ``disable_fsdp_gradient_division`` additionally enables
   ``set_force_sum_reduction_for_comms(True)`` for non-NCCL backends (CCL on
   XPU). Upstream's version only sets the divide factor.
@@ -33,11 +35,10 @@ import torch.distributed
 import torch.nn as nn
 from ezpz.models import summarize_model
 
-from torchtitan.config import PrecisionConfig, TORCH_DTYPE_MAP
+from torchtitan.config import PrecisionConfig
 from torchtitan.config.parallelism import ParallelismConfig
 from torchtitan.distributed import fsdp as core_fsdp, ParallelismContext
 from torchtitan.distributed.activation_remat import ActivationRematConfig
-from torchtitan.distributed.fsdp import apply_fsdp_to_decoder
 from torchtitan.distributed.local_compile import LocalCompileConfig
 from torchtitan.experiments.ezpz.fsdp_compat import (
     resolve_fsdp_mesh,
@@ -132,9 +133,8 @@ def parallelize_moe(
 
     The passed-in model preferably should be on meta device. Otherwise
     the model must fit on GPU or CPU memory. Same lifecycle as
-    ``BaseModel.parallelize``; FSDP is upstream's ``apply_fsdp_to_decoder``
-    (dense + routed-expert meshes, ``edp_shard`` prefetching), followed by
-    ezpz's XPU gradient-division fix.
+    ``BaseModel.parallelize``; FSDP is upstream's ``StorageShardingConfig``
+    (``edp_shard`` prefetching), followed by ezpz's XPU gradient-division fix.
     """
     del dump_folder
     # Bind the @local_compile regions before any module runs (process-wide).
@@ -169,19 +169,19 @@ def parallelize_moe(
         if "cp" in (dp_mesh.mesh_dim_names or ()):
             fsdp_shard_size *= dp_mesh["cp"].size()
     with _evenly_divisible_expert_row_sharding(fsdp_shard_size):
-        apply_fsdp_to_decoder(
+        # Upstream removed ``apply_fsdp_to_decoder``; the ``StorageShardingConfig``
+        # on ``parallelism_context`` owns the dispatch. The caller's
+        # ``parallelism.storage_sharding`` is the same object the context
+        # carries (``ParallelismContext.from_config`` keeps it), so the config
+        # the CLI set is the one that shards and clips.
+        parallelism_context.storage_sharding.apply_to_decoder(
             model,
-            dp_mesh,
-            param_dtype=TORCH_DTYPE_MAP[precision.param_dtype],
-            reduce_dtype=TORCH_DTYPE_MAP[precision.reduce_dtype],
-            pp_enabled=parallel_dims.pp_enabled,
-            cpu_offload=parallelism.fsdp_enable_cpu_offloading,
-            reshard_after_forward_policy=parallelism.fsdp_reshard_after_forward,
-            ep_degree=parallel_dims.ep,
-            edp_mesh=edp_mesh,
+            dp_mesh=dp_mesh,
             dp_mesh_dims=dp_mesh_dims,
+            edp_mesh=edp_mesh,
             edp_mesh_dims=edp_mesh_dims,
-            symm_mem_scope=parallelism.fsdp_symm_mem_scope,
+            pp_enabled=parallel_dims.pp_enabled,
+            precision=precision,
         )
     # On XPU/CCL the sum reduction must be forced explicitly.
     disable_fsdp_gradient_division(model)
