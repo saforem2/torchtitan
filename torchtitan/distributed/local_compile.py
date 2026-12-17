@@ -67,6 +67,38 @@ _LOCAL_COMPILE_CALLBACKS: dict[str, list[Callable[["LocalCompileConfig"], None]]
 _ALWAYS_COMPILE_CALLBACKS: list[Callable[["LocalCompileConfig"], None]] = []
 
 
+def _compile_with_recompile_limit(
+    reference: Callable[..., Any],
+    recompile_limit: int | None,
+    **compile_kwargs: Any,
+) -> Callable[..., Any]:
+    """Compile with ``recompile_limit`` where the runtime actually accepts it.
+
+    Some torch 2.10 builds expose the argument in ``torch.compile``'s signature
+    but reject it when called. Fall back to Dynamo's equivalent
+    ``cache_size_limit`` around the compiled region.
+    """
+    if recompile_limit is None:
+        return torch.compile(reference, **compile_kwargs)
+    try:
+        return torch.compile(
+            reference, recompile_limit=recompile_limit, **compile_kwargs
+        )
+    except TypeError:
+        compiled = torch.compile(reference, **compile_kwargs)
+
+    @functools.wraps(reference)
+    def with_recompile_limit(*args: Any, **kwargs: Any) -> Any:
+        previous = torch._dynamo.config.cache_size_limit
+        torch._dynamo.config.cache_size_limit = max(previous, recompile_limit)
+        try:
+            return compiled(*args, **kwargs)
+        finally:
+            torch._dynamo.config.cache_size_limit = previous
+
+    return with_recompile_limit
+
+
 @dataclass(kw_only=True, slots=True)
 class LocalCompileConfig:
     """Configuration for TorchTitan-owned local ``torch.compile`` boundaries."""
@@ -82,7 +114,11 @@ class LocalCompileConfig:
 
         Out-of-tree subclasses can override this hook to select another backend.
         """
-        return torch.compile(reference, **compile_kwargs)
+        return _compile_with_recompile_limit(
+            reference,
+            compile_kwargs.pop("recompile_limit", None),
+            **compile_kwargs,
+        )
 
     def apply(self) -> None:
         """Bind named regions and always-compiled helpers using this config."""

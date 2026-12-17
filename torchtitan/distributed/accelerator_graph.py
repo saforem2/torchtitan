@@ -14,7 +14,14 @@ from functools import partial
 from typing import Any, cast, Literal
 
 import torch
-from torch.cuda._graph_annotations import get_kernel_annotations
+try:
+    from torch.cuda._graph_annotations import get_kernel_annotations
+except ModuleNotFoundError:
+    # torch 2.10 (Aurora Frameworks) predates this module; accelerator graphs
+    # are disabled in the benchmark recipes, so an empty annotation map is
+    # the correct fallback.
+    def get_kernel_annotations() -> dict[str, object]:
+        return {}
 from torch.nn.attention.flex_attention import BlockMask
 from torch.utils import _pytree as pytree
 

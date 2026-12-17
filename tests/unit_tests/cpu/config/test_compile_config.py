@@ -69,6 +69,28 @@ def test_local_compile_binds_once_from_existing_config(monkeypatch) -> None:
     assert named_calls[0][1]["fullgraph"] is True
 
 
+def test_recompile_limit_falls_back_to_dynamo_cache_limit(monkeypatch) -> None:
+    seen_limits = []
+    compile_kwargs = []
+
+    def fake_compile(reference, **kwargs):
+        compile_kwargs.append(kwargs)
+        if "recompile_limit" in kwargs:
+            raise TypeError("recompile_limit is not supported")
+        return reference
+
+    def reference() -> None:
+        seen_limits.append(torch._dynamo.config.cache_size_limit)
+
+    monkeypatch.setattr(torch, "compile", fake_compile)
+    monkeypatch.setattr(torch._dynamo.config, "cache_size_limit", 8)
+    compiled = LocalCompileConfig._compile(reference, recompile_limit=16)
+    compiled()
+    assert compile_kwargs == [{"recompile_limit": 16}, {}]
+    assert seen_limits == [16]
+    assert torch._dynamo.config.cache_size_limit == 8
+
+
 def test_local_compile_forwards_compile_kwargs(monkeypatch) -> None:
     compiled_calls = []
     options = {"max_autotune": True}

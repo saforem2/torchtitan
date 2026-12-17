@@ -13,12 +13,18 @@ import os
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import torch
 import torch.cuda.nccl
 import torch.distributed._functional_collectives as funcol
-import torch.distributed.config as dist_config
+try:
+    import torch.distributed.config as dist_config
+except ModuleNotFoundError:
+    # torch 2.10 (Aurora Frameworks) predates this module. The only use below
+    # is a guarded attribute write, so a missing module is equivalent.
+    dist_config = SimpleNamespace()
 import torch.distributed.distributed_c10d as c10d
 import torch.distributed.tensor._random
 import torch.distributed.tensor.parallel
