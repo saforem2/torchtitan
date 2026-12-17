@@ -85,8 +85,71 @@ Observations, not conclusions:
   the same steps; no clean separation. Treat the small offsets as noise until
   replicated.
 - GSM8K is ~0.04 across the board: no signal at this scale.
-- ARC-C is flat in both shot counts: 25-shot ~0.45-0.48, 0-shot ~0.41-0.44.
+- ARC-C is flat in both shot counts: 25-shot ~0.44-0.48, 0-shot ~0.41-0.44.
   No movement worth trading on.
+
+MMLU-5 (MCF) for the 4B main run; the jump is late and mostly in the last
+10k steps, and softened at the final checkpoint:
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 900
+    height: 280
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3"
+---
+xychart-beta
+    title "4B v2 MMLU-5 by checkpoint"
+    x-axis ["40k", "45k", "48.8k", "50k", "55k", "60k", "65k", "70k", "75k", "80k", "83.4k"]
+    y-axis "MMLU-5 acc (fraction)" 0.24 --> 0.40
+    line [0.263, 0.288, 0.267, 0.261, 0.275, 0.259, 0.297, 0.302, 0.335, 0.373, 0.357]
+```
+
+0-shot ARC-C acc_norm (bar) trails the 25-shot value (line) at every
+checkpoint; the small offsets do not change the ranking of the checkpoints:
+
+```mermaid
+---
+config:
+  fontFamily: "Iosevka25, Iosevka, monospace"
+  xyChart:
+    width: 920
+    height: 280
+  themeVariables:
+    xyChart:
+      backgroundColor: transparent
+      titleColor: "#838383"
+      xAxisTitleColor: "#838383"
+      xAxisLabelColor: "#838383"
+      xAxisTickColor: "#838383"
+      xAxisLineColor: "#838383"
+      yAxisLabelColor: "#838383"
+      yAxisTitleColor: "#838383"
+      yAxisTickColor: "#838383"
+      yAxisLineColor: "#838383"
+      plotColorPalette: "#2196F3,#E91E63"
+---
+xychart-beta
+    title "ARC-C acc_norm: 0-shot bar vs 25-shot line"
+    x-axis ["4b-40k", "4b-45k", "4b-48.8k", "4b-50k", "4b-55k", "4b-60k", "4b-65k", "4b-70k", "4b-75k", "4b-80k", "4b-83.4k", "cd-56.1k", "cd-60k", "cd-62.5k", "cd-65k", "cd-66.1k", "10b-30.6k", "10b-32.4k"]
+    y-axis "acc_norm (fraction)" 0.39 --> 0.49
+    bar [0.4147, 0.4087, 0.4164, 0.4283, 0.4377, 0.4206, 0.4428, 0.4206, 0.4403, 0.4266, 0.4198, 0.4206, 0.4249, 0.4283, 0.4283, 0.4317, 0.4241, 0.4445]
+    line [0.4497, 0.4428, 0.4505, 0.4676, 0.4667, 0.4659, 0.4684, 0.4710, 0.4838, 0.4701, 0.4667, 0.4616, 0.4744, 0.4701, 0.4667, 0.4727, 0.4684, 0.4718]
+```
 
 ### ARC-C 0-shot top-up (job 12488582)
 
