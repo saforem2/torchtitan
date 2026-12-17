@@ -60,16 +60,86 @@ for _kernel_function in (_ChunkGDN, ChunkGdnWarpdrivePacked):
     ),
     out_types={"dp": spmd.S(0), "tp": spmd.S(1)},
 )
+def _native_l2norm(x: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
+    """Torch-native L2 norm matching Attention Gym's rsqrt formulation."""
+    x_fp32 = x.float()
+    return (x_fp32 * torch.rsqrt((x_fp32 * x_fp32).sum(-1, keepdim=True) + eps)).to(
+        x.dtype
+    )
+
+
+def _causal_conv1d_varlen_native(
+    x_TD: torch.Tensor,
+    weight: torch.Tensor,
+    cu_seqlens: torch.Tensor,
+) -> torch.Tensor:
+    """Torch-native per-document depthwise causal conv + SiLU.
+
+    This is the device-generic fallback for Attention Gym's CUDA-only CuTeDSL
+    short convolution. Packed execution reads offsets on the host and is
+    intentionally eager; use it only where the fused kernel is unavailable.
+    """
+    conv_kernel_size = weight.shape[-1]
+    out_TD = x_TD.new_zeros((x_TD.shape[0], weight.shape[0]))
+    cu_seqlens_list = cu_seqlens.detach().cpu().tolist()
+    for start, end in zip(cu_seqlens_list[:-1], cu_seqlens_list[1:], strict=False):
+        if start == end:
+            continue
+        x_segment_BDT = F.pad(
+            x_TD[start:end].transpose(0, 1).unsqueeze(0),
+            [conv_kernel_size - 1, 0],
+        )
+        out_TD[start:end] = F.silu(
+            F.conv1d(
+                x_segment_BDT,
+                weight,
+                None,
+                groups=weight.size(0),
+            )
+        ).squeeze(0).transpose(0, 1)
+    return out_TD
+
+
+def _native_initial_state_conv(
+    x_TC: torch.Tensor,
+    weight_C1W: torch.Tensor,
+    initial_state: torch.Tensor,
+) -> torch.Tensor:
+    """Torch-native short convolution with ``[B, W-1, C]`` history.
+
+    A valid convolution over ``[history, x]`` yields exactly one output per
+    current token, matching ``causal_conv1d(..., initial_state=...)``.
+    """
+    x_with_history = torch.cat(
+        [initial_state.transpose(1, 2), x_TC.unsqueeze(0).transpose(1, 2)],
+        dim=2,
+    )
+    return (
+        F.silu(
+            F.conv1d(
+                x_with_history,
+                weight_C1W,
+                None,
+                groups=weight_C1W.shape[0],
+            )
+        )
+        .squeeze(0)
+        .transpose(0, 1)
+    )
+
+
 def _causal_conv1d_varlen(
     x_TD: torch.Tensor,
     weight: torch.Tensor,
     cu_seqlens: torch.Tensor,
 ) -> torch.Tensor:
-    """Depthwise causal conv with per-document resets (CUDA-only).
+    """Depthwise causal conv with per-document resets.
 
-    A pure-torch per-document reference lives in
-    ``tests/unit_tests/gpu/models/qwen3_5/test_qwen3_5_deltanet.py``.
+    Attention Gym's CuTeDSL short convolution is CUDA-only. Use the
+    torch-native fallback on XPU; keep the fused kernel on CUDA.
     """
+    if x_TD.device.type == "xpu":
+        return _causal_conv1d_varlen_native(x_TD, weight, cu_seqlens)
     out_BTD = causal_conv1d(
         x_TD.unsqueeze(0),
         weight.squeeze(1),
@@ -328,6 +398,26 @@ class GDNKernel(Module):
         g_BTH = g_TH.unsqueeze(0)
         beta_BTH = beta_TH.unsqueeze(0)
 
+        if xq_BTHK.device.type == "xpu":
+            if is_in_batch_invariant_mode() and cu_seqlens is not None:
+                raise RuntimeError(
+                    "Batch-invariant GDN is CUDA-only; disable batch-invariant "
+                    "mode for the XPU torch fallback."
+                )
+            # Attention Gym's fused GDN kernels require CUDA. Its eager
+            # reference path is device-generic and handles packed documents.
+            output_BTHV, _ = chunk_gdn(
+                _native_l2norm(xq_BTHK),
+                _native_l2norm(xk_BTHK),
+                xv_BTHV,
+                g_BTH,
+                beta_BTH,
+                cu_seqlens=cu_seqlens,
+                scale=xq_BTHK.shape[-1] ** -0.5,
+                impl="reference",
+            )
+            return output_BTHV.squeeze(0)
+
         if is_in_batch_invariant_mode() and cu_seqlens is not None:
             return _batch_invariant_recurrent_gdn_fwd(
                 xq_BTHK,
@@ -522,6 +612,10 @@ class InnerGDN(InnerAttention):
     ) -> torch.Tensor:
         del routing
         if initial_state is not None:
+            if x_TC.device.type == "xpu":
+                return _native_initial_state_conv(
+                    x_TC, weight_C1W, initial_state
+                )
             output_1TC = causal_conv1d(
                 x_TC.unsqueeze(0),
                 weight_C1W[:, 0],
