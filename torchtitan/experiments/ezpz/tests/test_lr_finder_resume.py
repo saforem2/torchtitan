@@ -157,6 +157,7 @@ class _Trainer:
                 fraction=1.0,
                 warmup_fraction=0.0,
                 smooth_frac=0.05,
+                flat_margin=0.05,
             ),
             training=SimpleNamespace(
                 steps=len(losses),
@@ -208,6 +209,43 @@ def test_lr_finder_accepts_checkpointer_without_legacy_enable_field(monkeypatch)
 
     assert trainer.checkpointer.saved is not None
     assert trainer.checkpointer.saved["step"] == 5
+
+
+def test_lr_finder_runs_to_completion_without_a_checkpointer(monkeypatch, tmp_path):
+    """LRF_CHECKPOINT_ENABLE=0 must not crash on checkpoint or stop paths.
+
+    Regression: a 20B finder on Sunspot crashed after the sweep because
+    the checkpointer attribute exists but is disabled/None in the trainer.
+    """
+    monkeypatch.setenv("RANK", "0")
+    monkeypatch.setattr(
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
+        lambda lrs, losses, smooth_frac, flat_margin: {
+            "lr": lrs[-1],
+            "min_loss": losses[-1],
+            "band_lo": lrs[0],
+            "band_hi": lrs[-1],
+            "flat_margin": flat_margin,
+        },
+    )
+    trainer = _Trainer([8.0, 7.0, 6.0, 5.0, 6.0])
+    trainer.checkpointer = None
+    trainer.config.dump_folder = str(tmp_path)
+
+    run_lr_finder(cast(Any, trainer))
+
+    assert trainer.dataloader.cursor == 5
+    csv_path = (
+        tmp_path
+        / "lr_finder"
+        / "ezpz"
+        / "SimpleNamespace"
+        / "simplenamespace"
+        / "gbs1"
+        / "lr_finder_data.csv"
+    )
+    assert csv_path.is_file()
+    assert len(csv_path.read_text().splitlines()) == 1 + 5
 
 
 def test_interrupted_resume_matches_uninterrupted_lr_and_ema(monkeypatch):
