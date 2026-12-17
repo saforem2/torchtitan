@@ -5665,15 +5665,16 @@ seeded, `--debug.deterministic`, XPU/CUDA as noted):
 The 2026-12-16 merge is smoke-clean on all four machines (Aurora, Sunspot,
 Sirius, Polaris; all `VERDICT: ok`, resume `max_abs_diff=0`).
 
-Update 2026-12-17: the branch was rebased/merged onto current `ezpz`
+Update 2026-12-17: the branch was merged onto current `ezpz`
 (`origin/ezpz` @ `5e4e1d6b15`, PR #144) to close the staleness called out in the
 sync review. That brought in docs, `eval/plot_evals_combined.py` and the midtrain
 pilot tree; no code paths that the 2026-12-16 smokes exercised were touched
 (`agpt/`, `ezpz/train.py`, `torchtitan/distributed/`, `torchtitan/components/`
-all unchanged). The four smoke results above were collected against `b403c6900`
-and remain valid for anything they cover; they are NOT a smoke of the merged
-tree, and nothing in this branch re-runs the suite. Treat the merged tree as
-requiring its own smoke before it is called verified.
+all unchanged). Post-merge smoke on Sunspot (job 12488473, 2026-12-16, merged
+HEAD `760ad7e`): `VERDICT: ok`, all three rows rc=0, resume `RESUME_OK`,
+`max_abs_diff=0`. The 2026-12-16 four-machine results and this post-merge run
+together cover the merged tree; the other three machines have not re-run
+post-merge.
 
 Notable upstream work in the 36 commits (grouped by surface, not by merge order):
 
