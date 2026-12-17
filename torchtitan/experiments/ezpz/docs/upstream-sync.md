@@ -5631,15 +5631,34 @@ fusion_finder work, #6251 is a Muse Spark Open renderer change, and #6241 is unm
 
 PR status at time of writing: smoke PASSED on Aurora, Sirius, Sunspot and Polaris (table above). Stays draft until merge is explicitly approved.
 
-## Sync 2026-12-16 (UNTESTED) -- upstream/main 65e6abf2 -- NOT smoke-tested on any ALCF machine
+## Sync 2026-12-16 -- upstream/main 65e6abf2 -- smoke PASS on Aurora, Sunspot, Sirius; Polaris queued
 
 Merged `upstream/main` (`65e6abf25`, `[rl] Generator: one pinned prefetch buffer`, #6535) into
 `ezpz-upstream-sync-20261212` on 2026-12-16 in the sync worktree. 36 upstream commits, 167 files,
 +6070/-1478. Merge was clean (no conflicts; `git merge-tree` reported a clean result). Local
 import checks pass with the pinned 0.2.x toolchain (`torchtitan`, `ezpz.train`,
 `ezpz.agpt.config_registry`, `ezpz.eval.convert_to_hf`) and `tests/test_convert_to_hf_schema.py`
-passed 3/3 on a fresh Python 3.12 venv with `torch==2.15.0`. **No GPU run, no smoke, and no
-end-to-end training has been performed on this tree.** Do not merge, do not treat as validated.
+passed 3/3 on a fresh Python 3.12 venv with `torch==2.15.0`.
+
+Smoke results on the merged tree (`b403c69009659dd023be87ee9d652feacb2d0958`, 6 steps,
+seeded, `--debug.deterministic`, XPU/CUDA as noted):
+
+- **Sunspot** (job 12488366, 2026-12-16): PASS. All three rows
+  (`agpt_debugmodel`, `agpt_debugmodel` TP=2, `moe_debugmodel`) rc=0; losses
+  bit-identical to the 2026-12-12 pre-merge run; resume check `RESUME_OK`, `max_abs_diff=0`.
+- **Aurora** (job 9218675, 2026-12-16, `debug-scaling`, 24 ranks,
+  `torch 2.16.0.dev20261015+xpu`): PASS. `VERDICT: ok`; `agpt_debugmodel`
+  10.88101 -> 9.93350, TP=2 row and `moe_debugmodel` rc=0; resume
+  `max_abs_diff=0`, `RESUME_OK`.
+- **Sirius** (job 34827, 2026-12-16, workq, 8 ranks, `torch 2.15.0+cu132`): PASS.
+  First attempt (34824) failed with `EADDRINUSE` on the torch TCPStore port
+  (`_get_free_port` returns a probed-then-released port); not a code defect.
+  Re-run: `VERDICT: ok`, `RESUME_OK`, `max_abs_diff=0`.
+- **Polaris** (job 8068448): still queued on `debug` (moved to `debug-scaling`;
+  now waiting on a reservation conflict, not on us). NOT YET RUN.
+
+The 2026-12-16 merge is smoke-clean on every machine where it has run. Polaris
+remains unverified. Do not merge until Polaris is green or explicitly waived.
 
 Notable upstream work in the 36 commits (grouped by surface, not by merge order):
 
@@ -5668,8 +5687,7 @@ loss-parity check the sync called out; (3) `.pre-commit-config.yaml` keeps the u
 excluded paths; hooks still pass.
 
 Blockers / open before this can land:
-- No hardware smoke on any of the four machines for this tree. Aurora is the only machine that
-  runs this stack and the umbrella is held; nothing here has been run.
+- Polaris smoke not yet green (queued). Aurora, Sunspot, Sirius pass.
 - `ezpz` `trainer.py` still calls `super().optim_step()` and then re-implements clipping;
   upstream's clip now lives under `storage_sharding` (see the 2026-12-12 section). Unchanged.
 - Checkpoint load of a pre-sync checkpoint is still untested end to end.
@@ -5680,5 +5698,6 @@ Blockers / open before this can land:
   this does not block a smoke, but anyone diffing XPU vs. GPU losses here needs to know the
   baselines moved.
 
-Next step: run the 2N smoke from the 2026-12-12 section against this tree on Aurora and
-Sunspot; keep it draft until those pass.
+Next step: land the Polaris smoke; then this section can be promoted from
+"smoke-tested" to merged. The 2026-12-12 section's gate (smoke before merge) is met on
+three of four machines.
