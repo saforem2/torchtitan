@@ -20,6 +20,7 @@ from torchtitan.distributed.fsdp import (
     enable_fsdp_symm_mem,
     linear_param_shard_placements,
     maybe_store_frozen_params_in_param_dtype_,
+    mixed_precision_policy,
 )
 from torchtitan.distributed.parallelism_context import ParallelismContext
 from torchtitan.models.base.module import Module
@@ -84,6 +85,35 @@ def test_fsdp_unshards_preserve_dtype_params_in_their_dtype(preserve: bool) -> N
         assert model.lm_head.weight.dtype == torch.bfloat16
     finally:
         dist.destroy_process_group()
+
+
+def test_mixed_precision_policy_without_dtype_override_support(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "torchtitan.distributed.fsdp._MP_POLICY_SUPPORTS_DTYPE_OVERRIDE", False
+    )
+    module = Module()
+    policy = mixed_precision_policy(
+        module,
+        param_dtype=torch.bfloat16,
+        reduce_dtype=torch.float32,
+    )
+    assert policy.param_dtype == torch.bfloat16
+    assert getattr(policy, "param_dtype_override_fn", None) is None
+
+
+def test_mixed_precision_policy_without_dtype_override_support_rejects_preserved(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        "torchtitan.distributed.fsdp._MP_POLICY_SUPPORTS_DTYPE_OVERRIDE", False
+    )
+    module = _MixedFrozenModel()
+    with pytest.raises(NotImplementedError, match="preserve_dtype_params"):
+        mixed_precision_policy(
+            module,
+            param_dtype=torch.bfloat16,
+            reduce_dtype=torch.float32,
+        )
 
 
 def test_apply_fsdp_to_decoder_shards_an_moe_held_as_mlp() -> None:

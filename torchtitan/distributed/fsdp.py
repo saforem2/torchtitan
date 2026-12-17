@@ -27,6 +27,11 @@ from torchtitan.models.base.module import Module
 from torchtitan.models.common.linear import GroupedLinear
 from torchtitan.models.common.moe import MoE
 
+_MP_POLICY_SUPPORTS_DTYPE_OVERRIDE = (
+    "param_dtype_override_fn"
+    in getattr(MixedPrecisionPolicy, "__dataclass_fields__", {})
+)
+
 __all__ = [
     "apply_fsdp_to_decoder",
     "apply_fsdp_to_multimodal_encoder",
@@ -253,12 +258,22 @@ def mixed_precision_policy(
             return None
         return torch.promote_types(param.dtype, param_dtype)
 
-    return MixedPrecisionPolicy(
-        param_dtype=param_dtype,
-        reduce_dtype=reduce_dtype,
-        cast_forward_inputs=cast_forward_inputs,
-        param_dtype_override_fn=param_dtype_override_fn if preserved else None,
-    )
+    policy_kwargs: dict[str, Any] = {
+        "param_dtype": param_dtype,
+        "reduce_dtype": reduce_dtype,
+        "cast_forward_inputs": cast_forward_inputs,
+    }
+    if _MP_POLICY_SUPPORTS_DTYPE_OVERRIDE:
+        policy_kwargs["param_dtype_override_fn"] = (
+            param_dtype_override_fn if preserved else None
+        )
+    elif preserved:
+        raise NotImplementedError(
+            "This torch's MixedPrecisionPolicy has no param_dtype_override_fn, "
+            "required by preserve_dtype_params. Use a newer torch or clear "
+            "preserve_dtype_params for this model."
+        )
+    return MixedPrecisionPolicy(**policy_kwargs)
 
 
 def maybe_store_frozen_params_in_param_dtype_(
