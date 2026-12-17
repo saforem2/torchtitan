@@ -2307,14 +2307,14 @@ def agpt_v2_20b_4k_olmo_mix() -> FaultTolerantTrainer.Config:
     Unlike its 2B/4B/10B siblings this config turns full activation
     rematerialization on by default: at 4K context it does not fit in 64 GiB
     with AC off (job 9204832, 19x UR_RESULT_ERROR_OUT_OF_RESOURCES in the
-    FSDP all-gather), and it trains at ~36.8 GiB reserved with AC on
+    FSDP reduce-scatter), and it trains at ~36.8 GiB reserved with AC on
     (job 9205473, rc=0).
     """
 
     cfg = _agpt_v2_4k_olmo_mix("20b_olmo2tok_dp12")
     # This config does not fit a 64 GiB tile without rematerialization:
     # job 9204832 (2N/dp_shard=12, gbs=6144, seq 4096) died in the FSDP
-    # all-gather with 19x UR_RESULT_ERROR_OUT_OF_RESOURCES; the same shape with
+    # reduce-scatter with 19x UR_RESULT_ERROR_OUT_OF_RESOURCES; the same shape with
     # `activation-checkpoint:full` (job 9205473) ran 6 steps rc=0 at 36.8 GiB.
     cfg.activation_remat = FullActivationRematConfig()
     return cfg
