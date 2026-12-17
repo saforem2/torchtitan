@@ -1868,19 +1868,34 @@ def agpt_30b_olmo2tok_dp12() -> FaultTolerantTrainer.Config:
 # a BlendCorpusDataLoader.Config now raises -- the replacement is a Grain
 # dataset graph, not a renamed class.
 #
-# HOW MANY SHARDS. Each parquet holds ~726k rows / ~1.4B tokens, and
-# HuggingFaceRandomAccessSource materializes what it is given (streaming=False),
-# so pointing at all 140 files would try to hold 267 GB. 16 shards is ~22B
-# tokens: comfortably more than the 10B-per-arm budget, so no arm repeats data,
-# while staying small enough to materialize. Sorted + sliced, never sampled, so
-# every arm reads byte-identical input.
+# WHERE. The same 140-shard sample (267 GB) is staged on both ALCF systems:
+# Sunspot: /lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT
+# Aurora:  /flare/AuroraGPT/datasets/fineweb-edu/sample/100BT
+# AGPT_FINEWEB_EDU_DIR selects between them (default: the Sunspot path).
+#
+# HOW MANY SHARDS. Each parquet holds ~726k rows / ~0.757B tokens, so the full
+# 140 files are ~106B tokens. HuggingFaceRandomAccessSource materializes what
+# it is given (streaming=False); the default 16 shards (~12.1B tokens) is
+# deliberate: it covers the 10B-per-arm budget without materializing 267 GB.
+# Raising AGPT_FINEWEB_NUM_SHARDS trades more input memory for a bigger corpus
+# and must not exceed the shard count in the directory.
+# Sorted + sliced, never sampled, so every arm reads byte-identical input.
 _FINEWEB_EDU_DIR = os.environ.get(
     "AGPT_FINEWEB_EDU_DIR",
     "/lus/tegu/projects/datasets/datasets/fineweb-edu-100BT/sample/100BT",
 )
-# 140 shards, ~100.4B tokens total. The 16-shard slice is ~11.4B tokens;
-# set AGPT_FINEWEB_NUM_SHARDS alongside AGPT_FINEWEB_EDU_DIR for larger budgets.
-_FINEWEB_EDU_NUM_SHARDS = int(os.environ.get("AGPT_FINEWEB_NUM_SHARDS", "16"))
+_FINEWEB_EDU_NUM_SHARDS_RAW = os.environ.get("AGPT_FINEWEB_NUM_SHARDS", "16")
+try:
+    _FINEWEB_EDU_NUM_SHARDS = int(_FINEWEB_EDU_NUM_SHARDS_RAW)
+except ValueError as exc:
+    raise ValueError(
+        f"AGPT_FINEWEB_NUM_SHARDS must be an integer, "
+        f"got {_FINEWEB_EDU_NUM_SHARDS_RAW!r}"
+    ) from exc
+if _FINEWEB_EDU_NUM_SHARDS < 1:
+    raise ValueError(
+        f"AGPT_FINEWEB_NUM_SHARDS must be >= 1, got {_FINEWEB_EDU_NUM_SHARDS}"
+    )
 
 
 def _fineweb_edu_shards() -> list[str]:
