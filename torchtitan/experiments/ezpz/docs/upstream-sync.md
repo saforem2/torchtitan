@@ -5568,3 +5568,179 @@ hf_datasets/text_datasets.py:14 -> renderers`.
 dies with `ModuleNotFoundError`, so installing them REVEALS the real breaks
 rather than fixing anything. Do not read "it imports now" as "the sync is
 done" -- that is what the 0/14 moe build result already punished once.
+
+## Sync 2026-12-12 (FSDP -> storage_sharding) -- upstream/main 57b06f2e2, ezpz follow-up bbe566e52 -- smoke PASSED on Aurora, Sirius, Sunspot and Polaris (after seeding the pinned-utils cache)
+
+Merged `upstream/main` (merge-base `670696006`, 52 commits, ~10.6k insertions,
+no conflicts in `torchtitan/experiments/ezpz/**`) into `ezpz-upstream-sync-20261212`.
+The blocking change for us is the FSDP rework in #5842 / #6010: `torchtitan.distributed.fsdp`
+is gone in favor of `torchtitan.distributed.storage_sharding` (`FullyShardConfig` /
+`FlexShardConfig` on `parallelism.storage_sharding`), `apply_fsdp_to_decoder` is gone,
+`ParallelismContext.storage_sharding.clip_grad_norm_` replaces `dist_utils.clip_grad_norm_`.
+
+**ezpz-side ports (bbe566e52, 10 files, +57/-74):**
+
+| before | after |
+|---|---|
+| `dist_utils.clip_grad_norm_(...)` in `trainer.py` | `parallelism_context.storage_sharding.clip_grad_norm_(..., edp_mesh=..., pp_mesh=...)` |
+| `torchtitan.distributed.full_dtensor` imports in `fsdp_compat.py` | deleted; `fsdp_compat` is now a thin pass-through to `distributed.fsdp.resolve_fsdp_mesh` / `resolve_sparse_fsdp_mesh` with the spmd_types guard kept |
+| `parallelism.fsdp_reshard_after_forward` | `parallelism.storage_sharding.reshard_after_forward` |
+| `fsdp_enable_cpu_offloading` | `storage_sharding.enable_cpu_offloading` (plus `unshard_in_current_stream` / `defer_gradient_reduction` / `reshard_after_forward` on `StorageShardingConfig`) |
+| `moe/parallelize.py`: import + call of `apply_fsdp_to_decoder` | deleted; FSDP applied through the storage_sharding config instead |
+| `tests/test_native_ddp_scope.py`, `tests/test_trainer_engine_contract.py`, `benchmark_agpt_replicated_tt.sh` | field renames to match |
+
+**Smoke runs (2026-12-12):**
+
+| system | job | result | notes |
+|---|---|---|---|
+| Aurora (x4009c6s3b0n0) | 9195995 | VERDICT: ok | 2N/24 ranks, debugmodel TP=1 + TP=2 + MoE, 6 steps; TP1 10.88->9.93, TP2 10.86->9.96; resume max_abs_diff=0 (3/3) |
+| Sirius (x3200c0s13b1n0) | 34493 | VERDICT: ok | 2N/8 ranks, torch 2.15.0+cu132, 4 steps; resume max_abs_diff=0 (1/1) |
+| Sunspot (x1922c6s5b0n0,x1922c6s6b0n0) | 12487677 | VERDICT: ok | 2N/24 ranks, xpu-torch216-sync-5a7a622f16, torch 2.16.0.dev20261015+xpu, 6 steps; TP1 10.88->9.93, TP2 10.86->9.96, MoE 12.94->10.98; resume max_abs_diff=0 (3/3); exit 0, walltime 00:06:19 |
+| Polaris (x3001c0s13b0n0,x3001c0s1b0n0) | 8055176 | VERDICT: ok | 2N/8 ranks, cuda-torch215-cu132, torch 2.15.0+cu132, 6 steps; TP1 10.88->10.11, TP2 10.87->10.06, MoE 12.99->11.07; resume max_abs_diff=0 (3/3); exit 0, walltime 00:01:18 |
+
+Both used the pre-tree smoke harness against this branch's worktree copy, with the
+same venv the production sync smokes use (Aurora `xpu-torch216-sync-5a7a622f16`, Sirius
+`/home/foremans/torchtitan/.venv`). DebugModel only; no production-sized run has been done on this tree.
+Sunspot (2026-12-12 ~09:56 CST) used the same `xpu-torch216-sync-5a7a622f16` venv and the
+branch worktree at `/lus/tegu/projects/datascience/foremans/scratch/sync-20261212-sync`
+(HEAD `c45f7cb`); logs in `logs/ezpz-sync-smoke-x1922c6s5b0n0-12487677/`. The import probe
+notes `torch 2.16.0.dev20261015+xpu has no torch.optim.preserve_state_dtype_on_load` --
+the same pre-existing gap recorded for this build, not a new failure; the run proceeded.
+Polaris needed a seeded pinned-utils cache. The first attempt (8055053) died at setup with `VERDICT: setup_failed (ezpz utils)` (raw.githubusercontent.com unreachable from compute nodes; the worktree's `.cache/ezpz-utils/` held only a 0-byte `.building-*` partial). The byte-identical pinned copy (sha256 `0702c990d8c635f49af08a4c8dcba69c641f85ce0dd53ec2b3e645e612569007`) at `/eagle/AuroraGPT/foremans/torchtitan-smoke/.cache/ezpz-utils/utils-96780300095045e05fdc101fe88e242931b83d7b.sh` was copied into `sync-20261212/.cache/ezpz-utils/`, and at the time of the re-run the venv's `attn-gym` had been upgraded 0.0.17 -> 0.0.21 with `uv` (0.0.17 lacks `attn_gym.linear.gdn.impl.warpdrive`, which the merged tree imports unconditionally; the first re-run 8055125 got past setup and then failed every config with `ModuleNotFoundError`). The third attempt (8055176) passed all three configs. Note the attn-gym bump is a venv-wide change, not scoped to the sync branch.
+
+**Still not done / not verified:**
+
+- Polaris smoke passed after the cache-seeding + attn-gym 0.0.21 fix described above; no further action needed for this smoke, but the Polaris venv now carries a newer attn-gym than the rest of the stack.
+- No unit tests run locally (CPU-only box, no torch build). Syntax-checked only.
+- `full_dtensor` mentions remaining in `agpt/config_registry.py` and `agpt/local_rmsnorm.py` are
+  historical comments, not live references.
+- `fsdp_compat.py`'s Polaris fallback (pre-spmd_types torch) is now dead weight on
+  torch>=2.14; left in place to avoid mixing removal with the sync.
+- Checkpoint compat: `dcp` load paths were not audited against the new layout. Resume of
+  pre-sync checkpoints is **untested** and must not be assumed.
+- Known risk: `ezpz` `trainer.py` still calls `super().optim_step()` then re-implements
+  clipping; upstream's clip now lives under `storage_sharding` and takes `pp_mesh`/`edp_mesh`.
+  The wiring compiles by inspection only.
+
+**What upstream brought in that matters:** #5842/#6010 (FSDP -> storage_sharding, the real
+break), #6449 (activation offload, fp8), #5740 (post-attention residual add fused into
+`ffn_norm`, default-on), plus CI/labeler churn in `.github/`. `.github/labeler.yml` auto-merged
+with the fork's `tests/unit_tests/rl/**` entry kept. (Not in this sync: there is no RMSNorm
+fusion PR and no attention tanh-cap fuse PR in the range; #6151 is the graph_trainer
+fusion_finder work, #6251 is a Muse Spark Open renderer change, and #6241 is unmerged.)
+
+PR status at time of writing: smoke PASSED on Aurora, Sirius, Sunspot and Polaris (table above). Stays draft until merge is explicitly approved.
+
+## Sync 2026-12-16 -- upstream/main 65e6abf2 -- smoke PASS on all four machines
+
+Merged `upstream/main` (`65e6abf25`, `[rl] Generator: one pinned prefetch buffer`, #6535) into
+`ezpz-upstream-sync-20261212` on 2026-12-16 in the sync worktree. 36 upstream commits, 167 files,
++6070/-1478. Merge was clean (no conflicts; `git merge-tree` reported a clean result). Local
+import checks pass with the pinned 0.2.x toolchain (`torchtitan`, `ezpz.train`,
+`ezpz.agpt.config_registry`, `ezpz.eval.convert_to_hf`) and `tests/test_convert_to_hf_schema.py`
+passed 3/3 on a fresh Python 3.12 venv with `torch==2.15.0`.
+
+Smoke results on the merged tree (`b403c69009659dd023be87ee9d652feacb2d0958`, 6 steps,
+seeded, `--debug.deterministic`, XPU/CUDA as noted):
+
+- **Sunspot** (job 12488366, 2026-12-16): PASS. All three rows
+  (`agpt_debugmodel`, `agpt_debugmodel` TP=2, `moe_debugmodel`) rc=0; losses
+  bit-identical to the 2026-12-12 pre-merge run; resume check `RESUME_OK`, `max_abs_diff=0`.
+- **Aurora** (job 9218675, 2026-12-16, `debug-scaling`, 24 ranks,
+  `torch 2.16.0.dev20261015+xpu`): PASS. `VERDICT: ok`; `agpt_debugmodel`
+  10.88101 -> 9.93350, TP=2 row and `moe_debugmodel` rc=0; resume
+  `max_abs_diff=0`, `RESUME_OK`.
+- **Sirius** (job 34827, 2026-12-16, workq, 8 ranks, `torch 2.15.0+cu132`): PASS.
+  First attempt (34824) failed with `EADDRINUSE` on the torch TCPStore port
+  (`_get_free_port` returns a probed-then-released port); not a code defect.
+  Re-run: `VERDICT: ok`, `RESUME_OK`, `max_abs_diff=0`.
+- **Polaris** (job 8068655, 2026-12-17, `debug`, 8 ranks, `torch 2.15.0+cu132`): PASS.
+  `VERDICT: ok`; losses 10.88036 -> 10.10732; resume `RESUME_OK`, `max_abs_diff=0`.
+  Note: the first attempt (8068448) failed at setup with `curl: (7) Failed to connect to
+  raw.githubusercontent.com` -- the harness re-downloads the pinned ezpz utils on compute
+  nodes, which have no outbound network. The cache was seeded from Aurora's verified copy
+  (sha256 0702c990d8c6...) and the rerun passed. Any fresh Polaris checkout needs the same
+  seeding, or the download step moved into the login node.
+
+The 2026-12-16 merge is smoke-clean on all four machines (Aurora, Sunspot,
+Sirius, Polaris; all `VERDICT: ok`, resume `max_abs_diff=0`).
+
+Update 2026-12-17: the branch was merged onto current `ezpz`
+(`origin/ezpz` @ `5e4e1d6b15`, PR #144) to close the staleness called out in the
+sync review. That brought in docs, `eval/plot_evals_combined.py` and the midtrain
+pilot tree; no code paths that the 2026-12-16 smokes exercised were touched
+(`agpt/`, `ezpz/train.py`, `torchtitan/distributed/`, `torchtitan/components/`
+all unchanged). Post-merge smoke on Sunspot (job 12488473, 2026-12-16, merged
+HEAD `760ad7e`): `VERDICT: ok`, all three rows rc=0, resume `RESUME_OK`,
+`max_abs_diff=0`. The 2026-12-16 four-machine results and this post-merge run
+together cover the merged tree; the other three machines have not re-run
+post-merge.
+
+Notable upstream work in the 36 commits (grouped by surface, not by merge order):
+
+- RL/weight-sync path: #6535 (one pinned prefetch buffer), #6588 (no full GC inside the weight
+  pull), #6656 (double-buffered reader for gpu_fetch load groups), #6624 + #6309 + #6623 + #6622
+  (delta model-state-dict transport + XOR delta codec, wired through metadata), #6237 (GPU direct
+  weight sync), #6769 (require torchmonarch >= 0.8.1, fixes a host memory leak per generate call).
+- Models / graph trainer: new Inkling 2 (Mini) family #6495 (tied recurrent layers), Muse Glimmer
+  `get_vision_embeds` #6773, Kimi-K2.7/K3 MoE and vision merge batching, `local_compile` now gates
+  regions on a declared bitwise property (#6666), graph-trainer backward/optimizer capture
+  (#5626, #6703/#6704/#6705/#6707), MoE router score multiplication compiled without changing
+  dispatch order (#6320) plus a fix for its `local_compile` arguments (#6788).
+- Optimizers: #6663 fixes optimizer hyperparameters when checkpoint and configs differ.
+- Batch invariance / numerics: remat policy now controls Inkling 2 attention and checks HF parity
+  offline (#6751); golden numerics for Qwen3.8-Flash-Next and Kimi K3 without a seed checkpoint
+  (#6447).
+- CI/ops: tokenizers capped at <1.0 (#6839, upstream `encode`/`token_to_id` move), GPU CI skips
+  the unused HF-cache setup (#6276), golden-numerics CI runs without local_compile regions (#6695).
+- MoE: expert outputs now summed in FP32 reusing the route permutation (#6326).
+
+Interplay with the 2026-12-12 sync: (1) nothing here reverses the `storage_sharding` rename
+landed in bbe566e52; (2) #6320 and #6326 touch the MoE dispatch path, which the 2026-12-12 doc
+treats as semantics-preserving for dispatch order -- that claim is still valid for dispatch
+order, but the FP32 accumulation change is a numerics delta for MoE and needs the same
+loss-parity check the sync called out; (3) `.pre-commit-config.yaml` keeps the union of
+excluded paths; hooks still pass.
+
+Blockers / open before this can land:
+- Polaris smoke green (see above). All four machines pass. Remaining before merge:
+  rebase onto current `ezpz` (branch is behind; #144 landed on `ezpz` since) and reconcile the PR body.
+- `ezpz` `trainer.py` still calls `super().optim_step()` and then re-implements clipping;
+  upstream's clip now lives under `storage_sharding` (see the 2026-12-12 section). Unchanged.
+- Checkpoint load of a pre-sync checkpoint is still untested end to end.
+- torch_remat / activation recompute path exercised only by the Inkling 2 / attention change in
+  #6751; not exercised by any agpt flavor.
+- Golden numerics in this tree have drifted vs. the A10G/MI350X goldens (8/8 files in both
+  a10g and mi350x were updated upstream). The ezpz smoke harness does not read those files, so
+  this does not block a smoke, but anyone diffing XPU vs. GPU losses here needs to know the
+  baselines moved.
+
+Next step: rebase the branch onto `ezpz`, re-verify lint, then merge. Golden numerics vs.
+A10G/MI350X still drift; the MoE FP32-accumulation change (#6326) and `storage_sharding` rework
+have not had a loss-parity check.
+
+## 2026-12-17 -- post-merge verification on the merged `ezpz` tip (4872c4217)
+
+The 2026-12-16 smoke was run on the sync branch before it landed. After the merge
+(`87bb326c7` + `222447a16` + `4872c4217`: upstream sync, v2 2B/20B configs, LR-finder fix),
+the same smoke was re-run on the merged tip:
+
+| Machine | Job | Tree | Result |
+|---|---|---|---|
+| Sunspot | 12488571 | `4872c4217` | VERDICT ok; all rows rc=0; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Aurora (x4217c1s5b0n0) | 9220934 | `4872c4217` | VERDICT ok; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Sirius | 34845 | `4872c4217` | VERDICT ok; resume `RESUME_OK` (`max_abs_diff=0`) |
+| Aurora v2 configs (x4217c1s5b0n0) | 9221263 | `4872c4217` | all four v2 configs rc=0 at seq 512 / 3 steps; **loss diverged at step >=2** for 4B/10B/20B (e.g. 20B 12.02 -> 17.85 -> 19.32, grad_norm 2.9 -> 118 -> 124). Not a correctness pass; only shows the configs load, shard, and step. |
+| Sunspot v2 configs | 12488572 | `4872c4217` | same four configs, rc=0, three steps; same qualitative pattern (20B 12.01 -> 15.88 -> 22.83). |
+| Sirius / Polaris second GPU | -- | -- | not re-run for the v2 configs; debug-queue blocked on Polaris |
+
+What the v2 runs do establish: the four `agpt_v2_*_4k_olmo_mix` configs build,
+shard across 24 ranks, and complete 3 optimizer steps at 4K context on both
+XPU and the smoke harness, and the 20B seat no longer OOMs (it now carries
+`FullActivationRematConfig`). They do not establish an LR, convergence, or
+any long-horizon behaviour. The LR-finder sweeps (10B `12488381`,
+20B `12488382`, both GBS=192) have not been analysed yet; do not read
+production LRs off them without a higher-GBS sweep.
+
+The 2B v2 segfault at 4K is still open. The 20B seat's activation-remat change
+is merged but the v2 umbrella job (`9203245`) remains held.

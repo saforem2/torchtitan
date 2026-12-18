@@ -44,12 +44,17 @@ def _parallel_dims(*, pp: int = 1) -> ParallelismContext:
 
 
 def _parallelism(**overrides: object) -> EzpzParallelismConfig:
+    storage_sharding = overrides.pop("storage_sharding", None)
     values = dict(
         enable_data_parallel_native_ddp=True,
         data_parallel_replicate_degree=2,
         data_parallel_shard_degree=1,
     )
     values.update(overrides)
+    if storage_sharding is not None:
+        from torchtitan.distributed.storage_sharding import FullyShardConfig
+
+        values["storage_sharding"] = FullyShardConfig(**storage_sharding)
     return EzpzParallelismConfig(**values)
 
 
@@ -84,8 +89,8 @@ def test_native_ddp_rejects_non_autocast_policy() -> None:
 
 
 def test_native_ddp_rejects_deferred_fsdp_gradient_reduction() -> None:
-    with pytest.raises(ValueError, match="fsdp_defer_gradient_reduction"):
-        _validate(fsdp_defer_gradient_reduction=True)
+    with pytest.raises(ValueError, match="defer_gradient_reduction"):
+        _validate(storage_sharding={"defer_gradient_reduction": True})
 
 
 def test_native_ddp_validates_original_loss_before_wrapping() -> None:

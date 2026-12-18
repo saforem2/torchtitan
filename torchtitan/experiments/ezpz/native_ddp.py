@@ -149,7 +149,7 @@ def validate_native_ddp(
         raise ValueError("native DDP does not support pipeline parallelism")
     if getattr(parallelism, "native_ddp_compute_policy", None) != "autocast":
         raise ValueError("native DDP only supports the autocast compute policy")
-    if parallelism.fsdp_enable_cpu_offloading:
+    if parallelism.storage_sharding.enable_cpu_offloading:
         raise ValueError("native DDP does not support CPU offload")
     if precision.dtype != "float32" or precision.reduce_dtype != "float32":
         raise ValueError(
@@ -163,12 +163,12 @@ def validate_native_ddp(
         raise ValueError("native DDP currently requires standard CrossEntropyLoss")
     if gradient_accumulation_steps < 1:
         raise ValueError("native DDP requires at least one gradient accumulation step")
-    if getattr(parallelism, "fsdp_defer_gradient_reduction", False):
+    if getattr(parallelism.storage_sharding, "defer_gradient_reduction", False):
         # The training engine casts the model to FSDPModule to defer the
         # reduction; NativeDDP has no set_is_last_backward and would raise
         # AttributeError on the first accumulation step.
         raise ValueError(
-            "native DDP does not support parallelism.fsdp_defer_gradient_reduction"
+            "native DDP does not support parallelism.storage_sharding.defer_gradient_reduction"
         )
     if fault_tolerance_enabled:
         raise ValueError("native DDP does not support fault tolerance")

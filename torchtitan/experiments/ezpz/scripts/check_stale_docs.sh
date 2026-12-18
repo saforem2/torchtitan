@@ -123,7 +123,8 @@ echo "=== summary: $ok_count up-to-date, $stale_count stale, $missing_count miss
 # marker but are NOT in the manifest, so a content edit that forgets to
 # bump the marker goes unnoticed (this is exactly how 80b/README.md sat
 # at 2026-06-12 while being edited 2026-06-26). Flag any doc whose
-# 'Last updated' date is OLDER than that file's last git-commit date.
+# 'Last updated' date is OLDER than that file's last content commit
+# (a commit that changed more than the marker line itself).
 echo ""
 echo "=== 'Last updated:' freshness (all docs with the marker) ==="
 lu_stale=0
@@ -132,18 +133,27 @@ while IFS= read -r doc; do
     marker=$(grep -oE "Last updated:?\*{0,2} *[0-9]{4}-[0-9]{2}-[0-9]{2}" "$doc" 2>/dev/null \
         | grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}" | head -1)
     [[ -z "$marker" ]] && continue
-    git_date=$(git log -1 --format='%ad' --date=short -- "$doc" 2>/dev/null)
+    # Date of the newest commit that changed something OTHER than the
+    # 'Last updated' line (and blank lines). Comparing against the newest
+    # commit of any kind flags every doc whose stamp is dated before the
+    # commit that wrote it -- forever, since re-stamping is another commit.
+    git_date=$(git log -p --no-color --date=short --format='@@COMMIT %ad' -- "$doc" 2>/dev/null \
+        | awk '/^@@COMMIT / {d = $2; next}
+               /^(\+\+\+|---) / {next}
+               /^[+-]/ { l = substr($0, 2)
+                         if (l ~ /Last updated/ || l ~ /^[[:space:]]*$/) next
+                         print d; exit }')
     [[ -z "$git_date" ]] && continue
     # String compare works for YYYY-MM-DD. Stale = marker predates the
-    # file's last commit (content changed after the stamp was last set).
+    # file's last content commit.
     if [[ "$marker" < "$git_date" ]]; then
         echo "  [STALE] ${doc#torchtitan/experiments/ezpz/}"
-        echo "    marker: $marker   last commit: $git_date"
+        echo "    marker: $marker   last content commit: $git_date"
         lu_stale=$((lu_stale + 1))
     else
         lu_ok=$((lu_ok + 1))
     fi
-done < <(grep -rlE "^> *\*{0,2}Last updated" torchtitan/experiments/ezpz/docs 2>/dev/null)
+done < <(grep -rlE --include="*.md" "^> *\*{0,2}Last updated" torchtitan/experiments/ezpz/docs 2>/dev/null)
 echo "=== Last-updated summary: $lu_ok fresh, $lu_stale stale ==="
 
 # ---- chart-plotter coverage audit --------------------------------------------

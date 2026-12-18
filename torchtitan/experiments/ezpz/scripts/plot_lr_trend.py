@@ -93,7 +93,7 @@ def _finite(lrs, losses):
 
 
 def _smooth(ys, frac=0.15):
-    """Moving-average smooth a loss curve (mirrors lr_finder.find_optimal_lr).
+    """Moving-average smooth a loss curve (mirrors lr_finder.smooth_losses).
 
     The CSV stores RAW per-step loss -- one minibatch per LR, so the curve is
     noisy, and at 30-step resolution (vs the old 15) that noise shows up as a

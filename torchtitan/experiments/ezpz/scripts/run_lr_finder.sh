@@ -43,7 +43,11 @@
 #   LRF_ACTIVE_NODES — training nodes within a larger PBS allocation; remaining
 #                     nodes are available to ezpz --spare-nodes auto.
 #   LRF_EXPECTED_SHA  — fail unless the checkout is at this exact source SHA.
-#   LRF_CHECKPOINT_ENABLE — set to 0 for a bounded non-resumable canary.
+#   LRF_CHECKPOINT_ENABLE — set to 0 to run with --checkpoint.no-enable, so the
+#     sweep writes no checkpoints at all (default 1 = enabled, resumable).
+#     Use 0 for LR sweeps: they are short and have nothing worth resuming, and
+#     at 20B the default interval wrote ~2 TB before dying on quota.
+#   LRF_CHECKPOINT_INTERVAL — steps between checkpoint saves when enabled (default 5).
 
 set -o pipefail
 
@@ -287,11 +291,12 @@ case "${LRF_MODE}" in
 esac
 LRF_TIMEOUT="${LRF_TIMEOUT:-1800}"
 LRF_CHECKPOINT_INTERVAL="${LRF_CHECKPOINT_INTERVAL:-5}"
+# Set LRF_CHECKPOINT_ENABLE=0 for a bounded, non-resumable sweep (no checkpoint
+# writes at all). This is the right mode for LR finders on disk-constrained
+# filesystems: a 100-step sweep has nothing worth resuming, and the default
+# interval of 5 steps wrote TBs of optimizer state for 20B. The sweep is then
+# not resumable; if it dies, rerun it.
 LRF_CHECKPOINT_ENABLE="${LRF_CHECKPOINT_ENABLE:-1}"
-if [[ "${LRF_CHECKPOINT_ENABLE}" == "0" ]]; then
-    echo "lr-finder FATAL: checkpointing is required for resumable LR sweeps" >&2
-    exit 2
-fi
 LRF_LBS="${LRF_LBS:-1}"
 # Sequence length. Was hardcoded to 8192 in the launch below, which is wrong
 # for any model whose measurements are at another length: every 30B datapoint

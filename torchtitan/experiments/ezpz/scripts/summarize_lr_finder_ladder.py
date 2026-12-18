@@ -9,15 +9,19 @@
 Twelve sweeps (3 sizes x 4 optimizers) are too many to read off plots and
 hand-transcribe into a report -- that transcription is where a digit gets
 dropped and a training arm launches at 10x its measured LR. This reads the
-CSVs the finder writes and reports each arm's blow-up and Smith-2015
-suggestion (blow-up / 10) using the finder's OWN analysis function, so the
-number here cannot disagree with the number the finder computed.
+CSVs the finder writes and reports each arm's suggested LR (the grid point
+where the smoothed loss bottoms out), its flat band (smoothed loss within
+0.05 nats of the minimum), and the minimum loss, using the finder's OWN
+analysis function, so the number here cannot disagree with the number the
+finder computed.
 
-An arm whose sweep never reached its cliff reports NO BLOW-UP rather than a
-suggestion. That is the case worth catching: the finder exits 0 in that
-situation, so an empty result otherwise looks like a healthy run. Muon's
-cliff at 30B/GBS=960 was 5.68e-03, 5.7x above the 1e-3 window the other
-optimizers use, which is exactly how a window ends up too narrow.
+An arm whose smoothed minimum sits on the last sweep point reports
+"MIN AT EDGE" instead of a suggestion: the curve never turned up, so the
+window is too narrow and LRF_MAX_LR needs widening. That is the case worth
+catching: the finder exits 0 in that situation, so an edge minimum looks
+like a healthy run. Muon's cliff at 30B/GBS=960 was 5.68e-03, 5.7x above
+the 1e-3 window the other optimizers use, which is exactly how a window
+ends up too narrow.
 
 Usage:
   python -m torchtitan.experiments.ezpz.scripts.summarize_lr_finder_ladder \
@@ -31,7 +35,7 @@ import csv
 import glob
 import os
 
-from torchtitan.experiments.ezpz.lr_finder import find_optimal_lr
+from torchtitan.experiments.ezpz.lr_finder import analyze_lr_curve
 
 SIZES = ("5b", "10b", "30b")
 OPTIMIZERS = ("adamw", "mano", "muon", "sophiag")
@@ -47,8 +51,8 @@ def _read(csv_path: str) -> tuple[list[float], list[float]]:
                 loss = float(row["loss"])
             except (KeyError, TypeError, ValueError):
                 continue
-            # A non-finite loss is the blow-up itself; keep it, the
-            # derivative analysis needs the rise to find the crossing.
+            # Keep non-finite losses; the smoothed curve needs the rise
+            # to locate the minimum.
             lrs.append(lr)
             losses.append(loss)
     return lrs, losses
@@ -93,60 +97,63 @@ def main() -> int:
                     (size, opt, None, None, None, f"{len(lrs)} rows -- too few")
                 )
                 continue
-            cands = find_optimal_lr(lrs, losses, smooth_frac=args.smooth_frac)
+            analysis = analyze_lr_curve(lrs, losses, smooth_frac=args.smooth_frac)
             finite = [x for x in losses if x == x and abs(x) != float("inf")]
-            min_loss = min(finite) if finite else None
-            if not cands:
+            raw_min = min(finite) if finite else None
+            if analysis is None:
                 rows.append(
                     (
                         size,
                         opt,
                         None,
                         None,
-                        min_loss,
-                        f"NO BLOW-UP in {min(lrs):.1e}-{max(lrs):.1e}"
-                        " -- widen LRF_MAX_LR",
+                        raw_min,
+                        f"<5 usable points ({len(lrs)} rows)",
                     )
                 )
                 continue
-
-            # find_optimal_lr returns EVERY negative-to-positive crossing, not
-            # just the cliff -- any noise wiggle early in the sweep is a local
-            # minimum too. On a real 20B adamw sweep it returned
-            # [2.31e-06, 3.95e-03]: the first is noise near the sweep's 1e-6
-            # start, the second is the true cliff at the loss minimum
-            # (3.98e-03). Taking cands[0] understated the LR by ~1700x.
-            #
-            # The blow-up is the crossing at or after the loss minimum: the
-            # curve must descend to its best value before the divergence that
-            # ends the usable band. Candidates below the minimum are on the
-            # descending branch and are not cliffs.
-            lr_at_min = lrs[min(range(len(losses)), key=lambda i: losses[i])]
-            after = [c for c in cands if c >= lr_at_min * 0.5]
-            blow = after[0] if after else cands[-1]
             note = f"{len(lrs)} rows"
-            if len(cands) > 1:
-                note += f"; {len(cands)} candidates, took {blow:.2e}"
-            rows.append((size, opt, blow / 10.0, blow, min_loss, note))
+            if analysis["lr"] >= lrs[-1]:
+                # Argmin sits on the last grid point: the curve never turned
+                # up, so the window closed before the minimum was bracketed.
+                note = f"MIN AT RIGHT EDGE -- widen LRF_MAX_LR ({note})"
+            rows.append(
+                (
+                    size,
+                    opt,
+                    analysis["lr"],
+                    (analysis["band_lo"], analysis["band_hi"]),
+                    analysis["min_loss"],
+                    note,
+                )
+            )
+
+    def fmt_band(band):
+        if band is None:
+            return "-"
+        lo, hi = band
+        return f"{lo:.1e}-{hi:.1e}"
 
     if args.markdown:
-        print("| size | optimizer | suggested LR | blow-up | min loss | note |")
-        print("|---|---|---:|---:|---:|---|")
-        for size, opt, sug, blow, ml, note in rows:
+        print(
+            "| size | optimizer | suggested LR | flat band (+0.05) | min loss | note |"
+        )
+        print("|---|---|---:|---|---:|---|")
+        for size, opt, sug, band, ml, note in rows:
             f = lambda v, p=".3e": f"{v:{p}}" if v is not None else ""
             print(
-                f"| {size} | {opt} | {f(sug)} | {f(blow)} | "
+                f"| {size} | {opt} | {f(sug)} | {fmt_band(band)} | "
                 f"{f(ml, '.4f')} | {note} |"
             )
     else:
         print(
-            f"{'size':>5} {'opt':>8} {'suggested':>11} {'blow-up':>11} "
+            f"{'size':>5} {'opt':>8} {'suggested':>11} {'flat band':>22} "
             f"{'min loss':>9}  note"
         )
-        for size, opt, sug, blow, ml, note in rows:
+        for size, opt, sug, band, ml, note in rows:
             f = lambda v, p=".3e": f"{v:{p}}" if v is not None else "-"
             print(
-                f"{size:>5} {opt:>8} {f(sug):>11} {f(blow):>11} "
+                f"{size:>5} {opt:>8} {f(sug):>11} {fmt_band(band):>22} "
                 f"{f(ml, '.4f'):>9}  {note}"
             )
 
