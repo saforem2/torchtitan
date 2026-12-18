@@ -47,11 +47,12 @@ normal approximation; no multiplicity correction):
 
 ![Paired treatment-vs-control deltas across pilot, replication, seedrun](figures/treatment-vs-control-3run.svg)
 
-Sign agreement across the three runs is 10/15 on the strict sign test (flips: MMLU, MMLU-continuation acc, HellaSwag acc, Winogrande, BoolQ). The robust
-effects that survive in **all three** runs are (a) the ARC-Easy acc/acc_norm regression
-(shrinking: -9.8/-15.5 -> -7.8/-14.4 -> -6.4/-8.5 acc / acc_norm; still far outside zero)
-and (b) gsm8k strict (+1.6 / +2.3 / +1.3 pp; the seedrun p=0.046 does NOT survive a
-Bonferroni correction over 15 tests, nor does pilot under an exact sign test).
+Sign agreement across the three runs is 10/15 on the strict sign test (flips: MMLU, MMLU-continuation acc, HellaSwag acc, Winogrande, BoolQ). The only
+effect that survives Bonferroni in **all three** runs is the ARC-Easy acc/acc_norm regression
+(shrinking: -9.8/-15.5 -> -7.8/-14.4 -> -6.4/-8.5 acc / acc_norm; still far outside zero).
+gsm8k strict is positive in all three (+1.6 / +2.3 / +1.3 pp) and survives in two: pilot
+(p=2.6e-3, borderline -- it fails under an exact sign test) and replication; the seedrun
+p=0.046 does NOT survive a Bonferroni correction over 15 tests.
 
 What does **not** survive: BoolQ, which was the third "survives Bonferroni in both runs"
 claim. It went +0.67pp (n.s.) in the seedrun, so BoolQ is no longer replicated. PIQA
@@ -61,19 +62,20 @@ after three runs: the reasoning mixture buys gsm8k-at-the-low-end and loses ARC-
 perplexity on the reasoning holdout falls by ~0.41-0.48 nats in every run (base panel flat:
 -0.014 / -0.005 / +0.003). Nothing here supports "reasoning data helps generally".
 
-Bonferroni (alpha = 0.05/15 = 0.00333) per run: pilot {gsm8k strict? no under exact sign test,
-MMLU, ARC-E acc, ARC-E acc_norm, boolq}; replication {gsm8k strict, ARC-E acc, ARC-E acc_norm,
-piqa acc, piqa acc_norm, boolq}; seedrun {ARC-E acc, ARC-E acc_norm, piqa acc, piqa acc_norm}.
-The intersection across all three runs is **ARC-Easy (acc and acc_norm)** and, on the
-replication-consistent reading, PIQA. gsm8k strict is positive in all three runs but only
-survives correction in the replication.
+Bonferroni (alpha = 0.05/15 = 0.00333, paired normal approximation) per run: pilot {gsm8k
+strict, MMLU, ARC-E acc, ARC-E acc_norm, boolq}; replication {gsm8k strict, ARC-E acc,
+ARC-E acc_norm, piqa acc, piqa acc_norm, boolq}; seedrun {ARC-E acc, ARC-E acc_norm, piqa acc,
+piqa acc_norm}. The intersection across all three runs is **ARC-Easy (acc and acc_norm)**
+only. PIQA survives in replication and seedrun, not the pilot. gsm8k strict is positive in
+all three runs and survives in pilot and replication; the pilot pass is borderline (an exact
+sign test on the same win/loss counts gives p = 3.8e-3, just above the bar).
 
 Holdout NLL delta (treatment - control): -0.410 (pilot) / -0.467 (replication) / -0.478 (seedrun).
 Base-panel delta: -0.014 / -0.005 / +0.003. The holdout gap is in-domain for the reasoning
 mixture; it is evidence the mixture was learned, not that it generalizes.
 
 What this does and does not support: replicated three times = the 2% reasoning mixture
-improves gsm8k point estimates (unsigned in two of three under strict correction),
+improves gsm8k point estimates (Bonferroni-significant in two of three, pilot borderline),
 reliably costs ARC-Easy, and reliably lowers in-domain holdout NLL. NOT supported:
 general reasoning improvement, MMLU gains, BoolQ retention, or a release-quality claim.
 Still n=1 per arm per run, 40 updates, no multiple-comparison correction in headlines.
@@ -100,8 +102,8 @@ paired normal approximations, no multiple-comparison correction):
 Interpretation, stated plainly: after three runs the only effect that survives in all
 three is the ARC-Easy regression (acc -9.8/-7.8/-6.4 pp; acc_norm -15.5/-14.4/-8.5 pp;
 all p<1e-6). gsm8k strict is directionally positive in all three (+1.59 / +2.35 / +1.29 pp)
-but only clears a Bonferroni bar (alpha = 0.05/15 = 0.00333) in the replication (p = 8.5e-4);
-pilot is p = 2.6e-3, seedrun p = 4.6e-2. PIQA is negative in replication and seedrun
+and clears a Bonferroni bar (alpha = 0.05/15 = 0.00333) in the replication (p = 8.5e-4) and,
+borderline, the pilot (p = 2.6e-3; 3.8e-3 under an exact sign test); seedrun p = 4.6e-2. PIQA is negative in replication and seedrun
 (both p < 1e-4) and not significant in the pilot. BoolQ flipped from -0.032 / -0.026
 (both Bonferroni-significant) to +0.007 (n.s.) in the seedrun, so the
 "BoolQ drops" claim did not survive. MMLU was positive in the pilot (p = 2.9e-5),
@@ -205,10 +207,10 @@ replication's `shuf0` draw.
   MMLU -0.24pp (n.s.); BoolQ +0.67pp (n.s.); hellaswag/winogrande/arc-challenge/mmlu_continuation flat.
 - Base panel NLL moved +0.003 (vs -0.005 replication, -0.014 pilot); holdout gap -0.478
   (vs -0.467 / -0.410). Seed panel identical across all three runs.
-- Three-run Bonferroni (alpha = 0.00333): pilot {gsm8k strict? (exact-test borderline), MMLU,
-  arc_easy x2, boolq}; replication {gsm8k strict, arc_easy x2, piqa x2, boolq}; seedrun
-  {arc_easy x2, piqa x2}. Only ARC-Easy survives in all three. BoolQ drops out. gsm8k strict
-  is sign-consistent (+) in all three runs but survives correction in only one.
+- Three-run Bonferroni (alpha = 0.00333, normal approx): pilot {gsm8k strict (exact-test
+  borderline), MMLU, arc_easy x2, boolq}; replication {gsm8k strict, arc_easy x2, piqa x2,
+  boolq}; seedrun {arc_easy x2, piqa x2}. Only ARC-Easy survives in all three. BoolQ drops
+  out. gsm8k strict is sign-consistent (+) in all three runs and survives correction in two.
 - Conclusion: the earlier "intersection of surviving effects = gsm8k strict + ARC-Easy + BoolQ"
   is not stable across a third permutation. Do not quote BoolQ. The durable claim is: 2%
   reasoning mixture -> gsm8k point estimate up, ARC-Easy down by 6-10pp, in-domain holdout NLL
@@ -694,13 +696,15 @@ guaranteed at other scales/mixtures.
 ### 2026-12-16 — three-run Bonferroni summary (pilot + replication + seedrun)
 
 Per-run Bonferroni survivors (alpha = 0.05/15):
-- Pilot: MMLU (2.9e-5), arc_easy acc, arc_easy acc_norm, boolq. gsm8k strict (2.6e-3) passes the
-  normal-approx bar but NOT the exact two-sided sign test (3.8e-3 > 3.33e-3).
+- Pilot: gsm8k strict (2.6e-3), MMLU (2.9e-5), arc_easy acc, arc_easy acc_norm, boolq. gsm8k
+  strict passes the normal-approx bar used throughout but NOT the exact two-sided sign test
+  (3.8e-3 > 3.33e-3).
 - Replication: gsm8k strict (8.5e-4), arc_easy acc, arc_easy acc_norm, piqa acc (1.9e-6),
   piqa acc_norm (6.9e-7), boolq (5.2e-5).
 - Seedrun: arc_easy acc (<1e-6), arc_easy acc_norm (<1e-6), piqa acc (5.6e-5),
   piqa acc_norm (1.3e-5). gsm8k strict raw p = 4.6e-2, does not survive.
 - Intersection across all three runs: **arc_easy acc and arc_easy acc_norm only.**
-  gsm8k strict is sign-consistent (+) in all three but survives correction in one.
+  gsm8k strict is sign-consistent (+) in all three and survives correction in two (pilot
+  borderline).
   BoolQ survived in two of three and flipped sign in the seedrun (+0.67pp, n.s.).
   MMLU never replicated (positive pilot, null replication, negative seedrun).

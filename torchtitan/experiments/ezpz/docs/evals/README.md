@@ -85,7 +85,8 @@ no multiplicity correction (Bonferroni in the pilot README):
 Survives Bonferroni in all three runs: **ARC-Easy (acc and acc_norm) only**. The
 ARC-Easy drop is miscalibration under acc_norm, not a capability cliff (near-tie
 flips, prediction shifts to later positions). gsm8k strict is positive in all
-three runs but survives correction only in the replication; BoolQ survived the
+three runs and survives correction in the pilot (borderline) and the replication, not
+the seedrun; PIQA survives in replication and seedrun only; BoolQ survived the
 first two runs and flipped to n.s. in the seedrun; MMLU never replicated.
 Holdout NLL improves (-0.41 / -0.47 / -0.48 nats) but is in-domain for
 the reasoning mixture. Do not read this as a general reasoning gain; MMLU is not

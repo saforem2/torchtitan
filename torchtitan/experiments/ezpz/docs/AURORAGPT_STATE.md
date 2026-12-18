@@ -2773,14 +2773,14 @@ Not a production lineage; a matched controlled fork of the 4B v2 step-56100 chec
 
 | metric | pilot T-C | replication T-C | seedrun T-C | Bonferroni |
 |---|---|---|---|---|
-| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | +0.0129 [+0.000, +0.026] (p=0.046) | replication only (3/3 sign-consistent) |
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | +0.0129 [+0.000, +0.026] (p=0.046) | pilot (borderline) + replication (3/3 sign-consistent) |
 | MMLU | +0.0155 [+0.008, +0.023] | +0.0074 [-0.001, +0.016] | -0.0024 [-0.011, +0.006] | pilot only |
 | ARC-Easy acc / acc_norm | -0.098 / -0.155 | -0.078 / -0.144 | -0.064 / -0.085 | **all three** (regression, not capability loss) |
 | PIQA acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | -0.027 / -0.028 | replication + seedrun |
 | BoolQ | -0.0324 | -0.0260 | +0.0067 (n.s.) | pilot + replication only (does NOT replicate) |
 | HellaSwag | +0.001 | +0.001 | -0.000 | neither |
 
-Holdout NLL gap (treatment - control): -0.410 / -0.467 / -0.478 (in-domain for the folded holdout panel). Base-panel NLL moved -0.014 / -0.005 / +0.003 -- treat absolute anchors cautiously. n=1 seed per arm, paired-normal CIs, no multiplicity correction in the headline. **Do not read as "reasoning data helps generally":** the only effect that survives Bonferroni in all three runs is the ARC-Easy regression (miscalibration, not lost capability). gsm8k strict is positive three times out of three but clears correction once; BoolQ, which survived the first two runs, flipped in the third; MMLU never survived. Nothing here is a production gate.
+Holdout NLL gap (treatment - control): -0.410 / -0.467 / -0.478 (in-domain for the folded holdout panel). Base-panel NLL moved -0.014 / -0.005 / +0.003 -- treat absolute anchors cautiously. n=1 seed per arm, paired-normal CIs, no multiplicity correction in the headline. **Do not read as "reasoning data helps generally":** the only effect that survives Bonferroni in all three runs is the ARC-Easy regression (miscalibration, not lost capability). gsm8k strict is positive three times out of three and clears correction twice (pilot borderline); BoolQ, which survived the first two runs, flipped in the third; MMLU never survived. Nothing here is a production gate.
 
 #### 6.1.4 Eval matrix and checkpoint inventory (2026-11-16)
 
