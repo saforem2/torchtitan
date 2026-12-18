@@ -211,7 +211,7 @@ TRAJECTORIES: list[dict] = [
         "source": "wandb",
         "key": "4b_v2_512",
         "tokens_per_step": 6144 * 4096,
-        "color": "#00897B",  # teal 600
+        "color": _pal.COLOR_4B,
         "linestyle": "-",
         "marker": None,
     },
