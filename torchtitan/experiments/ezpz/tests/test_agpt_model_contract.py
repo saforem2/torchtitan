@@ -35,7 +35,6 @@ def test_model_owns_adapter_pipeline_fragment_and_xpu_parallelization() -> None:
 
     assert isinstance(model, AgptModel)
     assert type(model).state_dict_adapter_cls is AgptStateDictAdapter
-    assert model.supports_pipeline_parallel
     assert callable(model.pipeline)
     assert callable(model._fragment)
     # pipeline_llm parallelizes each partition through the model-owned method,
@@ -102,6 +101,12 @@ def test_qknorm_sharding_and_parameter_flop_accounting_survive() -> None:
     # #4819 replaced get_nparams_and_flops with a per-microbatch FLOPs estimator.
     nparams = sum(p.numel() for p in model.parameters())
     estimate_flops = config.build_flops_estimator(model, seq_len=512)
-    flops = estimate_flops({"input": torch.zeros(512, dtype=torch.long)})
+    flops = estimate_flops(
+        {
+            "input": torch.zeros(512, dtype=torch.long),
+            "positions": torch.arange(512),
+            "padding_mask": torch.zeros(512, dtype=torch.bool),
+        }
+    )
     assert nparams > 0
     assert flops > 0

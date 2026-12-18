@@ -608,23 +608,15 @@ for model in "${MODELS[@]}"; do
             R_STATUS[$RUN_IDX]="UNKNOWN"
         fi
 
-        # Parse min loss and LR from finder output
-        min_line="$(grep 'Min loss @' "${logfile}" 2>/dev/null | tail -1 || true)"
-        if [[ -n "${min_line}" ]]; then
-            R_LR_AT_MIN[$RUN_IDX]="$(echo "${min_line}" | sed -n 's/.*lr=\([0-9.eE+-]*\).*/\1/p')"
-            R_MIN_LOSS[$RUN_IDX]="$(echo "${min_line}" | sed -n 's/.*loss=\([0-9.]*\).*/\1/p')"
+        # Parse the analyzed result line. The sweep writes
+        #   LR Finder: suggested LR = <lr> (min smoothed loss <loss>, ...)
+        result_line="$(grep 'LR Finder: suggested LR' "${logfile}" 2>/dev/null | tail -1 || true)"
+        if [[ -n "${result_line}" ]]; then
+            R_LR_AT_MIN[$RUN_IDX]="$(echo "${result_line}" | sed -n 's/.*suggested LR = \([0-9.eE+-]*\).*/\1/p')"
+            R_MIN_LOSS[$RUN_IDX]="$(echo "${result_line}" | sed -n 's/.*min smoothed loss \([0-9.]*\).*/\1/p')"
         else
-            # Parse from CSV if available
-            csv_dir="$(grep 'saved CSV to' "${logfile}" 2>/dev/null | sed -n 's/.*saved CSV to \(.*\)/\1/p' | head -1 || true)"
-            if [[ -n "${csv_dir}" && -f "${csv_dir}" ]]; then
-                # Find min loss row
-                min_row="$(tail -n +2 "${csv_dir}" | sort -t, -k2 -n | head -1 || true)"
-                R_LR_AT_MIN[$RUN_IDX]="$(echo "${min_row}" | cut -d, -f1)"
-                R_MIN_LOSS[$RUN_IDX]="$(echo "${min_row}" | cut -d, -f2)"
-            else
-                R_LR_AT_MIN[$RUN_IDX]="N/A"
-                R_MIN_LOSS[$RUN_IDX]="N/A"
-            fi
+            R_LR_AT_MIN[$RUN_IDX]="N/A"
+            R_MIN_LOSS[$RUN_IDX]="N/A"
         fi
 
         R_LR_AT_MIN[$RUN_IDX]="${R_LR_AT_MIN[$RUN_IDX]:-N/A}"

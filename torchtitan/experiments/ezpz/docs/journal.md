@@ -10,6 +10,30 @@ Results: [docs/evals/2026-12-17-v2-sunspot-sweep.md](./evals/2026-12-17-v2-sunsp
 
 Open: ~190 GB of redundant `sharded/` dirs on tegu from the first Globus transfer (each export's `index.json` points at the consolidated `model-*.safetensors`) are not deleted. Aurora-side copy also unverified as redundant. PR #148 (branch `docs/v2-sunspot-evals-20261217-clean`, base `ezpz`) carries the writeup; `docs/v2-sunspot-evals-20261217` (stacked on #143) is superseded and can be deleted.
 
+## 2026-12-16: 4B midtrain seedrun (second permutation) lands; BoolQ does not survive; only ARC-Easy replicates three-for-three
+
+**What this is.** A third, fully independent control/treatment pair for the 2% reasoning mixture pilot — same seed checkpoint (`agpt-v2-4b-4k-olmo-mix-n512-20261109` step-56100), same 40 updates, same 1,006,632,960 tokens/arm, but the packed corpus lines were permuted with a second draw (`olmo-mix-dp6144-shuf1.txt`, sha256 `9c3c04db...`, 24,576 shards, seed 1234) instead of the replication's `-shuf0`.
+
+**Jobs.** Training `9202857` (capacity, 8xAurora, submitted 2026-12-14 13:42Z, walltime 03:07:55, both arms exit 0, both to step 56140). Export: `9203064` (capacity) held the reservation-pending slot for ~7.5h with no progress; the script was given an atomic `mkdir` lock + both-markers gate so duplicates exit 0, then `9204047` (`debug-scaling`) won the race and produced both HF exports in 7m06s (exit 0); `9204048` (`debug`) exited 0 on the lock; `9203064` cancelled after markers landed. Eval `9204189` (`midtrain-seedrun-eval`, capacity, 24h wall, submitted 2026-12-14 19:34Z, started on a free exclusive node later, finished 2026-12-16, `Exit_status = 0`, wall 10:54:53). `ezpz status --remote aurora --backend iri` was the reliable probe — the Aurora scheduler reports no ETA for capacity jobs waiting on an exclusive node, and `qstat` shows only `node is in u...`. All six markers (`benchmarks`/`nll` x seed/control/treatment) verified. `artifacts/paired-report.json` (status `complete`, contract `c3193bdf`, `runner_sha256` `47ae4c61...`) at `/lus/flare/projects/AuroraGPT/foremans/midtrain-seedrun-20261212/artifacts/paired-report.json`.
+
+**Result (treatment - control, paired 95% CI, no multiplicity correction).**
+
+| metric | pilot | replication | seedrun |
+|---|---|---|---|
+| gsm8k strict EM | +0.0159 [+0.006,+0.026] | +0.0235 [+0.010,+0.037] | +0.0129 [+0.000,+0.026] (p=0.046) |
+| gsm8k flex | +0.0099 | +0.0212 | +0.0144 [+0.001,+0.028] (p=0.037) |
+| MMLU | +0.0155 (p=2.9e-05) | +0.0074 (p=0.076) | **-0.0024 (p=0.58)** |
+| arc_easy acc / acc_norm | -0.0976 / -0.1545 | -0.0783 / -0.1439 | -0.0640 / -0.0846 (both p<1e-6) |
+| piqa acc / acc_norm | -0.0114 / -0.0163 | -0.0288 / -0.0326 | -0.0267 / -0.0283 (p<1e-4) |
+| boolq | -0.0324 (p=2.7e-07) | -0.0260 (p=5.2e-05) | **+0.0067 (p=0.29, flipped)** |
+| hellaswag / winogrande / arc_challenge / mmlu_cont | flat | flat | flat |
+
+Bonferroni (alpha = 0.00333, normal approx): pilot {gsm8k strict, MMLU, arc_easy x2, boolq}; replication {gsm8k strict, arc_easy x2, piqa x2, boolq}; seedrun {arc_easy x2, piqa x2}. **The only effect surviving in all three runs is ARC-Easy (acc and acc_norm).** BoolQ, the second-surviving effect in both prior runs, does not replicate. gsm8k strict is sign-consistent (+) in all three and clears the bar in pilot and replication (pilot borderline: p = 3.8e-3 under an exact sign test).
+
+**Interpretation.** The superset claim "reasoning mixture helps reasoning, hurts commonsense" is wrong. What survives three draws: (1) ARC-Easy acc_norm is degraded by ~8-15pp every time, broadly, near-tie miscalibration, not a capability cliff (pilot decomposition; replication matched); (2) gsm8k point estimate rises by ~1-2pp, Bonferroni-significant in two of three (pilot borderline); (3) in-domain holdout NLL improves ~0.41-0.48 nats every time while base-panel NLL is flat (-0.014 / -0.005 / +0.003) — the mixture is learned, not generalized. MMLU and BoolQ are noise. Docs updated accordingly in the midtrain-pilot README, evals README and AURORAGPT_STATE.md. Chart: `midtrain-pilot/figures/treatment-vs-control-3run.{svg,png}` (house style, seedrun added as third series).
+
+**Caveats.** n=1 per arm per run; three runs is not a distribution; CIs are paired-normal approximations; no multiplicity correction in headlines; `arc_challenge` (25-shot) stays borderline in every run; base-panel NLL anchor is unstable across runs (pilot -0.014, replication -0.005, seedrun +0.003) — treat absolute NLL levels cautiously, deltas are the comparison.
+
 ## 2026-12-12: umbrella `9176336` walltime; queue state re-checked on Aurora
 
 - `qstat -f` on 2026-12-12: `9176336` (`umbrella-20261206.pbs`) is `F`, `queue=large`, `ctime` 2026-12-06 18:23:27 UTC, `resources_used.walltime` 24:00:27, `Exit_status=-29`, started 2026-12-10 00:30 UTC (per `comment = Job run at Thu Dec 10 at 00:30`; `estimated.start_time` said 00:26, an estimate). Continuation `9176668` (`umbrella-20261207.pbs`) still `Q` on `large` -- `Not Running: Not enough free nodes available`; `qstat` estimated start 2026-12-12 22:21 UTC (read 2026-12-12; PBS estimates slip and are not a start time).
@@ -29,7 +53,7 @@ Fix in `eval/plot_evals_combined.py` (`780b2eece`): figure now uses `constrained
 
 **What this is.** The matched 4B-vs-4B midtraining pilot finally has a full replication: same seed checkpoint (`agpt-v2-4b-4k-olmo-mix-n512-20261109` step-56100), forked pair per arm, 40 matched updates, 1,006,632,960 tokens/arm, control 0% reasoning data vs treatment 2%. The replication differs from the pilot only in packed-corpus line order (`olmo-mix-dp6144-shuf0.txt`, byte-identical line set to the pilot's `olmo-mix-dp6144.txt`, 24,576 shards; `debug.seed` unchanged at 42; `base_manifest_match: permuted-lines`).
 
-**Where it lives.** [docs/midtrain-pilot/](./midtrain-pilot/) (branch `feat/ezpz-midtrain-pilot-fix`, PR [#136](https://github.com/saforem2/torchtitan/pull/136)): validator/evaluator/report scripts, contract, audits, README with the full dated log, and a house-style paired-delta chart (`midtrain-pilot/figures/treatment-vs-control.svg`, ambivalent style + Iosevka25 via `utils/plot_style.py`). Linked from [docs/evals/README.md](./evals/README.md). Nothing here is merged; PR #136 is not approved.
+**Where it lives.** [docs/midtrain-pilot/](./midtrain-pilot/) (PR [#136](https://github.com/saforem2/torchtitan/pull/136), merged 2026-12-12 as `f7fa3c669c`): validator/evaluator/report scripts, contract, audits, README with the full dated log, and a house-style paired-delta chart (`midtrain-pilot/figures/treatment-vs-control.svg`, ambivalent style + Iosevka25 via `utils/plot_style.py`). Linked from [docs/evals/README.md](./evals/README.md).
 
 **Training (replication).** `9187349` (`midtrain-replicate`, capacity, 8xAurora, 12h wall): submitted 2026-12-10 14:36Z, started 12-11 04:40Z, finished 12-11 07:48Z, `qstat -fx` walltime 03:08:23, `Exit_status = 1`. The training itself succeeded: the log shows `MIDTRAIN_ARM_EXIT arm=control exit=0`, `arm=treatment exit=0`, and ends `MIDTRAIN_REPLICATE_TRAINING_DONE updates=40`. The job's exit 1 comes from the **post-training validator step**, which failed with `ValueError: full base manifest hash mismatch` (validator `62f617f1...`, the pre-fix build that hard-coded the unshuffled manifest sha). Fixed by the permutation-aware validator (`1e4228d6...`) which passed at 2026-12-11 16:45Z. Both arms reached step 56140. Checkpoints at `/lus/flare/projects/AuroraGPT/foremans/midtrain-replication-20261210/{control,treatment}/pilot/checkpoints/step-56140`. The training-side DCP metadata is unreadable by the frameworks torch build (see export failure below) — use the training env for anything that unpickles DCP metadata.
 
