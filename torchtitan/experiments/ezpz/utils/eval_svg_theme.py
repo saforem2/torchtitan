@@ -10,20 +10,27 @@ import re
 from html import escape
 from pathlib import Path
 
-# Dark theme OKLCH colors converted to sRGB. Some light ANSI hues use
-# darker shades so thin strokes have enough contrast on white.
+# Family hues from the Kitty-inspired palette, converted to sRGB at
+# OKLCH L=0.55 (light theme), L=0.76 (dark theme), and C=0.12 in both.
+# Use line patterns and markers to distinguish runs within a family.
+_BLUE = ("#3275b4", "#73b6fa")  # h=250
+_GREEN = ("#3e8343", "#7fc581")  # h=145
+_PINK = ("#a4517b", "#ea91bc")  # h=350
+_ORANGE = ("#a85a28", "#ee9a69")  # h=50
+_PURPLE = ("#7761b0", "#b7a1f5")  # h=295
+
 EVAL_COLORS = {
-    "#64b5f6": ("#0068fe", "#00b3e3"),
-    "#0d47a1": ("#004cb9", "#84d6eb"),
-    "#81c784": ("#007c20", "#43bf58"),
-    "#1b5e20": ("#003e22", "#b1ff59"),
-    "#008f7c": ("#006b61", "#6ee7c8"),
+    "#64b5f6": _BLUE,
+    "#0d47a1": _BLUE,
+    "#81c784": _GREEN,
+    "#1b5e20": _GREEN,
+    "#008f7c": _GREEN,
     "#78909c": ("#666666", "#999999"),
-    "#8e24aa": ("#007778", "#38d9a9"),
-    "#ec407a": ("#bd198d", "#ef7fff"),
-    "#6f17ff": ("#6f17ff", "#b388ff"),
-    "#fe3399": ("#fe3399", "#fc1a70"),
-    "#ff5723": ("#ff5723", "#f2ab47"),
+    "#8e24aa": _BLUE,
+    "#ec407a": _PURPLE,
+    "#6f17ff": _PURPLE,
+    "#fe3399": _PINK,
+    "#ff5723": _ORANGE,
     "#808080": ("#777777", "#999999"),
 }
 
