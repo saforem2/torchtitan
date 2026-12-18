@@ -780,8 +780,16 @@ function drawBoard() {
     scored.map(([k, c]) => {
       const nm = c.label || k;
       return `<tr><td title="${nm}">${nm}</td><td>${c.evals.step ?? "-"}</td>` +
-        cols.map(t => `<td>${c.evals.scores[t] == null ? "-"
-                          : c.evals.scores[t].toFixed(3)}</td>`).join("") +
+        cols.map(t => {
+          const v = c.evals.scores[t];
+          if (v == null) return "<td>-</td>";
+          // A score from an older checkpoint than the row's step carries
+          // that step, so it is not read as a result of the newest weights.
+          const ts = (c.evals.task_steps || {})[t];
+          const older = ts != null && ts !== c.evals.step;
+          return older ? `<td title="from step ${ts}">${v.toFixed(3)}@${ts}</td>`
+                       : `<td>${v.toFixed(3)}</td>`;
+        }).join("") +
         "</tr>";
     }).join("");
 }
