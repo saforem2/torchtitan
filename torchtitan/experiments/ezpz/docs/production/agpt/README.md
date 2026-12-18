@@ -2,10 +2,15 @@
 
 > Last updated: 2026-12-12 (heads re-audited on Aurora 2026-12-12, after umbrella `9176336`)
 >
-> **Restarted in v2 clones on 2026-04-30** after the bf16-master
+> **Prior 2B and 20B chains restarted on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
 > `dtype=float32` master weights. Historical bf16-tainted runs:
 > [`historical/v1-bf16/`](historical/v1-bf16/README.md).
+
+**AGPT model generations.** **v1** denotes the previous 2B and 20B configs.
+**v2** denotes the OLMo-3 tokenizer and 4,096-token configs. The 4B and 10B
+v2 chains have production results. The 2B and 20B v2 configs are pending.
+Historical records and run identifiers may use the earlier naming convention.
 
 ## Combined dense training overlay
 

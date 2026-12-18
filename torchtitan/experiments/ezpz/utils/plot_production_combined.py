@@ -123,7 +123,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "2b",
-        "label": "2B-TT v2 (n256, async)",
+        "label": "2B-TT v1 (n256, async)",
         "source": "wandb",
         "key": "2b_v2_256",
         "tokens_per_step": 6144 * 8192,
@@ -133,7 +133,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "2b",
-        "label": "2B-TT v2 (n512, sync)",
+        "label": "2B-TT v1 (n512, sync)",
         "source": "wandb",
         "key": "2b_v2_512",
         "tokens_per_step": 12288 * 8192,
@@ -149,12 +149,12 @@ TRAJECTORIES: list[dict] = [
         # its base already consumed. Only this chain needs the offset; every
         # other trajectory starts from scratch at step 0.
         "model": "2b",
-        "label": "2B-TT v2 stage-2 (n512, dolmino-mix)",
+        "label": "2B-TT v1 stage-2 (n512, dolmino-mix)",
         "source": "wandb",
         "key": "2b_v2_512_stage2_dolmino",
         "tokens_per_step": 12288 * 8192,
         "token_offset_b": STAGE1_2B_TOKENS / 1e9,
-        "color": _pal.COLOR_STAGE2,
+        "color": _pal.COLOR_STAGE2_512N,
         "linestyle": "-",
         "marker": None,
     },
@@ -162,7 +162,7 @@ TRAJECTORIES: list[dict] = [
         # Stage-2 continued pre-training on dolmino-mix-1124, seeded from the
         # completed stage-1 n256 endpoint. Its W&B step numbering restarts.
         "model": "2b",
-        "label": "2B-TT v2 stage-2 (n256, dolmino-mix)",
+        "label": "2B-TT v1 stage-2 (n256, dolmino-mix)",
         "source": "wandb",
         "key": "2b_v2_256_stage2_dolmino",
         "tokens_per_step": 6144 * 8192,
@@ -173,7 +173,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 (n256)",
+        "label": "20B-TT v1 (n256)",
         "source": "wandb",
         "key": "20b_v2_256",
         # GBS 6144 (trajectories.py). 3072 was the v1 256N chain's GBS; using it
@@ -185,7 +185,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 (n512, resumed on n256)",
+        "label": "20B-TT v1 (n512, resumed on n256)",
         "source": "wandb",
         "key": "20b_v2_512",
         "tokens_per_step": 12288 * 8192,
@@ -195,7 +195,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 fork from step-3000 (n256, GBS 12288)",
+        "label": "20B-TT v1 fork from step-3000 (n256, GBS 12288)",
         "source": "wandb",
         "key": "20b_v2_256_gbs12288_from3000",
         "tokens_per_step": 12288 * 8192,

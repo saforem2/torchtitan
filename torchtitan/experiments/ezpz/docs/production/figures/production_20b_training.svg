@@ -2124,7 +2124,7 @@ L 672.110925 99.726
 " style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #81c784; stroke-width: 1.8"/>
     </g>
     <g id="text_9">
-     <!-- 20B-TT v2 (n256)  (step 26,899, 29% of 4.67T) -->
+     <!-- 20B-TT v1 (n256)  (step 26,899, 29% of 4.67T) -->
      <g style="fill: #838383" transform="translate(678.510925 102.526) scale(0.08 -0.08)">
       <defs>
        <path id="Iosevka25-25" d="M 410 0
@@ -2790,7 +2790,7 @@ z
       <use xlink:href="#Iosevka25-37" transform="translate(250 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(300 0)"/>
       <use xlink:href="#Iosevka25-59" transform="translate(350 0)"/>
-      <use xlink:href="#Iosevka25-15" transform="translate(400 0)"/>
+      <use xlink:href="#Iosevka25-14" transform="translate(400 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(450 0)"/>
       <use xlink:href="#Iosevka25-b" transform="translate(500 0)"/>
       <use xlink:href="#Iosevka25-51" transform="translate(550 0)"/>
@@ -2836,7 +2836,7 @@ L 672.110925 113.726
 " style="fill: none; stroke: #1b5e20; stroke-width: 1.8; stroke-linecap: round"/>
     </g>
     <g id="text_10">
-     <!-- 20B-TT v2 (n512, resumed on n256)  (step 13,347, 29% of 4.67T) -->
+     <!-- 20B-TT v1 (n512, resumed on n256)  (step 13,347, 29% of 4.67T) -->
      <g style="fill: #838383" transform="translate(678.510925 116.526) scale(0.08 -0.08)">
       <defs>
        <path id="Iosevka25-14" d="M 1542 0
@@ -2996,7 +2996,7 @@ z
       <use xlink:href="#Iosevka25-37" transform="translate(250 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(300 0)"/>
       <use xlink:href="#Iosevka25-59" transform="translate(350 0)"/>
-      <use xlink:href="#Iosevka25-15" transform="translate(400 0)"/>
+      <use xlink:href="#Iosevka25-14" transform="translate(400 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(450 0)"/>
       <use xlink:href="#Iosevka25-b" transform="translate(500 0)"/>
       <use xlink:href="#Iosevka25-51" transform="translate(550 0)"/>
@@ -3059,7 +3059,7 @@ L 672.110925 127.726
 " style="fill: none; stroke-dasharray: 1.8,2.97; stroke-dashoffset: 0; stroke: #43a047; stroke-width: 1.8"/>
     </g>
     <g id="text_11">
-     <!-- 20B-TT v2 fork from step-3000 (n256, GBS 12288)  (step 5,195, 11% of 4.67T) -->
+     <!-- 20B-TT v1 fork from step-3000 (n256, GBS 12288)  (step 5,195, 11% of 4.67T) -->
      <g style="fill: #838383" transform="translate(678.510925 130.526) scale(0.08 -0.08)">
       <defs>
        <path id="Iosevka25-4e" d="M 512 0
@@ -3212,7 +3212,7 @@ z
       <use xlink:href="#Iosevka25-37" transform="translate(250 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(300 0)"/>
       <use xlink:href="#Iosevka25-59" transform="translate(350 0)"/>
-      <use xlink:href="#Iosevka25-15" transform="translate(400 0)"/>
+      <use xlink:href="#Iosevka25-14" transform="translate(400 0)"/>
       <use xlink:href="#Iosevka25-3" transform="translate(450 0)"/>
       <use xlink:href="#Iosevka25-49" transform="translate(500 0)"/>
       <use xlink:href="#Iosevka25-52" transform="translate(550 0)"/>

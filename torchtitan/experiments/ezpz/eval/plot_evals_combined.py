@@ -166,7 +166,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "x",
     },
     {
-        "label": "2B 256N (6144)",
+        "label": "2B v1 256N (6144)",
         "eval_subdir": "agpt-2b-v2-256n",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
@@ -175,7 +175,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "o",
     },
     {
-        "label": "2B 512N (12288)",
+        "label": "2B v1 512N (12288)",
         "eval_subdir": "agpt-2b-v2-512n",
         "corrected_subdir": "agpt-2b-v2-512n-ropefix",
         "switch_step": 30401,
@@ -192,7 +192,7 @@ TRAJECTORIES: list[dict] = [
     # 43 eval points on disk. The exclusion silently kept all of them off the
     # chart. Restored 2026-08-16.
     {
-        "label": "20B 256N (6144)",
+        "label": "20B v1 256N (6144)",
         "eval_subdir": "agpt-20b-v2-256n",
         "corrected_subdir": "agpt-20b-v2-256n-ropefix",
         "switch_step": 3101,
@@ -206,7 +206,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "^",
     },
     {
-        "label": "20B 512N -> const-LR",
+        "label": "20B v1 512N -> const-LR",
         "eval_subdir": "agpt-20b-v2-512n",
         # The chain did not stop at 7,600. It forked to a constant LR at
         # step 9,000 and kept running; those evals land in a sibling dir
@@ -228,17 +228,17 @@ TRAJECTORIES: list[dict] = [
     # Stage-2 chains restart their step counter at 1 but carry the parent's
     # tokens, so the token axis needs prior_tokens -- see load_dcp below.
     {
-        "label": "2B 512N stage-2",
+        "label": "2B v1 512N stage-2",
         "eval_subdir": "agpt-2b-v2-512n-stage2",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
         "prior_tokens": OLMO_MIX_1124_TOKENS,
-        "color": COLOR_STAGE2,
+        "color": _pal.COLOR_STAGE2_512N,
         "linestyle": "-",
         "marker": "P",
     },
     {
-        "label": "2B 256N stage-2",
+        "label": "2B v1 256N stage-2",
         "eval_subdir": "agpt-2b-v2-256n-stage2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
@@ -251,7 +251,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "X",
     },
     {
-        "label": "2B 512N const-LR",
+        "label": "2B v1 512N const-LR",
         "eval_subdir": "agpt-2b-v2-512n-constlr",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -263,7 +263,7 @@ TRAJECTORIES: list[dict] = [
     # their eval step numbers are not comparable to the 8k-seq chains; the
     # token axis is.
     {
-        "label": "4B 512N (seq 4096)",
+        "label": "4B v2 512N (seq 4096)",
         "eval_subdir": "4b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -272,7 +272,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "o",
     },
     {
-        "label": "10B 512N (seq 4096)",
+        "label": "10B v2 512N (seq 4096)",
         "eval_subdir": "10b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -283,7 +283,7 @@ TRAJECTORIES: list[dict] = [
     # Continues the parent 20B-512N step counter (step 3000 seed), so no
     # prior_tokens offset; token axis is comparable to the 20B-512N chain.
     {
-        "label": "20B 256N from-3000",
+        "label": "20B v1 256N from-3000",
         "eval_subdir": "20b-3000-fork",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -293,7 +293,7 @@ TRAJECTORIES: list[dict] = [
     },
     # Steps continue the parent 2B 512N chain (39901-46429); no prior_tokens.
     {
-        "label": "2B 512N REAL fixedpos",
+        "label": "2B v1 512N REAL fixedpos",
         "eval_subdir": "2b-real",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -676,7 +676,7 @@ def main() -> None:
         fontsize=8,
         handlelength=1.6,
         columnspacing=1.0,
-        title="AuroraGPT v2 — Eval Benchmarks vs Training Tokens (all production trajectories)",
+        title="AuroraGPT — Eval Benchmarks vs Training Tokens (all production trajectories)",
         title_fontsize=13,
     )
 

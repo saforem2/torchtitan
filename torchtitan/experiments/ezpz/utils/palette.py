@@ -69,14 +69,15 @@ COLOR_FORK = "#8E24AA"  # purple 600 -- LR/schedule forks off a base chain
 # so reading it as "more of the same curve" would be wrong. The stage-2 rose shade distinguishes the
 # corpus change from the stage-1 2B blues. Was teal 600 until 2026-08-17; teal sat close
 # enough to the 20B greens to be mistaken for one at a glance.
-COLOR_STAGE2 = "#EC407A"  # pink 400
+COLOR_STAGE2 = "#EC407A"  # rose, 256N stage-2 evals
+COLOR_STAGE2_512N = "#6F17FF"
 
 # Keyed by utils/trajectories.py trajectory keys.
 CHAIN_COLORS: dict[str, str] = {
     "2b_v2_256": COLOR_2B_256N,
     "2b_v2_512": COLOR_2B_512N,
     "2b_v2_512_lr3.22e-5": COLOR_FORK,
-    "2b_v2_512_stage2_dolmino": COLOR_STAGE2,
+    "2b_v2_512_stage2_dolmino": COLOR_STAGE2_512N,
     "20b_v2_256": COLOR_20B_256N,
     "20b_v2_512": COLOR_20B_512N,
     "80b_v2_256": COLOR_80B_256N,

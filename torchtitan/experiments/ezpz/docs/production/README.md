@@ -8,6 +8,11 @@ Polaris training, see the [Polaris production page](polaris/README.md).
 [Umbrella chronology](#umbrella-chronology-nov-dec-2026) ·
 [Known issues](#known-issues)
 
+**AGPT model generations.** **v1** denotes the previous 2B and 20B configs.
+**v2** denotes the OLMo-3 tokenizer and 4,096-token configs. The 4B and 10B
+v2 chains have production results. The 2B and 20B v2 configs are pending.
+Historical records and run identifiers may use the earlier naming convention.
+
 ## Active Runs
 
 > **Aurora PBS, 2026-12-17:** continuation `9203243` was queued, v2 umbrella
