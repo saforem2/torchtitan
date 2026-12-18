@@ -116,7 +116,7 @@ Per-slot detail for every umbrella: [dispatch log](../dispatch-log.md).
 > current.
 
 - **2B 256N async chain COMPLETE -- step 92,859 = 4.674T tokens (100.0%**
-  of target), final loss **2.652**. The full v2 2B base pre-training run is
+  of target), final loss **2.652**. The full 2B v1 base pre-training run is
   done. Modern eval suite (mmlu 5-shot ~8 steps + gsm8k 5-shot) backfilled
   across the chain 2026-07-24. [8558531](2b/n256/README.md).
 - **2B 512N sync chain at step 39,600** (loss **~2.71**, ~3.99T tokens,
@@ -304,7 +304,7 @@ grad_norm / TFLOPS / TPS) and eval scores live at:
 ## Historical v1 (bf16-tainted) runs
 
 All pre-2026-04-30 production runs used `--training.dtype=bfloat16`,
-which silently froze RMSNorm.weight at its 1.0 init. v2 is the clean
+which silently froze RMSNorm.weight at its 1.0 init. The v1 fp32-master restart is the clean
 restart on `--training.dtype=float32`. v1 archive (training curves,
 v1-vs-v2 overlays, job tables, log paths):
 [`historical/v1-bf16/`](historical/v1-bf16/README.md). Root-cause
@@ -314,30 +314,30 @@ diagnosis: [`guides/training-dtype-bf16-norm-freeze.md`](../../guides/training-d
 
 ### 2B 512N — Loss / Throughput / MFU
 
-![2B v2 512N Training](2b/n512/figures/production_2b_v2_512n.svg)
+![2B v1 512N Training](2b/n512/figures/production_2b_v2_512n.svg)
 
 ### 2B 512N — Diagnostics
 
-![2B v2 512N Diagnostics](2b/n512/figures/training_diagnostics_2b_v2_512n.svg)
+![2B v1 512N Diagnostics](2b/n512/figures/training_diagnostics_2b_v2_512n.svg)
 
 ### 2B 512N — Tokens vs Wall Clock
 
-![2B v2 512N Tokens vs Time](2b/n512/figures/tokens_vs_time_2b_v2_512n.svg)
+![2B v1 512N Tokens vs Time](2b/n512/figures/tokens_vs_time_2b_v2_512n.svg)
 
 ### 20B 512N — Loss / Throughput / MFU
 
-![20B v2 512N Training](20b/n512/figures/production_20b_v2_512n.svg)
+![20B v1 512N Training](20b/n512/figures/production_20b_v2_512n.svg)
 
 ### 20B 512N — Diagnostics
 
-![20B v2 512N Diagnostics](20b/n512/figures/training_diagnostics_20b_v2_512n.svg)
+![20B v1 512N Diagnostics](20b/n512/figures/training_diagnostics_20b_v2_512n.svg)
 
 ### 20B 512N — Tokens vs Wall Clock
 
-![20B v2 512N Tokens vs Time](20b/n512/figures/tokens_vs_time_20b_v2_512n.svg)
+![20B v1 512N Tokens vs Time](20b/n512/figures/tokens_vs_time_20b_v2_512n.svg)
 
 <details>
-<summary><strong>2B 256N v2 (async chain COMPLETE at step 92,859) — click to expand</strong></summary>
+<summary><strong>2B 256N v1 (async chain COMPLETE at step 92,859) — click to expand</strong></summary>
 
 Separate ckpt trajectory at 256 nodes (`gbs6144`, independent from
 the canonical 512N `gbs12288` chain). Was the **per-token comparator** for the 20B 512N sync chain; that chain is
@@ -346,12 +346,12 @@ target)**. Eval plateau: ARC-Easy ~0.645,
 HellaSwag acc_norm ~0.547 — now beaten by 20B 512N sync on every benchmark
 per token.
 
-![2B v2 256N Diagnostics](2b/n256/figures/training_diagnostics_2b_v2_256n.svg)
+![2B v1 256N Diagnostics](2b/n256/figures/training_diagnostics_2b_v2_256n.svg)
 
 </details>
 
 <details>
-<summary><strong>20B 256N v2 (idle since 2026-08-26, step 10,369) -- click to expand</strong></summary>
+<summary><strong>20B 256N v1 (historical August snapshot) -- click to expand</strong></summary>
 
 Separate ckpt trajectory at 256 nodes (`gbs6144`, independent from
 the canonical 512N `gbs12288` chain). History: 8463659 (NODE_FAIL after
@@ -366,7 +366,7 @@ only pre-training chain the last umbrella to seat (`8773440`) actually
 advanced -- seat `t2`, +201 steps, loss 2.31488 -> 2.24577 -- and nothing has
 run since.
 
-![20B v2 256N Diagnostics](20b/n256/figures/training_diagnostics_20b_v2_256n.svg)
+![20B v1 256N Diagnostics](20b/n256/figures/training_diagnostics_20b_v2_256n.svg)
 
 </details>
 
@@ -379,6 +379,6 @@ per-token gap to 256N is achievable with LR scaling. Two short runs:
 8467141 (4h) and 8467142 (1h53m). Writes to its own ckpt dir
 `gbs12288-lr3.22e-5`.
 
-![2B v2 512N LR=3.22e-5 Training](2b/n512/figures/production_2b_v2_512_lr3.22e-5n.svg)
+![2B v1 512N LR=3.22e-5 Training](2b/n512/figures/production_2b_v2_512_lr3.22e-5n.svg)
 
 </details>

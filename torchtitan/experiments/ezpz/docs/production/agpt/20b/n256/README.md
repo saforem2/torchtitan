@@ -1,12 +1,14 @@
 # Production Training — agpt 20B @ 256 nodes
 
 > **Eval scores:** see [`docs/evals/agpt/20b/`](../../../../evals/agpt/20b/README.md)
-> for the v2 lm-eval results.
+> for the v1 lm-eval results.
 > **Latest backfill:** step 17,500 (`8880658`, finished successfully on
 > 2026-09-30) — HellaSwag `acc_norm` 0.6786, ARC-Easy `acc` 0.6814,
 > ARC-Challenge 25-shot `acc_norm` 0.4505, Winogrande `acc` 0.5699.
 
-## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--256n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
 > Last updated: 2026-12-17
 >
@@ -108,8 +110,8 @@
 
 | Field | Value |
 |-------|-------|
-| Clone | `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/torchtitan-ezpz/` (relocated 2026-06-12 from `agpt-20b-v2/` to reduce Lustre dir-size pressure on the v2 subtree; `mv` was metadata-only on same FS, no data copy) |
-| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh) (one script handles all v2 node counts via env vars) |
+| Clone | `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/torchtitan-ezpz/` (relocated 2026-06-12 from `agpt-20b-v2/` to reduce Lustre dir-size pressure on the v1 subtree; `mv` was metadata-only on same FS, no data copy) |
+| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh) (one script handles all v1 node counts via env vars) |
 | Stack | torch 2.13 venv (yeet-env tarball mode; venv symlinked from `agpt-20b-v2/`) |
 | Optimizer | SophiaG, LR=2.28e-5 |
 | Compile | on |
@@ -125,15 +127,15 @@
 The dashboard covers W&B training through step 26,899. The Aurora
 checkpoint head checked on December 17 is step 26,800.
 
-![20B v2 256N Training](figures/production_20b_v2_256n.svg)
+![20B v1 256N Training](figures/production_20b_v2_256n.svg)
 
 ### Diagnostics
 
-![20B v2 256N Diagnostics](figures/training_diagnostics_20b_v2_256n.svg)
+![20B v1 256N Diagnostics](figures/training_diagnostics_20b_v2_256n.svg)
 
 ### Tokens vs Wall Clock
 
-![20B v2 256N Tokens vs Time](figures/tokens_vs_time_20b_v2_256n.svg)
+![20B v1 256N Tokens vs Time](figures/tokens_vs_time_20b_v2_256n.svg)
 
 ### Progress
 
@@ -195,7 +197,9 @@ checkpoint head checked on December 17 is step 26,800.
 > Note the checkpoints live in this chain's OWN clone under
 > `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/`, not the main repo tree.
 
-## v2 -- 20B @ 256N -- job 8661913 (MISLABELED "constlr"; actually from-scratch)
+<a id="v2----20b--256n----job-8661913-mislabeled-constlr-actually-from-scratch"></a>
+
+## v1 -- 20B @ 256N -- job 8661913 (MISLABELED "constlr"; actually from-scratch)
 
 > **Correction (2026-07-12):** this run was originally recorded here as a
 > "constant-LR fork from the trained base." That was WRONG. Inspecting the

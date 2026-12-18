@@ -182,7 +182,7 @@ the separate 25-shot ARC-Challenge results.
 ~609B tokens (step 6,050, loss ~2.44, 13.0% of the 4.67T target) is **already at the level the 2B chains reach around
 ~2T tokens** on HellaSwag norm and ARC-Easy. The 2B-MDS reference
 (blue, ~7.77T tokens, SophiaG continuation) sets the upper-bound
-ceiling for the 2B size class — the v2 256N 2B chain (salmon-red)
+ceiling for the 2B size class — the v1 256N 2B chain (salmon-red)
 has since reached its full 4.67T budget (step-92,859, loss ~2.65)
 and the 512N chain (dark red) is at ~3.99T (step-39,600, 85.3%).
 
@@ -196,8 +196,8 @@ Regenerate with:
 
 | Model | Source | Steps Evaluated | Status |
 |-------|--------|-----------------|--------|
-| [agpt 2B](agpt/2b/) | torchtitan DCP (v1 + v2 256N async + v2 512N sync) | v2 256N through step-92,859 + v2 512N through step-39,600 | **🏁 Sync-mode workaround validated 2026-05-24** |
-| [agpt 20B](agpt/20b/) | torchtitan DCP (v1 + v2 512N sync + v2 256N) | v2 512N through step-6,050 + v2 256N through step-5,900 | **🏁 20B 512N sync beats 2B 256N async per token on every benchmark (2026-05-27)** -- see the RoPE note below |
+| [agpt 2B](agpt/2b/) | torchtitan DCP (BF16-master baseline + v1 256N async + v1 512N sync) | v1 256N through step-92,859 + v1 512N through step-39,600 | **🏁 Sync-mode workaround validated 2026-05-24** |
+| [agpt 20B](agpt/20b/) | torchtitan DCP (BF16-master baseline + v1 512N sync + v1 256N) | v1 512N through step-6,050 + v1 256N through step-5,900 | **🏁 20B 512N sync beats 2B 256N async per token on every benchmark (2026-05-27)** -- see the RoPE note below |
 | [agpt 2B (MDS)](agpt/2b-mds/) | Megatron-DeepSpeed SophiaG | steps 5K–140K (28 unique × 3 replicates) | Done — clean reference baseline |
 
 > **Chain-state note (added 2026-08-31).** The "Steps Evaluated" column and the

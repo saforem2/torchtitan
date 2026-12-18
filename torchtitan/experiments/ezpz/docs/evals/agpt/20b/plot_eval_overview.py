@@ -5,7 +5,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-"""Overlay v1 (bf16-master, broken) vs v2 (fp32-master, current) 20B
+"""Overlay the BF16-master baseline and FP32-master v1 20B
 eval scores on a single figure per task.
 
 The v1 scores are hardcoded from the eval table in this directory's
@@ -338,11 +338,11 @@ V2_STYLE = {
     # Canonical palette shared across all production charts.
     # 20B 256N was a one-off NODE_FAIL run; kept here as orange (the
     # user's shared palette doesn't reserve a color for it).
-    256: {"color": "#fb8c00", "marker": "^", "label_prefix": "v2 256N"},
+    256: {"color": "#fb8c00", "marker": "^", "label_prefix": "v1 256N"},
     512: {
         "color": "#1b8a3a",
         "marker": "D",
-        "label_prefix": "v2 512N sync -> const-LR",
+        "label_prefix": "v1 512N sync -> const-LR",
     },
 }
 
@@ -356,7 +356,7 @@ def plot_per_task(
 ) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 9))
     fig.suptitle(
-        "AuroraGPT 20B  —  v1 (bf16, broken) vs v2 (fp32) vs 2B-MDS reference",
+        "AuroraGPT 20B  —  bf16-master baseline vs v1 (fp32) vs 2B-MDS reference",
         fontsize=12,
         fontweight="bold",
     )
@@ -380,7 +380,7 @@ def plot_per_task(
             lw=1.4,
             color="#94a3b8",
             alpha=0.85,
-            label=f"v1 256N (n={len(v1_steps)})",
+            label=f"bf16-master 256N (n={len(v1_steps)})",
         )
 
         # 2B-MDS reference (different model size — included to show the
@@ -408,7 +408,7 @@ def plot_per_task(
             if not v2_traj:
                 continue
             style = V2_STYLE.get(
-                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"}
+                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v1 {nodes}N"}
             )
             gbs = v2_gbs[nodes]
             v2_steps = sorted(v2_traj)
@@ -460,7 +460,7 @@ def print_table(
     v2_by_nodes: dict[int, dict[int, dict[str, float]]],
     v2_gbs: dict[int, int],
 ) -> None:
-    print("\n## v1 vs v2 — by training step\n")
+    print("\n## BF16-master baseline and v1 — by training step\n")
     print("| Run | Step | Tokens (B) | HellaSwag | ARC-Easy | ARC-Chall | Winogrande |")
     print("|-----|-----:|-----------:|----------:|---------:|----------:|-----------:|")
     for step in sorted(v1):
@@ -474,7 +474,7 @@ def print_table(
     for nodes in sorted(v2_by_nodes):
         v2 = v2_by_nodes[nodes]
         gbs = v2_gbs[nodes]
-        label = "v2 512N sync -> const-LR" if nodes == 512 else f"v2 {nodes}N"
+        label = "v1 512N sync -> const-LR" if nodes == 512 else f"v1 {nodes}N"
         for step in sorted(v2):
             s = v2[step]
             tok = _tokens_for(step, gbs, V2_SEQ)
@@ -502,10 +502,10 @@ def main() -> None:
         )
         v2_by_nodes[nodes] = traj
         v2_gbs[nodes] = gbs
-        print(f"loaded v2 {nodes}N: {len(traj)} steps from {path}")
+        print(f"loaded v1 {nodes}N: {len(traj)} steps from {path}")
     mds = load_mds()
     print(f"loaded 2B-MDS reference: {len(mds)} steps from {MDS_RESULTS_BASE}")
-    print(f"loaded v1: {len(V1_RESULTS)} steps")
+    print(f"loaded BF16-master: {len(V1_RESULTS)} steps")
 
     # Refuse to overwrite a good figure with an empty one. outputs/evals is
     # gitignored and lives on the cluster, so running this from a laptop

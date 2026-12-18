@@ -1,9 +1,11 @@
 # Production Training — agpt 2B @ 256 nodes
 
 > **Eval scores:** see [`docs/evals/agpt/2b/`](../../../../evals/agpt/2b/README.md)
-> for the v2 lm-eval results.
+> for the v1 lm-eval results.
 
-## v2 — 2B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--2b--256n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 2B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
 > Last updated: 2026-12-17 (no change to this chain since 2026-06-29; stage-2 head note below)
 >
@@ -15,7 +17,7 @@
 > 2026-06-29 at step-92,859 = the full pre-training budget. Continuation
 > `8558532` (cont13) was queued behind it but has <1 checkpoint-interval
 > (~90 steps) of slack to the target -- effectively a no-op, and it never
-> advanced the chain. This v2 2B
+> advanced the chain. This v1 2B
 > 256N pre-training run is done; subsequent tokens would be continued
 > pre-training (CPT), not the base run.
 >
@@ -105,15 +107,15 @@
 
 ### Loss / Throughput / MFU
 
-![2B v2 256N Training](figures/production_2b_v2_256n.svg)
+![2B v1 256N Training](figures/production_2b_v2_256n.svg)
 
 ### Diagnostics
 
-![2B v2 256N Diagnostics](figures/training_diagnostics_2b_v2_256n.svg)
+![2B v1 256N Diagnostics](figures/training_diagnostics_2b_v2_256n.svg)
 
 ### Tokens vs Wall Clock
 
-![2B v2 256N Tokens vs Time](figures/tokens_vs_time_2b_v2_256n.svg)
+![2B v1 256N Tokens vs Time](figures/tokens_vs_time_2b_v2_256n.svg)
 
 ### Progress
 
@@ -136,7 +138,7 @@
 | **[`8521630`](#log-8521630)** | 2026-06-12 → 2026-06-13 | 12h | 74,300 → **80,400** (last log step-80,404) | ~3,400-3,900 | ~13-14.5% | Done (**clean walltime exit at 12h00m22s**). Async mode. `afterany` continuation of 8521626 — landed 2026-06-12 14:42 after **9 days of `small` queue contention**. Loss **2.66325 → 2.66286**, grad_norm steady ~0.14. **+51 ckpts persisted** (step-74,400..step-80,400, last persisted 8 seconds before walltime kill). No NaN, no NODE_FAIL. |
 | **[`8534293`](#log-8534293)** | 2026-06-14 → 2026-06-15 | 12h | 80,400 → **86,260** (last log) | ~3,200-3,900 | ~12-14.5% | Done (**clean 12h walltime exit at 04:45**). Async mode. `afterany` continuation of 8521630. Loss **2.656**, grad_norm ~0.10. **+59 ckpts persisted** (step-80,500..step-86,200). No NaN, no NODE_FAIL. |
 | **`8572612`** | 2026-06-28 | 2h (sneak) | 86,200 → **86,674** | ~3,400 | ~13% | Done (**clean walltime exit -29 at 07:03**). 2h short-walltime "sneak" (256N, sync, `CKPT_INTERVAL=25`) on the rolled-back pre-fused clone — first run after the fused-optimizer ckpt-resume incident (see [2026-06-26 experiment](../../../../experiments/agpt/aurora/20260626-512n-sneak-umbrella-walltime.md)). Resumed step-86,200 **clean** (no Missing-key), loss **2.65**, grad_norm ~0.13. **+19 ckpts persisted** (step-86,225..step-86,674, every 25 steps). No NaN, no NODE_FAIL. Not a chain continuation — opportunistic advance; cont12/8558531 will resume from step-86,674. |
-| `8558531` | 2026-06-28 → 2026-06-29 | ~10.2h | 86,674 → **92,859** | ~3,400 | ~13% | **Done — TARGET REACHED.** `afterany` cont12, resumed step-86,674 clean. Ran ~10.2h, **clean exit 0** at 03:03 on 2026-06-29, final ckpt **step-92,859 = 4.674T tokens (100.0%** of the 4.67T target). Loss ~2.64. This completes the v2 2B 256N base pre-training run. |
+| `8558531` | 2026-06-28 → 2026-06-29 | ~10.2h | 86,674 → **92,859** | ~3,400 | ~13% | **Done — TARGET REACHED.** `afterany` cont12, resumed step-86,674 clean. Ran ~10.2h, **clean exit 0** at 03:03 on 2026-06-29, final ckpt **step-92,859 = 4.674T tokens (100.0%** of the 4.67T target). Loss ~2.64. This completes the v1 2B 256N base pre-training run. |
 | `8558532` | — | 12h | (cont13) | — | — | **Queued** behind 8558531, but <1 ckpt-interval (~90 steps) to target — effectively a no-op now that 8558531 reached 92,859. |
 
 **Latest checkpoint:** step-92,859 (FINAL -- target reached; cont12/8558531 finished clean exit 0 on 2026-06-29, ~10.2h)

@@ -7,7 +7,9 @@
 > queue release). Needs a smaller-scale repro (768N? 896N?) before
 > resubmitting.
 
-## v2 — 20B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--1024n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
 
 | Field | Value |
 |-------|-------|

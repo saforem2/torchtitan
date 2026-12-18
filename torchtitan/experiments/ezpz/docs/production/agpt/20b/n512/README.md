@@ -156,9 +156,11 @@ optimizer-update or checkpoint acceptance gate can run.
 > on every benchmark** — ARC-Easy 0.665, HellaSwag norm 0.574 at
 > step-3200 (vs 2B 256N async ~0.646 / ~0.547 at step-45,500). First
 > time the bigger model has outperformed the smaller one at matched
-> token counts in this entire v2 experiment.
+> token counts in this entire v1 experiment.
 
-## v2 — 20B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--512n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
 
 | Field | Value |
 |-------|-------|
@@ -178,15 +180,15 @@ optimizer-update or checkpoint acceptance gate can run.
 The dashboard covers W&B training through step 13,347. The Aurora
 checkpoint head checked on December 17 is step 13,300.
 
-![20B v2 512N Training](figures/production_20b_v2_512n.svg)
+![20B v1 512N Training](figures/production_20b_v2_512n.svg)
 
 ### Diagnostics
 
-![20B v2 512N Diagnostics](figures/training_diagnostics_20b_v2_512n.svg)
+![20B v1 512N Diagnostics](figures/training_diagnostics_20b_v2_512n.svg)
 
 ### Tokens vs Wall Clock
 
-![20B v2 512N Tokens vs Time](figures/tokens_vs_time_20b_v2_512n.svg)
+![20B v1 512N Tokens vs Time](figures/tokens_vs_time_20b_v2_512n.svg)
 
 ### Progress (chain)
 
@@ -262,7 +264,7 @@ and advanced the chain by 614 steps, persisting 6 ckpts. `8505259`
 `8507200` (2026-05-26 → 05-27) added another 670 steps + 6 more ckpts.
 The chain now sits at step **3,270, loss 2.65**, with **24 ckpts
 persisted** across four consecutive sync-mode dispatches. **Loss
-descended 2.86 → 2.65 in 1,227 steps** — the v2 fp32 master chain
+descended 2.86 → 2.65 in 1,227 steps** — the v1 fp32 master chain
 is converging cleanly.
 
 `8508214` (next continuation) was **Q in `small`** since 03:44 and

@@ -25,7 +25,7 @@
 
 | Field | Value |
 |-------|-------|
-| Base model | `agpt-2b-v2-256n-step92859` (completed v2 256N base, 4.674T tokens, 1.99B params, llama arch) |
+| Base model | `agpt-2b-v2-256n-step92859` (completed v1 256N base, 4.674T tokens, 1.99B params, llama arch) |
 | Base source | Aurora DCP `agpt-2b-sophiag-olmo-mix-1124-n256-gbs6144/step-92859` -> HF-converted -> staged to Sunspot as `AuroraGPT-2B-v2-256n-step92859-hf` |
 | Recipe | mix-spec `tulu-3-sft-mixture:0.65 + metamathqa:0.15 + ultrachat-200k:0.20` (metamathqa swapped for OpenMathInstruct-2 to dodge the XPU oneCCL barrier) |
 | Trainer | TRL `SFTTrainer` (HF Trainer base, FSDP full_shard) |

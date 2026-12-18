@@ -557,7 +557,7 @@ Carried step-1,100 -> 3,100 via the relocated `agpt-20b-n256/` clone chain
    discovered RMSNorm.weight was frozen at 1.0 by sub-ULP updates at
    bf16. v2 runs fix this; checkpoints from before the fix are
    tainted. See [bf16-norm-freeze guide](../guides/training-dtype-bf16-norm-freeze.md).
-2. **NODE_FAIL at end-of-walltime is common** — both v2 2B runs hit
+2. **NODE_FAIL at end-of-walltime is common** — both 2B v1 runs hit
    NODE_FAIL after 6 hours of clean training, with TPS dragging from
    ~5K → ~30 in the final few hundred steps before kill. Single bad
    node taking down the whole job. Mitigation: keep_latest_k=0 (keep
@@ -612,7 +612,7 @@ Full-scale production training of AuroraGPT models on the
 [olmo-mix-1124](https://huggingface.co/datasets/allenai/olmo-mix-1124) dataset
 (4.67T tokens) across Aurora compute nodes.
 
-**Restarted on 2026-04-30 (v2)** after discovering the bf16-master
+**Restarted on 2026-04-30 with fp32 master weights** after discovering the bf16-master
 RMSNorm-freeze bug. All current production runs use `dtype=float32`
 master weights, plain CrossEntropyLoss, LBS=2 with the torch 2.13 venv
 (yeet-env tarball mode). See

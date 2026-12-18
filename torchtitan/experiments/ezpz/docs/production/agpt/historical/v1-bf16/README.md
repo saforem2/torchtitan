@@ -19,21 +19,21 @@ Full diagnosis + side-by-side weight evidence:
 [`docs/guides/training-dtype-bf16-norm-freeze.md`](../../../../guides/training-dtype-bf16-norm-freeze.md).
 
 The fix flipped the default to `--training.dtype=float32`. All
-production was restarted from scratch in v2 clones on 2026-04-30.
+production was restarted from scratch in FP32-master v1 clones on 2026-04-30.
 
-## v1 vs v2 overlays
+## BF16-master baseline vs FP32-master v1
 
-Same training-loss axes, both trajectories overlaid. v1 (gray, bf16)
+Same training-loss axes, both trajectories overlaid. The BF16-master baseline (gray)
 descends — attention/FFN are unfrozen — but the divergence shows up at
-*eval* time, where v1 stays in the noise band and v2 lifts cleanly.
+*eval* time, where the baseline stays in the noise band and the FP32-master v1 restart improves.
 
 ### 2B
 
-![2B v1 vs v2 overlay](figures/overlay_2b_v1_vs_v2.svg)
+![2B BF16-master baseline vs FP32-master v1](figures/overlay_2b_v1_vs_v2.svg)
 
 ### 20B
 
-![20B v1 vs v2 overlay](figures/overlay_20b_v1_vs_v2.svg)
+![20B BF16-master baseline vs FP32-master v1](figures/overlay_20b_v1_vs_v2.svg)
 
 Regenerate via:
 

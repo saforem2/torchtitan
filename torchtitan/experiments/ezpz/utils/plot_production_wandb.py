@@ -433,19 +433,17 @@ def plot_overlay(
     dashboard.
 
     Each ``series`` entry is a dict with:
-        - ``key``    : PRODUCTION_RUNS key (used in the legend)
+        - ``key``    : PRODUCTION_RUNS key
         - ``data``   : already-fetched + concatenated W&B history
         - ``color``  : matplotlib color
         - ``alpha``  : line alpha (raw curve uses 0.4× this)
 
-    The point is to make the v1 (bf16-tainted) vs v2 (fp32) contrast
-    visually unmissable: the loss curves descend together but their
-    *eval-time* behavior diverges because v1 has frozen RMSNorm
-    weights. See docs/guides/training-dtype-bf16-norm-freeze.md.
+    Compare the BF16-master baseline with the FP32-master v1 restart.
+    The baseline has frozen RMSNorm weights. See docs/guides/training-dtype-bf16-norm-freeze.md.
     """
     fig, axes = plt.subplots(3, 1, figsize=(14, 10), sharex=True)
     fig.suptitle(
-        f"AuroraGPT {model_name.upper()} — v1 (bf16-master) vs v2 (fp32-master)",
+        f"AuroraGPT {model_name.upper()} | BF16 master vs v1 FP32 master",
         fontsize=14,
         fontweight="bold",
     )
@@ -468,7 +466,11 @@ def plot_overlay(
 
         color = s["color"]
         alpha = s["alpha"]
-        label = s["key"]
+        _, generation, nodes, *variant = s["key"].split("_")
+        precision_label = "BF16" if generation == "v1" else "v1"
+        label = f"{precision_label} {nodes}N"
+        if variant:
+            label = f"{label} ({variant[0]})"
 
         axes[0].plot(
             steps, loss, color=color, alpha=0.4 * alpha, linewidth=0.5, rasterized=True

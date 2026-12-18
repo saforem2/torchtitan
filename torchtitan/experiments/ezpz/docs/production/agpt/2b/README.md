@@ -8,7 +8,7 @@
 
 > Last updated: 2026-12-04
 >
-> Current v2 production runs on `--training.dtype=float32`.
+> Current v1 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
 > [`../historical/v1-bf16/`](../historical/v1-bf16/README.md) along
 > with the diagnosis link.
@@ -67,10 +67,10 @@ For the cross-model view (2B + 20B together), see
 
 | Trajectory | Status | Cumulative steps | Loss | Tokens |
 |------------|--------|-----------------:|-----:|-------:|
-| [**v2 256N (async)**](n256/README.md) (per-token comparator) | **COMPLETE** 2026-06-29 (step-92,859 = 100% of 4.67T target); finished by cont12 (8558531). Now the base for CPT ([../../cpt/](../../cpt/README.md)) + SFT. | **92,859** | **2.6524** | **~4.674T (100.0%)** |
-| [**v2 512N (sync)**](n512/README.md) (canonical chain) | **COMPLETE (stage 1)** 2026-08-13 19:11 UTC (step-46,429 = 100% of the 4.67T budget), as umbrella 8744247 trainer 0, `FAILOVER STOP: success`, rc=0. No stage-1 budget left. Follow-on stage-2 head is **23,746**; tail eval `8880872` passed. | **46,429** | **2.6869** | **~4.67T (100.0%)** |
-| [v2 1024N](n1024/README.md) | Crashed at startup (12,288-rank init OOM/SIGSEGV); not retried | — | — | — |
-| v2 512N sqrt(2)-LR fork | 8467141 → 8467142 (separate ckpt dir `gbs12288-lr3.22e-5`) | 200 | — | ~20B |
+| [**v1 256N (async)**](n256/README.md) (per-token comparator) | **COMPLETE** 2026-06-29 (step-92,859 = 100% of 4.67T target); finished by cont12 (8558531). Now the base for CPT ([../../cpt/](../../cpt/README.md)) + SFT. | **92,859** | **2.6524** | **~4.674T (100.0%)** |
+| [**v1 512N (sync)**](n512/README.md) (canonical chain) | **COMPLETE (stage 1)** 2026-08-13 19:11 UTC (step-46,429 = 100% of the 4.67T budget), as umbrella 8744247 trainer 0, `FAILOVER STOP: success`, rc=0. No stage-1 budget left. Follow-on stage-2 head is **23,746**; tail eval `8880872` passed. | **46,429** | **2.6869** | **~4.67T (100.0%)** |
+| [v1 1024N](n1024/README.md) | Crashed at startup (12,288-rank init OOM/SIGSEGV); not retried | — | — | — |
+| v1 512N sqrt(2)-LR fork | 8467141 → 8467142 (separate ckpt dir `gbs12288-lr3.22e-5`) | 200 | — | ~20B |
 
 **Headline (2026-09-30): both 2B stage-1 chains are done; stage-2 tails are
 being backfilled.**
@@ -101,11 +101,11 @@ The "LIVE" and step figures in this block are NOT current:**
 
 ## Per-trajectory detail
 
-- [n256/](n256/README.md) — v2 256N async (canonical per-token comparator;
+- [n256/](n256/README.md) — v1 256N async (canonical per-token comparator;
   COMPLETE at step-92,859)
-- [n512/](n512/README.md) — **canonical v2 512N sync chain** (COMPLETE at
+- [n512/](n512/README.md) — **canonical v1 512N sync chain** (COMPLETE at
   step-46,429 on 2026-08-13; stage 2 + the constant-LR fork are idle)
-- [n1024/](n1024/README.md) — v2 1024N (8463182/8463183 both crashed
+- [n1024/](n1024/README.md) — v1 1024N (8463182/8463183 both crashed
   at 12,288-rank init; needs 768N/896N bracket before retry)
 
 ## Eval scores

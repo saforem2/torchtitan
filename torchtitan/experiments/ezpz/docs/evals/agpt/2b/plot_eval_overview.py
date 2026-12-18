@@ -5,7 +5,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-"""Overlay v2 (fp32-master, current production) 2B eval scores
+"""Overlay v1 (fp32 master) 2B eval scores
 against the 2B-MDS reference ceiling on a single figure per task.
 
 v1 (bf16-master, archived) results are now at
@@ -239,12 +239,12 @@ def _tokens_for(step: int, gbs: int, seq: int) -> float:
 # Per-trajectory plot styles (one entry per V2_TRAJECTORIES key).
 V2_STYLE = {
     # Canonical palette shared across all production charts.
-    256: {"color": "#ef5350", "marker": "s", "label_prefix": "v2 256N"},
-    512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v2 512N"},
+    256: {"color": "#ef5350", "marker": "s", "label_prefix": "v1 256N"},
+    512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v1 512N"},
     "512c": {
         "color": "#ff9800",
         "marker": "o",
-        "label_prefix": "v2 512N const-LR fork",
+        "label_prefix": "v1 512N const-LR fork",
     },
 }
 
@@ -257,7 +257,7 @@ def plot_per_task(
 ) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 9))
     fig.suptitle(
-        "AuroraGPT 2B  —  v2 (fp32-master, current production) vs MDS (SophiaG reference)",
+        "AuroraGPT 2B  —  v1 (fp32 master) vs MDS (SophiaG reference)",
         fontsize=12,
         fontweight="bold",
     )
@@ -294,7 +294,7 @@ def plot_per_task(
             if not v2_traj:
                 continue
             style = V2_STYLE.get(
-                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"}
+                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v1 {nodes}N"}
             )
             gbs = v2_gbs[nodes]
             v2_steps = sorted(v2_traj)
@@ -372,7 +372,7 @@ def main() -> None:
         traj = load_v2_trajectory(path, corrected_path, switch)
         v2_by_nodes[nodes] = traj
         v2_gbs[nodes] = gbs
-        print(f"loaded v2 {nodes}N: {len(traj)} steps from {path}")
+        print(f"loaded v1 {nodes}N: {len(traj)} steps from {path}")
     for key, (path, gbs) in FORK_TRAJECTORIES.items():
         v2_by_nodes[key] = _load_one(path, pin_shots=True)
         v2_gbs[key] = gbs

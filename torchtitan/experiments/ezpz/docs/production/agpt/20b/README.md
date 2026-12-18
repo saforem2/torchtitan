@@ -39,7 +39,7 @@
 > took the 256N to `step-21100` and logged the 512N 10,801 -> 10,882 without a
 > new checkpoint ([write-up](../../2026-11-11-umbrella-2088n.md)).
 >
-> Current v2 production runs on `--training.dtype=float32`.
+> Current v1 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
 > [`../historical/v1-bf16/`](../historical/v1-bf16/README.md) along
 > with the diagnosis link.
@@ -48,7 +48,7 @@
 
 ![all 20B trajectories](../../figures/production_20b_training.svg)
 
-The December 17 overlay shows the 256N and 512N v2 lineages and the
+The December 17 overlay shows the 256N and 512N v1 lineages and the
 step-3000 fork versus tokens consumed. See the [20B eval page](../../../evals/agpt/20b/README.md)
 for the separately rebuilt RoPE-corrected benchmark chart. Three panels: training loss / TPS-per-GPU /
 MFU. Refreshed via `python3 -m
@@ -79,9 +79,9 @@ per-task table.
 
 | Trajectory | Status | Cumulative steps | Loss | Tokens |
 |------------|--------|-----------------:|-----:|-------:|
-| [**v2 512N**](n512/README.md) (`constlr-from9000-fixedpos` fork) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Runs on 256N since `9107532`. | **13,300** (disk, 2026-12-17) | **2.3873** (step 13,314) | **1.339T (28.6%)** |
-| [v2 256N](n256/README.md) (`fixedpos`) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Per-token comparator to the 512N chain. | **26,800** (disk, 2026-12-17) | **2.3643** (step 26,899) | **1.349T (28.9%)** |
-| [v2 1024N](n1024/README.md) | First attempt 8463183 crashed at startup (SIGSEGV at 12,288 ranks); not retried | — | — | — |
+| [**v1 512N**](n512/README.md) (`constlr-from9000-fixedpos` fork) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Runs on 256N since `9107532`. | **13,300** (disk, 2026-12-17) | **2.3873** (step 13,314) | **1.339T (28.6%)** |
+| [v1 256N](n256/README.md) (`fixedpos`) | **Idle since 2026-12-14** (umbrella `9176668` walltime). Per-token comparator to the 512N chain. | **26,800** (disk, 2026-12-17) | **2.3643** (step 26,899) | **1.349T (28.9%)** |
+| [v1 1024N](n1024/README.md) | First attempt 8463183 crashed at startup (SIGSEGV at 12,288 ranks); not retried | — | — | — |
 
 **Canonical 512N chain (sync-mode)**: 8505258 (🏁 sync-mode
 breakthrough, +6) → 8505259 (+6) → 8507197 (+6) → 8507200 (+6,
@@ -98,11 +98,11 @@ native auto-retry and then to the ~2,098N umbrellas; see
 
 ## Per-trajectory detail
 
-- [n512/](n512/README.md) -- **current v2 512N constant-LR fixedpos fork** (idle since
+- [n512/](n512/README.md) -- **current v1 512N constant-LR fixedpos fork** (idle since
   2026-12-11; persisted step 12,900, logged tip 12,938, loss 2.397)
-- [n256/](n256/README.md) -- v2 256N fixedpos (idle since 2026-12-11; persisted
+- [n256/](n256/README.md) -- v1 256N fixedpos (idle since 2026-12-11; persisted
   step 25,800, logged tip 25,882, loss 2.377)
-- [n1024/](n1024/README.md) — v2 1024N (8463183 crashed at startup,
+- [n1024/](n1024/README.md) — v1 1024N (8463183 crashed at startup,
   std::bad_alloc / SIGSEGV — needs 768N/896N bracket before retry)
 
 ## Eval scores

@@ -7,7 +7,9 @@
 > (matches the 20B 1024N crash from the same queue release). Needs a
 > smaller-scale repro (768N? 896N?) before resubmitting.
 
-## v2 — 2B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--2b--1024n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 2B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
 
 | Field | Value |
 |-------|-------|

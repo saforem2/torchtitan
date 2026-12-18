@@ -2750,8 +2750,8 @@ Key comparative findings (with caveats):
 | Claim | Status | Source |
 |---|---|---|
 | 2B-256 plateaued from ~step 36k (~2T tok) to 92,859: HS 0.5595->0.5610 over the last ~635B tok | Holds | [evals/agpt/2b/README.md](./evals/agpt/2b/README.md) "Saturation note" |
-| 2B-256 beats 2B-512 by 3-8pp at matched tokens and ties it at matched steps (large-batch under-training) | Holds (early steps only) | same, "v2 256N vs v2 512N" |
-| 2B-256 final vs MDS: HS -3.1pp, ARC-C -3.4pp, Wino -3.7pp | Holds | same, "v2 256N vs MDS reference ceiling" |
+| 2B-256 beats 2B-512 by 3-8pp at matched tokens and ties it at matched steps (large-batch under-training) | Holds (early steps only) | same, "v1 256N vs v1 512N" |
+| 2B-256 final vs MDS: HS -3.1pp, ARC-C -3.4pp, Wino -3.7pp | Holds | same, "v1 256N vs MDS reference ceiling" |
 | 2B-256 ARC-E dip to ~0.59 at steps 74.4k-86.2k | **Harness artifact** (older batch); RESOLVED 2026-07-01 | same, "ARC-Easy caveat RESOLVED" |
 | "20B-512 @ step 6,050 matches 2B at ~2T tokens" / "20B beats 2B per token" | **Confounded**: made on RoPE-corrupted exports; re-eval done (72/72) but comparison **not re-derived** | [evals/README.md](./evals/README.md) "RoPE note" |
 | 20B step-4,400 beats 2B step-69,900 on every task (HS +7.8pp) | Clean (pre-switch) | [evals/agpt/20b/README.md](./evals/agpt/20b/README.md) "Headline finding" |
