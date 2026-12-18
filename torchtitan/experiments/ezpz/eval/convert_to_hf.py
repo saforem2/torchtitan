@@ -178,7 +178,7 @@ def _convert_to_hf(
         with torch.device("cpu"):
             model = ModelWrapper(model_config.build())
         state_dict = _checkpoint_load_state_dict(
-            model._get_state_dict(), sd_adapter, checkpoint_keys
+            model.snapshot_state_dict(), sd_adapter, checkpoint_keys
         )
     dcp.load(
         state_dict,

@@ -394,6 +394,15 @@ TRAJECTORIES: list[dict] = [
             # chain on 256N / GBS 12288 (LBS 2 x GAS 2). W&B co4su70j (sage-mountain-6478),
             # live as of 2026-12-05 at ~12119.
             "co4su70j",
+            # 2026-12-17: seat-0 relaunches (Dec 5-14), found by find_missing_runs
+            # (--checkpoint.folder == this chain's ckpt dir; 0-step runs omitted).
+            "3d4cfv21",  # Dec  5 finished, to 12300
+            "zckdqemk",  # Dec  6 crashed, to 12324
+            "ds8egs0a",  # Dec 10 crashed, to 12921
+            "0kdrwlvj",  # Dec 13 crashed, to 13156
+            "apa50wow",  # Dec 14 crashed, to 13247
+            "pfkukwqe",  # Dec 14 crashed, to 13347
+            "jryaexwg",  # Dec 14 crashed, to 13314
         ],
         # Backfill for the 5399->6801 hole, added 2026-08-16.
         #
@@ -609,6 +618,14 @@ TRAJECTORIES: list[dict] = [
             # Umbrella 9155162 seat 1 (Nov 30): j72jui8u (eager-salad-6478),
             # live as of 2026-12-05 at ~24500.
             "j72jui8u",
+            # 2026-12-17: seat-1 relaunches (Dec 10-14), found by find_missing_runs
+            # (--checkpoint.folder == this chain's ckpt dir; 0-step runs omitted).
+            "fkddof1p",  # Dec 10 crashed, to 25361
+            "41wnlr37",  # Dec 10 crashed, to 25574
+            "b6yo2d44",  # Dec 10 crashed, to 25559
+            "nkjyw70v",  # Dec 10 crashed, to 25881
+            "6eit1y09",  # Dec 13 crashed, to 26367
+            "jewtr9ty",  # Dec 14 crashed, to 26899
         ],
         # 17 of this chain's 20 runs end in state "crashed" (12h/2h dispatches
         # hitting walltime), and a crashed run's final steps often never sync --
@@ -711,6 +728,16 @@ TRAJECTORIES: list[dict] = [
             "srof40h9",  # umbrella 9144388
             "5ed05459",  # umbrella 9146603
             "a1ifpc46",  # umbrella 9146603
+            # 2026-12-17: seat-5 relaunches (Dec 2-14), found by find_missing_runs
+            # (--checkpoint.folder == this chain's ckpt dir; 0-step runs omitted).
+            "86pleuxz",  # Dec  2 crashed, to 4050
+            "ufar22ew",  # Dec  5 crashed, to 4267
+            "by4nsb6g",  # Dec  5 crashed, to 4244
+            "wnptbxkz",  # Dec 10 crashed, to 4567
+            "vw3cp1k9",  # Dec 10 crashed, to 4767
+            "0ws0scmq",  # Dec 13 crashed, to 4956
+            "6usa2q67",  # Dec 14 crashed, to 5156
+            "hkbkl03d",  # Dec 14 crashed, to 5195
         ],
         "olog_fallbacks": None,
         # Evals land in 20b-3000-fork/ (steps 3200-4000, added 2026-12-03);
@@ -1050,6 +1077,11 @@ TRAJECTORIES: list[dict] = [
             # both target this Polaris ckpt folder and are ordered by resume.
             "shcl72f6",
             "thmd4sge",
+            # ilgn2l02=7753579 (6201-6580), rq0kbuej=7753580 (6501-6859,
+            # grad_norm guard abort at 6859). Verified 2026-12-17 against the
+            # Polaris logs; last complete checkpoint is step-6800.
+            "ilgn2l02",
+            "rq0kbuej",
         ],
         # .o-log fallbacks are Polaris-only paths under /eagle; they are
         # unreachable off-cluster, and every leg above returned rows from
@@ -1089,6 +1121,10 @@ TRAJECTORIES: list[dict] = [
             # Umbrella 9155162 seat 3 (Nov 30): xnzgei2i (eternal-mountain-6483),
             # live as of 2026-12-05 at ~45800.
             "xnzgei2i",
+            # 2026-12-17: seat-3 relaunches (Dec 10-14), found by find_missing_runs
+            # (--checkpoint.folder == this chain's ckpt dir; 0-step runs omitted).
+            "nu0iewcv",  # Dec 10 crashed, to 69800
+            "fjzhuf3c",  # Dec 13 crashed, to 83500
         ],
         "olog_fallbacks": {
             "qvoynx28": "logs/multi-autoretry-9146603/trainer-3-v2-4b-n512-attempt-1.console.log",
@@ -1124,6 +1160,10 @@ TRAJECTORIES: list[dict] = [
             # Umbrella 9155162 seat 4 (Nov 30): rzdnx8ju (zesty-plant-6482),
             # live as of 2026-12-05 at ~28700.
             "rzdnx8ju",
+            # 2026-12-17: two later runs wrote this dir and are deliberately NOT
+            # listed. 7ys8bzdk (Dec 10) logged 32501..32555 at ~2.42 but its last
+            # row is a 0.00034 crash artifact; sd109633 (Dec 13) resumed from
+            # step-32500 and logged NaN for every step 32501..32534.
         ],
         "olog_fallbacks": {
             "tygtm2rs": "logs/multi-autoretry-9146603/trainer-4-v2-10b-n512-attempt-1.console.log",

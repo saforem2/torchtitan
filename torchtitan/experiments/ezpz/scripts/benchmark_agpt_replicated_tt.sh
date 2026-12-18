@@ -211,9 +211,9 @@ else
             REDUCE="${BENCH_FSDP_REDUCE_DTYPE:-float32}"
             case "${RESHARD}" in default|always|never) ;; *) echo "Unknown BENCH_FSDP_RESHARD=${RESHARD}" >&2; exit 2;; esac
             case "${REDUCE}" in float32|bfloat16) ;; *) echo "Unknown BENCH_FSDP_REDUCE_DTYPE=${REDUCE}" >&2; exit 2;; esac
-            DEFER=(--parallelism.no-fsdp-defer-gradient-reduction)
-            [[ "${BENCH_FSDP_DEFER:-0}" == 1 ]] && DEFER=(--parallelism.fsdp-defer-gradient-reduction)
-            FSDP_KNOBS=(--parallelism.fsdp-reshard-after-forward="${RESHARD}"
+            DEFER=(--parallelism.storage-sharding.no-defer-gradient-reduction)
+            [[ "${BENCH_FSDP_DEFER:-0}" == 1 ]] && DEFER=(--parallelism.storage-sharding.defer-gradient-reduction)
+            FSDP_KNOBS=(--parallelism.storage-sharding.reshard-after-forward="${RESHARD}"
                 --training.mixed-precision-reduce="${REDUCE}" "${DEFER[@]}")
             case "${ARM}" in
                 fsdp-eager|fsdp-losscompile)

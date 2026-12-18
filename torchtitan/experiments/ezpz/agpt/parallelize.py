@@ -188,8 +188,8 @@ def parallelize_llama(
         param_dtype=TORCH_DTYPE_MAP[precision.param_dtype],
         reduce_dtype=TORCH_DTYPE_MAP[precision.reduce_dtype],
         pp_enabled=parallel_dims.pp_enabled,
-        cpu_offload=parallelism.fsdp_enable_cpu_offloading,
-        reshard_after_forward_policy=parallelism.fsdp_reshard_after_forward,
+        cpu_offload=parallelism.storage_sharding.enable_cpu_offloading,
+        reshard_after_forward_policy=parallelism.storage_sharding.reshard_after_forward,
         separate_fsdp_modules=fp32_norm_modules,
     )
 
@@ -198,7 +198,7 @@ def parallelize_llama(
     else:
         logger.info("Applied FSDP to the model")
 
-    if parallelism.fsdp_enable_cpu_offloading:
+    if parallelism.storage_sharding.enable_cpu_offloading:
         logger.info("Applied CPU Offloading to the model")
 
     return model

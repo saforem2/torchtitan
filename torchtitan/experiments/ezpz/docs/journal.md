@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-17: v2 4B/10B Sunspot eval sweep (jobs 12488567/12488570/12488574/12488575, top-up 12488582)
+
+Full sweep of the `agpt-v2-*` 4B/10B chains on Sunspot `workq` (`-A datascience`, one 12-tile PVC node), because Aurora `capacity` was saturated. Harness: `lm_eval` HF backend, bf16, batch 16, `HF_HUB_OFFLINE=1` against a pre-warmed `hf_cache` (shared egress IP returned HTTP 429 otherwise), CPU backend, 12 `lm_eval` processes pinned one per tile via `ZE_AFFINITY_MASK`. Cancelled probe `12488574` after 4 min; final sweep `12488575` exited clean, `failures: 0`; ARC-C 0-shot top-up `12488582` exited clean with 18/18 written. Parity run vs Aurora on the same HF exports (`12488570`): max abs delta 0.008 on every metric over 3 anchor checkpoints, so cross-site numbers are comparable for this harness.
+
+Results: [docs/evals/2026-12-17-v2-sunspot-sweep.md](./evals/2026-12-17-v2-sunspot-sweep.md). Artifacts on tegu under `/lus/tegu/projects/datascience/foremans/projects/saforem2/agpt-v2-eval/{hf,evals,summary}` (HF exports, per-checkpoint `results.json`, aggregate `summary/eval_summary.{md,csv}`); Aurora `outputs/evals/` was not touched. ARC-C keeps both shot counts: bare `arc_challenge` is the 25-shot result, `arc_challenge@0shot` is the top-up, `n-shot` records both; the 0-shot pass merged into `results.json` without touching the 25-shot keys (verified against pre-top-up snapshots). The two shot counts do **not** rank checkpoints the same way (best 0-shot = 10b-v2-step32400 0.4445; best 25-shot = 4b-v2-step75000 0.4838), so keep them separate.
+
+4B MMLU-5 rises late in the run (0.259 @60000 -> 0.373 @80000, 0.357 @83400) and is letter-MCF (see [evals/mmlu-letter-prior-gating.md](./evals/mmlu-letter-prior-gating.md) before reading it as signal). Cooldown branch matches the main run at equal steps. GSM8K ~0.04 across the board: no signal at this scale. ARC-C flat in both shot counts.
+
+Open: ~190 GB of redundant `sharded/` dirs on tegu from the first Globus transfer (each export's `index.json` points at the consolidated `model-*.safetensors`) are not deleted. Aurora-side copy also unverified as redundant. PR #148 (branch `docs/v2-sunspot-evals-20261217-clean`, base `ezpz`) carries the writeup; `docs/v2-sunspot-evals-20261217` (stacked on #143) is superseded and can be deleted.
+
 ## 2026-12-16: 4B midtrain seedrun (second permutation) lands; BoolQ does not survive; only ARC-Easy replicates three-for-three
 
 **What this is.** A third, fully independent control/treatment pair for the 2% reasoning mixture pilot — same seed checkpoint (`agpt-v2-4b-4k-olmo-mix-n512-20261109` step-56100), same 40 updates, same 1,006,632,960 tokens/arm, but the packed corpus lines were permuted with a second draw (`olmo-mix-dp6144-shuf1.txt`, sha256 `9c3c04db...`, 24,576 shards, seed 1234) instead of the replication's `-shuf0`.

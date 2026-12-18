@@ -100,7 +100,7 @@ def convert_legacy_to_hf(
     assert adapter_cls is not None, "model has no state dict adapter"
     sd_adapter = adapter_cls(model_config, hf_assets_path)
 
-    state_dict = model._get_state_dict()
+    state_dict = model.snapshot_state_dict()
 
     planner = LegacyKeyRenamePlanner(allow_partial_load=True)
     dcp.load(
