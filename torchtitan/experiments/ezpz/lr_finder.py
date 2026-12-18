@@ -243,7 +243,7 @@ def _trajectory_fingerprint(trainer: FaultTolerantTrainer) -> str:
     config = trainer.config
     payload = {
         "model": _stable_config_value(config.model),
-        "optimizer_container": type(trainer.optimizers).__qualname__,
+        "optimizer_container": type(trainer.engine.optim.optimizers).__qualname__,
         "optimizer_config": _stable_config_value(config.optim.optimizer),
         "dataloader_config": _stable_config_value(config.dataloader),
         "microbatch_tokens": config.training.num_tokens_per_microbatch_per_dp_rank,
@@ -391,23 +391,29 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
         trajectory_fingerprint=_trajectory_fingerprint(trainer),
         base_seeds=base_seeds,
     )
-    checkpointer = getattr(trainer, "checkpointer", None)
-    if checkpointer is None:
-        raise RuntimeError(
-            "LR Finder requires checkpointing so interrupted sweeps can resume"
-        )
-    checkpointer.states["lr_finder"] = finder_state
-    checkpointer_config = getattr(trainer.config, "checkpointer", None)
-    if checkpointer_config is None:
-        checkpointer_config = getattr(trainer.config, "checkpoint", None)
-    checkpoint_loaded = checkpointer.load(
-        step=getattr(checkpointer_config, "load_step", -1)
-    )
-    if checkpoint_loaded and not finder_state.loaded and trainer.step != 0:
-        raise RuntimeError(
-            "Loaded a non-seed checkpoint without LR Finder state; refusing to "
-            "continue from already-updated weights"
-        )
+    # The trainer delegates the checkpointer, optimizers, LR schedulers, step
+    # counter and parallelism context to its TrainingEngine.
+    engine = trainer.engine
+    # Checkpointing is optional so a finder can run without leaving multi-TB
+    # of optimizer state for a 100-step sweep (the 20B sweep used ~2 TB before
+    # dying on quota). ``config.checkpointer is None`` (``--checkpoint.no-enable``)
+    # selects that mode; the engine then builds no checkpointer. Without it the
+    # sweep is not resumable: an interrupted run must start over.
+    checkpointing = trainer.config.checkpointer is not None
+    if checkpointing:
+        engine.checkpointer.states["lr_finder"] = finder_state
+        checkpoint_loaded = engine.load_checkpoint()
+        if (
+            checkpoint_loaded
+            and not finder_state.loaded
+            and engine.num_completed_steps != 0
+        ):
+            raise RuntimeError(
+                "Loaded a non-seed checkpoint without LR Finder state; refusing "
+                "to continue from already-updated weights"
+            )
+    else:
+        logger.warning("LR Finder: checkpointing disabled; this sweep is not resumable")
 
     logger.info(
         f"LR Finder: sweeping from {config.init_lr:.2e} to {config.max_lr:.2e} "
@@ -421,20 +427,19 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
 
     # Reapply the authoritative LR-finder value after optimizer/scheduler load.
     curr_lr = finder_state.curr_lr
-    for optimizer in trainer.optimizers.optimizers:
+    for optimizer in engine.optim.optimizers:
         for param_group in optimizer.param_groups:
             param_group["lr"] = curr_lr
 
     # Build the iterator only after checkpoint load restores dataloader state.
-    data_iterator = trainer.batch_generator(trainer.dataloader)
+    data_iterator = trainer.microbatch_generator(trainer.dataloader)
 
     # SUSPEND THE LR SCHEDULER FOR THE DURATION OF THE SWEEP.
     #
     # Without this the finder does not sweep the learning rate at all. It
-    # writes param_group["lr"], then trainer.train_step() runs and ends with an
-    # unconditional self.lr_schedulers.step() (trainer.py:1073) that recomputes
-    # base_lr * lambda(step) and discards the write. This file previously had
-    # no reference to the scheduler at all.
+    # writes param_group["lr"], then trainer.train_step() runs engine.optim_step(),
+    # whose Optim.step() ends with an unconditional lr_schedulers.step() that
+    # recomputes base_lr * lambda(step) and discards the write.
     #
     # MEASURED on the muon run's own settings (base_lr 3.0e-4, warmup_steps
     # 200): the plotted axis spans 1e-6 -> 1e-1, five decades, while the LR
@@ -444,22 +449,13 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
     # against a fictional axis, so EVERY LR-finder number in this repo
     # predating it has to be re-measured.
     #
-    _sched = getattr(trainer, "lr_schedulers", None)
-    _orig_step = getattr(_sched, "step", None) if _sched is not None else None
-    if _orig_step is not None:
-        _sched.step = lambda *a, **k: None
-        logger.info(
-            "LR Finder: LR scheduler suspended for the sweep "
-            "(it would otherwise overwrite every swept LR)"
-        )
-    else:
-        # Not fatal, but if a scheduler IS active the curve is meaningless in
-        # exactly the way described above. Say so rather than emit a fiction.
-        logger.warning(
-            "LR Finder: no trainer.lr_schedulers.step to suspend. If a "
-            "scheduler is active it will overwrite every swept LR and the "
-            "resulting curve will be meaningless."
-        )
+    lr_schedulers = engine.optim.lr_schedulers
+    orig_scheduler_step = lr_schedulers.step
+    lr_schedulers.step = lambda *a, **k: None
+    logger.info(
+        "LR Finder: LR scheduler suspended for the sweep "
+        "(it would otherwise overwrite every swept LR)"
+    )
 
     try:
         for i in range(finder_state.next_iter, total_iters):
@@ -468,12 +464,12 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
                     dist.get_rank() if dist.is_initialized() else 0
                 ],
                 i,
-                getattr(trainer, "parallelism_context", None),
+                engine.parallelism_context,
             )
-            trainer.step += 1
             in_warmup = i < warmup_steps
 
-            # Run one training step; returns global_avg_loss
+            # Run one training step; returns global_avg_loss. engine.optim_step()
+            # inside it advances engine.num_completed_steps.
             loss_val = trainer.train_step(data_iterator)
             if loss_val is None:
                 raise RuntimeError(
@@ -515,23 +511,22 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
             if not in_warmup and len(finder_state.lrs) < sweep_steps:
                 curr_lr = lr_schedule[len(finder_state.lrs)]
                 finder_state.curr_lr = curr_lr
-                for optimizer in trainer.optimizers.optimizers:
+                for optimizer in engine.optim.optimizers:
                     for param_group in optimizer.param_groups:
                         param_group["lr"] = curr_lr
             finder_state.next_iter = i + 1
-            if finder_state.next_iter < total_iters:
-                checkpointer.save(trainer.step)
+            if finder_state.next_iter < total_iters and checkpointing:
+                engine.save_checkpoint()
     finally:
-        if _orig_step is not None:
-            assert _sched is not None
-            _sched.step = _orig_step
-            logger.info("LR Finder: LR scheduler restored")
+        lr_schedulers.step = orig_scheduler_step
+        logger.info("LR Finder: LR scheduler restored")
 
     # Validate before creating or appending any artifact. A partial, empty, or
     # non-finite curve is not a successful finder run and must make the launcher
     # fail instead of leaving success-looking CSV/NPZ/PNG files behind.
-    checkpointer.maybe_wait_for_staging()
-    checkpointer.maybe_wait_for_saving()
+    if checkpointing:
+        engine.checkpointer.maybe_wait_for_staging()
+        engine.checkpointer.maybe_wait_for_saving()
     lrs = finder_state.lrs
     losses = finder_state.losses
     validate_sweep_results(lrs, losses, expected_points=sweep_steps)
@@ -546,9 +541,10 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
     suggested = analysis["lr"]
     # Only a semantically valid curve earns the terminal checkpoint. Otherwise
     # the latest automatic resume point remains the preceding periodic save.
-    checkpointer.save(trainer.step, last_step=True)
-    checkpointer.maybe_wait_for_staging()
-    checkpointer.maybe_wait_for_saving()
+    if checkpointing:
+        engine.save_checkpoint(last_step=True)
+        engine.checkpointer.maybe_wait_for_staging()
+        engine.checkpointer.maybe_wait_for_saving()
 
     # Save results on rank 0
     rank = int(os.environ.get("RANK", "0"))
@@ -556,7 +552,7 @@ def run_lr_finder(trainer: FaultTolerantTrainer) -> None:
         # Group outputs by the direct model config type and optimizer.
         model_config = trainer.config.model
         # Derive optimizer name from container class
-        opt_cls = type(trainer.optimizers).__name__
+        opt_cls = type(engine.optim.optimizers).__name__
         opt_name = (
             opt_cls.removesuffix("OptimizersContainer")
             .removesuffix("Container")

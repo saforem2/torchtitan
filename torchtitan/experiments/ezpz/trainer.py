@@ -1538,7 +1538,8 @@ class FaultTolerantTrainer(TorchFTTrainer):
         )
         if not saved_this_step:
             self.engine.save_checkpoint(last_step=True)
-        self.engine.checkpointer.maybe_wait_for_saving()
+        if self.config.checkpointer is not None:
+            self.engine.checkpointer.maybe_wait_for_saving()
         return True
 
     def _maybe_stop_for_signal(self, saved_this_step: bool) -> bool:
@@ -1551,7 +1552,8 @@ class FaultTolerantTrainer(TorchFTTrainer):
         )
         if not saved_this_step:
             self.engine.save_checkpoint(last_step=True)
-        self.engine.checkpointer.maybe_wait_for_saving()
+        if self.config.checkpointer is not None:
+            self.engine.checkpointer.maybe_wait_for_saving()
         logger.info(
             "signal-ckpt: checkpoint for step %s is on disk; exiting cleanly",
             self.engine.num_completed_steps,

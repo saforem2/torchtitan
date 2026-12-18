@@ -75,6 +75,7 @@ from torchtitan.rl.observability.metrics import MetricsProcessor
 from torchtitan.rl.rollout.data import IterableRolloutDataLoader
 from torchtitan.rl.rollout.rollouter import MessageEnvRolloutWorker, Rollouter
 from torchtitan.rl.rollout.rubric import Rubric
+from torchtitan.rl.rollout.token_env import TokenEnv
 from torchtitan.rl.trainer.losses import GRPOLoss
 from torchtitan.rl.trainer.trainer import Trainer
 
@@ -100,6 +101,7 @@ def _agpt_rollouter(
             if few_shot
             else AlphabetSortEnv.Config()
         ),
+        token_env=TokenEnv.Config(max_rollout_tokens=2048, max_num_turns=max_turns),
     )
     return Rollouter.Config(
         training_dataloader=IterableRolloutDataLoader.Config(

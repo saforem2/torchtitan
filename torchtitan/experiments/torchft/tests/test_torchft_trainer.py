@@ -179,7 +179,6 @@ def test_ft_trainer_exposes_engine_owned_state() -> None:
     assert trainer.step == 7
     trainer.step = 8
     assert trainer.engine.num_completed_steps == 8
-    assert trainer.batch_generator.__func__ is trainer.microbatch_generator.__func__
 
 
 def test_ft_trainer_uses_engine_cls_hook() -> None:
