@@ -21,6 +21,7 @@ import spmd_types as spmd
 import torch
 import torch.nn as nn
 from spmd_types import SpmdType
+from torch.distributed.tensor import DTensor
 
 from torchtitan.distributed.local_compile import compile
 from torchtitan.distributed.parallelism_context import MeshAxisName
@@ -36,6 +37,23 @@ from torchtitan.models.common.moe.sharding import (
 )
 
 TP = MeshAxisName.TP
+
+
+def _init_lora_a_(weight: torch.Tensor) -> None:
+    """Initialize a LoRA A matrix with the correct fan-in.
+
+    Grouped-LoRA A weights can be sharded along the expert dim. In that case
+    ``weight.flatten(0, -2)`` would use the global logical shape while the
+    initializer operates on the local shard, which fails for any sharded
+    DTensor. The local shard has the same fan-in (the last dim), so initialize
+    it directly; keep the flattened form for ordinary and stacked projections.
+    """
+    if isinstance(weight, DTensor):
+        local = weight.to_local()
+        nn.init.kaiming_uniform_(local.reshape(-1, local.shape[-1]), a=math.sqrt(5))
+    else:
+        nn.init.kaiming_uniform_(weight.flatten(0, -2), a=math.sqrt(5))
+
 
 __all__ = [
     "get_lora_dist_moe_routed_experts",
@@ -213,9 +231,7 @@ def _build_grouped_lora_adapters(
         config.sharding_config
     )
     shared_sharding = _shared_lora_adapter_sharding(config.sharding_config)
-    lora_a_init = {
-        "weight": lambda w: nn.init.kaiming_uniform_(w.flatten(0, -2), a=math.sqrt(5)),
-    }
+    lora_a_init = {"weight": _init_lora_a_}
     lora_a: Module.Config
     if shared_factor == "lora_a":
         lora_a = Linear.Config(

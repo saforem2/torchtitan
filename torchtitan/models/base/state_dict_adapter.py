@@ -207,15 +207,24 @@ class StateDictAdapter(BaseStateDictAdapter):
             return
         tensor = state_dict.pop(fused_key)
         # DTensor forbids unbind along a sharded dimension, even when the mesh
-        # has size one. HF checkpoint conversion needs complete logical
-        # projections, so mirror QKV conversion and replicate before splitting.
+        # has size one. Replicate only the mesh axes that shard ``dim``;
+        # unrelated shards (for example, the expert axis when splitting the
+        # gate/up axis) must stay local. Replicating every axis materializes
+        # the full fused tensor on each rank and OOMs large MoE checkpoints.
         if isinstance(tensor, DTensor):
             self._stacked_linear_sharding[fused_key] = (
                 tensor.device_mesh,
                 tensor.placements,
             )
+            split_dim = dim if dim >= 0 else dim + tensor.ndim
             tensor = tensor.redistribute(
-                tensor.device_mesh, [Replicate()] * tensor.device_mesh.ndim
+                tensor.device_mesh,
+                [
+                    Replicate()
+                    if isinstance(p, (Shard, _StridedShard)) and p.dim == split_dim
+                    else p
+                    for p in tensor.placements
+                ],
             )
         projections = tensor.unbind(dim)
         assert len(projections) == len(logical_keys)
