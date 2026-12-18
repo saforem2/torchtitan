@@ -190,10 +190,12 @@ These ran earlier on Aurora (`outputs/evals/4b-v2/step-*`,
 `outputs/evals/10b-v2/step-*`, same harness and metric definitions) and were
 not re-run here. They are included for completeness of the 4B/10B curves.
 MMLU is the same MCF `acc,none` aggregate as the Sunspot `MMLU5` column;
-there is no GSM8K at these steps. ARC-C 0-shot is still being backfilled
-into these files (the missing ones are marked `pending`); the 25-shot column
-is final. If you need a fully-populated early-step table, wait for the
-backfill and re-read the files rather than trusting the `pending` cells.
+there is no GSM8K at these steps. ARC-C 0-shot values were backfilled into
+`results.json` on 2026-12-17 (jobs `9223267` 4b-30000, `9223395`/`9223456`/
+`9223565`/`9223582` 10b-10000/15000/20000/25000; 4b-5000..25000 and
+10b-5000 done by the same pass earlier in the day). `4b-v2-step35000` is
+still queued behind job `9223268` and is marked `pending`; the 25-shot
+column is final everywhere.
 
 | label | HS | ARC-E | PIQA | Wino | OBQA | BoolQ | ARC-C25 | MMLU5 | ARC-C0 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -202,13 +204,13 @@ backfill and re-read the files rather than trusting the `pending` cells.
 | 4b-v2-step15000 | 0.611 | 0.657 | 0.745 | 0.600 | 0.348 | 0.612 | 0.390 | 0.246 | 0.381 |
 | 4b-v2-step20000 | 0.635 | 0.682 | 0.750 | 0.618 | 0.362 | 0.633 | 0.420 | 0.252 | 0.383 |
 | 4b-v2-step25000 | 0.647 | 0.684 | 0.754 | 0.614 | 0.374 | 0.597 | 0.416 | 0.253 | 0.390 |
-| 4b-v2-step30000 | 0.655 | 0.682 | 0.763 | 0.635 | 0.400 | 0.660 | 0.440 | 0.275 | pending |
+| 4b-v2-step30000 | 0.655 | 0.682 | 0.763 | 0.635 | 0.400 | 0.660 | 0.440 | 0.275 | 0.399 |
 | 4b-v2-step35000 | 0.661 | 0.679 | 0.760 | 0.642 | 0.388 | 0.650 | 0.445 | 0.252 | pending |
 | 10b-v2-step5000 | 0.489 | 0.556 | 0.701 | 0.541 | 0.308 | 0.572 | 0.317 | 0.268 | 0.265 |
 | 10b-v2-step10000 | 0.612 | 0.663 | 0.752 | 0.594 | 0.370 | 0.636 | 0.404 | 0.258 | 0.363 |
-| 10b-v2-step15000 | 0.652 | 0.686 | 0.766 | 0.619 | 0.382 | 0.654 | 0.439 | 0.248 | pending |
-| 10b-v2-step20000 | 0.675 | 0.718 | 0.776 | 0.628 | 0.404 | 0.663 | 0.451 | 0.254 | pending |
-| 10b-v2-step25000 | 0.686 | 0.723 | 0.783 | 0.653 | 0.394 | 0.682 | 0.488 | 0.254 | pending |
+| 10b-v2-step15000 | 0.652 | 0.686 | 0.766 | 0.619 | 0.382 | 0.654 | 0.439 | 0.248 | 0.395 |
+| 10b-v2-step20000 | 0.675 | 0.718 | 0.776 | 0.628 | 0.404 | 0.663 | 0.451 | 0.254 | 0.416 |
+| 10b-v2-step25000 | 0.686 | 0.723 | 0.783 | 0.653 | 0.394 | 0.682 | 0.488 | 0.254 | 0.439 |
 
 Note: no 10B cooldown checkpoints exist on Aurora or tegu; the only cooldown
 results are the 4B ones already in the main table. `10b-v2-step30600/32400`
