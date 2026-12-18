@@ -241,7 +241,9 @@ Per-model pages (each holds all dates / machines / batch sizes for that model):
   [7B](moe/7b/README.md)
 - **finder code checks** -- [2026-12-17 engine-port smoke, Sunspot
   2N](2026-12-17-engine-port-smoke-sunspot.md) (checkpointing on/off, step
-  accounting; not an LR measurement)
+  accounting; not an LR measurement) | [2026-12-18 cross-system smoke, Aurora +
+  Sunspot + Polaris + Sirius 2N](2026-12-18-cross-system-smoke.md) (mid-sweep
+  resume exact on all four)
 
 ---
 

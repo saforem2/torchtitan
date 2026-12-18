@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Single source of truth for fetching AuroraGPT production loss trajectories.
 
 Historically there were TWO independent implementations of "concatenate a
@@ -157,14 +163,21 @@ def parse_olog(paths):
                     "tflops": tflops,
                     "mfu(%)": mfu,
                 }
-                last = {"step": step, "loss": loss, "grad_norm": grad_norm,
-                        "tps": tps, "tflops": tflops, "mfu": mfu}
+                last = {
+                    "step": step,
+                    "loss": loss,
+                    "grad_norm": grad_norm,
+                    "tps": tps,
+                    "tflops": tflops,
+                    "mfu": mfu,
+                }
     records = [by_step[s] for s in sorted(by_step)]
     return records, last
 
 
-def fetch_wandb_run(run_id, keys=OLOG_KEYS, project=PROJECT, api=None,
-                    key_aliases=None):
+def fetch_wandb_run(
+    run_id, keys=OLOG_KEYS, project=PROJECT, api=None, key_aliases=None
+):
     """Return one W&B run's history as a list of dicts for the given keys.
 
     ``keys`` controls cost: pass OLOG_KEYS for a cheap loss curve, ALL_KEYS for
@@ -179,6 +192,7 @@ def fetch_wandb_run(run_id, keys=OLOG_KEYS, project=PROJECT, api=None,
     """
     if api is None:
         import wandb
+
         api = wandb.Api()
     try:
         run = api.run(project + "/" + run_id)
@@ -186,16 +200,22 @@ def fetch_wandb_run(run_id, keys=OLOG_KEYS, project=PROJECT, api=None,
         return []
     keys = list(keys)
     if not key_aliases:
-        out = []
-        for row in run.scan_history(keys=keys):
-            out.append({k: row.get(k) for k in keys})
-        return out
-    # Ask W&B for the SOURCE names, emit the canonical ones.
-    src_of = {k: key_aliases.get(k, k) for k in keys}
-    out = []
-    for row in run.scan_history(keys=list(src_of.values())):
-        out.append({k: row.get(s) for k, s in src_of.items()})
-    return out
+        req = keys
+    else:
+        # Ask W&B for the SOURCE names, emit the canonical ones.
+        src_of = {k: key_aliases.get(k, k) for k in keys}
+        req = list(src_of.values())
+    # scan_history without page_size can transiently return ZERO rows for a
+    # crashed run (observed repeatedly, e.g. 20b resumes in Dec 2026 that
+    # showed 256 rows with page_size=1000 and 0 without). Always page, and
+    # retry once on an empty result before declaring the run unreadable.
+    for attempt in (1, 2):
+        rows = list(run.scan_history(keys=req, page_size=1000))
+        if rows or attempt == 2:
+            break
+    if not key_aliases:
+        return [{k: row.get(k) for k in keys} for row in rows]
+    return [{k: row.get(s) for k, s in src_of.items()} for row in rows]
 
 
 def _max_step(records):
@@ -241,6 +261,7 @@ def concat_chain(
     if api is None:
         try:
             import wandb
+
             api = wandb.Api()
         except Exception:
             api = None
@@ -252,9 +273,11 @@ def concat_chain(
     by_step = {}
     for rid in run_ids:
         rows = (
-            fetch_wandb_run(rid, keys=keys, project=project, api=api,
-                            key_aliases=key_aliases)
-            if api else []
+            fetch_wandb_run(
+                rid, keys=keys, project=project, api=api, key_aliases=key_aliases
+            )
+            if api
+            else []
         )
         if rid in olog_fallbacks:
             fp = olog_fallbacks[rid]
@@ -294,25 +317,34 @@ def concat_chain(
             # loser; the default is right everywhere else.
             if orows:
                 prefer_olog = rid in (olog_wins or ())
-                lo = {int(r["_step"]): r for r in orows
-                      if r.get("_step") is not None}
-                hi = {int(r["_step"]): r for r in rows
-                      if r.get("_step") is not None}
+                lo = {int(r["_step"]): r for r in orows if r.get("_step") is not None}
+                hi = {int(r["_step"]): r for r in rows if r.get("_step") is not None}
                 if prefer_olog:
                     merged = dict(hi)
                     merged.update(lo)
                 else:
                     merged = dict(lo)
                     merged.update(hi)
-                _emit("  %s: %d W&B + %d .o-log rows -> %d union [%d, %d]%s" % (
-                    rid, len(rows), len(orows), len(merged),
-                    min(merged), max(merged),
-                    "  (.o WINS overlap: concurrent-job collision)"
-                    if prefer_olog else ""))
+                _emit(
+                    "  %s: %d W&B + %d .o-log rows -> %d union [%d, %d]%s"
+                    % (
+                        rid,
+                        len(rows),
+                        len(orows),
+                        len(merged),
+                        min(merged),
+                        max(merged),
+                        "  (.o WINS overlap: concurrent-job collision)"
+                        if prefer_olog
+                        else "",
+                    )
+                )
                 rows = [merged[s] for s in sorted(merged)]
         elif rows:
-            _emit("  %s: %d rows, steps [%s, %s]" % (
-                rid, len(rows), rows[0].get("_step"), rows[-1].get("_step")))
+            _emit(
+                "  %s: %d rows, steps [%s, %s]"
+                % (rid, len(rows), rows[0].get("_step"), rows[-1].get("_step"))
+            )
         if not rows:
             _emit("  %s: no rows, skipping" % rid)
             continue
