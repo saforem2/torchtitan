@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="640.32pt" height="362.88pt" viewBox="0 0 640.32 362.88" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="640.32pt" height="408pt" viewBox="0 0 640.32 408" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
@@ -2371,109 +2371,6 @@ z
      <use xlink:href="#Iosevka-56" transform="translate(2750 0)"/>
     </g>
    </g>
-   <g id="legend_1">
-    <g id="LineCollection_4">
-     <path d="M 528.72 257.76 
-L 540.72 257.76 
-" style="fill: none; stroke: #4c78a8; stroke-width: 1.6"/>
-    </g>
-    <g id="line2d_37">
-     <g>
-      <use xlink:href="#m3ba4fe450e" x="528.72" y="257.76" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="line2d_38">
-     <g>
-      <use xlink:href="#m3ba4fe450e" x="540.72" y="257.76" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="line2d_39"/>
-    <g id="line2d_40">
-     <g>
-      <use xlink:href="#m05e82a05f8" x="534.72" y="257.76" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="text_16">
-     <!-- pilot -->
-     <g style="fill: #838383" transform="translate(556.32 261.96) scale(0.12 -0.12)">
-      <use xlink:href="#Iosevka-53"/>
-      <use xlink:href="#Iosevka-4c" transform="translate(50 0)"/>
-      <use xlink:href="#Iosevka-4f" transform="translate(100 0)"/>
-      <use xlink:href="#Iosevka-52" transform="translate(150 0)"/>
-      <use xlink:href="#Iosevka-57" transform="translate(200 0)"/>
-     </g>
-    </g>
-    <g id="LineCollection_5">
-     <path d="M 528.72 278.76 
-L 540.72 278.76 
-" style="fill: none; stroke: #f58518; stroke-width: 1.6"/>
-    </g>
-    <g id="line2d_41">
-     <g>
-      <use xlink:href="#md5f415366d" x="528.72" y="278.76" style="fill: #f58518; stroke: #f58518"/>
-     </g>
-    </g>
-    <g id="line2d_42">
-     <g>
-      <use xlink:href="#md5f415366d" x="540.72" y="278.76" style="fill: #f58518; stroke: #f58518"/>
-     </g>
-    </g>
-    <g id="line2d_43"/>
-    <g id="line2d_44">
-     <g>
-      <use xlink:href="#md5dfc681c8" x="534.72" y="278.76" style="fill: #f58518; stroke: #f58518"/>
-     </g>
-    </g>
-    <g id="text_17">
-     <!-- replication -->
-     <g style="fill: #838383" transform="translate(556.32 282.96) scale(0.12 -0.12)">
-      <use xlink:href="#Iosevka-55"/>
-      <use xlink:href="#Iosevka-48" transform="translate(50 0)"/>
-      <use xlink:href="#Iosevka-53" transform="translate(100 0)"/>
-      <use xlink:href="#Iosevka-4f" transform="translate(150 0)"/>
-      <use xlink:href="#Iosevka-4c" transform="translate(200 0)"/>
-      <use xlink:href="#Iosevka-46" transform="translate(250 0)"/>
-      <use xlink:href="#Iosevka-44" transform="translate(300 0)"/>
-      <use xlink:href="#Iosevka-57" transform="translate(350 0)"/>
-      <use xlink:href="#Iosevka-4c" transform="translate(400 0)"/>
-      <use xlink:href="#Iosevka-52" transform="translate(450 0)"/>
-      <use xlink:href="#Iosevka-51" transform="translate(500 0)"/>
-     </g>
-    </g>
-    <g id="LineCollection_6">
-     <path d="M 528.72 299.76 
-L 540.72 299.76 
-" style="fill: none; stroke: #54a24b; stroke-width: 1.6"/>
-    </g>
-    <g id="line2d_45">
-     <g>
-      <use xlink:href="#m74dc0e96ec" x="528.72" y="299.76" style="fill: #54a24b; stroke: #54a24b"/>
-     </g>
-    </g>
-    <g id="line2d_46">
-     <g>
-      <use xlink:href="#m74dc0e96ec" x="540.72" y="299.76" style="fill: #54a24b; stroke: #54a24b"/>
-     </g>
-    </g>
-    <g id="line2d_47"/>
-    <g id="line2d_48">
-     <g>
-      <use xlink:href="#m4847e77097" x="534.72" y="299.76" style="fill: #54a24b; stroke: #54a24b"/>
-     </g>
-    </g>
-    <g id="text_18">
-     <!-- seedrun -->
-     <g style="fill: #838383" transform="translate(556.32 303.96) scale(0.12 -0.12)">
-      <use xlink:href="#Iosevka-56"/>
-      <use xlink:href="#Iosevka-48" transform="translate(50 0)"/>
-      <use xlink:href="#Iosevka-48" transform="translate(100 0)"/>
-      <use xlink:href="#Iosevka-47" transform="translate(150 0)"/>
-      <use xlink:href="#Iosevka-55" transform="translate(200 0)"/>
-      <use xlink:href="#Iosevka-58" transform="translate(250 0)"/>
-      <use xlink:href="#Iosevka-51" transform="translate(300 0)"/>
-     </g>
-    </g>
-   </g>
   </g>
  </g>
  <defs>
@@ -2481,4 +2378,23 @@ L 540.72 299.76
    <rect x="142.7" y="23.815" width="490.42" height="294.365"/>
   </clipPath>
  </defs>
+ <g id="legend_1" role="group" aria-label="Eval runs" fill="#202124"
+    font-family="system-ui, sans-serif" font-size="15" font-weight="600">
+  <rect x="103" y="365" width="455" height="34" rx="6" fill="#ffffff" stroke="#b7bec8"/>
+  <g transform="translate(124 382)">
+   <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#4c78a8" stroke-width="2"/>
+   <circle cx="12" r="3.5" fill="#4c78a8"/>
+   <text x="34" y="5">Pilot</text>
+  </g>
+  <g transform="translate(270 382)">
+   <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#f58518" stroke-width="2"/>
+   <circle cx="12" r="3.5" fill="#f58518"/>
+   <text x="34" y="5">Replication</text>
+  </g>
+  <g transform="translate(443 382)">
+   <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#54a24b" stroke-width="2"/>
+   <circle cx="12" r="3.5" fill="#54a24b"/>
+   <text x="34" y="5">Seedrun</text>
+  </g>
+ </g>
 </svg>
