@@ -239,6 +239,9 @@ Per-model pages (each holds all dates / machines / batch sizes for that model):
 - **moe** -- [index](moe/README.md) | [debugmodel](moe/debugmodel/README.md) |
   [500M](moe/500m/README.md) | [2B](moe/2b/README.md) | [4B](moe/4b/README.md) |
   [7B](moe/7b/README.md)
+- **finder code checks** -- [2026-12-17 engine-port smoke, Sunspot
+  2N](2026-12-17-engine-port-smoke-sunspot.md) (checkpointing on/off, step
+  accounting; not an LR measurement)
 
 ---
 
