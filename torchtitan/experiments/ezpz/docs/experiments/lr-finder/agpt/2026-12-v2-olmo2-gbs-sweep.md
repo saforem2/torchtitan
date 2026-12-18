@@ -11,7 +11,8 @@ each.
 
 ![agpt_v2 loss vs LR](figures/lr_finder_v2_olmo2_gbs_sweep.png)
 
-Left: 2B at GBS 192 / 768 / 1536 / 6144. Right: 4B / 10B / 20B at GBS 192.
+Left: 2B at GBS 192 / 768 / 1536 / 6144. Right: 4B / 10B / 20B at GBS 192,
+plus 10B / 20B at GBS 768.
 
 ## Smoothed-minimum results
 
@@ -28,6 +29,8 @@ points whose smoothed loss stays within 0.05 nats of the minimum.
 | 4B | 192 | 3.76e-3 | 1.87e-3 .. 5.72e-3 | 9.56 | 12487955 |
 | 10B | 192 | 1.42e-3 | 9.33e-4 .. 2.15e-3 | 9.44 | 12488381 |
 | 20B | 192 | 7.06e-4 | 5.34e-4 .. 9.33e-4 | 9.60 | 12488382 |
+| 10B | 768 | 1.42e-3 | 9.33e-4 .. 2.15e-3 | 9.46 | 12488664 |
+| 20B | 768 | 1.63e-3 | 9.33e-4 .. 2.48e-3 | 9.47 | 12488665 |
 
 Job IDs are the `job_id` field recorded in each CSV by the finder itself;
 no separate bookkeeping was needed to reconstruct them.
@@ -35,34 +38,35 @@ no separate bookkeeping was needed to reconstruct them.
 ## What the curves show
 
 - The 2B curves all show a clean descent-to-minimum-then-rise, with the minimum
-  landing between ~5e-3 and ~9e-3 across GBS 192..6144. Within the flat-band
-  tolerance the usable LR range for 2B is roughly **3e-3 .. 9e-3** at every GBS
-  tested, i.e. the 2B optimum is essentially batch-size independent over this
-  range, and there is no sign of the GBS=6144 run being squeezed into an
-  unstable region.
+  landing between ~5e-3 and ~9e-3 across GBS 192..6144. The flat bands differ
+  by GBS; the range inside the band at **every** GBS tested is their
+  intersection, **5.34e-3 .. 8.70e-3** (lower edge set by GBS 768, upper by
+  GBS 192 and 6144). The 2B optimum moves little over this range, and there is
+  no sign of the GBS=6144 run being squeezed into an unstable region.
 - 4B shifts the minimum down to ~3.8e-3 and narrows the band to ~[1.9e-3, 5.7e-3].
-- 10B and 20B at GBS 192 continue the shift: ~1.4e-3 and ~7.1e-4. The minimum
-  is well inside the swept range (1e-8 .. 1e-2), so these are interior
-  estimates, not lower bounds pinned to an edge.
-- 10B and 20B bottom out inside the window (min at ~1.4e-3 and ~7.1e-4) and
-  rise toward the right edge, so the min is an interior estimate, not an edge
-  artifact.
+- 10B and 20B at GBS 192 continue the shift: ~1.4e-3 and ~7.1e-4. Both bottom
+  out inside the swept range (1e-8 .. 1e-2) and rise toward the right edge, so
+  these are interior estimates, not edge artifacts.
+- At GBS 768, 10B is unchanged (1.42e-3, same band) but 20B moves up ~2.3x to
+  1.63e-3, and its band (9.33e-4 .. 2.48e-3) does not overlap its GBS 192 band
+  (5.34e-4 .. 9.33e-4, touching only at the shared grid point). The GBS 192
+  curve does not bottom out smoothly: its raw loss jumps +0.17 nats between
+  9.33e-4 and 1.07e-3 (9.56 -> 9.73) and stays up, so its minimum marks that
+  break. The GBS 768 curve has no such jump and keeps falling to 1.63e-3. This
+  is the only GBS dependence in the sweep, and it rests on one pair of runs;
+  repeat it before setting a 20B production LR from it.
 - All curves descend then rise again (the expected finder shape). The loss
   starts rising steeply past ~1e-2; treat the right edge of every curve as the
   blow-up region, not signal.
 
 ## Pending
 
-- **10B and 20B at GBS 768**: jobs `12488664` / `12488665` were still
-  running when this page was written (~1 h in, sweep not yet complete).
-  They are expected to be valid curves (the finder runs fine on current
-  `ezpz`); they are just not included here yet, and this page should be
-  updated once they land.
 - **4B at GBS 768/1536/6144** and **10B/20B at GBS 1536/6144** were never
-  run; the current data cannot distinguish a true GBS trend for 4B+ from
-  noise. Any production LR decision for those sizes should wait for those
-  sweeps, not extrapolate from 192-only.
-- **2B at exactly 12288+** is untested.
+  run. 4B has only GBS 192, and 10B/20B only two points (192, 768), so a
+  GBS trend for 4B+ is not established. Any production LR decision for those
+  sizes should wait for those sweeps (and a repeat of 20B at 768), not
+  extrapolate from what is here.
+- **2B above GBS 6144** (e.g. 12288) is untested.
 
 ## Caveats
 
@@ -76,7 +80,7 @@ no separate bookkeeping was needed to reconstruct them.
 ## CSV layout
 
 `data/2026-12-v2-olmo2-gbs-sweep/{2b,4b,10b,20b}_gbs{192,768,1536,6144}.csv`
-(2B exists for all four; 4B/10B/20B only for 192). Columns:
+(2B exists for all four; 10B/20B for 192 and 768; 4B only for 192). Columns:
 `learning_rate, loss, timestamp, job_id, hostname, world_size, global_batch_size, seq_len`.
 
 ## Related
