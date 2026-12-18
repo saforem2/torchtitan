@@ -203,8 +203,10 @@ TRAJECTORIES: list[dict] = [
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_20B_TT_256N,
-        "linestyle": "--",
+        "linestyle": (0, (5, 2.5)),
         "marker": "^",
+        "hollow_marker": True,
+        "alpha": 0.88,
     },
     {
         "label": "20B v1 512N -> const-LR",
@@ -288,9 +290,9 @@ TRAJECTORIES: list[dict] = [
         "eval_subdir": "20b-3000-fork",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
-        "color": _pal.COLOR_20B_256N,
+        "color": "#008f7c",
         "linestyle": ":",
-        "marker": "^",
+        "marker": "X",
     },
     # Steps continue the parent 2B 512N chain (39901-46429); no prior_tokens.
     {
@@ -637,7 +639,8 @@ def main() -> None:
                 label=traj["label"],
                 markersize=5,
                 linewidth=1.8,
-                alpha=1.0,
+                markerfacecolor="none" if traj.get("hollow_marker") else traj["color"],
+                alpha=traj.get("alpha", 1.0),
             )
             print(
                 f"  [{title}] {traj['label']}: "
