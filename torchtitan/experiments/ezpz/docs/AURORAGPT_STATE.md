@@ -40,6 +40,29 @@ date: 2026-12-12
 > heads), the head of [journal.md](./journal.md) (latest jobs, evals, smokes),
 > and [TODO.md](./TODO.md).
 
+## Verified status as of 2026-12-18
+
+- Aurora checkpoint heads are 83,400 for 4B v2 (83,500 logged), 32,400
+  for 10B v2 after rollback, and 26,800 and 13,300 for 20B v1 256N
+  and 512N. The 4B v2 cooldown fork saved step 66,100.
+  [Production status](./production/README.md)
+- The 2B v1 stage-2 checkpoints at step 47,492 (256N) and step 23,746
+  (512N) have verified endpoint evals from jobs `9224163` and `8880872`.
+  Aurora added 177 corrected 20B v1 RoPE scores across 70 checkpoints and
+  seven 2B v1 scores at step 47,492.
+  [Eval report](./evals/README.md) · [184-score table](./evals/aurora-rope-stage2-backfill.csv) · [Combined chart](./evals/figures/all_production_evals.svg)
+- The 4B v2 midtrain pilot, data-order replication, and independent-seed run
+  are complete. ARC-Easy accuracy and normalized accuracy declined in all
+  three runs after Bonferroni correction.
+  [Three-run report](./midtrain-pilot/README.md)
+- Sunspot GRPO job `12483252` failed preflight because `checkpoint-93-hf`
+  was missing. [Post-training status](./production/README.md#post-training-stages-cpt--sft--rl)
+- The OLMo-3, 4,096-token `v2` configs have production results for 4B and
+  10B. The 2B and 20B v2 production runs are pending.
+  [Model generations](./production/agpt/README.md)
+
+The Dec 12 onboarding snapshot follows.
+
 ## Contents
 
 - [0. Executive summary](#0-executive-summary)
