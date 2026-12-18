@@ -53,8 +53,10 @@
 
 ![all 2B trajectories](../../figures/production_2b_training.svg)
 
-Every 2B trajectory (MDS-reference + TT v2 256N async + TT v2 512N sync)
-overlaid on shared axes vs tokens consumed. Three panels: training loss /
+The December 17 overlay shows the MDS reference, the TorchTitan 256N and
+512N base runs, and their stage-2 Dolmino runs versus tokens consumed.
+The stage-2 training traces end at 28,032 and 22,384, respectively. See
+the [eval index](../../../evals/README.md) for later evaluated checkpoints. Three panels: training loss /
 TPS-per-GPU / MFU. Refreshed via `python3 -m
 torchtitan.experiments.ezpz.utils.plot_production_combined`.
 

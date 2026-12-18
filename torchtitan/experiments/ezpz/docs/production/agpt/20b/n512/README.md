@@ -175,6 +175,9 @@ optimizer-update or checkpoint acceptance gate can run.
 
 ### Loss / Throughput / MFU
 
+The dashboard covers W&B training through step 13,347. The Aurora
+checkpoint head checked on December 17 is step 13,300.
+
 ![20B v2 512N Training](figures/production_20b_v2_512n.svg)
 
 ### Diagnostics

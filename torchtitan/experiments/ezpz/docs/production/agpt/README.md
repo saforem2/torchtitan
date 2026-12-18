@@ -7,21 +7,20 @@
 > `dtype=float32` master weights. Historical bf16-tainted runs:
 > [`historical/v1-bf16/`](historical/v1-bf16/README.md).
 
-## All chains overlaid (every dense agpt trajectory)
+## Combined dense training overlay
 
-![all dense agpt chains](../figures/all_production_training.svg)
+![Combined dense training overlay](../figures/all_production_training.svg)
 
-Cross-model overview: 2B (MDS reference + TT v2 256N + TT v2 512N) and
-20B (TT v2 256N + TT v2 512N) plotted against tokens consumed
-(log-scale), three panels: training loss / TPS-per-GPU / MFU. Refreshed
-via `scripts/update_all_charts.sh`. Per-model overlays:
-[2b/](2b/README.md#all-2b-chains-overlaid), [20b/](20b/README.md#all-20b-chains-overlaid). 80B not yet
-included (no overlay until production ckpts land — see
-[80b/](80b/README.md#all-80b-chains-overlaid)).
+The December 17 rebuild overlays the 2B MDS reference, TorchTitan 2B base
+and stage-2 runs, the 20B lineages and step-3000 fork, and the 4B and 10B
+v2 baselines. The panels show loss, throughput per GPU, and MFU versus
+tokens consumed. See the [production index](../README.md#active-runs)
+for persisted checkpoint heads and the [eval overlay](../../evals/README.md#all-production-overlay-vs-tokens)
+for benchmark results.
 
 ## 2026-11-14: Sirius hedge, 5B and 10B on the OLMo-3 tokenizer
 
-While Polaris `7832130` waits for nodes, Sirius trains `5b_olmo3_polaris` (`2N`, step
+On November 14, while Polaris `7832130` waited for nodes, Sirius trained `5b_olmo3_polaris` (`2N`, step
 `7454` at `15:44 UTC` Nov 14) and `10b_olmo3_polaris` (`8N`, `32` GPUs, fresh restart).
 The 10B ran `200` steps on `32` GPUs without the FSDP uneven-sharding error. Jobs,
 losses and failures: [sirius-olmo3-5b-10b.md](sirius-olmo3-5b-10b.md).

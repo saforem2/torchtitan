@@ -62,6 +62,9 @@ Aurora `9076371` trained 1 -> 5000 at 512N and saved `step-4900` (loss 2.837). T
 
 Charts from W&B (`21detr4f`, `9076371`, steps 1-5000; regenerated 2026-11-17). The 2026-12-03 store reaches 27,173 but has no rows 5,000 -> 18,201 ([metrics README](../../metrics/README.md)):
 
+The Aurora dashboard includes pre-rollback training through step 32,500.
+The current checkpoint head after the rollback is step 32,400.
+
 ![Aurora 512N: loss, throughput, MFU](n512/figures/production_10b_v2_512n.svg)
 
 ![Aurora 512N: grad norm, learning rate, max loss](n512/figures/training_diagnostics_10b_v2_512n.svg)
@@ -101,13 +104,14 @@ show whether the async path is the trigger.
 Throughput 182-186 TPS/GPU, MFU 3.8%. The run shows FSDP2 at 32 GPUs trains this
 geometry without the uneven-sharding error, which the Polaris 32N job needs.
 
-Charts (Sirius 8N, current attempt `e4ejewmg`, from W&B via `plot_production_wandb.py`):
+Charts for Sirius 8N attempt `e4ejewmg` show training through step 200.
+That run left no complete checkpoint.
 
-![Sirius 8N, current attempt `e4ejewmg`: loss, throughput, MFU](n8/figures/production_10b_sirius_8n.svg)
+![Sirius 8N, attempt `e4ejewmg`: loss, throughput, MFU](n8/figures/production_10b_sirius_8n.svg)
 
-![Sirius 8N, current attempt `e4ejewmg`: grad norm, learning rate, max loss](n8/figures/training_diagnostics_10b_sirius_8n.svg)
+![Sirius 8N, attempt `e4ejewmg`: grad norm, learning rate, max loss](n8/figures/training_diagnostics_10b_sirius_8n.svg)
 
-![Sirius 8N, current attempt `e4ejewmg`: tokens vs time](n8/figures/tokens_vs_time_10b_sirius_8n.svg)
+![Sirius 8N, attempt `e4ejewmg`: tokens vs time](n8/figures/tokens_vs_time_10b_sirius_8n.svg)
 
 ## Polaris: 16N and 32N on Dolma
 

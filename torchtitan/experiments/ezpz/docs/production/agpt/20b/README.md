@@ -48,8 +48,9 @@
 
 ![all 20B trajectories](../../figures/production_20b_training.svg)
 
-Every 20B trajectory (TT v2 256N + TT v2 512N sync) overlaid on shared
-axes vs tokens consumed. Three panels: training loss / TPS-per-GPU /
+The December 17 overlay shows the 256N and 512N v2 lineages and the
+step-3000 fork versus tokens consumed. See the [20B eval page](../../../evals/agpt/20b/README.md)
+for the separately rebuilt RoPE-corrected benchmark chart. Three panels: training loss / TPS-per-GPU /
 MFU. Refreshed via `python3 -m
 torchtitan.experiments.ezpz.utils.plot_production_combined`.
 

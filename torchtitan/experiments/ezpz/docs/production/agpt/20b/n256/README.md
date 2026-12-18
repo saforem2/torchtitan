@@ -122,6 +122,9 @@
 
 ### Loss / Throughput / MFU
 
+The dashboard covers W&B training through step 26,899. The Aurora
+checkpoint head checked on December 17 is step 26,800.
+
 ![20B v2 256N Training](figures/production_20b_v2_256n.svg)
 
 ### Diagnostics

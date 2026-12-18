@@ -96,15 +96,15 @@ going?" Tracking is per-model and per-node-count.
 
 | Page | Notes | Modified |
 |------|-------|---------:|
-| [Production Index](./production/README.md) | Top-level snapshot of every active trajectory | 2026-12-07 |
+| [Production Index](./production/README.md) | Checkpoint heads, observed trainer steps, evaluation status, and combined training charts. | 2026-12-18 |
 | [Umbrella `9094039`](./production/2026-11-16-umbrella-9094039.md) | 2346N/24h five-seat umbrella: 4B/10B reload vs idle watchdog, 20B-512 `step-10900` save segfault, 2B fork from `step-39900` | 2026-12-04 |
-| [Dense (agpt) Production](./production/agpt/README.md) | 2B / 20B / 80B chains, v1-vs-v2 overlays | 2026-12-04 |
+| [Dense (agpt) Production](./production/agpt/README.md) | Dense production chains, cross-model charts, and historical v1 runs. | 2026-12-18 |
 | [2B 256N](./production/agpt/2b/n256/README.md) | step-**92,859** (4.674T tokens, 100.0% of 4.67T), loss 2.6524. | 2026-12-07 |
 | [2B 512N](./production/agpt/2b/n512/README.md) | step-**46429** (4.67T tokens, 100.0% of 4.67T), loss 2.6869. | 2026-12-07 |
 | [20B 512N](./production/agpt/20b/n512/README.md) | step-**13,300** (13,300 x 12,288 x 8,192 = 1.339T tokens), loss 2.3873. | 2026-12-07 |
 | [20B 256N](./production/agpt/20b/n256/README.md) | step-**26,800** (26,800 x 6,144 x 8,192 = 1.349T tokens), loss 2.3643. | 2026-12-07 |
-| [agpt 4B, OLMo-3, 4K](./production/agpt/4b/README.md) | Aurora 512N at step-20,700; per-chain `9091877` (Nov 18-19) never got past reloading it. Sirius 2N finished; Polaris queued. | 2026-12-07 |
-| [agpt 10B, OLMo-3, 4K](./production/agpt/10b/README.md) | Aurora 512N at step-4,900 (123.3B tokens); umbrella seat stopped (reloads exceeded the idle watchdog). 768N diverged at step 1. Sirius 8N finished; Polaris queued. | 2026-12-07 |
+| [agpt 4B, OLMo-3, 4K](./production/agpt/4b/README.md) | Aurora checkpoint at step 83,400 and cooldown fork at step 66,100. | 2026-12-17 |
+| [agpt 10B, OLMo-3, 4K](./production/agpt/10b/README.md) | Aurora rolled back to step 32,400. The Sirius 8N hedge has no complete checkpoint. | 2026-12-17 |
 | [agpt 80B](./production/agpt/80b/README.md) | **Blocked at scale by a high-dp NaN; root cause unknown.** Optimizer-independent (SophiaG 512N, mano 62N); the earlier "bf16 residual-stream overflow" diagnosis is refuted ([what we know](./guides/known-bugs/80b-nan-what-we-know.md)). fp32 activations prevent it at ~3.4x cost; fp32-residual alone still NaNs at dp=192; no live 80B production, fp32-residual work dormant. Wall 2 (256N init segfault) separate + open. | 2026-12-04 |
 | [80B 512N NaN incident (2026-07-03)](./experiments/agpt/aurora/20260703-80b-512n-sophiag-nan.md) | Incident record of the 512N NaN + NaN-abort guard. NOTE: the SophiaG-Hessian attribution was later disproven (2026-07-14, task #21) -- the NaN is optimizer-independent; the follow-on residual-overflow diagnosis is also refuted, root cause unknown (see `guides/known-bugs/80b-nan-what-we-know.md`). | 2026-09-26 |
 | [20B 1024N](./production/agpt/20b/n1024/README.md) | First attempt (8463183) crashed at startup; not retried | 2026-09-26 |
@@ -121,10 +121,10 @@ ARC-Challenge / Winogrande vs the (frozen-norm) v1 baseline.
 
 | Page | Notes | Modified |
 |------|-------|---------:|
-| [agpt 2B evals](./evals/agpt/2b/README.md) | v2 256N async sweep step 36K-45.5K (plateau at ARC-Easy ~0.645). v2 512N sync sweep step 14K-25K. v2 512N full sweep step 1K-13K + 256N-vs-512N per-batch. v2 ARC-Easy **0.6115** at step-13K (+33pp vs v1). | 2026-12-07 |
-| [agpt 20B evals](./evals/agpt/20b/README.md) | **🏁 20B 512N sync full sweep step 900-3,200: ARC-Easy 0.463→0.665 (+20pp), HellaSwag norm 0.296→0.574 (+28pp). Now beating 2B 256N async per token.** v1 vs v2 step 100-800 (ARC-Easy 0.27 → 0.44) + 256N-vs-512N comparator. | 2026-12-07 |
+| [agpt 2B evals](./evals/agpt/2b/README.md) | Base-model sweeps. The [verified stage-2 scores](./evals/aurora-rope-stage2-backfill.csv) include step 47,492. | 2026-12-18 |
+| [agpt 20B evals](./evals/agpt/20b/README.md) | Updated overview and [177 corrected RoPE scores](./evals/aurora-rope-stage2-backfill.csv). | 2026-12-18 |
 | [agpt 2B-MDS evals](./evals/agpt/2b-mds/README.md) | Pre-torchtitan reference scores | 2026-12-07 |
-| [Eval Index](./evals/README.md) | Top-level eval landing page | 2026-12-12 |
+| [Eval Index](./evals/README.md) | Combined eval overlay and verified score tables. | 2026-12-18 |
 | [4B midtrain pilot](./midtrain-pilot/README.md) | Matched 4B-vs-4B midtraining pilot (control 0% vs treatment 2% reasoning), plus data-order replication. ARC-Easy regression and GSM8K-strict gain replicate; **not** a general capability gain. Full evidence, validator, contract and caveats. | 2026-12-12 |
 
 ## Big Findings (post-mortems and live workarounds)

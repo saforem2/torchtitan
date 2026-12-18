@@ -75,6 +75,9 @@ store has no rows for steps 20,800 -> 41,101 (the `9107532`/`9143762`/`9144388`
 legs; [metrics README](../../metrics/README.md) gap table), so the charts skip
 them:
 
+The Aurora training dashboard reaches logged step 83,500. The last
+checkpoint with metadata is step 83,400.
+
 ![Aurora 512N: loss, throughput, MFU](n512/figures/production_4b_v2_512n.svg)
 
 ![Aurora 512N: grad norm, learning rate, max loss](n512/figures/training_diagnostics_4b_v2_512n.svg)
@@ -117,6 +120,9 @@ at step 2,698). Inference, not tested: the LR `6.58e-4` comes from the GBS=6144
 finder basin and this run uses GBS 8.
 
 Charts (Sirius 2N, from W&B via `plot_production_wandb.py`):
+
+The Sirius dashboard reaches logged step 9,200. The last checkpoint
+with metadata is step 9,100.
 
 ![Sirius 2N: loss, throughput, MFU](n2/figures/production_4b_sirius_2n.svg)
 
