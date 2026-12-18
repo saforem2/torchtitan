@@ -118,6 +118,9 @@ python3 torchtitan/experiments/ezpz/docs/evals/agpt/20b/plot_eval_overview.py
 
 ![20B benchmark accuracy overview](figures/eval_overview.svg)
 
+Rebuilt on 2026-12-18 with the corrected Aurora RoPE results. See the
+[verified backfill scores](../../aurora-rope-stage2-backfill.csv).
+
 ### MMLU-5, letter format (Aurora backfill, 2026-12-04/05)
 
 All 20 checkpoints score 0.246-0.281, within 0.023 of answering "D" every time
@@ -340,10 +343,12 @@ of optimizer instability) is the strongest live signal yet that the
 fp32-master + sync-mode stack is the right operational combination for
 20B at scale.
 
-## Full sweep (canonical table)
+## Historical sweep table
 
-Single canonical table covering **all** evaluated 20B checkpoints
-from disk. Tokens computed as `step × GBS × seq_len`:
+This table preserves the original evaluation results, including post-switch
+exports that used the old RoPE convention. For corrected scores, use the
+[verified backfill table](../../aurora-rope-stage2-backfill.csv) and
+[updated overview](figures/eval_overview.svg). Tokens computed as `step × GBS × seq_len`:
 v1 256N (`GBS=3072`, `seq=8192`), v2 256N (`GBS=6144`,
 `seq=8192`), and v2 512N (`GBS=12288`, `seq=8192`).
 
@@ -427,7 +432,7 @@ resume), 8535041 (single step-2400), 8535121 (step-4200 + step-4300).
 
 **Endpoint coverage:** production-tail backfills now cover the disk heads at
 **20B-512 step 11,100** and **20B-256 step 17,500**. The six 0-shot values are
-included in the canonical table above, and the separately measured 25-shot
+included in the historical table above, and the separately measured 25-shot
 ARC-Challenge values are recorded below.
 
 ### Production-tail backfills (2026-09-21 and 2026-09-30)

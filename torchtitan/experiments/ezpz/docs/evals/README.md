@@ -13,7 +13,7 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 
 ## Aurora eval artifacts checked 2026-12-17
 
-Highest step with a result file in each listed directory, read from
+Highest step with a result file at the December 17 check, read from
 `outputs/evals/<directory>/step-*/results/results.json` on Aurora. ARC-E
 uses raw accuracy here. The December dispatch table below preserves the
 metrics reported for that dispatch.

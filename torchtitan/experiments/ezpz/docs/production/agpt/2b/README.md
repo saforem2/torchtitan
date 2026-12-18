@@ -1,7 +1,8 @@
 # Production Training — agpt 2B
 
 > **2026-12-17 Aurora artifact check:** the 256N stage-2 Dolmino chain has
-> checkpoint metadata through `step-47492` and an archived tail eval at `step-41300`.
+> checkpoint metadata through `step-47492`. Aurora job `9224163` evaluated
+> that checkpoint. See the [verified score table](../../../evals/aurora-rope-stage2-backfill.csv).
 > The 512N stage-2 chain has metadata through `step-23746` and an archived tail eval
 > at `step-23746`. See the [recovered endpoint results](../../../evals/README.md#recovered-september-endpoint-results).
 
