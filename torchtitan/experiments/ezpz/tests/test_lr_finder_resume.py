@@ -188,6 +188,16 @@ class _Engine:
 
 
 class _Trainer:
+    """Mirrors ezpz's FaultTolerantTrainer.
+
+    Like the torchft base it forwards ``optimizers``, ``lr_schedulers``,
+    ``checkpointer``, ``parallelism_context`` and ``step`` to the engine, and
+    its ``batch_generator`` alias binds the base generator, not the ezpz
+    override. The finder must use neither: ``step`` is advanced by
+    ``engine.optim_step()``, and only ``microbatch_generator`` does ezpz's
+    first-fetch sync.
+    """
+
     def __init__(self, losses, saved=None, fail_before=None, checkpointing=True):
         self.fail_before = fail_before
         self.dataloader = _Loader(losses)
@@ -219,6 +229,25 @@ class _Trainer:
         )
         self.engine = _Engine(self, saved, checkpointing)
 
+    optimizers = property(lambda self: self.engine.optim.optimizers)
+    lr_schedulers = property(lambda self: self.engine.optim.lr_schedulers)
+    checkpointer = property(lambda self: self.engine.checkpointer)
+    parallelism_context = property(lambda self: self.engine.parallelism_context)
+
+    @property
+    def step(self):
+        return self.engine.num_completed_steps
+
+    @step.setter
+    def step(self, value):
+        self.engine.num_completed_steps = value
+
+    def batch_generator(self, dataloader):
+        raise AssertionError(
+            "batch_generator is the torchft base generator; the ezpz override "
+            "is microbatch_generator"
+        )
+
     def microbatch_generator(self, dataloader):
         assert dataloader is self.dataloader
         while dataloader.cursor < len(dataloader.losses):
@@ -244,11 +273,13 @@ def _fake_analysis(lrs, losses, smooth_frac, flat_margin):
     }
 
 
-def test_lr_finder_checkpoints_through_the_engine(monkeypatch):
-    """Checkpointing enabled must save through ``trainer.engine``.
+def test_lr_finder_counts_each_step_once(monkeypatch):
+    """One finder iteration is one engine step, and checkpoints carry that step.
 
-    Regression: the finder looked for ``trainer.checkpointer``, which the
-    trainer does not have, and silently ran a non-resumable sweep.
+    Regression: the finder did ``trainer.step += 1`` on top of
+    ``engine.optim_step()``, so the engine step and checkpoint step ran at
+    twice the finder iteration (Sunspot 12488664 logged step 136 at finder
+    step 68, with negative tps).
     """
     monkeypatch.setenv("RANK", "1")
     monkeypatch.setattr(
