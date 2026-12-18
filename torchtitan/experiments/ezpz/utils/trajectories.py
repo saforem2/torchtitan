@@ -498,7 +498,10 @@ TRAJECTORIES: list[dict] = [
             "9gzw7mhy": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
             "4xyrivzo": "logs/multi-autoretry-9146603/trainer-0-20b-n256-attempt-1.console.log",
         },
-        "eval_subdir": "agpt-20b-v2-512n",
+        # The fixedpos fork (2026-10-20) writes to its own eval dir; the
+        # pre-fork sweep stays in agpt-20b-v2-512n. Both are disjoint step
+        # ranges of the same chain, so read both.
+        "eval_subdir": ["agpt-20b-v2-512n", "20b-512-fixedpos"],
         "cls": "live",
     },
     {
@@ -696,8 +699,8 @@ TRAJECTORIES: list[dict] = [
             # umbrella 9146603 seat 1 console log (outside the repo, see above).
             "jwvco32m": "logs/multi-autoretry-9146603/trainer-1-20b-n256-attempt-1.console.log",
         },
-        "eval_subdir": "agpt-20b-v2-256n",  # 43 results on disk; was None,
-        # which kept this chain off the combined eval chart entirely.
+        # Pre-fork sweep + the fixedpos fork's own eval dir (disjoint steps).
+        "eval_subdir": ["agpt-20b-v2-256n", "20b-256-fixedpos"],
         "cls": "live",
     },
     {
