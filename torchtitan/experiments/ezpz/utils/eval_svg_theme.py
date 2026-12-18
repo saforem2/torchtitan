@@ -10,34 +10,27 @@ import re
 from html import escape
 from pathlib import Path
 
-# Family hues from the Kitty-inspired palette, converted to sRGB at
-# OKLCH L=0.55 (light theme), L=0.76 (dark theme), and C=0.12 in both.
-# Use line patterns and markers to distinguish runs within a family.
-_BLUE = ("#3275b4", "#73b6fa")  # h=250
-_GREEN = ("#3e8343", "#7fc581")  # h=145
-_PINK = ("#a4517b", "#ea91bc")  # h=350
-_ORANGE = ("#a85a28", "#ee9a69")  # h=50
-_PURPLE = ("#7761b0", "#b7a1f5")  # h=295
-
+# Give node counts distinct lightness within each model family. The same
+# line and marker encodings apply in both themes.
 EVAL_COLORS = {
-    "#64b5f6": _BLUE,
-    "#0d47a1": _BLUE,
-    "#81c784": _GREEN,
-    "#1b5e20": _GREEN,
-    "#008f7c": _GREEN,
+    "#64b5f6": ("#0074df", "#8bcaff"),
+    "#0d47a1": ("#173267", "#6991fa"),
+    "#81c784": ("#00842d", "#a2e675"),
+    "#1b5e20": ("#154425", "#39ab79"),
+    "#008f7c": ("#006c70", "#6fdfd5"),
     "#78909c": ("#666666", "#999999"),
-    "#8e24aa": _BLUE,
-    "#ec407a": _PURPLE,
-    "#6f17ff": _PURPLE,
-    "#fe3399": _PINK,
-    "#ff5723": _ORANGE,
+    "#8e24aa": ("#615284", "#b1a4e3"),
+    "#ec407a": ("#8946be", "#dba4f7"),
+    "#6f17ff": ("#6f17ff", "#b388ff"),
+    "#fe3399": ("#fe3399", "#ff69b5"),
+    "#ff5723": ("#ff5723", "#ffab63"),
     "#808080": ("#777777", "#999999"),
 }
 
 PILOT_COLORS = {
-    "#4c78a8": EVAL_COLORS["#64b5f6"],
-    "#f58518": EVAL_COLORS["#ff5723"],
-    "#54a24b": EVAL_COLORS["#81c784"],
+    "#4c78a8": ("#3275b4", "#73b6fa"),
+    "#f58518": ("#a85a28", "#ee9a69"),
+    "#54a24b": ("#3e8343", "#7fc581"),
     "#202124": ("#4d5069", "#cccccc"),
     "#666666": ("#666666", "#999999"),
     "#b7bec8": ("#b7bec8", "#555555"),

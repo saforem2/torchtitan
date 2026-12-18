@@ -172,8 +172,9 @@ TRAJECTORIES: list[dict] = [
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_2B_TT_256N,
-        "linestyle": "-",
+        "linestyle": (0, (5, 2.5)),
         "marker": "o",
+        "hollow_marker": True,
     },
     {
         "label": "2B v1 512N (12288)",

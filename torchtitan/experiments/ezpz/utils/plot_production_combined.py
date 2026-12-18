@@ -97,6 +97,7 @@ MDS_STAGE_BOUNDARIES_B = [
 # treatment, while 20B-256 was given an unrelated orange next to 20B-512's
 # green, so one model family read as two.
 from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import EVAL_COLORS  # noqa: E402
 
 # Stage-1's full token budget, imported rather than retyped: it is the x-axis
 # offset for the stage-2 chain, which restarts its step counter at 1.
@@ -105,10 +106,10 @@ from torchtitan.experiments.ezpz.utils.trajectories import (  # noqa: E402
 )
 
 COLOR_2B_MDS = _pal.COLOR_MDS
-COLOR_2B_TT_256N = _pal.COLOR_2B_256N
-COLOR_2B_TT_512N = _pal.COLOR_2B_512N
-COLOR_20B_TT_256N = _pal.COLOR_20B_256N
-COLOR_20B_TT_512N = _pal.COLOR_20B_512N
+COLOR_2B_TT_256N = EVAL_COLORS[_pal.COLOR_2B_256N.lower()][0]
+COLOR_2B_TT_512N = EVAL_COLORS[_pal.COLOR_2B_512N.lower()][0]
+COLOR_20B_TT_256N = EVAL_COLORS[_pal.COLOR_20B_256N.lower()][0]
+COLOR_20B_TT_512N = EVAL_COLORS[_pal.COLOR_20B_512N.lower()][0]
 
 TRAJECTORIES: list[dict] = [
     {
@@ -128,7 +129,7 @@ TRAJECTORIES: list[dict] = [
         "key": "2b_v2_256",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_2B_TT_256N,
-        "linestyle": "-",
+        "linestyle": "--",
         "marker": None,
     },
     {
