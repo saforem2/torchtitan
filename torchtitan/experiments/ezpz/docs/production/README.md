@@ -36,6 +36,9 @@ Final training metric lines from the Aurora `9176668` trainer consoles
 
 ### Pre-training
 
+<details>
+<summary>Show pre-training checkpoint and trajectory table</summary>
+
 One row per trajectory. **Persisted step** is the newest checkpoint dir with
 `.metadata` on Aurora (audited 2026-12-03, [^head]; the 20B, 4B and 10B rows
 re-read from disk 2026-12-17); **logged tip** and **Loss** are the last row of
@@ -62,7 +65,12 @@ chain total); it is an artifact. The 4B row now reads W&B instead.
 | [2B 512N stage-2 dolmino](agpt/2b/n512/README.md) | **complete** (2026-09-30 audit) | **23,746** | 22,384 | 2.481 (step 22,384) | 100.0% of 2.39T (2.390T) | Seeded from 2B-512 `step-46429`. Tail eval `8880872` exit 0 ([journal](../journal.md) 2026-09-30). The store stops at 22,384; it lacks the last leg. |
 | [2B 256N stage-2 dolmino](agpt/2b/n256/README.md) | **complete** per [journal](../journal.md) 2026-09-30; last leg umbrella `8870515` (09-29); disk now holds `step-47492` (metadata present, 2026-10-10), no doc records the leg that wrote it | **47,492** (December 17 metadata check) | 28,032 | 2.448 (step 41,385, [n256](agpt/2b/n256/README.md)) | n/a (2.079T at GBS 6144 x 8192; no budget recorded) | Seeded from 2B-256 `step-92859`. Head disk-verified 2026-09-29/30 ([dispatch log](dispatch-log.md) `8870515`); Eval `9224163` at step 47,492 exited 0. [Verified scores](../evals/aurora-rope-stage2-backfill.csv). The store stops at 28,032; it lacks the `8870515` leg. |
 
+</details>
+
 ### Post-training stages (CPT / SFT / RL)
+
+<details>
+<summary>Show CPT, SFT, and RL results and historical notes</summary>
 
 Continued-pretraining, supervised fine-tuning, and RL-GRPO runs that build ON
 a pre-trained base. No `% target` (they don't consume the 4.67T budget); each
@@ -169,6 +177,8 @@ has its own token/step goal in the linked page.
 > launch log:
 > [20260628-80b-sophiag-constant-lr-512-1024-2048.md](../experiments/agpt/aurora/20260628-80b-sophiag-constant-lr-512-1024-2048.md);
 > LR-finder: [lr-finder/agpt/80b](../experiments/lr-finder/agpt/80b/README.md).
+
+</details>
 
 </details>
 
