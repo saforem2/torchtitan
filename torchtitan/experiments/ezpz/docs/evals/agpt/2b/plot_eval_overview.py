@@ -28,6 +28,13 @@ import matplotlib.pyplot as plt  # noqa: F401
 
 # Shared ambivalent + Iosevka styling (identical to the production
 # charts) via the one helper, so eval + production charts match.
+from torchtitan.experiments.ezpz.utils.palette import (
+    COLOR_2B_256N,
+    COLOR_2B_512N,
+    COLOR_FORK,
+    COLOR_MDS,
+    COLOR_RANDOM,
+)
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -238,11 +245,10 @@ def _tokens_for(step: int, gbs: int, seq: int) -> float:
 
 # Per-trajectory plot styles (one entry per V2_TRAJECTORIES key).
 V2_STYLE = {
-    # Canonical palette shared across all production charts.
-    256: {"color": "#ef5350", "marker": "s", "label_prefix": "v1 256N"},
-    512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v1 512N"},
+    256: {"color": COLOR_2B_256N, "marker": "s", "label_prefix": "v1 256N"},
+    512: {"color": COLOR_2B_512N, "marker": "D", "label_prefix": "v1 512N"},
     "512c": {
-        "color": "#ff9800",
+        "color": COLOR_FORK,
         "marker": "o",
         "label_prefix": "v1 512N const-LR fork",
     },
@@ -264,7 +270,7 @@ def plot_per_task(
     for ax, task in zip(axes.flat, TASKS):
         ax.axhline(
             RANDOM_BASELINE[task],
-            color="#808080",
+            color=COLOR_RANDOM,
             lw=1,
             ls=":",
             label="random",
@@ -281,7 +287,7 @@ def plot_per_task(
                 marker="x",
                 ms=5,
                 lw=1.4,
-                color="C0",
+                color=COLOR_MDS,
                 alpha=0.85,
                 linestyle="--",
                 label=f"MDS SophiaG ref (n={len(mds_steps)})",
