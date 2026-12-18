@@ -404,9 +404,6 @@ class FaultTolerantTrainer(Configurable):
             )
             yield microbatch
 
-    # Compatibility alias used by ezpz's LR finder.
-    batch_generator = microbatch_generator
-
     def train_step(self, data_iterator: Iterator[TrainingMicrobatch]):
         engine = self.engine
         current_step = engine.num_completed_steps + 1

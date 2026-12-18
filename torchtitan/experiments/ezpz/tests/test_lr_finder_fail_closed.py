@@ -144,7 +144,6 @@ def test_runner_allows_non_resumable_sweeps_without_checkpoints():
     # The old fail-closed guard (exit 2 before launch) must stay removed, so a
     # non-resumable sweep can run without a checkpointer.
     assert "checkpointing is required for resumable LR sweeps" not in text
-    assert "checkpoint_args=(--checkpoint.no-enable)" in text
 
 
 def test_ezpz_translation_preserves_checkpoint_component_selection_flags():

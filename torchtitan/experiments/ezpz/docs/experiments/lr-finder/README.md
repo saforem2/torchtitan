@@ -77,7 +77,7 @@ blow-up points", and it does not apply a margin.
 | Parameter | Effect | When to change |
 |-----------|--------|---------------|
 | `init_lr` | Starting LR | Lower if the flat region is too short |
-| `max_lr` | Ending LR | Must cover the min-loss region; if the minimum is at the last grid point the tool warns that the sweep ended before reaching a minimum |
+| `max_lr` | Ending LR | Must cover the min-loss region. If the smoothed minimum is the last grid point, the suggestion equals `max_lr`: the sweep ended before the minimum, so raise `max_lr` (there is no warning) |
 | `fraction` | Sweep length | Increase for smoother curves (more steps) |
 | `beta` | EMA smoothing | Lower (0.9) for noisier curves, higher (0.99) for smoother |
 | `warmup_fraction` | Hold at init_lr before sweep | Set 0.05-0.1 to let model settle |
@@ -109,7 +109,7 @@ LRF_MODE=fine LRF_INIT_LR=3e-6 LRF_MAX_LR=3e-4 LRF_FRACTION=0.20 \
 Fine mode deliberately has no inferred bounds: both `LRF_INIT_LR` and
 `LRF_MAX_LR` are required so a missing/failed coarse result cannot silently
 turn into a plausible fine run. A sweep with fewer than five points, any
-non-finite LR/loss, too few measured points, or a nonzero launcher exit
+non-finite LR/loss, a curve missing sweep points, or a nonzero launcher exit
 fails the job and is not reported as `OK`. Coarse and fine launchers force checkpoint
 loading off after any caller arguments, so neither stage can resume the other.
 

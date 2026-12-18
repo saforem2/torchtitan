@@ -191,10 +191,9 @@ class _Trainer:
     """Mirrors ezpz's FaultTolerantTrainer.
 
     Like the torchft base it forwards ``optimizers``, ``lr_schedulers``,
-    ``checkpointer``, ``parallelism_context`` and ``step`` to the engine, and
-    its ``batch_generator`` alias binds the base generator, not the ezpz
-    override. The finder must use neither: ``step`` is advanced by
-    ``engine.optim_step()``, and only ``microbatch_generator`` does ezpz's
+    ``checkpointer``, ``parallelism_context`` and ``step`` to the engine.
+    The finder must not advance ``step`` itself (``engine.optim_step()``
+    does), and must use ``microbatch_generator``, the ezpz override with the
     first-fetch sync.
     """
 
@@ -241,12 +240,6 @@ class _Trainer:
     @step.setter
     def step(self, value):
         self.engine.num_completed_steps = value
-
-    def batch_generator(self, dataloader):
-        raise AssertionError(
-            "batch_generator is the torchft base generator; the ezpz override "
-            "is microbatch_generator"
-        )
 
     def microbatch_generator(self, dataloader):
         assert dataloader is self.dataloader
