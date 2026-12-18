@@ -66,34 +66,15 @@ job `9224163` (PBS exit 0). The job recorded `STEP_VALIDATED` and
 | `openbookqa` | 0 | `acc_norm` | 0.3920 |
 | `boolq` | 0 | `acc` | 0.5413 |
 
-### Remaining 20B RoPE backfill
+### Completed 20B RoPE backfill
 
-Aurora pilot `9224159` finished with exit 0 and validated both 0-shot
-scores for the 256N line at `step-4000`. The corrected export scored
-0.6069 normalized HellaSwag and 0.6768 raw ARC-Easy. The results are in
-`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde/results/agpt-20b-v2-256n-ropefix/step-4000/results/results.json`.
-The overlay includes this checkpoint. The eight backfill shards cover
-the other 175 task/checkpoint pairs.
-
-
-The alternate `torchtitan-production-reporting-3d252867c0` checkout
-contains 37 corrected 256N JSONs and 36 corrected 512N JSONs. All 73
-match the primary checkout. The table lists the original 177 missing 0-shot task/step
-pairs, including the two now measured by the pilot. The referenced DCP
-directories have checkpoint metadata. Re-export with the `20b_real`
-flavor and rerun only the missing task/step pairs. Ranges below use
-100-step increments.
-
-| Chain | 0-shot tasks | Steps |
-|---|---|---|
-| 256N | HellaSwag, ARC-Easy | 4000, 4200, 5300–6100, 6400–8300, 10000, 12000, 15200 |
-| 256N | ARC-Challenge | 6000, 7900–8300, 10000, 12000, 15200 |
-| 256N | Winogrande, PIQA, OpenBookQA, BoolQ | 10000, 12000, 15200 |
-| 512N | HellaSwag, ARC-Easy | 4500–7600, plus 6010, 6550, 7150, 7250 |
-| 512N | ARC-Challenge | 4500–4900, 5100–5400, 7150, 7200, 7250, 7300–7600 |
-
-The four other 512N tasks are covered at the archived post-switch steps.
-The recovered 25-shot ARC-Challenge endpoints remain in the table above.
+Aurora completed 177 corrected `20b_real` 0-shot measurements across 70
+20B checkpoints: 89 for the 256N lineage and 88 for 512N. The pilot and all
+23 `next-eval` shards exited 0. The [verified score table](aurora-rope-stage2-backfill.csv)
+includes these results and the seven 2B stage-2 scores above, with each
+checkpoint, task, shot count, metric, model flavor, and PBS job ID.
+The original result JSONs and manifests are in
+`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde`.
 
 ## Historical December production eval dispatch (Aurora `capacity`)
 
@@ -182,7 +163,8 @@ robust, HellaSwag/Winogrande are flat.
 
 ## All-production overlay (vs tokens)
 
-Rebuilt from the Aurora result archive and the four recovered endpoints on 2026-12-17. The chart draws 84
+Rebuilt on 2026-12-18 from the Aurora result archive, recovered endpoints,
+and verified follow-up evals. The chart draws 84
 series across seven tasks and uses consumed tokens on the x-axis. The
 ARC-Challenge panel uses 0-shot scores. For the older 20B RoPE transition,
 post-switch points appear only where the corrected sweep produced that task.
