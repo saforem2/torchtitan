@@ -74,7 +74,7 @@ no multiplicity correction (Bonferroni in the pilot README):
 
 | metric | pilot | replication | seedrun |
 |---|---|---|---|
-| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | +0.0129 [+0.000, +0.026] (n.s.) |
+| gsm8k strict EM | +0.0159 [+0.006, +0.026] | +0.0235 [+0.010, +0.037] | +0.0129 [+0.000, +0.026] (p=0.046; not Bonferroni-significant) |
 | arc_easy acc / acc_norm | -0.098 / -0.155 (CI excl. 0) | -0.078 / -0.144 (CI excl. 0) | -0.064 / -0.085 (CI excl. 0) |
 | arc_challenge acc_norm | -0.0137 [-0.027, -0.0001] | -0.0102 [-0.021, +0.001] | -0.0094 [-0.021, +0.002] |
 | piqa acc / acc_norm | -0.011 / -0.016 | -0.029 / -0.033 | -0.027 / -0.028 |

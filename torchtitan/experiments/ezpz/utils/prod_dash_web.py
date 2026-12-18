@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 """Browser view of the production dashboard (localhost only).
 
 Third rendering mode alongside `prod_dash.py` (kitcat/SVG/board) and
@@ -122,13 +128,17 @@ def _status_json() -> bytes:
     # These are the only payload-level fields load() needs to update its status
     # line between revisions. `chains` is intentionally excluded: it dominates
     # both JSON serialization and transfer size.
-    out = {k: payload.get(k) for k in
-           ("built_age", "stale", "stale_age_hours", "stale_reason")}
-    out.update({
-        "web_age": round(age, 1) if age is not None else None,
-        "web_error": err,
-        "web_revision": revision,
-    })
+    out = {
+        k: payload.get(k)
+        for k in ("built_age", "stale", "stale_age_hours", "stale_reason")
+    }
+    out.update(
+        {
+            "web_age": round(age, 1) if age is not None else None,
+            "web_error": err,
+            "web_revision": revision,
+        }
+    )
     return json.dumps(out).encode()
 
 
@@ -149,17 +159,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler API
         path = self.path.split("?")[0]
         if path == "/":
-            self._send(200, INDEX_HTML.encode(), "text/html; charset=utf-8",
-                       {"Cache-Control": "no-store"})
+            self._send(
+                200,
+                INDEX_HTML.encode(),
+                "text/html; charset=utf-8",
+                {"Cache-Control": "no-store"},
+            )
         elif path == "/api/backbone":
-            self._send(200, _payload_json(), "application/json",
-                       {"Cache-Control": "no-store"})
+            self._send(
+                200, _payload_json(), "application/json", {"Cache-Control": "no-store"}
+            )
         elif path == "/api/status":
-            self._send(200, _status_json(), "application/json",
-                       {"Cache-Control": "no-store"})
+            self._send(
+                200, _status_json(), "application/json", {"Cache-Control": "no-store"}
+            )
         elif path == "/api/refresh":
-            threading.Thread(target=_refresh, kwargs={"force": True},
-                             daemon=True).start()
+            threading.Thread(
+                target=_refresh, kwargs={"force": True}, daemon=True
+            ).start()
             self._send(202, b'{"kicked":true}', "application/json")
         elif path == "/favicon.ico":
             # Empty 204 rather than a 404 on every single page load.
@@ -174,8 +191,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except OSError:
                 self._send(404, b"asset missing", "text/plain")
                 return
-            ctype = ("text/javascript" if path.endswith(".js")
-                     else "text/css")
+            ctype = "text/javascript" if path.endswith(".js") else "text/css"
             self._send(200, body, ctype, {"Cache-Control": "max-age=86400"})
         else:
             self._send(404, b"not found", "text/plain")
@@ -469,20 +485,20 @@ function buildChart(host, label, getter, opts2) {
   // which uPlot renders as a gap rather than interpolating).
   const prepared = [];
   for (const k of keys) {
-    const ser = getter(k, ch[k]);
-    if (ser && ser.length > 1) prepared.push([k, ser]);
+    const pts = getter(k, ch[k]);
+    if (pts && pts.length > 1) prepared.push([k, pts]);
   }
   host.innerHTML = "";
   if (!prepared.length) {
     host.innerHTML = '<p class="meta">no data</p>';
     return null;
   }
-  const xs = [...new Set(prepared.flatMap(([, ser]) => ser.map(p => p[0])))]
+  const xs = [...new Set(prepared.flatMap(([, pts]) => pts.map(p => p[0])))]
              .sort((a, b) => a - b);
   const data = [xs];
   const series = [{}];
-  for (const [k, ser] of prepared) {
-    const m = new Map(ser);
+  for (const [k, pts] of prepared) {
+    const m = new Map(pts);
     let ys = xs.map(x => (m.has(x) ? m.get(x) : null));
     if (logY) ys = ys.map(v => (v != null && v > 0 ? v : null));
     data.push(ys);
@@ -780,8 +796,16 @@ function drawBoard() {
     scored.map(([k, c]) => {
       const nm = c.label || k;
       return `<tr><td title="${nm}">${nm}</td><td>${c.evals.step ?? "-"}</td>` +
-        cols.map(t => `<td>${c.evals.scores[t] == null ? "-"
-                          : c.evals.scores[t].toFixed(3)}</td>`).join("") +
+        cols.map(t => {
+          const v = c.evals.scores[t];
+          if (v == null) return "<td>-</td>";
+          // A score from an older checkpoint than the row's step carries
+          // that step, so it is not read as a result of the newest weights.
+          const ts = (c.evals.task_steps || {})[t];
+          const older = ts != null && ts !== c.evals.step;
+          return older ? `<td title="from step ${ts}">${v.toFixed(3)}@${ts}</td>`
+                       : `<td>${v.toFixed(3)}</td>`;
+        }).join("") +
         "</tr>";
     }).join("");
 }
@@ -899,16 +923,22 @@ def _check_host(host: str) -> str:
         "prod_dash_web: refusing to bind %r -- this server has NO auth and\n"
         "serves production telemetry. Use an SSH tunnel instead:\n"
         "    ssh -L 8712:127.0.0.1:8712 <host>\n"
-        "Override with PD_WEB_ALLOW_PUBLIC=1 only if you mean it.\n" % host)
+        "Override with PD_WEB_ALLOW_PUBLIC=1 only if you mean it.\n" % host
+    )
     raise SystemExit(2)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--port", type=int, default=int(os.environ.get("PD_WEB_PORT", "8712")))
+    ap.add_argument(
+        "--port", type=int, default=int(os.environ.get("PD_WEB_PORT", "8712"))
+    )
     ap.add_argument("--host", default=os.environ.get("PD_WEB_HOST", "127.0.0.1"))
-    ap.add_argument("--no-prefetch", action="store_true",
-                    help="skip the startup fetch (first page load pays for it)")
+    ap.add_argument(
+        "--no-prefetch",
+        action="store_true",
+        help="skip the startup fetch (first page load pays for it)",
+    )
     args = ap.parse_args()
     host = _check_host(args.host)
 
