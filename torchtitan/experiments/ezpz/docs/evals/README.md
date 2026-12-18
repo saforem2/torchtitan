@@ -68,10 +68,18 @@ job `9224163` (PBS exit 0). The job recorded `STEP_VALIDATED` and
 
 ### Remaining 20B RoPE backfill
 
+Aurora pilot `9224159` finished with exit 0 and validated both 0-shot
+scores for the 256N line at `step-4000`. The corrected export scored
+0.6069 normalized HellaSwag and 0.6768 raw ARC-Easy. The results are in
+`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde/results/agpt-20b-v2-256n-ropefix/step-4000/results/results.json`.
+The overlay includes this checkpoint. The eight backfill shards cover
+the other 175 task/checkpoint pairs.
+
+
 The alternate `torchtitan-production-reporting-3d252867c0` checkout
 contains 37 corrected 256N JSONs and 36 corrected 512N JSONs. All 73
-match the primary checkout. The table lists 177 missing 0-shot task/step
-pairs against the original post-switch evals. The referenced DCP
+match the primary checkout. The table lists the original 177 missing 0-shot task/step
+pairs, including the two now measured by the pilot. The referenced DCP
 directories have checkpoint metadata. Re-export with the `20b_real`
 flavor and rerun only the missing task/step pairs. Ranges below use
 100-step increments.
