@@ -109,7 +109,6 @@ class _Loader:
 
 class _Checkpointer:
     def __init__(self, trainer, saved=None):
-        self.enable = True
         self.trainer = trainer
         self.states = {}
         self.saved = saved
@@ -118,7 +117,7 @@ class _Checkpointer:
         del step
         if self.saved is None:
             return False
-        self.trainer.step = self.saved["step"]
+        self.trainer.engine.num_completed_steps = self.saved["step"]
         self.trainer.dataloader.cursor = self.saved["cursor"]
         self.states["lr_finder"].load_state_dict(deepcopy(self.saved["lr_finder"]))
         return True
@@ -139,16 +138,59 @@ class _Checkpointer:
         pass
 
 
+class _LRSchedulers:
+    """Records calls; the real container overwrites every swept LR."""
+
+    def __init__(self):
+        self.num_steps = 0
+
+    def step(self):
+        self.num_steps += 1
+
+
+class SGDOptimizersContainer:
+    def __init__(self, optimizers):
+        self.optimizers = optimizers
+
+    def __iter__(self):
+        return iter(self.optimizers)
+
+
+class _Engine:
+    """Mirrors TrainingEngine: it, not the trainer, owns checkpointing and optim.
+
+    Like the real engine it has no ``checkpointer`` attribute when
+    ``config.checkpointer`` is None.
+    """
+
+    def __init__(self, trainer, saved, checkpointing):
+        parameter = torch.nn.Parameter(torch.zeros(()))
+        self.optim = SimpleNamespace(
+            optimizers=SGDOptimizersContainer(
+                [torch.optim.SGD([parameter], lr=1e-6, foreach=True)]
+            ),
+            lr_schedulers=_LRSchedulers(),
+        )
+        self.num_completed_steps = 0
+        self.parallelism_context = None
+        if checkpointing:
+            self.checkpointer = _Checkpointer(trainer, saved)
+
+    def load_checkpoint(self):
+        return self.checkpointer.load(step=-1)
+
+    def save_checkpoint(self, *, last_step=False):
+        return self.checkpointer.save(self.num_completed_steps, last_step=last_step)
+
+    def optim_step(self):
+        self.optim.lr_schedulers.step()
+        self.num_completed_steps += 1
+
+
 class _Trainer:
-    def __init__(self, losses, saved=None, fail_before=None):
-        self.step = 0
+    def __init__(self, losses, saved=None, fail_before=None, checkpointing=True):
         self.fail_before = fail_before
         self.dataloader = _Loader(losses)
-        parameter = torch.nn.Parameter(torch.zeros(()))
-        self.optimizers = SimpleNamespace(
-            optimizers=[torch.optim.SGD([parameter], lr=1e-6)]
-        )
-        self.lr_schedulers = SimpleNamespace(step=lambda: None)
         self.config = SimpleNamespace(
             lr_finder=SimpleNamespace(
                 init_lr=1e-6,
@@ -164,7 +206,7 @@ class _Trainer:
                 num_tokens_per_microbatch_per_dp_rank=1,
                 num_tokens_per_train_step=1,
             ),
-            checkpoint=SimpleNamespace(load_step=-1),
+            checkpointer=SimpleNamespace(load_step=-1) if checkpointing else None,
             metrics=SimpleNamespace(log_freq=1000),
             model=SimpleNamespace(max_context_length=1),
             optim=SimpleNamespace(optimizer=SimpleNamespace(name="sgd")),
@@ -175,9 +217,9 @@ class _Trainer:
             ),
             dump_folder="unused",
         )
-        self.checkpointer = _Checkpointer(self, saved)
+        self.engine = _Engine(self, saved, checkpointing)
 
-    def batch_generator(self, dataloader):
+    def microbatch_generator(self, dataloader):
         assert dataloader is self.dataloader
         while dataloader.cursor < len(dataloader.losses):
             yield dataloader.losses[dataloader.cursor]
@@ -187,60 +229,67 @@ class _Trainer:
             raise RuntimeError("injected interruption")
         loss = next(iterator)
         self.dataloader.cursor += 1
+        self.engine.optim_step()
         return loss
 
 
-def test_lr_finder_accepts_checkpointer_without_legacy_enable_field(monkeypatch):
+def _fake_analysis(lrs, losses, smooth_frac, flat_margin):
+    del smooth_frac
+    return {
+        "lr": lrs[-1],
+        "min_loss": losses[-1],
+        "band_lo": lrs[0],
+        "band_hi": lrs[-1],
+        "flat_margin": flat_margin,
+    }
+
+
+def test_lr_finder_checkpoints_through_the_engine(monkeypatch):
+    """Checkpointing enabled must save through ``trainer.engine``.
+
+    Regression: the finder looked for ``trainer.checkpointer``, which the
+    trainer does not have, and silently ran a non-resumable sweep.
+    """
     monkeypatch.setenv("RANK", "1")
     monkeypatch.setattr(
-        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
-        lambda lrs, losses, smooth_frac, flat_margin: {
-            "lr": lrs[-1],
-            "min_loss": losses[-1],
-            "band_lo": lrs[0],
-            "band_hi": lrs[-1],
-            "flat_margin": flat_margin,
-        },
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve", _fake_analysis
     )
     trainer = _Trainer([8.0, 7.0, 6.0, 5.0, 6.0])
-    del trainer.checkpointer.enable
+    lr_schedulers = trainer.engine.optim.lr_schedulers
+    original_step = lr_schedulers.step
 
     run_lr_finder(cast(Any, trainer))
 
-    assert trainer.checkpointer.saved is not None
-    assert trainer.checkpointer.saved["step"] == 5
+    assert trainer.engine.checkpointer.saved is not None
+    assert trainer.engine.checkpointer.saved["step"] == 5
+    assert trainer.engine.num_completed_steps == 5
+    # Suspended for the whole sweep, then restored.
+    assert lr_schedulers.num_steps == 0
+    assert lr_schedulers.step == original_step
 
 
 def test_lr_finder_runs_to_completion_without_a_checkpointer(monkeypatch, tmp_path):
-    """LRF_CHECKPOINT_ENABLE=0 must not crash on checkpoint or stop paths.
+    """``config.checkpointer is None`` (LRF_CHECKPOINT_ENABLE=0) runs to the end.
 
-    Regression: a 20B finder on Sunspot crashed after the sweep because
-    the checkpointer attribute exists but is disabled/None in the trainer.
+    The engine then has no ``checkpointer`` attribute at all.
     """
     monkeypatch.setenv("RANK", "0")
     monkeypatch.setattr(
-        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
-        lambda lrs, losses, smooth_frac, flat_margin: {
-            "lr": lrs[-1],
-            "min_loss": losses[-1],
-            "band_lo": lrs[0],
-            "band_hi": lrs[-1],
-            "flat_margin": flat_margin,
-        },
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve", _fake_analysis
     )
-    trainer = _Trainer([8.0, 7.0, 6.0, 5.0, 6.0])
-    trainer.checkpointer = None
+    trainer = _Trainer([8.0, 7.0, 6.0, 5.0, 6.0], checkpointing=False)
     trainer.config.dump_folder = str(tmp_path)
 
     run_lr_finder(cast(Any, trainer))
 
+    assert not hasattr(trainer.engine, "checkpointer")
     assert trainer.dataloader.cursor == 5
     csv_path = (
         tmp_path
         / "lr_finder"
         / "ezpz"
         / "SimpleNamespace"
-        / "simplenamespace"
+        / "sgd"
         / "gbs1"
         / "lr_finder_data.csv"
     )
@@ -251,31 +300,22 @@ def test_lr_finder_runs_to_completion_without_a_checkpointer(monkeypatch, tmp_pa
 def test_interrupted_resume_matches_uninterrupted_lr_and_ema(monkeypatch):
     monkeypatch.setenv("RANK", "1")  # suppress rank-zero artifact publication
     monkeypatch.setattr(
-        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve",
-        lambda lrs, losses, smooth_frac, flat_margin: {
-            "lr": lrs[-1],
-            "min_loss": losses[-1],
-            "band_lo": lrs[0],
-            "band_hi": lrs[-1],
-            "flat_margin": flat_margin,
-        },
+        "torchtitan.experiments.ezpz.lr_finder.analyze_lr_curve", _fake_analysis
     )
     losses = [8.0, 7.0, 6.0, 5.0, 5.5, 6.0]
 
     torch.manual_seed(2026)
     baseline = _Trainer(losses)
-    run_lr_finder(baseline)
+    run_lr_finder(cast(Any, baseline))
 
     torch.manual_seed(2026)
     interrupted = _Trainer(losses, fail_before=3)
     with pytest.raises(RuntimeError, match="injected interruption"):
-        run_lr_finder(interrupted)
-    resumed = _Trainer(losses, saved=interrupted.checkpointer.saved)
-    run_lr_finder(resumed)
+        run_lr_finder(cast(Any, interrupted))
+    resumed = _Trainer(losses, saved=interrupted.engine.checkpointer.saved)
+    run_lr_finder(cast(Any, resumed))
 
-    assert resumed.checkpointer.saved["step"] == len(losses)
-    assert resumed.checkpointer.saved["cursor"] == len(losses)
-    assert (
-        resumed.checkpointer.saved["lr_finder"]
-        == baseline.checkpointer.saved["lr_finder"]
-    )
+    resumed_saved = resumed.engine.checkpointer.saved
+    assert resumed_saved["step"] == len(losses)
+    assert resumed_saved["cursor"] == len(losses)
+    assert resumed_saved["lr_finder"] == baseline.engine.checkpointer.saved["lr_finder"]
