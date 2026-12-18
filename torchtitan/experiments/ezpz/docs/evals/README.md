@@ -164,7 +164,7 @@ Holdout NLL improves (-0.41 / -0.47 / -0.48 nats) but is in-domain for
 the reasoning mixture. Do not read this as a general reasoning gain; MMLU is not
 robust, HellaSwag/Winogrande are flat.
 
-![Paired treatment-vs-control deltas, pilot, replication and seedrun](../midtrain-pilot/figures/treatment-vs-control-3run.svg)
+![Treatment minus control accuracy. Circles mark the pilot, squares the data-order replication, and diamonds the independent-seed run. ARC-Easy declined in all three.](../midtrain-pilot/figures/treatment-vs-control-3run.svg)
 
 ## All-production overlay (vs tokens)
 
@@ -176,7 +176,7 @@ post-switch points appear only where the corrected sweep produced that task.
 Use the [artifact table above](#aurora-eval-artifacts-checked-2026-12-17) for
 the separate 25-shot ARC-Challenge results.
 
-![All-production eval overlay](figures/all_production_evals.svg)
+![Seven accuracy-versus-token panels. Colors, marker shapes, and line patterns identify production chains. A dotted gray line marks chance on each task.](figures/all_production_evals.svg)
 
 **Headline (2026-07-24):** the 20B 512N sync chain (green) at
 ~609B tokens (step 6,050, loss ~2.44, 13.0% of the 4.67T target) is **already at the level the 2B chains reach around

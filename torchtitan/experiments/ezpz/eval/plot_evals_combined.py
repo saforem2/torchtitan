@@ -124,6 +124,7 @@ def _load_util_module(name: str):
 
 
 _pal = _load_util_module("palette")
+_svg_theme = _load_util_module("eval_svg_theme")
 
 COLOR_2B_MDS = _pal.COLOR_MDS
 COLOR_2B_TT_256N = _pal.COLOR_2B_256N
@@ -636,7 +637,7 @@ def main() -> None:
                 label=traj["label"],
                 markersize=5,
                 linewidth=1.8,
-                alpha=0.9,
+                alpha=1.0,
             )
             print(
                 f"  [{title}] {traj['label']}: "
@@ -661,7 +662,14 @@ def main() -> None:
     for ax in axes[len(PANELS) :]:
         ax.set_visible(False)
 
-    handles, labels = axes[0].get_legend_handles_labels()
+    legend_entries = {}
+    for ax in axes[:len(PANELS)]:
+        handles, labels = ax.get_legend_handles_labels()
+        for handle, label in zip(handles, labels):
+            legend_entries.setdefault(label, handle)
+    labels = [traj["label"] for traj in TRAJECTORIES if traj["label"] in legend_entries]
+    labels.append("random")
+    handles = [legend_entries[label] for label in labels]
     # One artist, not two: a suptitle plus an "outside upper center" legend
     # land on the same band and overlap. Putting the title inside the legend
     # keeps a single outside-axes block and needs no y-coordinate at all --
@@ -671,10 +679,10 @@ def main() -> None:
         handles,
         labels,
         loc="outside upper center",
-        ncols=5,
+        ncols=3,
         frameon=False,
-        fontsize=8,
-        handlelength=1.6,
+        fontsize=11,
+        handlelength=2.5,
         columnspacing=1.0,
         title="AuroraGPT — Eval Benchmarks vs Training Tokens (all production trajectories)",
         title_fontsize=13,
@@ -705,6 +713,13 @@ def main() -> None:
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(OUT_PATH, dpi=150, bbox_inches="tight", transparent=True)
+    _svg_theme.theme_svg(
+        OUT_PATH,
+        _svg_theme.EVAL_COLORS,
+        "AuroraGPT production evals by training tokens",
+        "Seven benchmark panels show accuracy by consumed training tokens. "
+        "The shared legend identifies chains by color, marker shape, and line pattern.",
+    )
     plt.close()
     print(f"\nSaved: {OUT_PATH}  ({n_series} series drawn)")
 

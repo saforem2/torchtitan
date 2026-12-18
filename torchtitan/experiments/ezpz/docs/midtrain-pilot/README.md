@@ -45,7 +45,7 @@ normal approximation; no multiplicity correction):
 | winogrande | +0.0039 | -0.0039 | -0.0039 | no (all n.s.) |
 | boolq | -0.0324 [-0.045, -0.020] p=2.7e-07 | -0.0260 [-0.039, -0.013] p=5.2e-05 | +0.0067 [-0.006, +0.019] p=2.9e-01 | NO - sign flips |
 
-![Paired treatment-vs-control deltas across pilot, replication, seedrun](figures/treatment-vs-control-3run.svg)
+![Treatment minus control accuracy. Circles mark the pilot, squares the data-order replication, and diamonds the independent-seed run. ARC-Easy declined in all three.](figures/treatment-vs-control-3run.svg)
 
 Sign agreement across the three runs is 10/15 on the strict sign test (flips: MMLU, MMLU-continuation acc, HellaSwag acc, Winogrande, BoolQ). The only
 effect that survives Bonferroni in **all three** runs is the ARC-Easy acc/acc_norm regression

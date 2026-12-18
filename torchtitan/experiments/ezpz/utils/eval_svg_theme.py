@@ -1,0 +1,78 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
+"""Kitty light/dark colors for the documentation eval SVGs."""
+
+import re
+from html import escape
+from pathlib import Path
+
+# Dark theme OKLCH colors converted to sRGB. Some light ANSI hues use
+# darker shades so thin strokes have enough contrast on white.
+EVAL_COLORS = {
+    "#64b5f6": ("#0068fe", "#00b3e3"),
+    "#0d47a1": ("#004cb9", "#84d6eb"),
+    "#81c784": ("#007c20", "#43bf58"),
+    "#1b5e20": ("#005529", "#b1ff59"),
+    "#78909c": ("#666666", "#999999"),
+    "#8e24aa": ("#007778", "#38d9a9"),
+    "#ec407a": ("#bd198d", "#ef7fff"),
+    "#6f17ff": ("#6f17ff", "#b388ff"),
+    "#fe3399": ("#fe3399", "#fc1a70"),
+    "#ff5723": ("#ff5723", "#f2ab47"),
+    "#808080": ("#777777", "#999999"),
+}
+
+PILOT_COLORS = {
+    "#4c78a8": EVAL_COLORS["#64b5f6"],
+    "#f58518": EVAL_COLORS["#ff5723"],
+    "#54a24b": EVAL_COLORS["#81c784"],
+    "#202124": ("#4d5069", "#cccccc"),
+    "#666666": ("#666666", "#999999"),
+    "#b7bec8": ("#b7bec8", "#555555"),
+    "#ffffff": ("#ffffff", "#1c1c1c"),
+}
+
+
+def theme_svg(
+    path: Path, colors: dict[str, tuple[str, str]], title: str, description: str
+) -> None:
+    """Add a solid canvas, accessible metadata, and dark-mode SVG styles."""
+    colors = {**colors, "#838383": ("#4d5069", "#cccccc")}
+    svg = path.read_text()
+    svg = re.sub(
+        r"#[0-9a-fA-F]{6}\b",
+        lambda match: colors.get(match[0].lower(), (match[0],))[0],
+        svg,
+    )
+    rules = []
+    for light, dark in dict(colors.values()).items():
+        for attr in ("stroke", "fill"):
+            rules.append(
+                f' [{attr}="{light}"], [style*="{attr}: {light}"] '
+                f"{{ {attr}: {dark} !important; }}"
+            )
+    background = '<rect id="eval-canvas" width="100%" height="100%" fill="#ffffff"/>'
+    style = "\n".join(rules)
+    metadata = (
+        f'<title id="eval-title">{escape(title)}</title>\n'
+        f'<desc id="eval-description">{escape(description)}</desc>\n'
+        '<style type="text/css">\n'
+        '@media (prefers-color-scheme: dark) {\n'
+        ' #eval-canvas { fill: #1c1c1c; }\n'
+        f"{style}\n"
+        "}\n</style>"
+    )
+    svg = re.sub(
+        r"(<svg\b[^>]*)(>)",
+        lambda m: (
+            f'{m[1]} role="img" aria-labelledby="eval-title eval-description">'
+            f"\n{metadata}\n{background}"
+        ),
+        svg,
+        count=1,
+    )
+    path.write_text(svg)
