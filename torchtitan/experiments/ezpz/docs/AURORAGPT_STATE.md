@@ -5,40 +5,7 @@ date: 2026-12-12
 
 # AuroraGPT: State of the Project and Onboarding Guide
 
-> Snapshot: **2026-12-12**, `ezpz` branch HEAD [`059f029cc`](https://github.com/saforem2/torchtitan/commit/059f029cc) (PRs #128 and #131 merged). One page covering
-> pre-training, post-training, running, evals, performance, and open work.
-> **Updated 2026-12-05** for: the merged-tree resume fixes (2.6), 20B MMLU-5 on
-> Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
-> and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
-> and Polaris smokes pass, 2.6).
-> **Updated 2026-12-07** for: Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`; merged into `ezpz` as `059f029cc`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
-> **Updated 2026-12-12** for: umbrella `9176336` ran 2026-12-10 -> 12-11 to walltime (`Exit_status=-29`); seat 2 (4B cooldown fork) **complete** at `step-66100`; 10B seat stalled after a NaN-grad skip at step 32,554; `9176668` still `Q` on `large` as of 2026-12-12 (heads and heads table re-audited on disk 2026-12-12).
-> **Updated 2026-12-06** for: the 20B one-step ~1000x loss spikes in `9155162` and the
-> token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
-> backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair
-> (umbrella-20261206/20261207), and the `/lus/flare` quota re-measure (2,119,403,388,101 / 2,147,483,648,000 bytes).
-> Built for a new postdoc who will work across the whole stack.
->
-> **Citation convention.** Every claim carries a pointer:
->
-> - doc links are relative to this file (`docs/`), e.g.
->   [production/README.md](./production/README.md)
-> - code links go up one level, e.g. [run_train.sh](../run_train.sh)
-> - commits are short SHAs, each checked with `git log -1 <sha>` when this was
->   written
->
-> "**(inference)**" marks a conclusion the author drew rather than one a source
-> states. "**(computed)**" marks a number derived here from committed artifacts.
->
-> **Freshness.** Docs in this tree often contradict each other because later
-> entries correct earlier ones ("RETRACTED", "SUPERSEDED", "CORRECTION"). This
-> page always takes the newest source and records each conflict it found:
-> sections 1.7, 3.8, 6.6, 8.7, and the cross-cutting list in 0.3. When this page
-> and a primary doc disagree, re-check the primary doc and its `git log`.
->
-> Refresh it by re-reading [production/README.md](./production/README.md) (chain
-> heads), the head of [journal.md](./journal.md) (latest jobs, evals, smokes),
-> and [TODO.md](./TODO.md).
+This guide covers training, post-training, evaluation, performance, and onboarding.
 
 ## Verified status as of 2026-12-18
 
@@ -61,7 +28,38 @@ date: 2026-12-12
   10B. The 2B and 20B v2 production runs are pending.
   [Model generations](./production/agpt/README.md)
 
-The Dec 12 onboarding snapshot follows.
+<details>
+<summary>Dec 12 snapshot and update history</summary>
+
+The onboarding snapshot below records the state of `ezpz` at
+[`059f029cc`](https://github.com/saforem2/torchtitan/commit/059f029cc),
+after PRs #128 and #131 merged.
+
+- **2026-12-12** · umbrella `9176336` ran 2026-12-10 -> 12-11 to walltime (`Exit_status=-29`); seat 2 (4B cooldown fork) **complete** at `step-66100`; 10B seat stalled after a NaN-grad skip at step 32,554; `9176668` still `Q` on `large` as of 2026-12-12 (heads and heads table re-audited on disk 2026-12-12).
+
+- **2026-12-07** · Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`; merged into `ezpz` as `059f029cc`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
+
+- **2026-12-06** · the 20B one-step ~1000x loss spikes in `9155162` and the
+  token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
+  backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair
+  (umbrella-20261206/20261207), and the `/lus/flare` quota re-measure (2,119,403,388,101 / 2,147,483,648,000 bytes).
+
+- **2026-12-05** · the merged-tree resume fixes (2.6), 20B MMLU-5 on
+  Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
+  and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
+  and Polaris smokes pass, 2.6).
+
+</details>
+
+<details>
+<summary>Source links and evidence conventions</summary>
+
+- **Links.** Documentation links are relative to `docs/`. Code links go up one level, as in [run_train.sh](../run_train.sh). Short commit SHAs were checked with `git log -1` when the snapshot was written.
+- **Evidence.** **(inference)** marks a conclusion drawn from the sources. **(computed)** marks a value derived from committed artifacts.
+- **Corrections.** Sections 0.3, 1.7, 3.8, 6.6, and 8.7 record conflicts found during the snapshot audit. If a claim differs from a primary source, check that source and its Git history.
+- **Updates.** Check [production status](./production/README.md) for chain heads, the [journal](./journal.md) for recent jobs, evals, and smokes, and [TODO](./TODO.md) for open work.
+
+</details>
 
 ## Contents
 
