@@ -4,9 +4,9 @@
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-12-03): idle, head `step-12000`** (logged 12,075, loss
-> 2.418; 1.208T tokens, 25.8%). Umbrella `9146603` seat 0 ended at walltime; in
-> queued relaunch `9155162`. Since umbrella `9107532` the seat runs on **256N**
+> **Status as of 2026-12-12 (historical; the current head is `step-13300`, above): idle, head `step-12900`** (logged 12,938, loss
+> 2.397; 1.299T tokens, 27.8%). Umbrella `9146603` seat 0 ended at walltime; `9155162` then
+> took it to `step-12300`, and `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-12900` (logged 12,938, loss 2.397). `9176668` (20B seats on the token-count backport clones) is queued. Since umbrella `9107532` the seat runs on **256N**
 > (3072 ranks) at the same GBS 12288, and at 256N it saves: `step-10900`..`step-11400`
 > (`9107532`), `step-11600` (`9144388`), `step-12000` (`9146603`). That move,
 > not the `fixedpos` fork, is the workaround for the 6144-rank save segfault
@@ -225,6 +225,8 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9143762` seat 0 | 2026-11-30 | 2h42m (umbrella) | 11,401 -> 11,465 | -> 2.435 | -- | -- | PBS `-14` (node down in seat 2's slice); no new save ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 | `9144388` seat 0 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 11,639 | -> 2.426 | -- | -- | PBS `-14` (node power failure in seat 5's slice); head `step-11600` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 0 | 2026-12-01/03 | 24h (umbrella) | 11,601 -> 12,075 | -> 2.418 | -- | -- | Walltime; head `step-12000` ([journal](../../../../journal.md) 2026-12-03). W&B `5g8u24y4`/`9gzw7mhy`/`4xyrivzo`. |
+| `9155162` seat 0 | 2026-12-05/06 | 24h (umbrella) | 12,001 -> 12,320 | -> 2.411 | -- | -- | Died mid-run (XPU OOM on restart); head `step-12300` |
+| `9176336` seat 0 | 2026-12-10/11 | 24h (umbrella) | 12,301 -> 12,938 | -> 2.397 | -- | -- | Walltime; head `step-12900`. Single attempt, no retries. Console log not yet in W&B |
 
 **Latest checkpoint:** step-13,300 in the fixedpos fork, written by umbrella
 `9176668` on 2026-12-14 (disk-audited on Aurora 2026-12-17). (Corrected
