@@ -686,11 +686,14 @@ def _eval_scores_step(root, step_d):
 def _eval_scores(eval_subdir):
     """Evaluated-step history and per-task-latest summary for one chain.
 
-    Returns ``{"step": N, "scores": {task: score}, "history": {task:
-    [[step, score], ...]}}`` or ``{}`` when no step under ``eval_subdir`` has a
-    readable score for any task. ``step``/``scores`` are the newest step that
-    contributed at least one task and, per task, its newest value (a newest
-    step missing a task no longer blanks that task's summary).
+    Returns ``{"step": N, "scores": {task: score}, "task_steps": {task: step},
+    "history": {task: [[step, score], ...]}}`` or ``{}`` when no step under
+    ``eval_subdir`` has a readable score for any task. ``step``/``scores`` are
+    the newest step that contributed at least one task and, per task, its
+    newest value (a newest step missing a task no longer blanks that task's
+    summary). ``task_steps`` records the checkpoint each score came from, so a
+    renderer can mark scores older than ``step`` instead of attributing them
+    to the newest weights.
 
     Reads the results_*.json lm_eval writes under
       outputs/evals/<eval_subdir>/step-N/results/<task>/**/results_*.json
@@ -769,9 +772,11 @@ def _eval_scores(eval_subdir):
         # Summary row: per-task LATEST value across all evaluated steps (a
         # newest step may hold only a subset of tasks; per-task latest fills
         # the row from the freshest measurement each task has). `step` is the
-        # newest step that contributed at least one task.
+        # newest step that contributed at least one task; `task_steps` keeps
+        # each score's own checkpoint.
         out = {"step": max(step_n for step_n, _ in series),
-               "scores": {task: vals[-1][1] for task, vals in by_task.items()}}
+               "scores": {task: vals[-1][1] for task, vals in by_task.items()},
+               "task_steps": {task: vals[-1][0] for task, vals in by_task.items()}}
         out["history"] = by_task
         return out
     return {}
@@ -1669,7 +1674,9 @@ def render_board(payload) -> str:
         for t in sc:
             if t not in tasks:
                 tasks.append(t)
-        ev_rows.append((c.get("label", key)[:34], ev.get("step"), sc))
+        ev_rows.append(
+            (c.get("label", key)[:34], ev.get("step"), sc, ev.get("task_steps") or {})
+        )
     if ev_rows:
         # Stable column order: the EVAL_TASKS order where known, then any
         # extras, so the table does not reshuffle between refreshes.
@@ -1684,10 +1691,17 @@ def render_board(payload) -> str:
         ]
         tasks = [t for t in pref if t in tasks] + [t for t in tasks if t not in pref]
         ehdr = ["chain", "step"] + [t[:9] for t in tasks]
+        # A score from an older checkpoint than the row's step is shown as
+        # "score@step" so it is not read as a result of the newest weights.
         erows = [
             [lab, "-" if st is None else str(st)]
-            + ["-" if t not in sc else "%.3f" % sc[t] for t in tasks]
-            for lab, st, sc in ev_rows
+            + [
+                "-"
+                if t not in sc
+                else "%.3f" % sc[t] + ("" if tst.get(t, st) == st else "@%s" % tst[t])
+                for t in tasks
+            ]
+            for lab, st, sc, tst in ev_rows
         ]
         ew = [
             max(len(ehdr[i]), *(len(r[i]) for r in erows)) if erows else len(ehdr[i])
@@ -1699,8 +1713,8 @@ def render_board(payload) -> str:
 
         out += [
             "",
-            "eval scores (newest evaluated ckpt per chain; acc_norm where "
-            "applicable, gsm8k = exact_match)",
+            "eval scores (newest evaluated ckpt per chain; score@N = from an "
+            "older ckpt N; acc_norm where applicable, gsm8k = exact_match)",
             efmt(ehdr),
             "  ".join("-" * w for w in ew),
         ]
