@@ -29,6 +29,8 @@ Dense transformer training benchmarks across ALCF machines.
 
 ### Sunspot
 
+- [agpt v2 step-2 divergence (2026-12-19)](sunspot/2026-12-19-v2-step2-divergence.md): the smoke's loss jump is the LR schedule, not a bug. The smokes ran the registry default `8e-4`, with warmup clamped to 3 steps. With a real warmup, all four v2 sizes train 12.0 -> 6.6 in 60 steps (jobs `12489118`, `12489134`).
+
 - [AuroraGPT-2B answer selection and MMLU (2026-11-30)](sunspot/2026-11-30-agpt-2b-mcq-sft.md). Base checkpoint diagnostics, paired CPT evaluation, and Sunspot SFT.
 
 - [Recovered Sunspot MDS/TT comparison (2026-11-02)](sunspot/2026-11-02-recovery-comparison.md): historical 90+ TFLOP/s TT rates remain unrecovered; fresh same-allocation TT native DDP at 2.418 s versus 2.344 s MDS; eager/compiled comparison; all-rank audits; bucket-size trial; TFLOPs, MFU, memory, traces, and explicit numerical limits.
