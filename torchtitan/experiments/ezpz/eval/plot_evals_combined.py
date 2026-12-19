@@ -667,7 +667,7 @@ def main() -> None:
         ax.set_visible(False)
 
     legend_entries = {}
-    for ax in axes[:len(PANELS)]:
+    for ax in axes[: len(PANELS)]:
         handles, labels = ax.get_legend_handles_labels()
         for handle, label in zip(handles, labels):
             legend_entries.setdefault(label, handle)
@@ -697,7 +697,7 @@ def main() -> None:
         raise SystemExit(0)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    for ax in axes[:len(PANELS)]:
+    for ax in axes[: len(PANELS)]:
         x_limits, y_limits = ax.get_xlim(), ax.get_ylim()
         for axis in (ax.xaxis, ax.yaxis):
             axis.set_ticks(axis.get_majorticklocs())
@@ -711,13 +711,15 @@ def main() -> None:
     )
     for family, output in views:
         visible_labels = [
-            label for label in labels
-            if family is None or label == "random"
+            label
+            for label in labels
+            if family is None
+            or label == "random"
             or label.startswith((f"{family} ", f"{family}-"))
         ]
         if family is not None and len(visible_labels) == 1:
             continue
-        for ax in axes[:len(PANELS)]:
+        for ax in axes[: len(PANELS)]:
             for line in ax.lines:
                 line.set_visible(line.get_label() in visible_labels)
         scope = family or "All production chains"

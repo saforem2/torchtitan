@@ -26,13 +26,13 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 
 from torchtitan.experiments.ezpz.utils.palette import (
     COLOR_20B_256N,
     COLOR_20B_512N,
     COLOR_RANDOM,
 )
-from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()

@@ -30,6 +30,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: F401
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 
 # Shared ambivalent + Iosevka styling (identical to the production
 # charts) via the one helper, so eval + production charts match.
@@ -40,7 +41,6 @@ from torchtitan.experiments.ezpz.utils.palette import (
     COLOR_RANDOM,
     COLOR_V1,
 )
-from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()

@@ -98,10 +98,10 @@ MDS_STAGE_BOUNDARIES_B = [
 # green, so one model family read as two.
 from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
 from torchtitan.experiments.ezpz.utils.eval_svg_theme import (  # noqa: E402
-    EVAL_COLORS,
-    TRAINING_COLORS,
     apply_svg_text_contrast,
+    EVAL_COLORS,
     theme_svg,
+    TRAINING_COLORS,
 )
 
 # Stage-1's full token budget, imported rather than retyped: it is the x-axis
@@ -413,8 +413,13 @@ def render_figure(
     if combined:
         handles, labels = ax.get_legend_handles_labels()
         fig.legend(
-            handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.95),
-            ncols=2, fontsize=11, frameon=False,
+            handles,
+            labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.95),
+            ncols=2,
+            fontsize=11,
+            frameon=False,
         )
     else:
         ax.legend(fontsize=8, loc="upper right", frameon=False)

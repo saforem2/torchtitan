@@ -62,15 +62,15 @@ def apply_svg_text_contrast(path: Path) -> None:
     )
     style = (
         '<style id="ambivalent-text-contrast" type="text/css">\n'
-        f' {text_selectors} {{ fill: #000000 !important; }}\n'
-        ' @media (prefers-color-scheme: dark) {\n'
-        f'  {text_selectors} {{ fill: #ffffff !important; }}\n'
-        '  #ambivalent-canvas { fill: #1c1c1c; }\n'
+        f" {text_selectors} {{ fill: #000000 !important; }}\n"
+        " @media (prefers-color-scheme: dark) {\n"
+        f"  {text_selectors} {{ fill: #ffffff !important; }}\n"
+        "  #ambivalent-canvas { fill: #1c1c1c; }\n"
         '  #figure_1 > #patch_1 > [style="fill: #ffffff"],\n'
         '  g[id^="axes_"] > g[id^="patch_"] > [style="fill: #ffffff"] '
-        '{ fill: #1c1c1c !important; }\n'
-        ' }\n'
-        '</style>'
+        "{ fill: #1c1c1c !important; }\n"
+        " }\n"
+        "</style>"
     )
     if 'id="eval-canvas"' not in svg:
         viewbox = re.search(r'viewBox="([^"]+)"', svg)
@@ -109,8 +109,8 @@ def theme_svg(
         f'<title id="eval-title">{escape(title)}</title>\n'
         f'<desc id="eval-description">{escape(description)}</desc>\n'
         '<style type="text/css">\n'
-        '@media (prefers-color-scheme: dark) {\n'
-        ' #eval-canvas { fill: #1c1c1c; }\n'
+        "@media (prefers-color-scheme: dark) {\n"
+        " #eval-canvas { fill: #1c1c1c; }\n"
         f"{style}\n"
         "}\n</style>"
     )
