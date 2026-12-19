@@ -48,6 +48,43 @@ PILOT_COLORS = {
 }
 
 
+def apply_svg_text_contrast(path: Path) -> None:
+    """Set Matplotlib SVG text to black or white and ensure a solid canvas."""
+    svg = path.read_text()
+    if 'id="ambivalent-text-contrast"' in svg:
+        return
+
+    # Matplotlib stores text as groups of glyph paths. Limit the fill override
+    # to those groups and literal SVG text so data marks keep their own colors.
+    text_selectors = (
+        'g[id^="text_"], g[id^="text_"] [style*="fill:"], '
+        'g[id^="text_"] [fill], svg text'
+    )
+    style = (
+        '<style id="ambivalent-text-contrast" type="text/css">\n'
+        f' {text_selectors} {{ fill: #000000 !important; }}\n'
+        ' @media (prefers-color-scheme: dark) {\n'
+        f'  {text_selectors} {{ fill: #ffffff !important; }}\n'
+        '  #ambivalent-canvas { fill: #1c1c1c; }\n'
+        '  #figure_1 > #patch_1 > [style="fill: #ffffff"],\n'
+        '  g[id^="axes_"] > g[id^="patch_"] > [style="fill: #ffffff"] '
+        '{ fill: #1c1c1c !important; }\n'
+        ' }\n'
+        '</style>'
+    )
+    if 'id="eval-canvas"' not in svg:
+        viewbox = re.search(r'viewBox="([^"]+)"', svg)
+        if viewbox is None:
+            raise ValueError(f"SVG has no viewBox: {path}")
+        x, y, width, height = viewbox[1].split()
+        style += (
+            f'\n<rect id="ambivalent-canvas" x="{x}" y="{y}" '
+            f'width="{width}" height="{height}" fill="#ffffff"/>'
+        )
+    svg = re.sub(r"<svg\b[^>]*>", lambda match: f"{match[0]}\n{style}", svg, count=1)
+    path.write_text(svg)
+
+
 def theme_svg(
     path: Path, colors: dict[str, tuple[str, str]], title: str, description: str
 ) -> None:
@@ -87,3 +124,4 @@ def theme_svg(
         count=1,
     )
     path.write_text(svg)
+    apply_svg_text_contrast(path)

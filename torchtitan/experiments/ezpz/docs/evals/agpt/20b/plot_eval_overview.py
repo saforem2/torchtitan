@@ -40,6 +40,7 @@ from torchtitan.experiments.ezpz.utils.palette import (
     COLOR_RANDOM,
     COLOR_V1,
 )
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -455,6 +456,7 @@ def plot_per_task(
 
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(out_path, dpi=150, bbox_inches="tight", transparent=True)
+    apply_svg_text_contrast(out_path)
     plt.close(fig)
     print(f"wrote {out_path}")
 

@@ -44,6 +44,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 # Shared ambivalent + Iosevka style helper.
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -64,6 +65,7 @@ def _savefig_both(fig, svg_path, dpi=200):
     """
     svg_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(svg_path, dpi=dpi, bbox_inches="tight")
+    apply_svg_text_contrast(svg_path)
     png_path = svg_path.with_suffix(".png")
     fig.savefig(png_path, dpi=dpi, bbox_inches="tight")
     print(f"Saved: {svg_path}")

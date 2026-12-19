@@ -2,6 +2,15 @@
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg xmlns:xlink="http://www.w3.org/1999/xlink" width="908.39952pt" height="1272.59976pt" viewBox="0 0 908.39952 1272.59976" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="eval-title eval-description">
+<style id="ambivalent-text-contrast" type="text/css">
+ g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #000000 !important; }
+ @media (prefers-color-scheme: dark) {
+  g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #ffffff !important; }
+  #ambivalent-canvas { fill: #1c1c1c; }
+  #figure_1 > #patch_1 > [style="fill: #ffffff"],
+  g[id^="axes_"] > g[id^="patch_"] > [style="fill: #ffffff"] { fill: #1c1c1c !important; }
+ }
+</style>
 <title id="eval-title">20B | Accuracy vs training tokens</title>
 <desc id="eval-description">Seven benchmark panels use the full overlay&#x27;s token and accuracy limits. The legend identifies chains by color, marker shape, and line pattern.</desc>
 <style type="text/css">

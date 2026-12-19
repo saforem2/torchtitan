@@ -32,6 +32,7 @@ from torchtitan.experiments.ezpz.utils.palette import (
     COLOR_20B_512N,
     COLOR_RANDOM,
 )
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -104,6 +105,7 @@ def main() -> None:
     fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, dpi=150, bbox_inches="tight", transparent=True)
+    apply_svg_text_contrast(OUT)
     plt.close(fig)
     print(f"wrote {OUT}")
 

@@ -100,6 +100,7 @@ from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
 from torchtitan.experiments.ezpz.utils.eval_svg_theme import (  # noqa: E402
     EVAL_COLORS,
     TRAINING_COLORS,
+    apply_svg_text_contrast,
     theme_svg,
 )
 
@@ -497,6 +498,8 @@ def render_figure(
             "Training loss, throughput per GPU, and model FLOPs utilization. "
             "Dashed stage-1 curves are 256N and solid stage-1 curves are 512N.",
         )
+    else:
+        apply_svg_text_contrast(out_path)
     png_path = out_path.with_suffix(".png")
     fig.savefig(png_path, dpi=200, bbox_inches="tight", transparent=True)
     plt.close(fig)

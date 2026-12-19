@@ -2,6 +2,16 @@
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg xmlns:xlink="http://www.w3.org/1999/xlink" width="995.04pt" height="418.08pt" viewBox="0 0 995.04 418.08" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<style id="ambivalent-text-contrast" type="text/css">
+ g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #000000 !important; }
+ @media (prefers-color-scheme: dark) {
+  g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #ffffff !important; }
+  #ambivalent-canvas { fill: #1c1c1c; }
+  #figure_1 > #patch_1 > [style="fill: #ffffff"],
+  g[id^="axes_"] > g[id^="patch_"] > [style="fill: #ffffff"] { fill: #1c1c1c !important; }
+ }
+</style>
+<rect id="ambivalent-canvas" x="0" y="0" width="995.04" height="418.08" fill="#ffffff"/>
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
