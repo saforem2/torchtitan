@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="640.32pt" height="408pt" viewBox="0 0 640.32 408" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="eval-title eval-description">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="803.32pt" height="362.88pt" viewBox="0 0 803.32 362.88" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="eval-title eval-description">
 <title id="eval-title">4B midtrain pilot and replications</title>
 <desc id="eval-description">Treatment minus control accuracy with confidence intervals. Circles are the pilot, squares the data-order replication, and diamonds the independent-seed run. ARC-Easy declined in all three.</desc>
 <style type="text/css">
@@ -2382,18 +2382,18 @@ z
  </defs>
  <g id="legend_1" role="group" aria-label="Eval runs" fill="#4d5069"
     font-family="system-ui, sans-serif" font-size="15" font-weight="600">
-  <rect x="103" y="365" width="455" height="34" rx="6" fill="#ffffff" stroke="#b7bec8"/>
-  <g transform="translate(124 382)">
+  <rect x="644" y="132" width="151" height="91" rx="6" fill="#ffffff" stroke="#b7bec8"/>
+  <g transform="translate(655 151)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#0068fe" stroke-width="2"/>
    <circle cx="12" r="3.5" fill="#0068fe"/>
    <text x="34" y="5">Pilot</text>
   </g>
-  <g transform="translate(270 382)">
+  <g transform="translate(655 177)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#ff1744" stroke-width="2"/>
    <rect x="8.5" y="-3.5" width="7" height="7" fill="#ff1744"/>
    <text x="34" y="5">Replication</text>
   </g>
-  <g transform="translate(443 382)">
+  <g transform="translate(655 203)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#00b300" stroke-width="2"/>
    <path d="M12 -4 L16 0 L12 4 L8 0 Z" fill="#00b300"/>
    <text x="34" y="5">Seedrun</text>
