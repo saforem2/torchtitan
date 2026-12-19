@@ -35,10 +35,11 @@ TRAINING_COLORS = {
     "#737373": ("#737373", "#999999"),
 }
 
+# Kitty ANSI 4, 1, and 2, respectively. Dark OKLCH colors are in sRGB.
 PILOT_COLORS = {
-    "#4c78a8": EVAL_COLORS["#fe3399"],
-    "#f58518": ("#84174f", "#ffb9db"),
-    "#54a24b": ("#b4487c", "#ce5794"),
+    "#4c78a8": ("#0068fe", "#00b3e3"),
+    "#f58518": ("#ff1744", "#fc1a70"),
+    "#54a24b": ("#00b300", "#43bf58"),
     "#202124": ("#4d5069", "#cccccc"),
     "#666666": ("#666666", "#999999"),
     "#b7bec8": ("#b7bec8", "#555555"),
