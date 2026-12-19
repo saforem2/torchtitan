@@ -84,10 +84,15 @@ reductions too. That would be an AuroraBugTracking issue, like #203 and #204.
 ## Next steps
 
 1. Log `global_valid_tokens` and its ratio to the expected value as a training metric. Done: in
-   [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open; head `43ca3282e` on `ezpz-token-count-metric-pr`); backported onto the pinned seats as
+   [PR #130](https://github.com/saforem2/torchtitan/pull/130) (open; head `a0838a524` on `ezpz-token-count-metric-pr`; backported onto the pinned seats as
    `8a0369541` (`prod-20b-tokmetric-dc6c150`) and `a930ae5b2` (`prod-20b-tokmetric-151f305`).
    Smokes passed (`9176480`, `9176483`, `9176647`). `9176336` still runs the uninstrumented pins;
-   the held continuation `9176668` runs the backport clones.
+   the held continuation `9176668` runs the backport clones. The DP min/max of the divisor is
+   opt-in via `EZPZ_LOG_TOKEN_COUNTS=1` (default off): enabling it adds a 3-element fp32 max-reduce
+   over the DP mesh inside the step loop, which hangs the first step on Aurora/Sunspot under oneCCL
+   after the 2026-12 firmware. The default path logs the divisor and keeps the pre-PR collective,
+   which is what the backports and smokes exercised. Do not set the flag for a production rerun
+   without an XPU fix or CUDA hardware.
 2. Ask ALCF for Slingshot and flare event logs for 2026-12-06 02:09-02:37 and 07:46-08:13 UTC, and for
    nodes `x4302c7s4b0n0` and `x4407c0s0b0n0`.
 3. Watch umbrella runs for an all-rank pending-dump stall plus a rc 127 seat death, and check the step
