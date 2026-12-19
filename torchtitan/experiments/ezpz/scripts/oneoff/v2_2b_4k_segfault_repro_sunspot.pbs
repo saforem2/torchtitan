@@ -1,0 +1,91 @@
+#!/bin/bash --login
+#PBS -N v22b-segv
+#PBS -A datascience
+#PBS -q workq
+#PBS -l select=2
+#PBS -l walltime=02:00:00
+#PBS -l filesystems=tegu:home
+#PBS -j oe
+# 2B v2 4K GPU-segfault repro on Sunspot. Mirrors the v2 umbrella's
+# launch_v2_trainer()/setup_frameworks_env() at 2N, GBS 48 (same shape as the
+# Aurora smokes 9204832/9205473 that page-faulted), 20 steps, no checkpoints.
+# ARMS env selects the arms (space separated), default below.
+# Trees: head = clone of origin/ezpz at $S/torchtitan; seat = `git archive` of
+# 44f538361 (the commit the v2 umbrella pins for both 2B seats) at
+# $S/torchtitan-seat-44f5383. ENV=prod reproduces the umbrella exactly: it
+# unsets CCL_OP_SYNC before ezpz_setup_env, which does not set it again.
+# Report: docs/experiments/agpt/sunspot/2026-12-19-v2-2b-4k-segfault.md
+export PATH=/opt/pbs/bin:$PATH
+S=/lus/tegu/projects/datascience/foremans/scratch/v2-2b-segfault-20261219
+VFW=/lus/tegu/projects/datascience/foremans/venvs/fw20-overlay-20261205  # datasets 4.7.0 + grain 0.2.18 on frameworks 2026.1.0, matches the Aurora prod v2 venv
+VT216=/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch216-sync-20261112
+LDFIRST216=/lus/tegu/projects/datascience/foremans/scratch/pr150-lrf-smoke-20261217/.cache/xpu-ld-first/rl-monarch-torch216-sync-20261112
+U=$S/ezpz-utils-20261109.sh
+ASSETS=/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan/assets/hf/OLMo-2-1124-7B
+MANIFEST="${MANIFEST:-/lus/tegu/projects/datascience/foremans/scratch/pr90-verify/olmo-mix-sunspot-dp24.txt}"
+# arm = TREE:VENV:ENV  TREE in {head,seat}  VENV in {fw,t216}  ENV in {prod,sync1,sync0,l0v2,nocompile}
+ARMS="${ARMS:-seat:fw:prod seat:fw:prod seat:fw:sync1 seat:fw:sync1 head:t216:prod head:t216:sync1}"
+STEPS="${STEPS:-20}"
+SEQ="${SEQ:-4096}"
+mkdir -p $S/logs
+CLEAN_PATH="$PATH"; CLEAN_LD="${LD_LIBRARY_PATH:-}"
+echo "manifest=$MANIFEST"; echo "job=$PBS_JOBID head=$(git -C $S/torchtitan rev-parse HEAD) seat=$(cat $S/torchtitan-seat-44f5383/.source-sha) arms=$ARMS steps=$STEPS seq=$SEQ"
+cat $PBS_NODEFILE
+n=0
+for spec in $ARMS; do
+  IFS=: read -r tree venv arm <<< "$spec"
+  n=$((n+1)); tag="${PBS_JOBID%%.*}-${n}-${tree}-${venv}-${arm}-s${SEQ}"
+  log=$S/logs/$tag.log
+  (
+    case $tree in head) REPO=$S/torchtitan ;; seat) REPO=$S/torchtitan-seat-44f5383 ;; esac
+    case $venv in fw) V=$VFW ;; t216) V=$VT216 ;; esac
+    cd $REPO || exit 97
+    export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD"
+    unset VIRTUAL_ENV PYTHONPATH CONDA_PREFIX
+    unset CCL_PROCESS_LAUNCHER CCL_OP_SYNC CCL_ATL_SYNC_COLL CCL_KVS_MODE CCL_SYCL_KERNEL_SYNC
+    unset ONEAPI_DEVICE_SELECTOR TORCH_CPP_LOG_LEVEL SYCL_UR_USE_LEVEL_ZERO_V2
+    export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+    module use /opt/aurora/26.181.0/modulefiles
+    module load frameworks/2026.1.0 || exit 98
+    source $V/bin/activate || exit 98
+    [[ $venv == t216 ]] && export LD_LIBRARY_PATH="$LDFIRST216:$LD_LIBRARY_PATH"
+    source $U && ezpz_setup_env || exit 98
+    case $arm in
+      prod) ;;
+      sync1) export CCL_OP_SYNC=1 ;;
+      sync0) export CCL_OP_SYNC=0 ;;
+      l0v2) export SYCL_UR_USE_LEVEL_ZERO_V2=1 ;;
+      nocompile) EXTRA="--compile.no-enable" ;;
+      *) echo "unknown arm $arm"; exit 2 ;;
+    esac
+    export AGPT_V2_DATA_MANIFEST=$MANIFEST
+    export HF_DATASETS_CACHE=/tmp/hf-datasets-${PBS_JOBID%%.*}-$n
+    echo "SPEC=$spec REPO=$REPO python=$(which python3)"
+    python3 -c "import torch, grain, datasets; print(\"torch\", torch.__version__)" || exit 96
+    env | grep -E '^(CCL|SYCL|ZE|UR|FI|PYTORCH|TORCH)_' | sort
+    ezpz launch --nproc 24 --nproc_per_node 12 --timeout 900 -- \
+      python3 -m torchtitan.experiments.ezpz.train \
+      --module ezpz.agpt \
+      --config agpt_v2_2b_4k_olmo_mix \
+      --hf-assets-path="$ASSETS" \
+      --parallelism.data-parallel-shard-degree=12 \
+      --parallelism.data-parallel-replicate-degree=2 \
+      --training.num-tokens-per-microbatch-per-dp-rank=$SEQ \
+      --training.num-tokens-per-train-step=$(( 48 * SEQ )) \
+      --training.max-context-length=$SEQ \
+      --training.steps=$STEPS \
+      --optimizer=adamw \
+      --optimizer.lr=1e-4 \
+      --optim.lr-scheduler.warmup-steps=2000 \
+      --optim.lr-scheduler.decay-ratio=0.0 \
+      --optim.lr-scheduler.min-lr-factor=1.0 \
+      --checkpoint.no-enable \
+      --validator.no-enable ${EXTRA:-}
+  ) > $log 2>&1
+  rc=$?
+  last=$(sed 's/\x1b\[[0-9;]*m//g' $log | grep -a -E 'step: *[0-9]+ ' | tail -1 | sed -E 's/.*(step: *[0-9]+ +loss: *[0-9.na]+ +grad_norm: *[0-9.na]+).*/\1/')
+  segv=$(grep -a -c 'Segmentation fault from GPU' $log)
+  urdie=$(grep -a -c 'ur_die' $log)
+  echo "RESULT spec=$spec tag=$tag rc=$rc gpu_segv_lines=$segv ur_die=$urdie last=[$last]"
+done
+echo DONE

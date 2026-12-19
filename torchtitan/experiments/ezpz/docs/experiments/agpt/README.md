@@ -30,6 +30,7 @@ Dense transformer training benchmarks across ALCF machines.
 ### Sunspot
 
 - [agpt v2 step-2 divergence (2026-12-19)](sunspot/2026-12-19-v2-step2-divergence.md): the smoke's loss jump is the LR schedule, not a bug. The smokes ran the registry default `8e-4`, with warmup clamped to 3 steps. With a real warmup, all four v2 sizes train 12.0 -> 6.6 in 60 steps (jobs `12489118`, `12489134`).
+- [v2 2B at 4K: GPU page fault in backward (2026-12-19)](sunspot/2026-12-19-v2-2b-4k-segfault.md): reproduced on the pinned 2B seat tree with async oneCCL (7/7); `CCL_OP_SYNC=1` passes (2/2). The v2 umbrella's `setup_frameworks_env` unsets it.
 
 - [AuroraGPT-2B answer selection and MMLU (2026-11-30)](sunspot/2026-11-30-agpt-2b-mcq-sft.md). Base checkpoint diagnostics, paired CPT evaluation, and Sunspot SFT.
 
