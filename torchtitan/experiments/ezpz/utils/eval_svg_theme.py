@@ -40,7 +40,8 @@ PILOT_COLORS = {
     "#4c78a8": ("#0068fe", "#00b3e3"),
     "#f58518": ("#ff1744", "#fc1a70"),
     "#54a24b": ("#00b300", "#43bf58"),
-    "#202124": ("#4d5069", "#cccccc"),
+    "#202124": ("#838383", "#838383"),
+    "#838383": ("#838383", "#838383"),
     "#666666": ("#666666", "#999999"),
     "#b7bec8": ("#b7bec8", "#555555"),
     "#ffffff": ("#ffffff", "#1c1c1c"),
@@ -51,7 +52,7 @@ def theme_svg(
     path: Path, colors: dict[str, tuple[str, str]], title: str, description: str
 ) -> None:
     """Add a solid canvas, accessible metadata, and dark-mode SVG styles."""
-    colors = {**colors, "#838383": ("#4d5069", "#cccccc")}
+    colors = {"#838383": ("#4d5069", "#cccccc"), **colors}
     svg = path.read_text()
     svg = re.sub(
         r"#[0-9a-fA-F]{6}\b",
