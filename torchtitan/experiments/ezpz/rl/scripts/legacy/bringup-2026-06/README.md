@@ -1,7 +1,7 @@
 # Archived: RL / GRPO bring-up on XPU (Jun-Jul 2026)
 
 Moved here on 2026-12-04 (batch B8 of
-[`scripts-audit-2026-12-04.md`](../../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They ran the 2026-06/07 bring-up stacks (the
 checkout `.venv`, the early `venvs/rl-*` builds, the `next-eval` queue that

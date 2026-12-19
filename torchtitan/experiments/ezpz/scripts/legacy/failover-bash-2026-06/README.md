@@ -1,7 +1,7 @@
 # Archived: bash-failover single-chain launchers, May-June 2026
 
 Moved here on 2026-12-04 (batch B2 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 `submit_agpt_{2b,20b,80b}_aurora_venv_failover.sh` ran the v2 Aurora chains
 from 2026-05-13 until native `ezpz launch --auto-retry` replaced them on

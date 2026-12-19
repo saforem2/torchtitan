@@ -15,16 +15,26 @@ Historical records and run identifiers may use the earlier naming convention.
 
 ## Active Runs
 
-> **Aurora PBS, 2026-12-17:** continuation `9203243` was queued, v2 umbrella
-> `9203245` was held, and eval jobs `9223267`, `9223268`, and `9223582`
-> were queued. No `foremans` jobs were running.
+> **Aurora PBS, 2026-12-19 15:36 UTC.** Continuation `9203243` was queued
+> and fresh-init v2 umbrella `9203245` was held. These were the only
+> `foremans` jobs listed.
 
-Aurora checkpoint metadata on 2026-12-17 showed 20B heads at `step-13300`
-(512N lineage), `step-26800` (256N), and `step-5100` (from3000). The v2
-heads were 4B `step-83400`, 4B cooldown `step-66100`, and 10B
-`step-32400`. The 20B-256 `step-26900` and 4B `step-83500` directories
-had no `.metadata`. The [eval artifact table](../evals/README.md#aurora-eval-artifacts-checked-2026-12-17)
-records evaluated steps separately.
+Checkpoint metadata checked on 2026-12-19 confirms the 20B heads at
+`step-13300` (512N lineage), `step-26800` (256N), and `step-5100` (from3000).
+The 4B v2 and 10B v2 heads remain `step-83400` and `step-32400`. The 2B v1
+256N and 512N stage-1 heads are `step-92859` and `step-46429`. Their stage-2
+heads are `step-47492` and `step-23746`.
+
+The 4B cooldown fork saved `step-66100` in the Dec 17 audit. The 20B-256
+`step-26900` and 4B `step-83500` directories lacked `.metadata` in that audit.
+See the [eval artifact table](../evals/README.md#aurora-eval-artifacts-checked-2026-12-17)
+for evaluated checkpoints.
+
+**Other clusters, 2026-12-19 15:39 UTC.** Polaris listed no `foremans`
+jobs and retained 20B `step-6800` with checkpoint metadata. Sirius listed
+the benchmark job `34887`. Sunspot listed LR-finder sweeps and benchmark
+jobs. See the [Polaris track](./polaris/README.md) for its training and
+validation history.
 
 Final training metric lines from the Aurora `9176668` trainer consoles
 (`logs/logs/multi-autoretry-9176668/`):
@@ -248,7 +258,7 @@ only there.
 > - `ezpz` merged upstream sync PRs #125 (`71be5f9f4`) and #126 (`39474cff7`) on 2026-12-03.
 > - Umbrella `9146603` (2346N, `large`, 24h) finished at walltime. Latest valid steps: 20B-512 `12000`, 20B-256 `24300`, 2B `45900`, 20B step-3000 fork `4000`, 4B `43500`, 10B `27100`. Losses were in the 2.38-2.68 band. The 4B seat died repeatedly on CXI/`cxi0` I/O errors (`OFI poll failed` / rank aborts), not a training divergence; its last valid checkpoint is `step-43500`.
 > - Two cut-off checkpoint dirs were quarantined, not resumed: 4B `step-43522` and 10B `step-27173` (both empty, no `.metadata`).
-> - Umbrella relaunch `9155162` (2346N, `large`) is queued behind the `large` queue; resume position is taken from each checkpoint's stored `consumed_samples`, not the stale `RESUME_SAMPLES_*` constants.
+> - Umbrella relaunch `9155162` (2346N, `large`) was queued behind the `large` queue; resume position is taken from each checkpoint's stored `consumed_samples`, not the stale `RESUME_SAMPLES_*` constants.
 > - Code the production seats depend on lands in `ezpz` with PR #127: the umbrella scripts `submit/aurora/umbrella-20261120.pbs` / `umbrella-20261130.pbs` (PR #119, merge `0d0ad90f74`) and the replica-aware DCP load `replica_aware_load.py` (PR #118, merge `924b3b80f7`; #114). The 4B/10B seats run that load as the backport pin `e106d3aac` ([dcp-load-stall guide](../guides/known-bugs/dcp-load-stall-6144-ranks.md)).
 > - Smoke at the merged tree `b830fc453`/`09c1caea0`: **Sunspot** 2N matrix `12486354` all six rows `VERDICT: ok`, `max_abs_diff=0`, resume bit-exact; 8N 20B `12486357` also `VERDICT: ok` (exit 0). **Polaris** `7911685` (2B, `debug` queue) `VERDICT: ok`, resume bit-exact. Polaris CP2 `7911714` and MoE-EP `7911715` finished 2026-12-04 with `VERDICT: ok`, resume bit-exact (`max_abs_diff=0`). **Aurora** `9155212`: 2B ok, TP2/MoE-EP exited `rc=137` after training completed (resume comparison still bit-exact). **Aurora** `9155226`: 4B resume leg crashed in torch.compile (`OSError: [Errno 9] Bad file descriptor`, rank killed), 10B resume is **not bit-exact** (`max_abs_diff=0.21546`, `RESUME_MISMATCH`) though losses are close (`10.33390` vs `10.54936`); CP2 ok. Treat the 4B/10B rows as unproven on Aurora, not as passing. Polaris TP2 `7911713` (`debug-scaling`) finished `VERDICT: ok` (`max_abs_diff=0`); Polaris 4B `7911951` and the 10B row remain queued/blocked (`preemptable` capacity; `debug-scaling` admits one queued job per user) ([journal](../journal.md) 2026-12-03). Sirius remained unreachable from Aurora, Sunspot, and mbph. (Update 2026-12-17: `7911951` ran and finished Exit 0 on Dec 6 with `VERDICT: ok`, `RESUME_OK 7/7`, `max_abs_diff=0`; Sirius is reachable again.)
 > - The metrics store was re-exported 2026-12-03T14:51Z (`manifest.json` `exported_at`): 16 chains, 331,509 rows. The tables and rosters below were re-derived from that export and Aurora checkpoint heads on 2026-12-03. The charts were regenerated the same day by `refresh_all.sh` on Aurora (2026-12-03 ~15:11 UTC): all `production_*`, `tokens_vs_time_*`, `training_diagnostics_*` and `all_production_training.*` figures now reflect the re-exported store. Four plotters had no local source and were left at their committed figures: SFT/MDS loss curves, 20B eval overview, and GRPO ceiling (they need cluster-side data).
@@ -287,8 +297,8 @@ got past startup. The 2B/4B/10B losses above are the last W&B-logged steps, not
 necessarily the checkpoint head.
 
 Relaunch as umbrella `9155162` (2346N, `large`) was submitted 2026-12-03T05:25Z
-and is **queued** behind the `large` queue (`Not enough free nodes available` as of
-2026-12-03 ~14:00Z). Resume order per seat is from each dir's `.metadata`, not the
+and was queued behind the `large` queue on 2026-12-03 at ~14:00 UTC.
+It later ran to walltime on Dec 6. Resume order per seat is from each dir's `.metadata`, not the
 stale `RESUME_SAMPLES_*` constants in the pbs script.
 
 </details>

@@ -168,8 +168,11 @@ robust, HellaSwag/Winogrande are flat.
 
 ## All-production overlay (vs tokens)
 
-Rebuilt on 2026-12-18 from the Aurora result archive, recovered endpoints,
-and verified follow-up evals. The chart draws 84
+Rebuilt from the Aurora result archive and verified follow-up evals. It
+includes the 4B v2 `step-35000` ARC-Challenge 0-shot score of **0.3959**
+(`acc_norm`, Aurora job `9223268`, checked on Dec 19). The sweep-table
+update is in [PR #158](https://github.com/saforem2/torchtitan/pull/158).
+The chart draws 84
 series across seven tasks and uses consumed tokens on the x-axis. The
 ARC-Challenge panel uses 0-shot scores. For the older 20B RoPE transition,
 post-switch points appear only where the corrected sweep produced that task.

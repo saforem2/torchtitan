@@ -7,10 +7,9 @@ date: 2026-03-15
 
 > [!IMPORTANT]
 > **New here? Start with [`AURORAGPT_STATE.md`](./AURORAGPT_STATE.md).** It is
-> the single master document: state of every pre-training chain (v1 2B / 20B /
-> 80B, v2 4B / 10B), post-training results, how to set up and launch
-> everything, evals, performance, and open TODOs. Every claim links back
-> into this tree, a code path, or a commit.
+> the onboarding guide, with links to code, run records, and evidence.
+> For current checkpoint heads and queue status, see [production](./production/README.md).
+> For verified scores and charts, see [evals](./evals/README.md).
 
 > Living documentation for the `experiments/ezpz/` work. Sections
 > ordered by importance (live → reference → outbound). Within each
@@ -73,7 +72,7 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | 2026-12-05 | [Polaris 20B "eval gibberish" root cause: training-data / model tokenizer mismatch](./guides/known-bugs/polaris-20b-tokenizer-mismatch.md) |
 | 2026-12-05 | [Inductor EBADF in build_code_hash (Aurora, torch 2.16 nightly)](./guides/known-bugs/inductor-ebadf-build-code-hash.md) |
 | 2026-12-05 | [20B MMLU-5 on Aurora: UR_RESULT_ERROR_OUT_OF_RESOURCES (2026-12-04)](./evals/2026-12-04-20b-mmlu-aurora-oom.md) |
-| 2026-12-04 | [80th upstream sync: what works, what is deferred, what it costs](./upstream-sync-80th-status.md) |
+| 2026-12-04 | [80th upstream sync: what works, what is deferred, what it costs](./outbound/upstream-sync/upstream-sync-80th-status.md) |
 | 2026-12-04 | [Intel ticket: XPU graphs cannot capture oneCCL collectives](./upstream-issues/intel-xpu-graphs-cannot-capture-oneccl.md) |
 | 2026-12-04 | [DRAFT upstream issue: dcp.load reads HSDP-replicated shards once per replica](./upstream-issues/dcp_replicated_read_amplification.md) |
 | 2026-12-04 | [CheckpointManager async-staging new_group(backend="gloo") fails on xccl-only PGs](./upstream-issues/checkpoint_async_gloo_on_xpu.md) |
@@ -81,7 +80,7 @@ by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 | 2026-12-04 | [2026-06-26 to 2026-07-06 -- ~10-Day Summary](./summaries/2026-07-06.md) |
 | 2026-12-04 | [2026-06-05 → 2026-06-12 — One-Week Summary](./summaries/2026-06-12.md) |
 | 2026-12-04 | [Two-Week Summary: 2026-04-12 → 2026-04-27](./summaries/2026-04-27.md) |
-| 2026-12-04 | [Stale-script audit, 2026-12-04](./scripts-audit-2026-12-04.md) |
+| 2026-12-04 | [Stale-script audit, 2026-12-04](./ops/scripts-audit-2026-12-04.md) |
 | 2026-12-04 | [yeet-env Tarball Broadcast Scaling](./scaling/yeet_env/README.md) |
 | 2026-12-04 | [AuroraGPT-2B Scaling](./scaling/agpt-2b.md) |
 | 2026-12-04 | [AuroraGPT-20B Scaling](./scaling/agpt-20b.md) |

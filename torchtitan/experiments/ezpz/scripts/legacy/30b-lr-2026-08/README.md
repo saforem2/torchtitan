@@ -1,7 +1,7 @@
 # Archived: 30B LR / optimizer-comparison campaign (Aug-Oct 2026)
 
 Moved here on 2026-12-04 (batch B6 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They ran the torch 2.13 checkout `.venv` with old
 batch flags, read Sunspot paths that are hard-coded for that campaign, and are

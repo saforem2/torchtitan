@@ -4,6 +4,9 @@
 > completed items are marked DONE and collapsed rather than deleted, so the
 > original proposal stays readable).
 
+See [production status](./production/README.md) for the latest verified
+checkpoint and scheduler snapshot and [evals](./evals/README.md) for results.
+
 ## 1. Docs Restructure
 
 **Status: DONE.**

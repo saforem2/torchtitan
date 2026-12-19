@@ -1,7 +1,7 @@
 # Archived: earlier 2B SFT campaigns (Jun-Sep 2026)
 
 Moved here on 2026-12-04 (batch B8 of
-[`scripts-audit-2026-12-04.md`](../../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They ran the checkout `.venv` with old flags
 against base checkpoints and datasets of that period, and are not maintained.
