@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-19: v2 umbrella blockers diagnosed (step-2 divergence, 2B 4K fault)
+
+Aurora `9203245` (fresh-init v2 umbrella, 2062N) has been on user hold since 2026-12-14 for two problems. Both are diagnosed on Sunspot (2N); neither needs a model-code change.
+
+**Step-2 divergence is the smoke LR schedule, not a bug** ([report](./experiments/agpt/sunspot/2026-12-19-v2-step2-divergence.md)). `sync_smoke_alcf.sh` passes no LR flags, so the v2 configs ran the registry default `lr=8e-4`, warmup 200, and the scheduler clamps warmup to `training.steps` (3). Jobs `12489118` / `12489134` (tree `bfc26c82f`, seq 512): the old 20B curve reproduces (12.01 -> 15.88 -> 22.78); with a 20-step warmup at the placeholder LRs (2B/4B 1e-4, 10B 7e-5, 20B 5e-5) all four sizes fall 12.0 -> ~6.6 in 60 steps. Smokes must set an explicit LR and a warmup below `training.steps` (or a large `--optim.lr-scheduler.total-steps`).
+
+**2B 4K "segfault" is a GPU page fault in backward under async oneCCL** ([report](./experiments/agpt/sunspot/2026-12-19-v2-2b-4k-segfault.md)). The umbrella's `setup_frameworks_env` unsets `CCL_OP_SYNC`. Pinned 2B seat tree `44f538361`, frameworks 2026.1.0: unset/0 faults 7/7, `CCL_OP_SYNC=1` passes 2/2 (loss 12.0 -> 8.34 over 20 steps, no measurable tps cost). Bisect jobs `12489137`, `12489144`; setup attempts `12489119`-`12489121`, `12489124`, `12489135`. Earlier Aurora 2B failures (`9204832`, `9205473`) also ran with it unset.
+
+Remaining gates before a successor qsub: current `ezpz` does not start on the frameworks 2026.1.0 venv (torch 2.13, missing `torch.distributed.set_timeout`), so the successor moves to `/flare/AuroraGPT/foremans/venvs/xpu-torch216-sync-5a7a622f16` (torch 2.16, ezpz 0.34.1); successor-script Aurora smoke in progress; GBS 6144 finder cells for 4B/10B/20B running (`12489108` / `12489105` / `12489103`). Not run: anything above 2N, an Aurora run with `CCL_OP_SYNC=1`. Open: the 10B production run also had `CCL_OP_SYNC` unset during its 12-06 mass segfault and step-32533 NaN.
+
 ## 2026-12-18: LR finder engine port merged and smoked on all four ALCF systems; open-PR sweep
 
 **LR finder (#150, merged `143eeb6db`; #149 closed as superseded).** `lr_finder.py` now reads optimizers, schedulers, checkpointer and step from `trainer.engine`. Fixed along the way: the manual `trainer.step += 1` double-counted every step (finder metrics and checkpoint steps were 2x the finder step), the data iterator now comes from the ezpz `microbatch_generator()`, `LRF_CHECKPOINT_ENABLE=0` runs a non-resumable sweep instead of exiting 2, and the launcher parses the real `suggested LR` line instead of printing `N/A`. Sunspot 2N smoke `12488690` plus 55 unit tests: [2026-12-17-engine-port-smoke-sunspot.md](./experiments/lr-finder/2026-12-17-engine-port-smoke-sunspot.md).

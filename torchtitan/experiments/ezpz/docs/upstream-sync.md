@@ -5742,5 +5742,5 @@ any long-horizon behaviour. The LR-finder sweeps (10B `12488381`,
 20B `12488382`, both GBS=192) have not been analysed yet; do not read
 production LRs off them without a higher-GBS sweep.
 
-The 2B v2 segfault at 4K is diagnosed: asynchronous oneCCL (`CCL_OP_SYNC` unset by the v2 umbrella) on the pinned seat tree; `CCL_OP_SYNC=1` avoids it ([report](experiments/agpt/sunspot/2026-12-19-v2-2b-4k-segfault.md)). The 20B seat's activation-remat change
+The 2B v2 segfault at 4K is still open. The 20B seat's activation-remat change
 is merged but the v2 umbrella job (`9203245`) remains held.

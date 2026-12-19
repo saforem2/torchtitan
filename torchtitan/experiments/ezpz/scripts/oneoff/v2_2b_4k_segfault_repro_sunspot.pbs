@@ -10,13 +10,20 @@
 # launch_v2_trainer()/setup_frameworks_env() at 2N, GBS 48 (same shape as the
 # Aurora smokes 9204832/9205473 that page-faulted), 20 steps, no checkpoints.
 # ARMS env selects the arms (space separated), default below.
-# Trees: head = clone of origin/ezpz at $S/torchtitan; seat = `git archive` of
+# Trees: head = clone of origin/ezpz at $SRC/torchtitan; seat = `git archive` of
 # 44f538361 (the commit the v2 umbrella pins for both 2B seats) at
-# $S/torchtitan-seat-44f5383. ENV=prod reproduces the umbrella exactly: it
+# $SRC/torchtitan-seat-44f5383. ENV=prod reproduces the umbrella exactly: it
 # unsets CCL_OP_SYNC before ezpz_setup_env, which does not set it again.
+# Both trees must be pinned checkouts under the project filesystem (AGENTS.md
+# rule 12); the script refuses to launch if either source SHA does not match
+# EXPECTED_HEAD_SHA / EXPECTED_SEAT_SHA. The 2026-12-19 runs used head
+# bfc26c82f and seat 44f538361 (then under $S rather than projects/saforem2).
 # Report: docs/experiments/agpt/sunspot/2026-12-19-v2-2b-4k-segfault.md
 export PATH=/opt/pbs/bin:$PATH
-S=/lus/tegu/projects/datascience/foremans/scratch/v2-2b-segfault-20261219
+S=/lus/tegu/projects/datascience/foremans/scratch/v2-2b-segfault-20261219  # logs
+SRC="${SRC:-/lus/tegu/projects/datascience/foremans/projects/saforem2/v2-2b-segfault-20261219}"  # pinned checkouts
+EXPECTED_HEAD_SHA="${EXPECTED_HEAD_SHA:-bfc26c82f}"
+EXPECTED_SEAT_SHA="${EXPECTED_SEAT_SHA:-44f538361}"
 VFW=/lus/tegu/projects/datascience/foremans/venvs/fw20-overlay-20261205  # datasets 4.7.0 + grain 0.2.18 on frameworks 2026.1.0, matches the Aurora prod v2 venv
 VT216=/lus/tegu/projects/datascience/foremans/venvs/rl-monarch-torch216-sync-20261112
 LDFIRST216=/lus/tegu/projects/datascience/foremans/scratch/pr150-lrf-smoke-20261217/.cache/xpu-ld-first/rl-monarch-torch216-sync-20261112
@@ -29,7 +36,14 @@ STEPS="${STEPS:-20}"
 SEQ="${SEQ:-4096}"
 mkdir -p $S/logs
 CLEAN_PATH="$PATH"; CLEAN_LD="${LD_LIBRARY_PATH:-}"
-echo "manifest=$MANIFEST"; echo "job=$PBS_JOBID head=$(git -C $S/torchtitan rev-parse HEAD) seat=$(cat $S/torchtitan-seat-44f5383/.source-sha) arms=$ARMS steps=$STEPS seq=$SEQ"
+HEAD_SHA=$(git -C $SRC/torchtitan rev-parse HEAD 2>/dev/null)
+SEAT_SHA=$(cat $SRC/torchtitan-seat-44f5383/.source-sha 2>/dev/null)
+[[ -n "$HEAD_SHA" && "$HEAD_SHA" == "$EXPECTED_HEAD_SHA"* ]] || { echo "FATAL: head tree $SRC/torchtitan is '$HEAD_SHA', expected $EXPECTED_HEAD_SHA"; exit 16; }
+[[ -n "$SEAT_SHA" && "$SEAT_SHA" == "$EXPECTED_SEAT_SHA"* ]] || { echo "FATAL: seat tree $SRC/torchtitan-seat-44f5383 is '$SEAT_SHA', expected $EXPECTED_SEAT_SHA"; exit 16; }
+for d in "${PBS_O_WORKDIR:-$PWD}" "$S" "$SRC"; do
+  [[ "$(readlink -f "$d")" == /lus/tegu/* ]] || { echo "FATAL: $d is not on /lus/tegu"; exit 2; }
+done
+echo "manifest=$MANIFEST"; echo "job=$PBS_JOBID head=$HEAD_SHA seat=$SEAT_SHA arms=$ARMS steps=$STEPS seq=$SEQ"
 cat $PBS_NODEFILE
 n=0
 for spec in $ARMS; do
@@ -37,7 +51,7 @@ for spec in $ARMS; do
   n=$((n+1)); tag="${PBS_JOBID%%.*}-${n}-${tree}-${venv}-${arm}-s${SEQ}"
   log=$S/logs/$tag.log
   (
-    case $tree in head) REPO=$S/torchtitan ;; seat) REPO=$S/torchtitan-seat-44f5383 ;; esac
+    case $tree in head) REPO=$SRC/torchtitan ;; seat) REPO=$SRC/torchtitan-seat-44f5383 ;; esac
     case $venv in fw) V=$VFW ;; t216) V=$VT216 ;; esac
     cd $REPO || exit 97
     export PATH="$CLEAN_PATH" LD_LIBRARY_PATH="$CLEAN_LD"
