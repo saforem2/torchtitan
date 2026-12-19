@@ -4,9 +4,9 @@
 >
 > **This is the canonical 20B production chain.**
 >
-> **Current status (2026-12-03): idle, head `step-12000`** (logged 12,075, loss
-> 2.418; 1.208T tokens, 25.8%). Umbrella `9146603` seat 0 ended at walltime; in
-> queued relaunch `9155162`. Since umbrella `9107532` the seat runs on **256N**
+> **Status as of 2026-12-12 (historical; the current head is `step-13300`, above): idle, head `step-12900`** (logged 12,938, loss
+> 2.397; 1.299T tokens, 27.8%). Umbrella `9146603` seat 0 ended at walltime; `9155162` then
+> took it to `step-12300`, and `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-12900` (logged 12,938, loss 2.397). `9176668` (20B seats on the token-count backport clones) is queued. Since umbrella `9107532` the seat runs on **256N**
 > (3072 ranks) at the same GBS 12288, and at 256N it saves: `step-10900`..`step-11400`
 > (`9107532`), `step-11600` (`9144388`), `step-12000` (`9146603`). That move,
 > not the `fixedpos` fork, is the workaround for the 6144-rank save segfault
@@ -156,9 +156,11 @@ optimizer-update or checkpoint acceptance gate can run.
 > on every benchmark** — ARC-Easy 0.665, HellaSwag norm 0.574 at
 > step-3200 (vs 2B 256N async ~0.646 / ~0.547 at step-45,500). First
 > time the bigger model has outperformed the smaller one at matched
-> token counts in this entire v2 experiment.
+> token counts in this entire v1 experiment.
 
-## v2 — 20B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--512n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
 
 | Field | Value |
 |-------|-------|
@@ -175,15 +177,18 @@ optimizer-update or checkpoint acceptance gate can run.
 
 ### Loss / Throughput / MFU
 
-![20B v2 512N Training](figures/production_20b_v2_512n.svg)
+The dashboard covers W&B training through step 13,347. The Aurora
+checkpoint head checked on December 17 is step 13,300.
+
+![20B v1 512N Training](figures/production_20b_v2_512n.svg)
 
 ### Diagnostics
 
-![20B v2 512N Diagnostics](figures/training_diagnostics_20b_v2_512n.svg)
+![20B v1 512N Diagnostics](figures/training_diagnostics_20b_v2_512n.svg)
 
 ### Tokens vs Wall Clock
 
-![20B v2 512N Tokens vs Time](figures/tokens_vs_time_20b_v2_512n.svg)
+![20B v1 512N Tokens vs Time](figures/tokens_vs_time_20b_v2_512n.svg)
 
 ### Progress (chain)
 
@@ -206,7 +211,7 @@ optimizer-update or checkpoint acceptance gate can run.
 | [`8516701`](#log-8516701) | 2026-06-02 | 12h | 4,400 → **4,501** (in-RAM) | 2.51 → 2.51 | ~330 | ~16.5% | **SYNC mode.** `afterany` continuation. Trainer advanced to step 4,501 by 22:39, then PBS killed mid-checkpoint-save at 22:38:49 → left **empty 4-KB `step-4500/` dir** (no `.distcp` shards). Failover wrapper retried (exit 127) without recovery. **No new ckpt persisted past step-4,400.** See [Recovery](#recovery). |
 | [`8521624`](#log-8521624) | 2026-06-04 | 12h | 4,400 → **4,520** (in-RAM) | 2.51 → 2.51 | ~225 | ~11.2% | **SYNC mode.** `afterany` continuation. Ran 11:04 → 15:58 (4h54m), Exit_status 143 (SIGTERM). Trainer advanced to step 4,520 in-RAM but the only ckpt-dir candidate (step-4,500) was the empty placeholder from 8516701 — no shards landed in this run either. **No new ckpt persisted past step-4,400.** |
 | [`8521625`](#log-8521625) | 2026-06-06 | 12h | 4,400 → **4,600** (in-RAM) | 2.51 → 2.50 | ~341 | ~17.0% | **SYNC mode.** `afterany` continuation, ran 02:39 → 13:14 (10h34m), Exit_status 143. Trainer reached step 4,600 in-RAM. No new persisted ckpt — empty `step-4500/` placeholder still in the way. **No new ckpt persisted past step-4,400.** |
-| **[`8521628`](#log-8521628)** | 2026-06-10 | 4h | 4,400 → **4,500** | 2.51 → ~2.51 | — | — | **🏁 SYNC mode.** `afterany` continuation, ran 01:27 → 05:32 (4h04m), Exit_status 143. **step-4,500 persisted cleanly** (the renamed `step-4500.bak-empty-20260606-170503/` placeholder no longer blocked the save). **First new persisted ckpt in 12 days** (since 2026-05-29's step-4,400). After the step-4,500 save, failover attempt 4 hit the same intermittent `MemoryError: std::bad_alloc` at `set_determinism` rank 3,195 — wrapper exhausted 3 retries (exit 143). +1 ckpt persisted. 8521632 (cont12) Q'd to resume from step-4,500. |
+| **<a id="log-8521628"></a>`8521628`** | 2026-06-10 | 4h | 4,400 → **4,500** | 2.51 → ~2.51 | — | — | **🏁 SYNC mode.** `afterany` continuation, ran 01:27 → 05:32 (4h04m), Exit_status 143. **step-4,500 persisted cleanly** (the renamed `step-4500.bak-empty-20260606-170503/` placeholder no longer blocked the save). **First new persisted ckpt in 12 days** (since 2026-05-29's step-4,400). After the step-4,500 save, failover attempt 4 hit the same intermittent `MemoryError: std::bad_alloc` at `set_determinism` rank 3,195 — wrapper exhausted 3 retries (exit 143). +1 ckpt persisted. 8521632 (cont12) Q'd to resume from step-4,500. |
 | [`8638793`](#log-8638793) | 2026-07-05 | 12h | 4,400 -> **5,109** | (reload blip 6.03) -> **2.54** | ~365 | ~18.2% | **Native `ezpz launch --auto-retry` relaunch** (torch 2.13 venv, ezpz 0.21.3). Resumed cleanly from step-4,400 after the legacy sync chain stalled; ran to step-5,109. step-4,500..5,100 persisted every 100. First forward progress in ~25 days. |
 | [`8638795`](#log-8638795) | 2026-07-07 | 12h | 5,100 -> **5,400** | 2.52 -> **2.47** | ~376 | ~18.7% | **`afterany` continuation** of 8638793 (native auto-retry). step-5,200..5,400 persisted. Advanced during the multi-umbrella queue wait (umbrella 8648363 never won a slot; this standalone carried the chain). |
 | `8731758` | 2026-08-04 | -- | -> **7,251** | -- | -- | -- | Individual 516N dispatch; ran before umbrella 8744245 and carried the chain to step-7,251. |
@@ -225,6 +230,8 @@ optimizer-update or checkpoint acceptance gate can run.
 | `9143762` seat 0 | 2026-11-30 | 2h42m (umbrella) | 11,401 -> 11,465 | -> 2.435 | -- | -- | PBS `-14` (node down in seat 2's slice); no new save ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 | `9144388` seat 0 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 11,639 | -> 2.426 | -- | -- | PBS `-14` (node power failure in seat 5's slice); head `step-11600` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 0 | 2026-12-01/03 | 24h (umbrella) | 11,601 -> 12,075 | -> 2.418 | -- | -- | Walltime; head `step-12000` ([journal](../../../../journal.md) 2026-12-03). W&B `5g8u24y4`/`9gzw7mhy`/`4xyrivzo`. |
+| `9155162` seat 0 | 2026-12-05/06 | 24h (umbrella) | 12,001 -> 12,320 | -> 2.411 | -- | -- | Died mid-run (XPU OOM on restart); head `step-12300` |
+| `9176336` seat 0 | 2026-12-10/11 | 24h (umbrella) | 12,301 -> 12,938 | -> 2.397 | -- | -- | Walltime; head `step-12900`. Single attempt, no retries. Console log not yet in W&B |
 
 **Latest checkpoint:** step-13,300 in the fixedpos fork, written by umbrella
 `9176668` on 2026-12-14 (disk-audited on Aurora 2026-12-17). (Corrected
@@ -257,7 +264,7 @@ and advanced the chain by 614 steps, persisting 6 ckpts. `8505259`
 `8507200` (2026-05-26 → 05-27) added another 670 steps + 6 more ckpts.
 The chain now sits at step **3,270, loss 2.65**, with **24 ckpts
 persisted** across four consecutive sync-mode dispatches. **Loss
-descended 2.86 → 2.65 in 1,227 steps** — the v2 fp32 master chain
+descended 2.86 → 2.65 in 1,227 steps** — the v1 fp32 master chain
 is converging cleanly.
 
 `8508214` (next continuation) was **Q in `small`** since 03:44 and

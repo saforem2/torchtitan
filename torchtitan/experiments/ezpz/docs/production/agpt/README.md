@@ -1,27 +1,31 @@
 # Production Training — Dense (agpt) Models
 
-> Last updated: 2026-12-04 (heads as of the 2026-12-03 disk audit)
+> Last updated: 2026-12-12 (heads re-audited on Aurora 2026-12-12, after umbrella `9176336`)
 >
-> **Restarted in v2 clones on 2026-04-30** after the bf16-master
+> **Prior 2B and 20B chains restarted on 2026-04-30** after the bf16-master
 > RMSNorm-freeze regression. All current production training is on
 > `dtype=float32` master weights. Historical bf16-tainted runs:
 > [`historical/v1-bf16/`](historical/v1-bf16/README.md).
 
-## All chains overlaid (every dense agpt trajectory)
+**AGPT model generations.** **v1** denotes the previous 2B and 20B configs.
+**v2** denotes the OLMo-3 tokenizer and 4,096-token configs. The 4B and 10B
+v2 chains have production results. The 2B and 20B v2 configs are pending.
+Historical records and run identifiers may use the earlier naming convention.
 
-![all dense agpt chains](../figures/all_production_training.svg)
+## Combined dense training overlay
 
-Cross-model overview: 2B (MDS reference + TT v2 256N + TT v2 512N) and
-20B (TT v2 256N + TT v2 512N) plotted against tokens consumed
-(log-scale), three panels: training loss / TPS-per-GPU / MFU. Refreshed
-via `scripts/update_all_charts.sh`. Per-model overlays:
-[2b/](2b/README.md#all-2b-chains-overlaid), [20b/](20b/README.md#all-20b-chains-overlaid). 80B not yet
-included (no overlay until production ckpts land — see
-[80b/](80b/README.md#all-80b-chains-overlaid)).
+![Combined dense training overlay](../figures/all_production_training.svg)
+
+The December 17 rebuild overlays the 2B MDS reference, TorchTitan 2B base
+and stage-2 runs, the 20B lineages and step-3000 fork, and the 4B and 10B
+v2 baselines. The panels show loss, throughput per GPU, and MFU versus
+tokens consumed. See the [production index](../README.md#active-runs)
+for persisted checkpoint heads and the [eval overlay](../../evals/README.md#all-production-overlay-vs-tokens)
+for benchmark results.
 
 ## 2026-11-14: Sirius hedge, 5B and 10B on the OLMo-3 tokenizer
 
-While Polaris `7832130` waits for nodes, Sirius trains `5b_olmo3_polaris` (`2N`, step
+On November 14, while Polaris `7832130` waited for nodes, Sirius trained `5b_olmo3_polaris` (`2N`, step
 `7454` at `15:44 UTC` Nov 14) and `10b_olmo3_polaris` (`8N`, `32` GPUs, fresh restart).
 The 10B ran `200` steps on `32` GPUs without the FSDP uneven-sharding error. Jobs,
 losses and failures: [sirius-olmo3-5b-10b.md](sirius-olmo3-5b-10b.md).
@@ -30,22 +34,23 @@ Per-model pages for these OLMo-3 tokenizer, 4K runs on every machine (Aurora
 olmo-mix seats, Sirius and Polaris Dolma runs): [agpt 4B](4b/README.md),
 [agpt 10B](10b/README.md).
 
-## Headline (2026-12-03): six-seat umbrella `9146603` ended at walltime; relaunch `9155162` queued
+## Headline (2026-12-12): umbrella `9176336` ended at walltime 2026-12-10; `9176668` still queued
 
-Heads (`.metadata` on disk, 2026-12-03; [production README](../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime)):
+> **Later:** continuation `9176668` ran and ended at walltime on 2026-12-14. The current heads
+> (read from Aurora disk 2026-12-17) are in the [production README](../README.md).
+
+Umbrella `9176336` (`umbrella-20261206.pbs`, 2346N, `large`) ran 2026-12-10 00:30 -> 2026-12-11 00:30 UTC and exited on walltime (`Exit_status=-29`, `resources_used.walltime=24:00:27`). Seat 2 (4B v2 cooldown fork) completed and exited rc 0; seats 0, 1, 3 and 5 trained until the walltime kill; seat 4 (10B) stalled after a NaN-grad skip at 32,554. Continuation `9176668` (`umbrella-20261207.pbs`, 20B seats on the token-count backport clones) is still `Q` on `large` as of 2026-12-12. Heads (`.metadata` on disk, 2026-12-12):
 
 | Seat | Chain | Head | Logged tip | Loss | End |
 |---|---|---|---:|---:|---|
-| 0 | 20B 512N fixedpos (on 256N) | `step-12000` | 12,075 | 2.418 | walltime |
-| 1 | 20B 256N fixedpos | `step-24300` | 24,393 | 2.388 | walltime |
-| 2 | 2B 512N const-LR `-REAL-fixedpos` | `step-45900` | 45,953 | 2.683 | walltime |
-| 3 | 4B v2 512N | `step-43500` | 43,522 | 2.496 (43,500) | CXI `cxi0` I/O errors |
-| 4 | 10B v2 512N | `step-27100` | 27,173 | 2.455 | walltime |
-| 5 | 20B fork from `step-3000` | `step-4000` | -- | -- | walltime |
+| 0 | 20B 512N fixedpos (on 256N) | `step-12900` | 12,938 | 2.397 | walltime |
+| 1 | 20B 256N fixedpos | `step-25800` | 25,882 | 2.377 | walltime |
+| 2 | 4B v2 cooldown fork (from `step-56100`) | `step-66100` | 66,100 | 2.427 | **complete**, rc 0, 2026-12-10 14:02 UTC |
+| 3 | 4B v2 512N | `step-70000` | 70,100 | 2.464 | walltime; `step-70100` empty |
+| 4 | 10B v2 512N | `step-32500` | 32,555 | 2.422 (32500) / 0.00034 (32555, post-NaN skip) | stalled ~19:47 UTC 2026-12-10 after one non-finite grad at 32,554 |
+| 5 | 20B fork from `step-3000` | `step-4700` | 4,736 | 2.530 | walltime |
 
-Umbrellas between `9094039` and `9146603`: [`9107532`](../2026-11-22-umbrella-9107532.md),
-[`9143762`](../2026-11-30-umbrella-9143762.md), [`9144388`](../2026-12-01-umbrella-9144388.md);
-table in the [production README](../README.md#umbrella-chronology-nov-dec-2026).
+Prior umbrellas: [`9155162`](../2026-12-06-umbrella-9155162.md) (Dec 5-6, walltime; 2B fork `step-46429` complete; three seats lost mid-run), [`9146603`](../README.md#umbrella-9146603-2026-12-01---2026-12-03-2346n-24h-walltime) (Dec 1-3, walltime; CXI `cxi0` seat-3 crash), [`9144388`](../2026-12-01-umbrella-9144388.md), [`9143762`](../2026-11-30-umbrella-9143762.md), [`9107532`](../2026-11-22-umbrella-9107532.md), [`9094039`](../2026-11-16-umbrella-9094039.md). Table in the [production README](../README.md#umbrella-chronology-nov-dec-2026).
 
 ## Headline (2026-11-17, history): five-seat umbrella `9094039` running
 
@@ -111,7 +116,7 @@ Per-slot detail for every umbrella: [dispatch log](../dispatch-log.md).
 > current.
 
 - **2B 256N async chain COMPLETE -- step 92,859 = 4.674T tokens (100.0%**
-  of target), final loss **2.652**. The full v2 2B base pre-training run is
+  of target), final loss **2.652**. The full 2B v1 base pre-training run is
   done. Modern eval suite (mmlu 5-shot ~8 steps + gsm8k 5-shot) backfilled
   across the chain 2026-07-24. [8558531](2b/n256/README.md).
 - **2B 512N sync chain at step 39,600** (loss **~2.71**, ~3.99T tokens,
@@ -269,8 +274,8 @@ Intervening dispatches are in the [dispatch log](../dispatch-log.md).
 | [`8470101`](2b/n256/README.md#log-8470101) | 2026-05-11 | 2B  | 256 | 12h | Done (12h00m20s; 12,889/2.81) | step **12,889**, loss **2.81** — caught up to canonical 512N per-step. |
 | [`8470102`](20b/n256/README.md#log-8470102) | 2026-05-08 | 20B | 256 | 12h | **Crashed** (gloo TCP timeout @ 3h15m) | Resumed step-300 → step-400 saved before crash |
 | [`8470103`](20b/n256/README.md#log-8470103) | 2026-05-08 | 20B | 256 | 12h | **Crashed** (gloo TCP timeout @ 2h59m) | Chained continuation, also bad-node |
-| [`8467141`](2b/n512/README.md#log-8467141) | 2026-05-07 | 2B  | 512 | 12h | Done | √2-LR fork (LR=3.22e-5) chain1, separate ckpt dir |
-| [`8467142`](2b/n512/README.md#log-8467142) | 2026-05-11 | 2B  | 512 | 12h | Done | √2-LR fork chain2 |
+| [`8467141`](../../evals/agpt/2b/README.md#log-8467141) | 2026-05-07 | 2B  | 512 | 12h | Done | √2-LR fork (LR=3.22e-5) chain1, separate ckpt dir |
+| [`8467142`](../../evals/agpt/2b/README.md#log-8467142) | 2026-05-11 | 2B  | 512 | 12h | Done | √2-LR fork chain2 |
 | [`8479581`](20b/n256/README.md#log-8479581) | 2026-05-11 | 20B | 256 | 12h | **Crashed** (gloo TCP timeout @ 3h39m) — step-500 ckpt saved | step **500**, loss **4.08** |
 | [`8479582`](20b/n256/README.md#log-8479582) | 2026-05-11 | 20B | 256 | 12h | Done | resumed from step-500 |
 | **`8505255`** | 2026-05-24 | 20B | 256 | 12h | Done (12h walltime end on 2026-05-26 20:35) — step **1,125** | 256N is per-token comparator; canonical 20B chain is 512N. **No chain continuation queued.** |
@@ -299,7 +304,7 @@ grad_norm / TFLOPS / TPS) and eval scores live at:
 ## Historical v1 (bf16-tainted) runs
 
 All pre-2026-04-30 production runs used `--training.dtype=bfloat16`,
-which silently froze RMSNorm.weight at its 1.0 init. v2 is the clean
+which silently froze RMSNorm.weight at its 1.0 init. The v1 fp32-master restart is the clean
 restart on `--training.dtype=float32`. v1 archive (training curves,
 v1-vs-v2 overlays, job tables, log paths):
 [`historical/v1-bf16/`](historical/v1-bf16/README.md). Root-cause
@@ -309,30 +314,30 @@ diagnosis: [`guides/training-dtype-bf16-norm-freeze.md`](../../guides/training-d
 
 ### 2B 512N — Loss / Throughput / MFU
 
-![2B v2 512N Training](2b/n512/figures/production_2b_v2_512n.svg)
+![2B v1 512N Training](2b/n512/figures/production_2b_v2_512n.svg)
 
 ### 2B 512N — Diagnostics
 
-![2B v2 512N Diagnostics](2b/n512/figures/training_diagnostics_2b_v2_512n.svg)
+![2B v1 512N Diagnostics](2b/n512/figures/training_diagnostics_2b_v2_512n.svg)
 
 ### 2B 512N — Tokens vs Wall Clock
 
-![2B v2 512N Tokens vs Time](2b/n512/figures/tokens_vs_time_2b_v2_512n.svg)
+![2B v1 512N Tokens vs Time](2b/n512/figures/tokens_vs_time_2b_v2_512n.svg)
 
 ### 20B 512N — Loss / Throughput / MFU
 
-![20B v2 512N Training](20b/n512/figures/production_20b_v2_512n.svg)
+![20B v1 512N Training](20b/n512/figures/production_20b_v2_512n.svg)
 
 ### 20B 512N — Diagnostics
 
-![20B v2 512N Diagnostics](20b/n512/figures/training_diagnostics_20b_v2_512n.svg)
+![20B v1 512N Diagnostics](20b/n512/figures/training_diagnostics_20b_v2_512n.svg)
 
 ### 20B 512N — Tokens vs Wall Clock
 
-![20B v2 512N Tokens vs Time](20b/n512/figures/tokens_vs_time_20b_v2_512n.svg)
+![20B v1 512N Tokens vs Time](20b/n512/figures/tokens_vs_time_20b_v2_512n.svg)
 
 <details>
-<summary><strong>2B 256N v2 (async chain COMPLETE at step 92,859) — click to expand</strong></summary>
+<summary><strong>2B 256N v1 (async chain COMPLETE at step 92,859) — click to expand</strong></summary>
 
 Separate ckpt trajectory at 256 nodes (`gbs6144`, independent from
 the canonical 512N `gbs12288` chain). Was the **per-token comparator** for the 20B 512N sync chain; that chain is
@@ -341,12 +346,12 @@ target)**. Eval plateau: ARC-Easy ~0.645,
 HellaSwag acc_norm ~0.547 — now beaten by 20B 512N sync on every benchmark
 per token.
 
-![2B v2 256N Diagnostics](2b/n256/figures/training_diagnostics_2b_v2_256n.svg)
+![2B v1 256N Diagnostics](2b/n256/figures/training_diagnostics_2b_v2_256n.svg)
 
 </details>
 
 <details>
-<summary><strong>20B 256N v2 (idle since 2026-08-26, step 10,369) -- click to expand</strong></summary>
+<summary><strong>20B 256N v1 (historical August snapshot) -- click to expand</strong></summary>
 
 Separate ckpt trajectory at 256 nodes (`gbs6144`, independent from
 the canonical 512N `gbs12288` chain). History: 8463659 (NODE_FAIL after
@@ -361,7 +366,7 @@ only pre-training chain the last umbrella to seat (`8773440`) actually
 advanced -- seat `t2`, +201 steps, loss 2.31488 -> 2.24577 -- and nothing has
 run since.
 
-![20B v2 256N Diagnostics](20b/n256/figures/training_diagnostics_20b_v2_256n.svg)
+![20B v1 256N Diagnostics](20b/n256/figures/training_diagnostics_20b_v2_256n.svg)
 
 </details>
 
@@ -374,6 +379,6 @@ per-token gap to 256N is achievable with LR scaling. Two short runs:
 8467141 (4h) and 8467142 (1h53m). Writes to its own ckpt dir
 `gbs12288-lr3.22e-5`.
 
-![2B v2 512N LR=3.22e-5 Training](2b/n512/figures/production_2b_v2_512_lr3.22e-5n.svg)
+![2B v1 512N LR=3.22e-5 Training](2b/n512/figures/production_2b_v2_512_lr3.22e-5n.svg)
 
 </details>

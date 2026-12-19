@@ -1,7 +1,7 @@
 # Archived: MDS154391 reproduction lineage (Sep 2026)
 
 Moved here on 2026-12-04 (batch B9 of
-[`scripts-audit-2026-12-04.md`](../../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They are the September 2026 SFT -> GRPO ->
 Stage-3 STaR -> Stage-4 lineage on the 2B MDS step-154391 base, run with the

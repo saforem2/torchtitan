@@ -1,7 +1,7 @@
 # Archived: October 2026 20B restart / boost campaign
 
 Moved here on 2026-12-04 (batch B3 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They use old CLI flags and runtime archives
 (`.venv-20b-prod-ezpz0292-*`, `.venv-20b-s3000-rearm`,

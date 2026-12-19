@@ -66,7 +66,7 @@ against the base on a standardized eval suite.
 The layout mirrors the pre-training layout (`docs/production/agpt/<size-base>/`):
 base directories use the same `agpt/<size>-<base>` names as pre-training
 (e.g. `agpt/2b-mds` is the AuroraGPT-2B MDS stage-3 base = `global_step138650`;
-`agpt/2b-v2-256n` is the completed v2 256N base), and each base holds one or
+`agpt/2b-v2-256n` is the completed v1 256N base), and each base holds one or
 more `<recipe>/` subdirs:
 
 ```

@@ -61,7 +61,7 @@ and MoE execution on Intel XPU.
 | Year-2 Polaris allocation | 150K node-hours (same source) |
 | Aurora balance snapshot, Aug. 30 | 1,269,842.6 node-hours available ([meeting notes](../meeting-notes/agpt-sync.md)) |
 | Implied Aurora usage at that snapshot | ~5.35M of 6.62M node-hours, or ~80.8% (derived from the documented balance and allocation) |
-| Polaris scheduling status | Allocation balance was already negative (`burn_ratio=1.68`) in late August ([Polaris handoff](../HANDOFF-20b-polaris-2026-08-26.md)) |
+| Polaris scheduling status | Allocation balance was already negative (`burn_ratio=1.68`) in late August ([Polaris handoff](../session-state/HANDOFF-20b-polaris-2026-08-26.md)) |
 | Main production packing | Five training seats in a 2,098-node umbrella allocation ([September summary](2026-09-18.md#1-production-two-55-umbrellas-then-three-distinct-launch-failures)) |
 | Full-utilization demonstrations | Jobs `8808931` and `8812215` trained all 5/5 seats for full 12-hour allocations ([September summary](2026-09-18.md#1-production-two-55-umbrellas-then-three-distinct-launch-failures)) |
 | Storage recovery | 8.4 TB reclaimed; project usage fell from 20.35 TB to 11.91 TB ([August 29 summary](2026-08-29.md#9-infrastructure)) |

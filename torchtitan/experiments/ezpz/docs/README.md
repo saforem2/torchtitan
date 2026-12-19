@@ -7,10 +7,9 @@ date: 2026-03-15
 
 > [!IMPORTANT]
 > **New here? Start with [`AURORAGPT_STATE.md`](./AURORAGPT_STATE.md).** It is
-> the single master document: state of every pre-training chain (v1 2B / 20B /
-> 80B, v2 4B / 10B), post-training results, how to set up and launch
-> everything, evals, performance, and open TODOs. Every claim links back
-> into this tree, a code path, or a commit.
+> the onboarding guide, with links to code, run records, and evidence.
+> For current checkpoint heads and queue status, see [production](./production/README.md).
+> For verified scores and charts, see [evals](./evals/README.md).
 
 > Living documentation for the `experiments/ezpz/` work. Sections
 > ordered by importance (live → reference → outbound). Within each
@@ -22,69 +21,69 @@ date: 2026-03-15
 
 ## Recently Updated
 
-The 25 most-recently-changed docs by git commit date (across all 391
+The 25 most-recently-changed docs by git commit date (across all 394
 docs, not just the curated tables below). Auto-generated -- do not edit
 by hand; run `utils/refresh_docs_readme_table.py` (or `refresh_all.sh`).
 
 <!-- BEGIN recently-updated (auto-generated) -->
 | Modified | Doc |
 |---------:|-----|
-| 2026-12-17 | [Upstream Sync Log](./upstream-sync.md) |
-| 2026-12-14 | [AuroraGPT Sync — Meeting Notes](./meeting-notes/agpt-sync.md) |
-| 2026-12-12 | [Midtrain pilot: evidence, fixes, and status](./midtrain-pilot/README.md) |
-| 2026-12-12 | [Development Journal](./journal.md) |
-| 2026-12-12 | [Evaluation Results](./evals/README.md) |
-| 2026-12-12 | [docs/ tree map](./TREE.md) |
-| 2026-12-12 | [Pre-Training AuroraGPT with TorchTitan + 🍋 ezpz](./README.md) |
-| 2026-12-12 | [AuroraGPT: State of the Project and Onboarding Guide](./AURORAGPT_STATE.md) |
-| 2026-12-07 | [SFT recipe: agpt-2b-v2-256n-step92859 x tulu_math_uc_mix](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
-| 2026-12-07 | [SFT recipe: AuroraGPT-2B-sophiag-138650 × tulu_math_uc_mix](./production/sft/agpt/2b-mds/tulu_math_uc_mix/README.md) |
-| 2026-12-07 | [GRPO on Intel XPU: TRL GRPOTrainer](./production/rl/trl.md) |
-| 2026-12-07 | [GRPO+LoRA on XPU: Monarch + TorchStore + vLLM](./production/rl/history/2026-07-19_monarch-single-host-grpo.md) |
-| 2026-12-07 | [RL bring-up + 2026-07-01 multi-node investigation (historical narrative)](./production/rl/history/2026-06-13-bringup-and-2026-07-01-desync.md) |
-| 2026-12-07 | [GRPO recipe: AuroraGPT-2B-sft-tulu-mix x sum_digits arithmetic (8N)](./production/rl/grpo/aurora2b/sft_arithmetic/README.md) |
-| 2026-12-07 | [RL (GRPO) on Intel XPU](./production/rl/README.md) |
-| 2026-12-07 | [Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep](./production/cpt/README.md) |
-| 2026-12-07 | [Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K](./production/agpt/4b/README.md) |
-| 2026-12-07 | [Production Training — agpt 2B @ 512 nodes](./production/agpt/2b/n512/README.md) |
-| 2026-12-07 | [Production Training — agpt 2B @ 256 nodes](./production/agpt/2b/n256/README.md) |
-| 2026-12-07 | [Production Training — agpt 20B @ 512 nodes](./production/agpt/20b/n512/README.md) |
-| 2026-12-07 | [Production Training — agpt 20B @ 256 nodes](./production/agpt/20b/n256/README.md) |
-| 2026-12-07 | [Production Training — agpt 20B](./production/agpt/20b/README.md) |
-| 2026-12-07 | [Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K](./production/agpt/10b/README.md) |
-| 2026-12-07 | [Production Training Runs — Aurora](./production/README.md) |
-| 2026-12-07 | [Umbrella 9155162 -- walltime, three seats lost mid-run, 2B fork complete (2026-12-06)](./production/2026-12-06-umbrella-9155162.md) |
+| 2026-12-19 | [INCITE Quarterly Report — Q3 2026 (Jul 1 – Sep 30)](./summaries/2026-Q3-incite.md) |
+| 2026-12-19 | [Leftovers after #97-#112](./session-state/handoff-2026-11-19.md) |
+| 2026-12-19 | [Session resume notes -- 2026-08-21](./session-state/SESSION-RESUME-2026-08-21.md) |
+| 2026-12-19 | [Monitor snapshot -- 2026-09-15 19:10 UTC (ahead of a Claude Code update)](./session-state/MONITORS-restart-20260915.md) |
+| 2026-12-19 | [Handoff -- Aurora, 2026-08-26](./session-state/HANDOFF-aurora-2026-08-26.md) |
+| 2026-12-19 | [Handoff -- Polaris 20B chain, 2026-08-26](./session-state/HANDOFF-20b-polaris-2026-08-26.md) |
+| 2026-12-19 | [Claude Session Log](./records/claude-sessions.md) |
+| 2026-12-19 | [Production Training Runs — Aurora](./production/README.md) |
+| 2026-12-19 | [80th upstream sync: what works, what is deferred, what it costs](./outbound/upstream-sync/upstream-sync-80th-status.md) |
+| 2026-12-19 | [79th upstream sync -- 26 commits, four stacked defects, all from one PR](./outbound/upstream-sync/upstream-sync-79.md) |
+| 2026-12-19 | [Stale-script audit, 2026-12-04](./ops/scripts-audit-2026-12-04.md) |
+| 2026-12-19 | [Known Issues and Operational Notes](./guides/known-issues.md) |
+| 2026-12-19 | [Evaluation Results](./evals/README.md) |
+| 2026-12-19 | [docs/ tree map](./TREE.md) |
+| 2026-12-19 | [TODO](./TODO.md) |
+| 2026-12-19 | [Pre-Training AuroraGPT with TorchTitan + 🍋 ezpz](./README.md) |
+| 2026-12-19 | [AuroraGPT: State of the Project and Onboarding Guide](./AURORAGPT_STATE.md) |
+| 2026-12-18 | [One-week summary — 2026-05-22 → 2026-05-29](./summaries/2026-05-29.md) |
+| 2026-12-18 | [SFT recipe: agpt-2b-v2-256n-step92859 x tulu_math_uc_mix](./production/sft/agpt/2b-v2-256n/tulu_math_uc_mix/README.md) |
+| 2026-12-18 | [Production SFT](./production/sft/README.md) |
+| 2026-12-18 | [Historical: AuroraGPT v1 (bf16-master, tainted) training runs](./production/agpt/historical/v1-bf16/README.md) |
+| 2026-12-18 | [Production Training — Dense (agpt) Models](./production/agpt/README.md) |
+| 2026-12-18 | [Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K](./production/agpt/4b/README.md) |
+| 2026-12-18 | [Production Training — agpt 2B @ 512 nodes](./production/agpt/2b/n512/README.md) |
+| 2026-12-18 | [Production Training — agpt 2B @ 256 nodes](./production/agpt/2b/n256/README.md) |
 
 <details>
 <summary>Next 25 (#26-50)</summary>
 
 | Modified | Doc |
 |---------:|-----|
-| 2026-12-07 | [Seat 2 replacement options for the 2346N umbrella (2026-12-06)](./production/2026-12-06-seat2-replacement-options.md) |
-| 2026-12-07 | [20B one-step ~1000x loss spikes in umbrella 9155162 (2026-12-06)](./production/2026-12-06-20b-loss-spikes.md) |
-| 2026-12-07 | [20B fork chains -- status after umbrella 9155162 (2026-12-06)](./production/2026-12-06-20b-forks-status.md) |
-| 2026-12-07 | [20B loss spikes ~1000x for one step after an allocation-wide oneCCL stall](./guides/known-bugs/20b-loss-spike-after-ccl-stall.md) |
-| 2026-12-07 | [AuroraGPT evaluation strategy: modern-suite review (2026-07)](./evals/eval-landscape-2026-07.md) |
-| 2026-12-07 | [Evaluation Results — agpt 2B](./evals/agpt/2b/README.md) |
-| 2026-12-07 | [Evaluation Results — agpt 2B (Megatron-DeepSpeed SophiaG)](./evals/agpt/2b-mds/README.md) |
-| 2026-12-07 | [Evaluation Results — agpt 20B](./evals/agpt/20b/README.md) |
-| 2026-12-06 | [Umbrella on the merged ezpz tree (2026-12-04)](./production/2026-12-04-umbrella-on-merged-tree.md) |
-| 2026-12-05 | [AGPT-2B post-trained release (2026-12-04)](./production/2b-posttrain-release-20261204.md) |
-| 2026-12-05 | [Polaris 20B "eval gibberish" root cause: training-data / model tokenizer mismatch](./guides/known-bugs/polaris-20b-tokenizer-mismatch.md) |
-| 2026-12-05 | [Inductor EBADF in build_code_hash (Aurora, torch 2.16 nightly)](./guides/known-bugs/inductor-ebadf-build-code-hash.md) |
-| 2026-12-05 | [20B MMLU-5 on Aurora: UR_RESULT_ERROR_OUT_OF_RESOURCES (2026-12-04)](./evals/2026-12-04-20b-mmlu-aurora-oom.md) |
-| 2026-12-04 | [80th upstream sync: what works, what is deferred, what it costs](./upstream-sync-80th-status.md) |
-| 2026-12-04 | [Intel ticket: XPU graphs cannot capture oneCCL collectives](./upstream-issues/intel-xpu-graphs-cannot-capture-oneccl.md) |
-| 2026-12-04 | [DRAFT upstream issue: dcp.load reads HSDP-replicated shards once per replica](./upstream-issues/dcp_replicated_read_amplification.md) |
-| 2026-12-04 | [CheckpointManager async-staging new_group(backend="gloo") fails on xccl-only PGs](./upstream-issues/checkpoint_async_gloo_on_xpu.md) |
-| 2026-12-04 | [Week ending 2026-08-29](./summaries/2026-08-29.md) |
-| 2026-12-04 | [2026-06-26 to 2026-07-06 -- ~10-Day Summary](./summaries/2026-07-06.md) |
-| 2026-12-04 | [2026-06-05 → 2026-06-12 — One-Week Summary](./summaries/2026-06-12.md) |
-| 2026-12-04 | [Two-Week Summary: 2026-04-12 → 2026-04-27](./summaries/2026-04-27.md) |
-| 2026-12-04 | [Stale-script audit, 2026-12-04](./scripts-audit-2026-12-04.md) |
-| 2026-12-04 | [yeet-env Tarball Broadcast Scaling](./scaling/yeet_env/README.md) |
-| 2026-12-04 | [AuroraGPT-2B Scaling](./scaling/agpt-2b.md) |
-| 2026-12-04 | [AuroraGPT-20B Scaling](./scaling/agpt-20b.md) |
+| 2026-12-18 | [Production Training — agpt 2B @ 1024 nodes](./production/agpt/2b/n1024/README.md) |
+| 2026-12-18 | [Production Training — agpt 2B](./production/agpt/2b/README.md) |
+| 2026-12-18 | [Production Training — agpt 20B @ 512 nodes](./production/agpt/20b/n512/README.md) |
+| 2026-12-18 | [Production Training — agpt 20B @ 256 nodes](./production/agpt/20b/n256/README.md) |
+| 2026-12-18 | [Production Training — agpt 20B @ 1024 nodes](./production/agpt/20b/n1024/README.md) |
+| 2026-12-18 | [Production Training — agpt 20B](./production/agpt/20b/README.md) |
+| 2026-12-18 | [Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K](./production/agpt/10b/README.md) |
+| 2026-12-18 | [Midtrain pilot: evidence, fixes, and status](./midtrain-pilot/README.md) |
+| 2026-12-18 | [Eval Harness Robustness and Scoring Strategy for agpt-2B Post-Training](./exploration/thread-c-eval-harness.md) |
+| 2026-12-18 | [SFT on the completed v2 2B base (step-92,859): conversion + transfer + smoke](./experiments/agpt/sunspot/2026-07-06-sft-2b-v2-256n-base-prep.md) |
+| 2026-12-18 | [agpt (Dense AuroraGPT) Benchmarks](./experiments/agpt/README.md) |
+| 2026-12-18 | [Evaluation Results — agpt 2B](./evals/agpt/2b/README.md) |
+| 2026-12-18 | [Evaluation Results — agpt 20B](./evals/agpt/20b/README.md) |
+| 2026-12-17 | [Upstream Sync Log](./upstream-sync.md) |
+| 2026-12-17 | [SFT recipe: AuroraGPT-2B-sophiag-138650 × tulu_math_uc_mix](./production/sft/agpt/2b-mds/tulu_math_uc_mix/README.md) |
+| 2026-12-17 | [GRPO on Intel XPU: TRL GRPOTrainer](./production/rl/trl.md) |
+| 2026-12-17 | [GRPO+LoRA on XPU: Monarch + TorchStore + vLLM](./production/rl/history/2026-07-19_monarch-single-host-grpo.md) |
+| 2026-12-17 | [RL bring-up + 2026-07-01 multi-node investigation (historical narrative)](./production/rl/history/2026-06-13-bringup-and-2026-07-01-desync.md) |
+| 2026-12-17 | [GRPO recipe: AuroraGPT-2B-sft-tulu-mix x sum_digits arithmetic (8N)](./production/rl/grpo/aurora2b/sft_arithmetic/README.md) |
+| 2026-12-17 | [RL (GRPO) on Intel XPU](./production/rl/README.md) |
+| 2026-12-17 | [Production Training Runs -- Polaris (A100)](./production/polaris/README.md) |
+| 2026-12-17 | [Continued Pre-Training (CPT) — 2B olmo x dolmino mixing-ratio sweep](./production/cpt/README.md) |
+| 2026-12-17 | [Sirius hedge: agpt 5B and 10B on the OLMo-3 tokenizer (Nov 2026)](./production/agpt/sirius-olmo3-5b-10b.md) |
+| 2026-12-17 | [AuroraGPT-2B post-training: complete status](./production/POST-TRAINING-2B.md) |
+| 2026-12-17 | [20B fork chains -- status after umbrella 9155162 (2026-12-06)](./production/2026-12-06-20b-forks-status.md) |
 
 </details>
 <!-- END recently-updated (auto-generated) -->
@@ -96,35 +95,35 @@ going?" Tracking is per-model and per-node-count.
 
 | Page | Notes | Modified |
 |------|-------|---------:|
-| [Production Index](./production/README.md) | Top-level snapshot of every active trajectory | 2026-12-07 |
+| [Production Index](./production/README.md) | Checkpoint heads, observed trainer steps, evaluation status, and combined training charts. | 2026-12-18 |
 | [Umbrella `9094039`](./production/2026-11-16-umbrella-9094039.md) | 2346N/24h five-seat umbrella: 4B/10B reload vs idle watchdog, 20B-512 `step-10900` save segfault, 2B fork from `step-39900` | 2026-12-04 |
-| [Dense (agpt) Production](./production/agpt/README.md) | 2B / 20B / 80B chains, v1-vs-v2 overlays | 2026-12-04 |
+| [Dense (agpt) Production](./production/agpt/README.md) | Dense production chains, cross-model charts, and historical v1 runs. | 2026-12-18 |
 | [2B 256N](./production/agpt/2b/n256/README.md) | step-**92,859** (4.674T tokens, 100.0% of 4.67T), loss 2.6524. | 2026-12-07 |
 | [2B 512N](./production/agpt/2b/n512/README.md) | step-**46429** (4.67T tokens, 100.0% of 4.67T), loss 2.6869. | 2026-12-07 |
 | [20B 512N](./production/agpt/20b/n512/README.md) | step-**13,300** (13,300 x 12,288 x 8,192 = 1.339T tokens), loss 2.3873. | 2026-12-07 |
 | [20B 256N](./production/agpt/20b/n256/README.md) | step-**26,800** (26,800 x 6,144 x 8,192 = 1.349T tokens), loss 2.3643. | 2026-12-07 |
-| [agpt 4B, OLMo-3, 4K](./production/agpt/4b/README.md) | Aurora 512N at step-20,700; per-chain `9091877` (Nov 18-19) never got past reloading it. Sirius 2N finished; Polaris queued. | 2026-12-07 |
-| [agpt 10B, OLMo-3, 4K](./production/agpt/10b/README.md) | Aurora 512N at step-4,900 (123.3B tokens); umbrella seat stopped (reloads exceeded the idle watchdog). 768N diverged at step 1. Sirius 8N finished; Polaris queued. | 2026-12-07 |
+| [agpt 4B, OLMo-3, 4K](./production/agpt/4b/README.md) | Aurora checkpoint at step 83,400 and cooldown fork at step 66,100. | 2026-12-17 |
+| [agpt 10B, OLMo-3, 4K](./production/agpt/10b/README.md) | Aurora rolled back to step 32,400. The Sirius 8N hedge has no complete checkpoint. | 2026-12-17 |
 | [agpt 80B](./production/agpt/80b/README.md) | **Blocked at scale by a high-dp NaN; root cause unknown.** Optimizer-independent (SophiaG 512N, mano 62N); the earlier "bf16 residual-stream overflow" diagnosis is refuted ([what we know](./guides/known-bugs/80b-nan-what-we-know.md)). fp32 activations prevent it at ~3.4x cost; fp32-residual alone still NaNs at dp=192; no live 80B production, fp32-residual work dormant. Wall 2 (256N init segfault) separate + open. | 2026-12-04 |
 | [80B 512N NaN incident (2026-07-03)](./experiments/agpt/aurora/20260703-80b-512n-sophiag-nan.md) | Incident record of the 512N NaN + NaN-abort guard. NOTE: the SophiaG-Hessian attribution was later disproven (2026-07-14, task #21) -- the NaN is optimizer-independent; the follow-on residual-overflow diagnosis is also refuted, root cause unknown (see `guides/known-bugs/80b-nan-what-we-know.md`). | 2026-09-26 |
 | [20B 1024N](./production/agpt/20b/n1024/README.md) | First attempt (8463183) crashed at startup; not retried | 2026-09-26 |
 | [2B 1024N](./production/agpt/2b/n1024/README.md) | First attempt (8463182) crashed at startup; not retried | 2026-09-26 |
-| [agpt 2B](./production/agpt/2b/README.md) | All 2B trajectories + v1-vs-v2 overlay | 2026-12-04 |
+| [agpt 2B](./production/agpt/2b/README.md) | 2B v1 trajectories and the historical BF16-master comparison | 2026-12-04 |
 | [agpt 2B-MDS](./production/agpt/2b-mds/README.md) | Pre-torchtitan Megatron-DeepSpeed reference baseline | 2026-12-03 |
 | [2B CPT (olmo x dolmino)](./production/cpt/README.md) | Continued-pretraining ratio sweep forked from the completed 2B base (step-92,859). 300B pilots done (dolmino-100 val 2.49, olmo50-50 val 2.60, both beat the olmo-100 plateau ~2.80); eval screen queued (8647850), winner scales to ~2.4T (MDS stage-2 match). | 2026-12-07 |
 | [Production Scaling Report](./production/scaling-performance.md) | Apr 18-21 experiments (historical) | 2026-09-26 |
 
 ## Evaluation (lm-eval results)
 
-The smoking gun for the bf16-master fix: v2 ARC-Easy / HellaSwag /
+The eval comparisons show v1 ARC-Easy / HellaSwag /
 ARC-Challenge / Winogrande vs the (frozen-norm) v1 baseline.
 
 | Page | Notes | Modified |
 |------|-------|---------:|
-| [agpt 2B evals](./evals/agpt/2b/README.md) | v2 256N async sweep step 36K-45.5K (plateau at ARC-Easy ~0.645). v2 512N sync sweep step 14K-25K. v2 512N full sweep step 1K-13K + 256N-vs-512N per-batch. v2 ARC-Easy **0.6115** at step-13K (+33pp vs v1). | 2026-12-07 |
-| [agpt 20B evals](./evals/agpt/20b/README.md) | **🏁 20B 512N sync full sweep step 900-3,200: ARC-Easy 0.463→0.665 (+20pp), HellaSwag norm 0.296→0.574 (+28pp). Now beating 2B 256N async per token.** v1 vs v2 step 100-800 (ARC-Easy 0.27 → 0.44) + 256N-vs-512N comparator. | 2026-12-07 |
+| [agpt 2B evals](./evals/agpt/2b/README.md) | Base-model sweeps. The [verified stage-2 scores](./evals/aurora-rope-stage2-backfill.csv) include step 47,492. | 2026-12-18 |
+| [agpt 20B evals](./evals/agpt/20b/README.md) | Updated overview and [177 corrected RoPE scores](./evals/aurora-rope-stage2-backfill.csv). | 2026-12-18 |
 | [agpt 2B-MDS evals](./evals/agpt/2b-mds/README.md) | Pre-torchtitan reference scores | 2026-12-07 |
-| [Eval Index](./evals/README.md) | Top-level eval landing page | 2026-12-12 |
+| [Eval Index](./evals/README.md) | Combined eval overlay and verified score tables. | 2026-12-18 |
 | [4B midtrain pilot](./midtrain-pilot/README.md) | Matched 4B-vs-4B midtraining pilot (control 0% vs treatment 2% reasoning), plus data-order replication. ARC-Easy regression and GSM8K-strict gain replicate; **not** a general capability gain. Full evidence, validator, contract and caveats. | 2026-12-12 |
 
 ## Big Findings (post-mortems and live workarounds)

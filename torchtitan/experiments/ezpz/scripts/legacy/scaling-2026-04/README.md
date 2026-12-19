@@ -1,7 +1,7 @@
 # Archived: 2026-04..07 scaling and benchmark studies
 
 Moved here on 2026-12-04 (batch B4 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They ran on torch 2.10/2.13 with old batch flags
 (`--training.local_batch_size`-style, no token units) and no pinned worktree,

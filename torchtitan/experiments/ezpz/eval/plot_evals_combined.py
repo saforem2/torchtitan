@@ -124,6 +124,7 @@ def _load_util_module(name: str):
 
 
 _pal = _load_util_module("palette")
+_svg_theme = _load_util_module("eval_svg_theme")
 
 COLOR_2B_MDS = _pal.COLOR_MDS
 COLOR_2B_TT_256N = _pal.COLOR_2B_256N
@@ -166,16 +167,17 @@ TRAJECTORIES: list[dict] = [
         "marker": "x",
     },
     {
-        "label": "2B 256N (6144)",
+        "label": "2B v1 256N (6144)",
         "eval_subdir": "agpt-2b-v2-256n",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_2B_TT_256N,
-        "linestyle": "-",
+        "linestyle": (0, (5, 2.5)),
         "marker": "o",
+        "hollow_marker": True,
     },
     {
-        "label": "2B 512N (12288)",
+        "label": "2B v1 512N (12288)",
         "eval_subdir": "agpt-2b-v2-512n",
         "corrected_subdir": "agpt-2b-v2-512n-ropefix",
         "switch_step": 30401,
@@ -192,7 +194,7 @@ TRAJECTORIES: list[dict] = [
     # 43 eval points on disk. The exclusion silently kept all of them off the
     # chart. Restored 2026-08-16.
     {
-        "label": "20B 256N (6144)",
+        "label": "20B v1 256N (6144)",
         "eval_subdir": "agpt-20b-v2-256n",
         "corrected_subdir": "agpt-20b-v2-256n-ropefix",
         "switch_step": 3101,
@@ -202,11 +204,13 @@ TRAJECTORIES: list[dict] = [
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_20B_TT_256N,
-        "linestyle": "--",
+        "linestyle": (0, (5, 2.5)),
         "marker": "^",
+        "hollow_marker": True,
+        "alpha": 0.88,
     },
     {
-        "label": "20B 512N -> const-LR",
+        "label": "20B v1 512N -> const-LR",
         "eval_subdir": "agpt-20b-v2-512n",
         # The chain did not stop at 7,600. It forked to a constant LR at
         # step 9,000 and kept running; those evals land in a sibling dir
@@ -228,17 +232,17 @@ TRAJECTORIES: list[dict] = [
     # Stage-2 chains restart their step counter at 1 but carry the parent's
     # tokens, so the token axis needs prior_tokens -- see load_dcp below.
     {
-        "label": "2B 512N stage-2",
+        "label": "2B v1 512N stage-2",
         "eval_subdir": "agpt-2b-v2-512n-stage2",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
         "prior_tokens": OLMO_MIX_1124_TOKENS,
-        "color": COLOR_STAGE2,
+        "color": _pal.COLOR_STAGE2_512N,
         "linestyle": "-",
         "marker": "P",
     },
     {
-        "label": "2B 256N stage-2",
+        "label": "2B v1 256N stage-2",
         "eval_subdir": "agpt-2b-v2-256n-stage2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 8192,
@@ -251,7 +255,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "X",
     },
     {
-        "label": "2B 512N const-LR",
+        "label": "2B v1 512N const-LR",
         "eval_subdir": "agpt-2b-v2-512n-constlr",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -263,7 +267,7 @@ TRAJECTORIES: list[dict] = [
     # their eval step numbers are not comparable to the 8k-seq chains; the
     # token axis is.
     {
-        "label": "4B 512N (seq 4096)",
+        "label": "4B v2 512N (seq 4096)",
         "eval_subdir": "4b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -272,7 +276,7 @@ TRAJECTORIES: list[dict] = [
         "marker": "o",
     },
     {
-        "label": "10B 512N (seq 4096)",
+        "label": "10B v2 512N (seq 4096)",
         "eval_subdir": "10b-v2",
         "layout": "dcp",
         "tokens_per_step": 6144 * 4096,
@@ -283,17 +287,17 @@ TRAJECTORIES: list[dict] = [
     # Continues the parent 20B-512N step counter (step 3000 seed), so no
     # prior_tokens offset; token axis is comparable to the 20B-512N chain.
     {
-        "label": "20B 256N from-3000",
+        "label": "20B v1 256N from-3000",
         "eval_subdir": "20b-3000-fork",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
-        "color": _pal.COLOR_20B_256N,
+        "color": "#008f7c",
         "linestyle": ":",
-        "marker": "^",
+        "marker": "X",
     },
     # Steps continue the parent 2B 512N chain (39901-46429); no prior_tokens.
     {
-        "label": "2B 512N REAL fixedpos",
+        "label": "2B v1 512N REAL fixedpos",
         "eval_subdir": "2b-real",
         "layout": "dcp",
         "tokens_per_step": 12288 * 8192,
@@ -585,7 +589,7 @@ def main() -> None:
     ncols = 2
     nrows = (len(PANELS) + ncols - 1) // ncols
     fig, axes = plt.subplots(
-        nrows, ncols, figsize=(16, 5.5 * nrows), constrained_layout=True
+        nrows, ncols, figsize=(12.5, 4.4 * nrows), constrained_layout=True
     )
     axes = axes.flatten()
 
@@ -636,7 +640,8 @@ def main() -> None:
                 label=traj["label"],
                 markersize=5,
                 linewidth=1.8,
-                alpha=0.9,
+                markerfacecolor="none" if traj.get("hollow_marker") else traj["color"],
+                alpha=traj.get("alpha", 1.0),
             )
             print(
                 f"  [{title}] {traj['label']}: "
@@ -661,25 +666,13 @@ def main() -> None:
     for ax in axes[len(PANELS) :]:
         ax.set_visible(False)
 
-    handles, labels = axes[0].get_legend_handles_labels()
-    # One artist, not two: a suptitle plus an "outside upper center" legend
-    # land on the same band and overlap. Putting the title inside the legend
-    # keeps a single outside-axes block and needs no y-coordinate at all --
-    # constrained_layout reserves exactly its height, so the title or any
-    # extra trajectory can grow the legend without clipping a panel title.
-    fig.legend(
-        handles,
-        labels,
-        loc="outside upper center",
-        ncols=5,
-        frameon=False,
-        fontsize=8,
-        handlelength=1.6,
-        columnspacing=1.0,
-        title="AuroraGPT v2 — Eval Benchmarks vs Training Tokens (all production trajectories)",
-        title_fontsize=13,
-    )
-
+    legend_entries = {}
+    for ax in axes[: len(PANELS)]:
+        handles, labels = ax.get_legend_handles_labels()
+        for handle, label in zip(handles, labels):
+            legend_entries.setdefault(label, handle)
+    labels = [traj["label"] for traj in TRAJECTORIES if traj["label"] in legend_entries]
+    labels.append("random")
     if n_series == 0:
         plt.close()
         # SKIP with rc=0, not rc=1. The guard itself stays -- nothing is
@@ -704,7 +697,52 @@ def main() -> None:
         raise SystemExit(0)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(OUT_PATH, dpi=150, bbox_inches="tight", transparent=True)
+    for ax in axes[: len(PANELS)]:
+        x_limits, y_limits = ax.get_xlim(), ax.get_ylim()
+        for axis in (ax.xaxis, ax.yaxis):
+            axis.set_ticks(axis.get_majorticklocs())
+        ax.set_xlim(x_limits)
+        ax.set_ylim(y_limits)
+
+    views = [(None, OUT_PATH)]
+    views.extend(
+        (family, OUT_PATH.with_name(f"production_evals_{family.lower()}.svg"))
+        for family in ("2B", "4B", "10B", "20B")
+    )
+    for family, output in views:
+        visible_labels = [
+            label
+            for label in labels
+            if family is None
+            or label == "random"
+            or label.startswith((f"{family} ", f"{family}-"))
+        ]
+        if family is not None and len(visible_labels) == 1:
+            continue
+        for ax in axes[: len(PANELS)]:
+            for line in ax.lines:
+                line.set_visible(line.get_label() in visible_labels)
+        scope = family or "All production chains"
+        legend = fig.legend(
+            [legend_entries[label] for label in visible_labels],
+            visible_labels,
+            loc="outside upper center",
+            ncols=2,
+            frameon=False,
+            fontsize=12,
+            handlelength=2.5,
+            title=f"{scope} | Accuracy vs training tokens",
+            title_fontsize=15,
+        )
+        fig.savefig(output, dpi=150, bbox_inches="tight", transparent=True)
+        _svg_theme.theme_svg(
+            output,
+            _svg_theme.EVAL_COLORS,
+            f"{scope} | Accuracy vs training tokens",
+            "Seven benchmark panels use the full overlay's token and accuracy limits. "
+            "The legend identifies chains by color, marker shape, and line pattern.",
+        )
+        legend.remove()
     plt.close()
     print(f"\nSaved: {OUT_PATH}  ({n_series} series drawn)")
 

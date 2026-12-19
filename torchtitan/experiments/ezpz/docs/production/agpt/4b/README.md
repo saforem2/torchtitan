@@ -1,5 +1,7 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
+The base chain has Aurora eval results at `step-83400`. The cooldown fork has results at `step-66100`. See the [Aurora eval artifact table](../../../evals/README.md#aurora-eval-artifacts-checked-2026-12-17).
+
 > **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
 > 2026-12-17; job rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03;
@@ -43,6 +45,15 @@ Tokens are steps x GBS x 4096. The full olmo-mix-1124 budget is 4.67T.
 | `9143762` seat 3 (umbrella) | Nov 30 | `34501 -> 35631` | `-> 2.506` | -- | PBS `-14` after 2h42m (node down in another seat); head `step-35600` ([write-up](../../2026-11-30-umbrella-9143762.md)). |
 | `9144388` seat 3 (umbrella) | Nov 30-Dec 1 | `-> 41111` | `-> 2.501` | -- | PBS `-14` after 9h12m (node power failure in another seat); head `step-41100` ([write-up](../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 3 (umbrella) | Dec 1-3 | `41101 -> 43522` | `-> 2.496` (43,500) | 6.6% MFU at 43,500 (store) | Attempt 1 died on CXI `cxi0` I/O errors (`OFI poll failed`); 3 relaunches never got past startup. Head `step-43500`; empty `step-43522` quarantined to `outputs/checkpoints-quarantine-20261203/` ([journal](../../../journal.md) 2026-12-03). |
+| `9155162` seat 3 | Dec 5–6 | `43501 -> 56152` (W&B `xnzgei2i`) | — | — | Saved `step-56100`. The next save was incomplete. |
+| `9176336` seat 3 | Dec 10–11 | `56101 -> 69800` (W&B `nu0iewcv`) | — | — | Saved `step-70000` per the [Dec. 12 checkpoint audit](../README.md#headline-2026-12-12-umbrella-9176336-ended-at-walltime-2026-12-10-9176668-still-queued). |
+| `9176668` seat 3 | Dec 13–14 | `70001 -> 83500` (W&B `fjzhuf3c`) | 2.42437 at 83,500 (console) | — | Walltime. Last persisted checkpoint `step-83400`. See the [console and checkpoint table](../../README.md#active-runs). |
+
+### Historical launch metrics (umbrella `9053470`)
+
+This table samples the November launch job through its final logged step,
+2,698. The run saved `step-2600`. Later jobs are listed above, and their
+logged metrics appear in the [Aurora training charts](#aurora-training-charts).
 
 Umbrella `9053470` (the manual 24h umbrella: 2088 nodes on `large`, launched in a
 placeholder job named `test.sh`) trained this seat from 03:07:54 to 07:01:41 UTC on
@@ -68,10 +79,11 @@ Nov 11, ~5.2 s/step. Logged values from
 
 Memory 36.5 GiB per tile (57%). Steps 1-10 include compile and warmup.
 
-Charts (Aurora 512N, from W&B via `plot_production_wandb.py`). The metrics
-store has no rows for steps 20,800 -> 41,101 (the `9107532`/`9143762`/`9144388`
-legs; [metrics README](../../metrics/README.md) gap table), so the charts skip
-them:
+### Aurora training charts
+
+The W&B dashboard reaches logged step 83,500. The last checkpoint with
+metadata is step 83,400. The separate [offline metrics export](../../metrics/README.md)
+has its own coverage and gaps.
 
 ![Aurora 512N: loss, throughput, MFU](n512/figures/production_4b_v2_512n.svg)
 
@@ -102,7 +114,7 @@ Started while Polaris could not place its jobs. Full detail:
 | Job | Steps | Loss | Outcome |
 |---|---|---|---|
 | `33471` | `2900 -> 5058` | `6.50 -> 6.14` | walltime |
-| `33487` | `5058 -> 7092` | `6.05 -> 5.90` | walltime; last good checkpoint `step-7000` |
+| `33487` | `5058 -> 7091` | `6.05 -> 5.90942` | walltime; last good checkpoint `step-7000` |
 | `33525` | `7001 -> 8551` | `5.97 -> 6.07` | ended Nov 14 18:43; `-A datascience` |
 
 Earlier legs: `33376` (1-1080), `33456` (901-1260), `33460` (1101-3029). W&B runs, in
@@ -115,6 +127,9 @@ at step 2,698). Inference, not tested: the LR `6.58e-4` comes from the GBS=6144
 finder basin and this run uses GBS 8.
 
 Charts (Sirius 2N, from W&B via `plot_production_wandb.py`):
+
+The Sirius dashboard reaches logged step 9,200. The last checkpoint
+with metadata is step 9,100.
 
 ![Sirius 2N: loss, throughput, MFU](n2/figures/production_4b_sirius_2n.svg)
 

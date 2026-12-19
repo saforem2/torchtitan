@@ -46,12 +46,14 @@ docs/
 ├── journal.md             <- Day-by-day session log; most recent first
 ├── TODO.md                <- Open work items
 ├── upstream-sync.md       <- What we pulled from pytorch/torchtitan main; what was replayed onto agpt/moe
-├── upstream-sync-79.md    <- 79th sync, written up separately (four stacked defects from one PR)
-├── upstream-sync-80th-status.md  <- 80th sync: what works, what is deferred
-├── claude-sessions.md     <- Per-session Claude work log
-├── HANDOFF-aurora-2026-08-26.md      <- Point-in-time session handoff (Aurora)
-├── HANDOFF-20b-polaris-2026-08-26.md <- Point-in-time session handoff (Polaris 20B chain)
-├── SESSION-RESUME-2026-08-21.md      <- Point-in-time session-restart notes
+│
+├── session-state/         <- Dated handoffs, resume notes, and monitor snapshots
+├── records/
+│   └── claude-sessions.md <- Historical session log
+├── ops/
+│   └── scripts-audit-2026-12-04.md
+├── outbound/
+│   └── upstream-sync/     <- Historical 79th and 80th upstream sync write-ups
 │
 ├── production/            * LIVE training tracking. Updated every session.
 │   ├── README.md                  <- Top-level snapshot of every active trajectory
@@ -63,13 +65,13 @@ docs/
 │   ├── figures/                   <- Cross-chain production figures
 │   ├── metrics/                   <- Per-chain CSV export + manifest.json
 │   ├── agpt/                      <- Dense (agpt) production
-│   │   ├── README.md              <- Index: 2B/20B/80B chain tables, v1-vs-v2 overlays
+│   │   ├── README.md              <- Index: dense production chains and BF16/FP32 overlays
 │   │   ├── 2b/{README.md,figures/,n256/,n512/,n1024/}
 │   │   ├── 20b/{README.md,figures/,n256/,n512/,n1024/}
 │   │   ├── 80b/{README.md,n4/,n512/}
 │   │   ├── 30b-exp/               <- 30B-exp proposal + exp01..exp08 writeups
 │   │   ├── 2b-mds/                <- Pre-torchtitan Megatron-DeepSpeed 2B SophiaG baseline
-│   │   └── historical/v1-bf16/    <- Collapsed v1 (frozen-norm) trajectories
+│   │   └── historical/v1-bf16/    <- Historical BF16-master (frozen-norm) trajectories
 │   ├── cpt/                       <- Continued pre-training (olmo x dolmino ratio sweep)
 │   ├── sft/agpt/                  <- Supervised fine-tuning recipes + evals
 │   ├── rl/                        <- GRPO production work (current Monarch/TorchStore/vLLM runbook + history)
@@ -128,7 +130,6 @@ docs/
 ├── meeting-notes/         <- agpt-sync.md (one stable file with ## YYYY-MM-DD sections)
 ├── summaries/             <- Weekly / 2-week retrospectives, named by END date
 ├── notes/                 <- Planning + strategy notes (data strategy, reorg plan, slides)
-├── ops/                   <- ALCF tickets and operational escalations
 ├── upstream-issues/       <- Repros + patches we file back to pytorch/torchtitan (.md + repro *.py/*.sh)
 ├── baselines/             <- Reference training curves + benchmarks (README.md + *.json)
 └── configs/               <- Model config docs

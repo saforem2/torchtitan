@@ -1,7 +1,7 @@
 # Archived: multi-chain umbrella launchers, June-October 2026
 
 Moved here on 2026-12-04 (batch B1 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical and not maintained. They pass the old batch
 flags (`--training.local-batch-size`, `--training.global-batch-size`,

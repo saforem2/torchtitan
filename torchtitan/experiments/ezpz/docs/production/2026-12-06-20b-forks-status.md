@@ -1,12 +1,14 @@
 # 20B fork chains -- status after umbrella `9155162` (2026-12-06)
 
 > [!IMPORTANT]
-> Three live 20B chains are forks: the `from3000` fork, the 20B-512 `fixedpos`
+> As of 2026-12-06, three active 20B chains were forks: the `from3000` fork, the 20B-512 `fixedpos`
 > fork from `step-10800`, and the 20B-256 `fixedpos` fork from `step-20900`.
-> None has trained since `9155162`. All three seats are queued in `9176336`
-> (`Q`, `large`) and, once it starts, its held continuation `9176668` runs them
-> on the token-count backport clones (20B-512 and `from3000`: `8a0369541`;
-> 20B-256: `a930ae5b2`). `9176336` itself still runs the uninstrumented pins.
+> All three trained in `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime):
+> 20B-512 `step-12300` -> `step-12900`, 20B-256 `step-25200` -> `step-25800`,
+> `from3000` `step-4300` -> `step-4700` (heads on disk, verified 2026-12-12).
+> `9176336` ran the uninstrumented pins; the continuation `9176668` (still `Q`
+> on `large` as of 2026-12-12) runs the three 20B seats on the token-count
+> backport clones (20B-512 and `from3000`: `8a0369541`; 20B-256: `a930ae5b2`).
 >
 > - **20B-512 `fixedpos`**: better than its parent. Validator loss at step 10,900 is
 >   2.4651, against 2.5029 for the parent. It trained through the old NaN at 11,101.
@@ -19,6 +21,8 @@
 >   is the RoPE switch, which the fork repeated instead of avoiding (below).
 
 ![20B forks: validator loss vs tokens, and the from3000 fork against its parent](figures/20b-forks-20261206.svg)
+
+This figure is a 2026-12-06 snapshot. See the [production index](README.md#active-runs) for later checkpoint heads.
 
 Left: validator loss for every 20B chain against tokens. Right: the `from3000` fork
 against its parent from 0.25 to 0.60T, with train loss (solid) and validator loss

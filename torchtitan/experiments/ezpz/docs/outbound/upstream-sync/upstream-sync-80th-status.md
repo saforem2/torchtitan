@@ -10,7 +10,7 @@ upstream-owned, took theirs).
 > cost, not an open item. `agpt_2b`, `agpt_20b` and `agpt_30b_olmo2tok` all
 > build on this tree at `num_tokens_per_microbatch_per_dp_rank = 8192 ==
 > max_context_length`, and syncs 82 and 83 have landed on top of the 80th
-> (see [`upstream-sync.md`](./upstream-sync.md)).
+> (see [`upstream-sync.md`](../../upstream-sync.md)).
 >
 > The **data-mix arms are still deferred** -- the `NotImplementedError` in
 > `blendcorpus_builder.py:242` and the `c4_test` raise in

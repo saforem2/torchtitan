@@ -1,7 +1,7 @@
 # Archived: Polaris 20B eval tokenizer verification (Aug 2026)
 
 Moved here on 2026-12-04 (batch B8 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 `polaris_20b_eval_llama2tok_verify.sh` is historical: a one-off check that the
 Polaris 20B eval gibberish came from a Llama-2 vs Gemma tokenizer mismatch. It
