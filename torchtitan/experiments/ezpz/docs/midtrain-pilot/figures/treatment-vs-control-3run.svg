@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="803.32pt" height="362.88pt" viewBox="0 0 803.32 362.88" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="eval-title eval-description">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="640.32pt" height="392.88pt" viewBox="0 -30 640.32 392.88" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="eval-title eval-description">
 <title id="eval-title">4B midtrain pilot and replications</title>
 <desc id="eval-description">Treatment minus control accuracy with confidence intervals. Circles are the pilot, squares the data-order replication, and diamonds the independent-seed run. ARC-Easy declined in all three.</desc>
 <style type="text/css">
@@ -23,7 +23,7 @@
  [fill="#ffffff"], [style*="fill: #ffffff"] { fill: #1c1c1c !important; }
 }
 </style>
-<rect id="eval-canvas" width="100%" height="100%" fill="#ffffff"/>
+<rect id="eval-canvas" y="-30" width="100%" height="100%" fill="#ffffff"/>
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
@@ -2186,7 +2186,7 @@ L 633.12 23.815
    </g>
    <g id="text_15">
     <!-- 2% reasoning mixture, paired deltas across three 4B runs -->
-    <g style="fill: #4d5069" transform="translate(233.91 17.815) scale(0.11 -0.11)">
+    <g style="fill: #4d5069" transform="translate(233.91 -12.185) scale(0.11 -0.11)">
      <defs>
       <path id="Iosevka-15" d="M 410 0
 L 410 6
@@ -2382,18 +2382,17 @@ z
  </defs>
  <g id="legend_1" role="group" aria-label="Eval runs" fill="#4d5069"
     font-family="system-ui, sans-serif" font-size="15" font-weight="600">
-  <rect x="644" y="132" width="151" height="91" rx="6" fill="#ffffff" stroke="#b7bec8"/>
-  <g transform="translate(655 151)">
+  <g transform="translate(205 8)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#0068fe" stroke-width="2"/>
    <circle cx="12" r="3.5" fill="#0068fe"/>
    <text x="34" y="5">Pilot</text>
   </g>
-  <g transform="translate(655 177)">
+  <g transform="translate(325 8)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#ff1744" stroke-width="2"/>
    <rect x="8.5" y="-3.5" width="7" height="7" fill="#ff1744"/>
    <text x="34" y="5">Replication</text>
   </g>
-  <g transform="translate(655 203)">
+  <g transform="translate(480 8)">
    <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#00b300" stroke-width="2"/>
    <path d="M12 -4 L16 0 L12 4 L8 0 Z" fill="#00b300"/>
    <text x="34" y="5">Seedrun</text>
