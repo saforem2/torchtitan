@@ -6,6 +6,7 @@ span model sizes / machines). Per-model detail lives in its own page:
 
 - **[agpt 5B OLMo-tokenizer](5b/README.md)** -- GBS=128 Sirius + GBS=6144 campaign; fixed-LR validation
 - **[agpt 10B OLMo-tokenizer](10b/README.md)** -- GBS=128 Sirius + GBS=6144 campaign
+- **[agpt v2 OLMo-2 4K (2B/4B/10B/20B)](2026-12-v2-olmo2-gbs-sweep.md)** -- 2026-12 sweep, AdamW, GBS 192/768/1536/6144; only 2B covers the full ladder, 10B/20B have 192 and 768
 - **[agpt 20B](20b/README.md)** -- small-batch finders (no trend yet)
 - **[agpt 30B OLMo-tokenizer](30b/README.md)** -- incomplete LR curves + FSDP2/XCCL runtime diagnosis
 - **[agpt 80B](80b/README.md)** -- GBS=192 finder, GBS=6144 production batch, LR-ceiling-vs-GBS trend
