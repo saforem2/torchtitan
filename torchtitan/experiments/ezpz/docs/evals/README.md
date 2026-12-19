@@ -178,6 +178,37 @@ the separate 25-shot ARC-Challenge results.
 
 ![Seven accuracy-versus-token panels. Colors, marker shapes, and line patterns identify production chains. A dotted gray line marks chance on each task.](figures/all_production_evals.svg)
 
+Each model view uses the same token and accuracy limits as the full overlay.
+
+<details>
+<summary>2B eval curves</summary>
+
+![2B accuracy by consumed tokens on the full overlay axes](figures/production_evals_2b.svg)
+
+</details>
+
+<details>
+<summary>4B eval curves</summary>
+
+![4B accuracy by consumed tokens on the full overlay axes](figures/production_evals_4b.svg)
+
+</details>
+
+<details>
+<summary>10B eval curves</summary>
+
+![10B accuracy by consumed tokens on the full overlay axes](figures/production_evals_10b.svg)
+
+</details>
+
+<details>
+<summary>20B eval curves</summary>
+
+![20B accuracy by consumed tokens on the full overlay axes](figures/production_evals_20b.svg)
+
+</details>
+
+
 **Headline (2026-07-24):** the 20B 512N sync chain (green) at
 ~609B tokens (step 6,050, loss ~2.44, 13.0% of the 4.67T target) is **already at the level the 2B chains reach around
 ~2T tokens** on HellaSwag norm and ARC-Easy. The 2B-MDS reference

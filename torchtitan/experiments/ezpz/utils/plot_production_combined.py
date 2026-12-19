@@ -97,7 +97,11 @@ MDS_STAGE_BOUNDARIES_B = [
 # treatment, while 20B-256 was given an unrelated orange next to 20B-512's
 # green, so one model family read as two.
 from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
-from torchtitan.experiments.ezpz.utils.eval_svg_theme import EVAL_COLORS  # noqa: E402
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import (  # noqa: E402
+    EVAL_COLORS,
+    TRAINING_COLORS,
+    theme_svg,
+)
 
 # Stage-1's full token budget, imported rather than retyped: it is the x-axis
 # offset for the stage-2 chain, which restarts its step counter at 1.
@@ -404,7 +408,15 @@ def render_figure(
     ax.set_ylabel("Loss")
     ax.set_title("Training Loss")
     ax.grid(alpha=0.25)
-    ax.legend(fontsize=8, loc="upper right", frameon=False)
+    combined = out_path.stem == "all_production_training"
+    if combined:
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(
+            handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.95),
+            ncols=2, fontsize=11, frameon=False,
+        )
+    else:
+        ax.legend(fontsize=8, loc="upper right", frameon=False)
     # Crop the y-axis so the converged region (where the trajectories
     # actually diverge) is legible instead of being squashed under the
     # step-0 spike (~12+ nats). Bottom: a hair below the global min.
@@ -474,9 +486,17 @@ def render_figure(
     ax.set_title(mfu_title)
     ax.grid(alpha=0.25)
 
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0, 1, 0.84 if combined else 0.96))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=200, bbox_inches="tight", transparent=True)
+    if combined:
+        theme_svg(
+            out_path,
+            TRAINING_COLORS,
+            "AuroraGPT production training by consumed tokens",
+            "Training loss, throughput per GPU, and model FLOPs utilization. "
+            "Dashed stage-1 curves are 256N and solid stage-1 curves are 512N.",
+        )
     png_path = out_path.with_suffix(".png")
     fig.savefig(png_path, dpi=200, bbox_inches="tight", transparent=True)
     plt.close(fig)
