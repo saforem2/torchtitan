@@ -29,6 +29,8 @@ Dense transformer training benchmarks across ALCF machines.
 
 ### Sunspot
 
+- [v2 2B at 4K: GPU page fault in backward (2026-12-19)](sunspot/2026-12-19-v2-2b-4k-segfault.md): reproduced on the pinned 2B seat tree with async oneCCL (7/7); `CCL_OP_SYNC=1` passes (2/2). The v2 umbrella's `setup_frameworks_env` unsets it.
+
 - [AuroraGPT-2B answer selection and MMLU (2026-11-30)](sunspot/2026-11-30-agpt-2b-mcq-sft.md). Base checkpoint diagnostics, paired CPT evaluation, and Sunspot SFT.
 
 - [Recovered Sunspot MDS/TT comparison (2026-11-02)](sunspot/2026-11-02-recovery-comparison.md): historical 90+ TFLOP/s TT rates remain unrecovered; fresh same-allocation TT native DDP at 2.418 s versus 2.344 s MDS; eager/compiled comparison; all-rank audits; bucket-size trial; TFLOPs, MFU, memory, traces, and explicit numerical limits.
