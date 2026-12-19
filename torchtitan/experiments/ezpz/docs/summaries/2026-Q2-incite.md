@@ -113,6 +113,8 @@ corpus (4.67T-token budget). All runs are "v2" (post-bf16-fix,
 `dtype=float32` master weights). Live tracker:
 [production/README.md](../production/README.md).
 
+<a id="41-agpt-2b-dense-complete"></a>
+
 ### 4.1 agpt 2B (dense) — COMPLETE
 
 The first AuroraGPT model trained end-to-end on the v2 torchtitan stack.
@@ -148,6 +150,8 @@ The 20B chain is the per-token efficiency story of the quarter (Section
 5). Two operational issues constrain it: the same 512N queue starvation,
 and a `set_determinism` `std::bad_alloc` init crash that intermittently
 kills 512N restarts. Detail: [20b/README](../production/agpt/20b/README.md).
+
+<a id="42-agpt-80b-dense-launched"></a>
 
 ### 4.3 agpt 80B (dense) — LAUNCHED
 
@@ -223,6 +227,8 @@ sits on a NaN cliff** at production scale (usable ceiling ~7e-7), while
 LBS>1 grad-path overflow remains an open, upstream-worthy bug with two
 cheap reproducers.
 
+<a id="62-reinforcement-learning-sft--grpo"></a>
+
 ### 6.2 Reinforcement learning (SFT + GRPO) on XPU
 
 A full post-training path now runs end-to-end on Intel XPU:
@@ -240,13 +246,12 @@ A full post-training path now runs end-to-end on Intel XPU:
   remains parked at the fork-spawn / oneCCL-rendezvous boundary; the TRL
   path is the working alternative.
 
-Detail: [rl/README](../rl/README.md),
-[grpo-on-xpu-status](../rl/grpo-on-xpu-status.md).
+Detail: [rl/README](../production/rl/README.md),
+[grpo-on-xpu-status](../production/rl/trl.md).
 *(Path note, 2026-08-31: `docs/rl/` was consolidated into
 [`docs/production/rl/`](../production/rl/README.md) in `41fbd924b`, and
 `grpo-on-xpu-status.md` was renamed `trl.md` in `a20404e0d`. The links above
-no longer resolve; that commit deliberately left point-in-time summaries
-naming the old paths.)*
+point to the current locations.)*
 
 ### 6.3 Production resilience infrastructure
 

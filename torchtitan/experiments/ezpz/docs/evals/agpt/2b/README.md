@@ -282,8 +282,8 @@ close the per-token gap?
 
 Submitted **2026-05-03**: fresh-from-scratch 2B 512N fork at
 LR=3.22e-5 (vs canonical LR=2.28e-5).
-- chain1: job 8467141 (12h walltime)
-- chain2: job 8467142 (12h, `-W depend=afterany:8467141`)
+- <a id="log-8467141"></a>chain1: job 8467141 (12h walltime)
+- <a id="log-8467142"></a>chain2: job 8467142 (12h, `-W depend=afterany:8467141`)
 - Total ~24h walltime → ~step 2,000 → ~200B tokens (matches the
   canonical 512N's step-2000 / 200B-token point for direct comparison).
 - Separate ckpt dir:

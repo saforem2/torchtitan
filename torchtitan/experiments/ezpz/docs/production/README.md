@@ -512,7 +512,7 @@ ran for hours "failed" if it was later SIGTERM'd.
 | [`8463183`](agpt/20b/n1024/README.md#log-8463183) | 2026-05-04 | 20B | 1024 | 12h | **Crashed @ startup (211s, SIGSEGV)** |
 | [`8463659`](agpt/20b/n256/README.md#log-8463659) | 2026-05-04 | 20B | 256 | 12h | **NODE_FAIL** after step 364 (loss 4.61); step-300 ckpt saved |
 | [`8466848`](agpt/20b/n512/README.md#log-8466848) | 2026-05-07 | 20B | 512 | — | **Crashed @ startup** (`set_determinism` `std::bad_alloc`); didn't reproduce on 8479579 retry |
-| [`8467141`](agpt/2b/n512/README.md#log-8467141)/[`8467142`](agpt/2b/n512/README.md#log-8467142) | 2026-05-07/11 | 2B | 512 | 12h | √2-LR fork — chain1 ran 4h, chain2 ran 1h53m; both done. Tests `LR=3.22e-5` at GBS=12,288 (separate ckpt dir `gbs12288-lr3.22e-5`) |
+| [`8467141`](../evals/agpt/2b/README.md#log-8467141)/[`8467142`](../evals/agpt/2b/README.md#log-8467142) | 2026-05-07/11 | 2B | 512 | 12h | √2-LR fork — chain1 ran 4h, chain2 ran 1h53m; both done. Tests `LR=3.22e-5` at GBS=12,288 (separate ckpt dir `gbs12288-lr3.22e-5`) |
 | [`8470102`](agpt/20b/n256/README.md#log-8470102)/[`8470103`](agpt/20b/n256/README.md#log-8470103) | 2026-05-08 | 20B | 256 | — | Both **crashed** with gloo TCP timeouts at ~3h elapsed |
 
 </details>
@@ -591,7 +591,7 @@ Carried step-1,100 -> 3,100 via the relocated `agpt-20b-n256/` clone chain
    At GBS~6144 the measured ranking is mano (safest, broad U-min, ~3e-6) or
    sophiag (lowest loss, narrower band, ~1e-6); **AdamW is the worst of the
    three**. See
-   [lr-finder/agpt](../experiments/lr-finder/agpt/README.md#2026-06-27----80b-at-the-production-batch-gbs6144-sunspot).
+   [lr-finder/agpt](../experiments/lr-finder/agpt/80b/README.md#2026-06-27----80b-at-the-production-batch-gbs6144-sunspot).
 5. **80B AdamW sits on a NaN cliff at production batch** — at GBS=6144 the
    usable LR ceiling is only ~7e-7 and NaN onset is 1.36e-6, so the once-
    recommended **LR=1e-6 is PAST the last stable point**. If staying on AdamW

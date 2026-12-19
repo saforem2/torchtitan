@@ -4,12 +4,12 @@
 > **Current production instructions:** use
 > [Production RL with Monarch, TorchStore, and vLLM on XPU](monarch.md).
 > It contains the validated Sunspot two-host contract and the Aurora
-> runtime/preflight requirements (written for the retired `next-eval` queue;
-> 2N runs now go to `capacity`). The TRL and July-era pages below
+> runtime and preflight requirements. The formal Aurora 2N gate is planned
+> for `capacity`. The TRL and July-era pages below
 > remain available for historical reproduction but are not the default runbook.
 
 > **Last updated: 2026-12-07.** The newest production-path validation remains the
-> two-host Monarch/TorchStore/vLLM job `12478711` (Sunspot). Guoqiong's Aurora trial `rl/xpu_trial/` (PR #69 → `66744493dc`, `xpu-all` pins at `a769b21418`) is merged but not yet gated — first `prod`-queue smokes `xpu-smoke-sunspot`/`aurora` are queued. Historical result tables remain below for context.
+> two-host Monarch/TorchStore/vLLM job `12478711` (Sunspot). Guoqiong's Aurora trial `rl/xpu_trial/` (PR #69 → `66744493dc`, `xpu-all` pins at `a769b21418`) is merged but not yet gated — its separate `xpu-smoke` trial still needs verification. The upstream-style AGPT GRPO reference passed two-host smoke tests on Aurora. The [formal Aurora `capacity` gate](monarch.md) remains open.
 
 > **2026-12-17 log check:** Sunspot job `12483252` failed preflight because
 > its configured B2 `checkpoint-93-hf` was missing model files. Source:
@@ -43,9 +43,8 @@ Reinforcement learning (GRPO) for AuroraGPT / Qwen3 on ALCF XPU systems
 
 The current path is upstream-style TorchTitan RL with Monarch actors,
 TorchStore policy synchronization, and vLLM generation. Sunspot has passed the
-full two-host gate; Aurora has a defined runtime contract (written for the
-retired `next-eval` queue; 2N runs now go to `capacity`) but still requires
-its own multi-host RL hardware gate before production use.
+full two-host gate. Aurora passed two-host smoke tests and still requires
+the formal `capacity` gate before production use.
 
 Start here: [`monarch.md`](monarch.md).
 
@@ -61,7 +60,7 @@ production runbook linked above.
 
 | # | Path | Framework | Generation | Entry point | venv | Status | Doc |
 |---|------|-----------|------------|-------------|------|--------|-----|
-| Current | **Monarch + TorchStore + vLLM** | upstream TorchTitan RL + Guoqiong `rl/xpu_trial/` | vLLM actor + TorchStore/Gloo | multi-host SPMD entry point | `rl/xpu_trial` on `prod` | **Sunspot two-host validated; Aurora `prod` gate pending (xpu-smoke queued)** | [`monarch.md`](monarch.md) + [`rl/xpu_trial/README.md`](../../../rl/xpu_trial/README.md) |
+| Current | **Monarch + TorchStore + vLLM** | upstream TorchTitan RL + Guoqiong `rl/xpu_trial/` | vLLM actor + TorchStore/Gloo | multi-host SPMD entry point | `rl/xpu_trial` (separate smoke trial) | **Sunspot and Aurora two-host smokes passed. Formal Aurora `capacity` gate pending.** | [`monarch.md`](monarch.md) + [`rl/xpu_trial/README.md`](../../../rl/xpu_trial/README.md) |
 | A2 | TRL + vLLM-server | TRL `GRPOTrainer` | `trl vllm-serve` (on-policy, weight-sync) | `rl.train_grpo` `--use_vllm --vllm_mode server` | `rl-vllm` | **deprecated for new production; historical validation retained** | [`trl.md`](trl.md) |
 | A1 | TRL + `.generate()` | TRL `GRPOTrainer` | HF `.generate()` per-rank | `rl.train_grpo` (no `--use_vllm`) | `rl-vllm` | works (slow fallback) | [`trl.md`](trl.md) |
 | B (historical) | Monarch + TorchStore + vLLM | older vendored bring-up | vLLM (Monarch actor) | `rl.train_upstream` | `rl-grpo-lora` | one-host/two-tile historical result | [`monarch.md`](monarch.md) |
@@ -87,7 +86,7 @@ A1 and A2 are the same TRL `GRPOTrainer` with two generation backends (toggle
 qsub -v EXPECTED_COMMIT="$(git rev-parse HEAD)" \
   torchtitan/experiments/ezpz/rl/scripts/grpo/agpt2b_multihost_torchstore_validate.pbs
 
-# Aurora: next-eval is retired (qsub accepts jobs, they never run). 2N RL runs go to capacity (1-16 nodes); prod routes only >= 256 nodes. Do not port a next-eval PBS header or venv path verbatim; follow monarch.md.
+# Aurora: the formal 2N RL gate uses capacity. Follow monarch.md for image and venv requirements.
 ```
 
 ## Tasks (TRL path)

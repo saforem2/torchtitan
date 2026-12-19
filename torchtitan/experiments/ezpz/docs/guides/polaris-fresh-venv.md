@@ -258,6 +258,8 @@ Should build the blendcorpus index and log training steps, ending in
 
 ---
 
+<a id="all-in-one-copy-paste"></a>
+
 ## All-in-one (copy/paste)
 
 Run from a fresh Polaris login shell, with `PROJDIR` pointing at your
@@ -310,6 +312,8 @@ python3 -c "from mpi4py import MPI; print('mpi4py OK', MPI.COMM_WORLD.rank)"
 ```
 
 ---
+
+<a id="verification"></a>
 
 ## Verification (captured output)
 

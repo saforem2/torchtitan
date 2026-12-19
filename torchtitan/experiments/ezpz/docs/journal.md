@@ -5976,7 +5976,7 @@ ezpz `launch_autoretry`'s `STUCK_PRE_TRAINING` guard was matching
 only torchtitan's `step=N` progress marker, falsely flagging
 TRL's `{'loss': '...'}` log format as "no training happened" and
 bailing on attempt-3. Patched the regex (ezpz commit
-[`6b4a00b`](https://github.com/saforem2/ezpz/commit/6b4a00b)) to
+`6b4a00b`) to
 also match the HF/TRL format, reinstalled via `uv pip install
 -e ../ezpz`, resubmitted as **12468437**.
 
@@ -7051,12 +7051,12 @@ Two bugs surfaced when a rank crashed at init with the misleading
 message — when in fact `blendcorpus` was installed and the actual
 missing module was `deepspeed` (a transitive dep).
 
-- [`9eb680dbc`](https://github.com/saforem2/torchtitan/commit/9eb680dbc)
+- `9eb680dbc`
   — `_import_blendcorpus_modules` now inspects `exc.name` and emits
   one of two messages: "blendcorpus is not installed" vs "blendcorpus
   IS installed but pulled in missing transitive dep `<name>`". Names
   the actual culprit module so users don't chase the wrong fix.
-- [`2c5c7d597`](https://github.com/saforem2/torchtitan/commit/2c5c7d597)
+- `2c5c7d597`
   — wrap `config.build()` in its own try/except in `train.py:main()`.
   Rank 0 logs a single `RANK 0 ABORT during config.build():` line
   followed by the full `__cause__`/`__context__` chain on failure.
@@ -7121,13 +7121,13 @@ Mirrors the post-refactor shape of upstream `deepseek_v3/model.py`.
 - A missed `trainer_config`→`config` rename at
   `experiments/ezpz/trainer.py:163` (the trainer's own
   `model_config.update_from_config(...)` callsite, not the model
-  override). Fixed in [04199e522](https://github.com/saforem2/torchtitan/commit/04199e522).
+  override). Fixed in `04199e522`.
 - A pre-existing miss from the 41st sync ([#3425](https://github.com/pytorch/torchtitan/pull/3425)
   MoE shape-suffix rename) that we hadn't smoked: three ezpz-side
   references to the old `w1`/`w2`/`w3` parameter names in
   `EzpzGroupedExperts` sharding/init/forward paths — caught when
   the rope replay let us reach trainer init for the first time post-
-  41st-sync. Fixed in [88dbd916e](https://github.com/saforem2/torchtitan/commit/88dbd916e).
+  41st-sync. Fixed in `88dbd916e`.
 
 Post-fix smoke results (both clean, matching 2026-05-27 baselines):
 

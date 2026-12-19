@@ -110,6 +110,8 @@ CPT-FineWeb-Edu 4N (`agpt_2b_mds_mix_owm_edu_6040` 60/40 FineWeb-Edu, `PPN=8 GBS
 Wiring repairs `40b29ca`/`d551d04`/`927dd1e`/`d49706b`/`d962fd6`/`39e65d9`/`4867112` fixed VENV (`xpu-torch216` for CPT vs LD-first for RL consolidate), HF consolidate, and `--optim.` tyro namespace. Pre-tok `NPROC 32→16→8→4` (`15f3e19`/`3665e3a`/`11df0ee3a`) fixed `SIGBUS`/`SIGSEGV` on `distill pack`. Scripts present on HEAD; gate is verified `dataset_info.json` + `[decontam]` counts before training jobs start. Monarch XPU gate unchanged — see [monarch.md](rl/monarch.md) (`12479177` 40/40 auto→Gloo Exit 0). Full wiring in [journal 2026-11-05](../../docs/journal.md).
 
 
+<a id="b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04"></a>
+
 ## 2026-11-04 — B2v2: more stage-2 epochs on the same narrow data hurts
 
 **Question:** B2 got 0.205 with 3 epochs on 7.4k gsm8k-r1cot examples (93 steps). Can more epochs on the same narrow data lift the ~0.2 ceiling?

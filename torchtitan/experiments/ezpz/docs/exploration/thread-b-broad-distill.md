@@ -282,6 +282,8 @@ Stage-2 trains on the broad-distill mix (rich reasoning breadth). An optional st
 
 ---
 
+<a id="4-cheap-ablations"></a>
+
 ## 4. Cheap ablations before committing 4N x 12h
 
 A full `sft_distill_cot_4n.sh` run is `select=5, walltime=12:00:00, workq`, 48 GPUs, ~48-144 steps, ~1-2h actual compute (the 12h is headroom for queuing + I/O). It is not expensive in compute, but it *is* expensive in **iteration latency** -- Sunspot `workq` queue times, manual HF consolidation, vLLM eval, and the need to re-queue CPT continuations in the same allocation. The ablations below are designed to reduce the number of full runs needed by answering structural questions at 1-2N scale or without any training.
