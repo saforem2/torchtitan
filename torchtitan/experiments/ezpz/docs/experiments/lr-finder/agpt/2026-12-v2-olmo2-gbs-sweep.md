@@ -64,8 +64,8 @@ no separate bookkeeping was needed to reconstruct them.
 - **4B at GBS 768/1536/6144** and **10B/20B at GBS 1536/6144** were never
   run. 4B has only GBS 192, and 10B/20B only two points (192, 768), so a
   GBS trend for 4B+ is not established. Any production LR decision for those
-  sizes should wait for those sweeps (and a repeat of 20B at 768), not
-  extrapolate from what is here.
+  sizes should wait for those sweeps (and a repeat of 20B at GBS 192, whose
+  curve breaks at 1.07e-3), not extrapolate from what is here.
 - **2B above GBS 6144** (e.g. 12288) is untested.
 
 ## Caveats
