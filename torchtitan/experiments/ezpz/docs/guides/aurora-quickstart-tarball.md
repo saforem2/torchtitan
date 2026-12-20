@@ -14,9 +14,11 @@ nodes you land on.
 > **Queue history**
 > - `[2026-03-04]` `-q next-eval` was required for PyTorch 2.10 on Aurora.
 > - `[2026-08-11]` Rewritten to use the standard debug queue.
-> - `[2026-09-29]` Aurora retired `next-eval`: `qsub` still accepts jobs
->   there, but they never run. Use `debug`/`debug-scaling` for short 1-2 node
+> - `[2026-09-29]` `next-eval` jobs were no longer starting at the time. Use `debug`/`debug-scaling` for short 1-2 node
 >   sessions (1h) and `capacity` for 1-16 nodes (up to 168h).
+> - `[2026-12-19]` PBS listed `next-eval` enabled and started, and eval
+>   job `9229177` completed there. The interactive example below uses
+>   `debug-scaling`.
 
 ```bash
 qsub -q debug-scaling -A <project> \

@@ -99,7 +99,7 @@ Base for everything below is the MDS stage-3 checkpoint `global_step138650` (not
 
 CPT-FineWeb-Edu 4N (`agpt_2b_mds_mix_owm_edu_6040` 60/40 FineWeb-Edu, `PPN=8 GBS=64 seq=8192`, 100B=190734 steps) chain `12483048 0→4091 → 12483075 4091→7869 → 12483245 7800→10143+ R` (walltime 02:00 chained, ckpt every 200, base `gs138650/step-0`, VENV `xpu-torch216-sync-5a7a622f16`) — new low **loss 1.856 at 10108** MBH, MFU 18.16%, `~5.3%` of budget. Pretok `12483253 R -- 1N` (`_pretokenize_distill_cot_mix_1n.sh` 50/50 OpenThoughts+gsm8k-r1cot → `/tegu/.../len8192 num_proc=4`, gate `dataset_info.json`+`[decontam]`) unblocks stage-2 SFT `sft_distill_cot_4n.sh`. GRPO `12483252 R -- 3(2+1) 06:00` on B2 `checkpoint-93-hf 0.205` (`gs=8 lr=5e-6 100 steps`) — Monarch TorchStore+XPU [monarch.md](rl/monarch.md). SFT narrow `12483074 10/10 11.02→10.72 completed`. _Provisional_: `R` numbers not exit-verified; finalize on `12483245/252/253` exit with pretok `dataset_info.json`+decontam + GSM8K-CoT delta vs `B2=0.205`. Journal: [journal](../../docs/journal.md).
 
-> **Note 2026-12-04:** "50/50 OpenThoughts+gsm8k-r1cot" above is wrong; the pretok built OpenThoughts + OpenR1-Math-220k (see the 2026-11-12 note). `12483252` (GRPO on B2) has no recorded result in any doc.
+> **Note 2026-12-04:** "50/50 OpenThoughts+gsm8k-r1cot" above is wrong; the pretok built OpenThoughts + OpenR1-Math-220k (see the 2026-11-12 note). Sunspot stdout `~/torchtitan/rl-grpo-b2-2n.o12483252` records a preflight failure. The launcher could not find the B2 `checkpoint-93-hf` model files.
 
 ---
 
@@ -109,6 +109,8 @@ CPT-FineWeb-Edu 4N (`agpt_2b_mds_mix_owm_edu_6040` 60/40 FineWeb-Edu, `PPN=8 GBS
 
 Wiring repairs `40b29ca`/`d551d04`/`927dd1e`/`d49706b`/`d962fd6`/`39e65d9`/`4867112` fixed VENV (`xpu-torch216` for CPT vs LD-first for RL consolidate), HF consolidate, and `--optim.` tyro namespace. Pre-tok `NPROC 32→16→8→4` (`15f3e19`/`3665e3a`/`11df0ee3a`) fixed `SIGBUS`/`SIGSEGV` on `distill pack`. Scripts present on HEAD; gate is verified `dataset_info.json` + `[decontam]` counts before training jobs start. Monarch XPU gate unchanged — see [monarch.md](rl/monarch.md) (`12479177` 40/40 auto→Gloo Exit 0). Full wiring in [journal 2026-11-05](../../docs/journal.md).
 
+
+<a id="b2v2----stronger-stage-2-sft-on-ckpt-900-2026-11-04"></a>
 
 ## 2026-11-04 — B2v2: more stage-2 epochs on the same narrow data hurts
 
@@ -206,7 +208,7 @@ xychart-beta horizontal
     bar [282, 416, 378]
 ```
 
-Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts: `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` (243K/235K) and `submit_cot_eval.sh.o12482572/73` on `/lus/tegu`. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
+Eval: 200-problem GSM8K-CoT, `temperature 0.0 max_tokens 768`, `frameworks/2026.1.0 vLLM 0.26 XPU fp32` on Sunspot `workq`. Jobs **12482572** (`x1922c4s2b0n0 00:01:38`) and **12482573** (`x1922c4s5b0n0 00:01:39`), both `Exit_status=0`. Artifacts live under `/lus/tegu/projects/datascience/foremans/projects/saforem2/torchtitan`. The original logs `submit_cot_eval.sh.o12482572` and `submit_cot_eval.sh.o12482573` both record `COT-EVAL EXIT rc=0`. The per-item JSONL files `outputs/evals/cot/gsm8k-cot-b2v2-ep{3,6}-final.jsonl` contain 18/200 and 21/200 correct, with 172/200 and 182/200 passing the format check. Also see [journal](../../docs/journal.md) for the eval LD fix chain.
 
 **Run:** 2N Sunspot, `torchtitan/experiments/ezpz/rl/scripts/sft/agpt2b_b2v2_distill_cot_2n.sh`, base `outputs/sft/agpt-2b-gs138650-tulu-math-uc-mix-8n-gbs6144/checkpoint-900-hf`, TRL `SFTTrainer` FSDP `full_shard`, LR 2e-5 cosine, batch 2 / GAS 8 / seq 2048 (GBS 384), 3→6 epochs (6→12 steps), `dataset_num_proc=8`, bf16, `save_strategy=epoch`. W&B **`xakno7kg`** (ep3) / **`ur6pqqhp`** (ep6), checkpoints at 2/4/6+final and 2/4/6/8/10/12+final. Loss 0.8069, acc 0.8198 — descends cleanly.
 

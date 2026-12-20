@@ -38,8 +38,8 @@ MODEL_COLORS: dict[str, str] = {
     "2b": "#1E88E5",  # blue 600
     "20b": "#43A047",  # green 600
     "80b": "#FB8C00",  # orange 600
-    "4b": "#00897B",  # teal 600
-    "10b": "#5E35B1",  # deep purple 600
+    "4b": "#FE3399",  # hot pink
+    "10b": "#FF5723",  # orange
 }
 
 # Per-scale shades: light = fewer nodes, dark = more nodes.
@@ -56,8 +56,8 @@ COLOR_20B_256N = "#81C784"  # green 300
 COLOR_20B_512N = "#1B5E20"  # green 900
 COLOR_80B_256N = "#FFB74D"  # orange 300
 COLOR_80B_512N = "#E65100"  # orange 900
-COLOR_4B = "#00897B"  # teal 600 -- 4B family
-COLOR_10B = "#5E35B1"  # deep purple 600 -- 10B family
+COLOR_4B = MODEL_COLORS["4b"]
+COLOR_10B = MODEL_COLORS["10b"]
 
 # Non-torchtitan / non-scale entries.
 COLOR_MDS = "#78909C"  # blue-grey 400 -- the v1 MDS reference curve
@@ -66,18 +66,18 @@ COLOR_RANDOM = "#808080"  # gray -- random-chance lines on eval charts
 COLOR_FORK = "#8E24AA"  # purple 600 -- LR/schedule forks off a base chain
 # Stage-2 continued pre-training on a DIFFERENT corpus. Deliberately not a 2B
 # blue: it seeds from the 2B stage-1 endpoint but trains on dolmino-mix-1124,
-# so reading it as "more of the same curve" would be wrong. Pink is unused by
-# every other family (blues / greens / oranges / slate / purple), so the
-# corpus change reads instantly. Was teal 600 until 2026-08-17; teal sat close
+# so reading it as "more of the same curve" would be wrong. The stage-2 rose shade distinguishes the
+# corpus change from the stage-1 2B blues. Was teal 600 until 2026-08-17; teal sat close
 # enough to the 20B greens to be mistaken for one at a glance.
-COLOR_STAGE2 = "#EC407A"  # pink 400
+COLOR_STAGE2 = "#EC407A"  # rose, 256N stage-2 evals
+COLOR_STAGE2_512N = "#6F17FF"
 
 # Keyed by utils/trajectories.py trajectory keys.
 CHAIN_COLORS: dict[str, str] = {
     "2b_v2_256": COLOR_2B_256N,
     "2b_v2_512": COLOR_2B_512N,
     "2b_v2_512_lr3.22e-5": COLOR_FORK,
-    "2b_v2_512_stage2_dolmino": COLOR_STAGE2,
+    "2b_v2_512_stage2_dolmino": COLOR_STAGE2_512N,
     "20b_v2_256": COLOR_20B_256N,
     "20b_v2_512": COLOR_20B_512N,
     "80b_v2_256": COLOR_80B_256N,

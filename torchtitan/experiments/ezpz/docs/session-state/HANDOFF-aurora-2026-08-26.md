@@ -17,7 +17,7 @@
 >   leading dim. Coverage was closed by job `8792615` (2026-08-30): TP=2 and
 >   TP=4, eager and compiled, all pass. The WARNING below -- do not make the
 >   unflatten TP-aware -- was correct and held.
->   Writeup: [`known-bugs/moe-tp2-wo-placement.md`](guides/known-bugs/moe-tp2-wo-placement.md).
+>   Writeup: [`known-bugs/moe-tp2-wo-placement.md`](../guides/known-bugs/moe-tp2-wo-placement.md).
 > - **Open item 2 (probes still in the tree) is RESOLVED.** The
 >   `EZPZ_MLA_PLACEMENT_PROBE` instrumentation was removed from
 >   `moe/model.py` and `agpt/__init__.py` in `ca376d94d` (2026-08-27). Three
@@ -26,7 +26,7 @@
 >   `8789506` (2026-08-28) ran a five-corner matrix green on
 >   `frameworks/2026.1.0`, including **compiled agpt at TP=2**, which the
 >   June `.venv` cannot do. See
->   [the RC quickstart](guides/aurora-quickstart-frameworks-rc.md).
+>   [the RC quickstart](../guides/aurora-quickstart-frameworks-rc.md).
 >   Note the side result recorded below -- "agpt TP=2 needs
 >   `--compile.no-enable`" -- is a `.venv`-stack statement, not an RC one.
 >
@@ -34,7 +34,7 @@
 > (2026-08-26) is still the last job that trained. `8784460` has been queued
 > roughly 120 h at `score_boost = 0`, and Aurora went into maintenance
 > 08-31 14:00 UTC until Tue 04:00. Current state lives in
-> [`production/README.md`](production/README.md).
+> [`production/README.md`](../production/README.md).
 
 Session `b7be7bc5-96dd-437e-a979-6734b7d7b0d4` (`aurora-tt-ezpz`), handed to
 `mbph`. Resume with:
@@ -84,7 +84,7 @@ a fake-trainer harness.
 **Aurora frameworks RC (`2026.1.0`) trains** -- job `8784615`, 2N x 12, 10/10
 steps, loss 10.865 -> 9.059. First training of any kind on that stack; the
 2B/MoE/80B results in `frameworks-rc-validation.md` are Sunspot. Recipe and
-seven traps are in the [experiment README](../README.md).
+seven traps are in the [experiment README](../../README.md).
 
 **prod_dash**: charts survive a width change; the backbone cache moved out of
 `/tmp`; and the local cache writer, which never existed -- `_cached_payload`
@@ -118,7 +118,7 @@ bug.
 conversion is not happening. Fix that.
 
 Full writeup, including everything eliminated:
-[`known-bugs/moe-tp2-wo-placement.md`](guides/known-bugs/moe-tp2-wo-placement.md).
+[`known-bugs/moe-tp2-wo-placement.md`](../guides/known-bugs/moe-tp2-wo-placement.md).
 
 Side result: **agpt TP=2 needs `--compile.no-enable`** -- the torch-2.13
 compile+AC+TP `DeviceMesh` AOT assertion, previously recorded only for the 80B

@@ -13,7 +13,7 @@
 | Machine / queue | Status | Validated contract |
 |---|---|---|
 | Sunspot `workq` | **Validated end to end** | Two physical hosts; one trainer actor on host 0; one vLLM generator actor on host 1; Monarch scheduler-SPMD mesh; TorchStore Gloo transport; three finite GRPO updates; pre/post generation; checkpoints; clean shutdown. Job `12478711`, PBS exit 0. |
-| Aurora `capacity` (was `next-eval`) | **Multi-host RL gate still required** | `next-eval` is retired: `qsub` still accepts jobs there, but they never run. A 2N RL gate goes to `capacity` (1-16 nodes, up to 168h); `prod` routes only >= 256 nodes. The runtime contract below was written for the `next-eval` TEST image and has not been revalidated on `capacity`. The `rl/xpu_trial/` trial (`Qwen3-0.6B`, 2N `xpu-smoke-*`) is separate and still pending. Do not call Aurora production-ready until the same actor/weight-sync/optimizer gates pass on `capacity`. |
+| Aurora `capacity` | **Multi-host RL gate still required** | The formal 2N RL gate is planned for `capacity` (1-16 nodes, up to 168h); `prod` routes only >= 256 nodes. The runtime contract below was written for the `next-eval` TEST image and has not been revalidated on `capacity`. The `rl/xpu_trial/` trial (`Qwen3-0.6B`, 2N `xpu-smoke-*`) is separate and still pending. Do not call Aurora production-ready until the same actor/weight-sync/optimizer gates pass on `capacity`. |
 
 > **Update 2026-12-04 (Aurora):** Aurora has passed a two-host AGPT GRPO run. `9089138` (2026-11-14, `rl/scripts/grpo/multihost_grpo_e2e.pbs` at `3f34e7143`): trainer on host 0, vLLM generator on host 1, AGPT-2B LoRA GSM8K, 3 steps, exit `0`, loss `0.017`/`0.082`/`0.11`, validation generation at steps 0 and 3, checkpoints step-1..3, TorchStore weight push/fetch every step with the automatic policy resolving to Gloo across hosts ([upstream-sync.md](../../upstream-sync.md) "Monarch GRPO trains on XPU, both machines"; [journal 2026-11-14](../../journal.md)). `9092336` repeated the reference recipe on Aurora at sync tip `6aae5b6a`, 3 steps, exit 0 ([upstream-sync.md](../../upstream-sync.md) L706). That covers promotion steps 1-2 and most of step 3 below. Still open: (a) Gloo was selected by the automatic policy, not set explicitly as step 3 requires; (b) rollout-artifact retention is not recorded; (c) the queue is not recorded, so it is **unresolved** whether this ran on `prod` or `next-eval`. To settle: rerun `multihost_grpo_e2e.pbs` on `capacity` with `TORCHTITAN_TORCHSTORE_TRANSPORT=gloo` and keep the rollout JSONL. Until then Aurora status is "two-host smoke passed, formal `capacity` gate pending", not "gate not attempted". The `rl/xpu_trial/` Qwen3-0.6B `xpu-smoke-*` jobs are a separate, still-pending trial.
 
@@ -46,6 +46,8 @@ It passes the trainer/generator `HostMeshes` from `host_mesh_from_store` to
 the GPU proc meshes with ezpz `spawn_proc_mesh` (per-host `ZE_AFFINITY_MASK`).
 Model, controller, reward, and checkpoint logic remain the normal TorchTitan RL
 implementation.
+
+<a id="why-the-validated-cross-host-launcher-currently-forces-gloo"></a>
 
 ## Automatic transport locality and the former forced-Gloo workaround
 
@@ -318,14 +320,15 @@ trainer XPU actor on the first host and one generator XPU actor on the second.
 The committed PBS script is a bounded production validation, not a long quality
 campaign; change training budget only after the unmodified gate passes.
 
-## Aurora runtime contract (written for the retired `next-eval` queue)
+## Aurora runtime contract (historical `next-eval` image)
 
 > [!WARNING]
-> Aurora retired `next-eval` (`docs/journal.md`, 2026-09-29 section): `qsub`
-> still accepts jobs there, but they never run. The queue lines below now name
-> `capacity` (1-16 nodes). The rest of this contract (oneAPI 2026.1.0 module,
-> `.venv.next-eval` archive) was validated on the `next-eval` TEST image and
-> has not been revalidated on the production image that `capacity` runs.
+> On Dec 19, PBS reported `next-eval` and `capacity` enabled and started.
+> Aurora eval job `9229177` completed on `next-eval` with exit 0. That
+> confirms the eval queue was usable for the campaign. The formal 2N RL
+> gate remains planned for `capacity`. The oneAPI module and venv archive
+> below came from the earlier TEST image and still need validation on
+> the image used for that gate.
 
 The contract was written for `next-eval`, which used the TEST compute image,
 not the ordinary production image. It lists:

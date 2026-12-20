@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="665.28pt" height="456.48pt" viewBox="0 0 665.28 456.48" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="665.28pt" height="502pt" viewBox="0 0 665.28 502" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<style id="ambivalent-text-contrast" type="text/css">
+ g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #000000 !important; }
+ @media (prefers-color-scheme: dark) {
+  g[id^="text_"], g[id^="text_"] [style*="fill:"], g[id^="text_"] [fill], svg text { fill: #ffffff !important; }
+  #ambivalent-canvas { fill: #1c1c1c; }
+  #figure_1 > #patch_1 > [style="fill: #ffffff"],
+  g[id^="axes_"] > g[id^="patch_"] > [style="fill: #ffffff"] { fill: #1c1c1c !important; }
+ }
+</style>
+<rect id="ambivalent-canvas" x="0" y="0" width="665.28" height="502" fill="#ffffff"/>
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
@@ -2829,100 +2839,6 @@ z
      <use xlink:href="#Iosevka25-56" transform="translate(2800 0)"/>
     </g>
    </g>
-   <g id="legend_1">
-    <g id="LineCollection_3">
-     <path d="M 117.5 372.36 
-L 129.5 372.36 
-" style="fill: none; stroke: #4c78a8; stroke-width: 1.5"/>
-    </g>
-    <g id="line2d_46">
-     <g>
-      <use xlink:href="#mbe646489c8" x="117.5" y="372.36" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="line2d_47">
-     <g>
-      <use xlink:href="#mbe646489c8" x="129.5" y="372.36" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="line2d_48"/>
-    <g id="line2d_49">
-     <g>
-      <use xlink:href="#m4189e6e756" x="123.5" y="372.36" style="fill: #4c78a8; stroke: #4c78a8"/>
-     </g>
-    </g>
-    <g id="text_22">
-     <!-- pilot -->
-     <g style="fill: #838383" transform="translate(145.1 376.56) scale(0.12 -0.12)">
-      <use xlink:href="#Iosevka25-53"/>
-      <use xlink:href="#Iosevka25-4c" transform="translate(50 0)"/>
-      <use xlink:href="#Iosevka25-4f" transform="translate(100 0)"/>
-      <use xlink:href="#Iosevka25-52" transform="translate(150 0)"/>
-      <use xlink:href="#Iosevka25-57" transform="translate(200 0)"/>
-     </g>
-    </g>
-    <g id="LineCollection_4">
-     <path d="M 117.5 393.36 
-L 129.5 393.36 
-" style="fill: none; stroke: #e45756; stroke-width: 1.5"/>
-    </g>
-    <g id="line2d_50">
-     <g>
-      <use xlink:href="#m273d3a026a" x="117.5" y="393.36" style="fill: #e45756; stroke: #e45756"/>
-     </g>
-    </g>
-    <g id="line2d_51">
-     <g>
-      <use xlink:href="#m273d3a026a" x="129.5" y="393.36" style="fill: #e45756; stroke: #e45756"/>
-     </g>
-    </g>
-    <g id="line2d_52"/>
-    <g id="line2d_53">
-     <g>
-      <use xlink:href="#m4edd97f3ec" x="123.5" y="393.36" style="fill: #e45756; stroke: #e45756; stroke-linejoin: miter"/>
-     </g>
-    </g>
-    <g id="text_23">
-     <!-- replication (shuffled corpus order) -->
-     <g style="fill: #838383" transform="translate(145.1 397.56) scale(0.12 -0.12)">
-      <use xlink:href="#Iosevka25-55"/>
-      <use xlink:href="#Iosevka25-48" transform="translate(50 0)"/>
-      <use xlink:href="#Iosevka25-53" transform="translate(100 0)"/>
-      <use xlink:href="#Iosevka25-4f" transform="translate(150 0)"/>
-      <use xlink:href="#Iosevka25-4c" transform="translate(200 0)"/>
-      <use xlink:href="#Iosevka25-46" transform="translate(250 0)"/>
-      <use xlink:href="#Iosevka25-44" transform="translate(300 0)"/>
-      <use xlink:href="#Iosevka25-57" transform="translate(350 0)"/>
-      <use xlink:href="#Iosevka25-4c" transform="translate(400 0)"/>
-      <use xlink:href="#Iosevka25-52" transform="translate(450 0)"/>
-      <use xlink:href="#Iosevka25-51" transform="translate(500 0)"/>
-      <use xlink:href="#Iosevka25-3" transform="translate(550 0)"/>
-      <use xlink:href="#Iosevka25-b" transform="translate(600 0)"/>
-      <use xlink:href="#Iosevka25-56" transform="translate(650 0)"/>
-      <use xlink:href="#Iosevka25-4b" transform="translate(700 0)"/>
-      <use xlink:href="#Iosevka25-58" transform="translate(750 0)"/>
-      <use xlink:href="#Iosevka25-49" transform="translate(800 0)"/>
-      <use xlink:href="#Iosevka25-49" transform="translate(850 0)"/>
-      <use xlink:href="#Iosevka25-4f" transform="translate(900 0)"/>
-      <use xlink:href="#Iosevka25-48" transform="translate(950 0)"/>
-      <use xlink:href="#Iosevka25-47" transform="translate(1000 0)"/>
-      <use xlink:href="#Iosevka25-3" transform="translate(1050 0)"/>
-      <use xlink:href="#Iosevka25-46" transform="translate(1100 0)"/>
-      <use xlink:href="#Iosevka25-52" transform="translate(1150 0)"/>
-      <use xlink:href="#Iosevka25-55" transform="translate(1200 0)"/>
-      <use xlink:href="#Iosevka25-53" transform="translate(1250 0)"/>
-      <use xlink:href="#Iosevka25-58" transform="translate(1300 0)"/>
-      <use xlink:href="#Iosevka25-56" transform="translate(1350 0)"/>
-      <use xlink:href="#Iosevka25-3" transform="translate(1400 0)"/>
-      <use xlink:href="#Iosevka25-52" transform="translate(1450 0)"/>
-      <use xlink:href="#Iosevka25-55" transform="translate(1500 0)"/>
-      <use xlink:href="#Iosevka25-47" transform="translate(1550 0)"/>
-      <use xlink:href="#Iosevka25-48" transform="translate(1600 0)"/>
-      <use xlink:href="#Iosevka25-55" transform="translate(1650 0)"/>
-      <use xlink:href="#Iosevka25-c" transform="translate(1700 0)"/>
-     </g>
-    </g>
-   </g>
   </g>
  </g>
  <defs>
@@ -2930,4 +2846,18 @@ L 129.5 393.36
    <rect x="100.7" y="27.096" width="557.38" height="384.684"/>
   </clipPath>
  </defs>
+ <g id="legend_1" role="group" aria-label="Eval runs" fill="#202124"
+    font-family="system-ui, sans-serif" font-size="15" font-weight="600">
+  <rect x="113" y="459" width="440" height="34" rx="6" fill="#ffffff" stroke="#b7bec8"/>
+  <g transform="translate(135 476)">
+   <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#4c78a8" stroke-width="2"/>
+   <circle cx="12" r="3.5" fill="#4c78a8"/>
+   <text x="34" y="5">Pilot</text>
+  </g>
+  <g transform="translate(250 476)">
+   <path d="M0 0h24 M0 -4v8 M24 -4v8" fill="none" stroke="#e45756" stroke-width="2"/>
+   <rect x="8.5" y="-3.5" width="7" height="7" fill="#e45756"/>
+   <text x="34" y="5">Replication (shuffled corpus order)</text>
+  </g>
+ </g>
 </svg>

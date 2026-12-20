@@ -11,23 +11,95 @@ Benchmark evaluations of AuroraGPT production checkpoints using
 > **2026-12-01 — MMLU letter vs answer text, every production head:** letter is at chance for all 8 models (0.243-0.270); answer text ranks them 20B (0.372-0.379) > v2-4B/10B (0.361-0.363) > 2B finals (0.320-0.332). See [mmlu-letter-vs-answer-2026-12-01.md](mmlu-letter-vs-answer-2026-12-01.md).
 > **2026-12-17 — v2 4B/10B sweep on Sunspot (`workq`, datascience):** 18 checkpoints, parity with Aurora within 0.01 on every metric; MMLU rises late in the 4B run (0.26→0.37). ARC-C has both 25-shot and a separate 0-shot top-up. See [v2-sunspot-sweep-2026-12-17.md](2026-12-17-v2-sunspot-sweep.md).
 
-## 2026-12 production-head evals (Aurora `capacity`)
+**AGPT model generations.** **v1** denotes the previous 2B and 20B configs.
+**v2** denotes the OLMo-3 tokenizer and 4,096-token configs. The 4B and 10B
+v2 chains have production results. The 2B and 20B v2 configs are pending.
+Historical records and run identifiers may use the earlier naming convention.
+
+## Aurora eval artifacts checked 2026-12-17
+
+Highest step with a result file at the December 17 check, read from
+`outputs/evals/<directory>/step-*/results/results.json` on Aurora. ARC-E
+uses raw accuracy here. The December dispatch table below preserves the
+metrics reported for that dispatch.
+
+| Directory | Eval step | HellaSwag norm 0-shot | ARC-E raw 0-shot | ARC-C norm 25-shot | Winogrande raw 0-shot |
+|---|---:|---:|---:|---:|---:|
+| `10b-v2` | 32,400 | 0.7019 | 0.7580 | 0.4718 | 0.6622 |
+| `4b-v2` | 83,400 | 0.6880 | 0.7361 | 0.4667 | 0.6361 |
+| `4b-v2-cooldown` | 66,100 | 0.6910 | 0.7428 | 0.4727 | 0.6488 |
+| `20b-256-fixedpos` | 24,300 | 0.7131 | 0.7508 | 0.4915 | 0.6480 |
+| `20b-512-fixedpos` | 12,000 | 0.6905 | 0.7378 | 0.4625 | 0.6125 |
+| `20b-3000-fork` | 4,000 | 0.6183 | 0.6768 | 0.4044 | 0.5738 |
+| `2b-real` | 46,429 | 0.5499 | 0.6439 | 0.3669 | 0.5485 |
+| `2b-512-prodchain` | 46,429 | 0.5395 | 0.6511 | 0.3558 | 0.5185 |
+
+The stage-2 Dolmino artifacts use task names without shot suffixes. The
+scores below retain the metric identities from the JSON. The shot counts
+are unspecified in these files.
+
+| Directory | Eval step | HellaSwag norm | ARC-E raw | ARC-C norm | Winogrande raw |
+|---|---:|---:|---:|---:|---:|
+| `agpt-2b-v2-256n-stage2` | 28,000 | 0.5574 | 0.6637 | 0.3524 | 0.5556 |
+| `agpt-2b-v2-512n-stage2` | 22,300 | 0.5443 | 0.6730 | 0.3643 | 0.5320 |
+
+### Recovered September endpoint results
+
+The 2B results are under `/flare/AuroraGPT/foremans/scratch/evals/stage2-tail-current/outputs/evals`.
+The 20B results are under the sibling `tail-current/outputs/evals` archive.
+Each row comes from `<directory>/step-<step>/results/results.json`.
+
+| Job | Directory | Step | HellaSwag norm 0-shot | ARC-E raw 0-shot | ARC-C norm 25-shot |
+|---|---|---:|---:|---:|---:|
+| `8880872` | `agpt-2b-v2-512n-stage2` | 23,746 | 0.5446 | 0.6789 | 0.4053 |
+| `8880873` | `agpt-2b-v2-256n-stage2` | 41,300 | 0.5557 | 0.6717 | 0.3968 |
+| `8880564` | `agpt-20b-v2-512n-constlr` | 11,100 | 0.6875 | 0.7050 | 0.4437 |
+| `8880658` | `agpt-20b-v2-256n` | 17,500 | 0.6786 | 0.6814 | 0.4505 |
+
+The 2B 256N checkpoint at `step-47492` completed evaluation on Aurora in
+job `9224163` (PBS exit 0). The job recorded `STEP_VALIDATED` and
+`CAMPAIGN_SHARD_VALIDATED`. Its scores come from
+`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde/results/agpt-2b-v2-256n-stage2/step-47492/results/results.json`.
+
+| Task | Shots | Metric | Score |
+|---|---:|---|---:|
+| `hellaswag` | 0 | `acc_norm` | 0.5595 |
+| `arc_easy` | 0 | `acc` | 0.6806 |
+| `arc_challenge` | 25 | `acc_norm` | 0.4096 |
+| `winogrande` | 0 | `acc` | 0.5438 |
+| `piqa` | 0 | `acc_norm` | 0.7165 |
+| `openbookqa` | 0 | `acc_norm` | 0.3920 |
+| `boolq` | 0 | `acc` | 0.5413 |
+
+### Completed 20B RoPE backfill
+
+Aurora completed 177 corrected `20b_real` 0-shot measurements across 70
+20B checkpoints: 89 for the 256N lineage and 88 for 512N. The pilot and all
+23 `next-eval` shards exited 0. The [verified score table](aurora-rope-stage2-backfill.csv)
+includes these results and the seven 2B stage-2 scores above, with each
+checkpoint, task, shot count, metric, model flavor, and PBS job ID.
+The original result JSONs and manifests are in
+`/flare/AuroraGPT/foremans/scratch/evals/pr151-rope-backfill-838ddde`.
+
+## Historical December production eval dispatch (Aurora `capacity`)
 
 Jobs and numbers from [journal](../journal.md) 2026-12-03 (corrected in
 `9b08e85a0a`); source artifacts `outputs/evals/<chain>/step-*/results/results.json`
-on Aurora. All 0-shot except MMLU-5 (`mmlu`, letter/MCF, `acc,none`) and
-GSM8K-5 (final step only). Last evaluated step shown; the per-step ladders are
-in the journal entry.
+on Aurora. This table records the December dispatch snapshot, including queue states
+observed at the time. ARC-C uses 25-shot throughout. HellaSwag, ARC-C, ARC-E, PIQA and OBQA
+report normalized accuracy. Winogrande reports raw accuracy. MMLU-5 uses
+letter/MCF accuracy. GSM8K-5 was recorded for final steps only. The
+per-step ladders are in the journal entry.
 
 | Chain | Job | Steps | Last step | HellaSwag | ARC-C | ARC-E | Winogrande | PIQA | OBQA | MMLU-5 | GSM8K-5 strict / flex |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | 2B 512N `REAL` fixedpos (const-LR fork, DONE) | `9156526`, `9176241` | 41000..46429 | 46,429 | 0.550 | 0.367 | 0.583 | 0.549 | 0.724 | 0.332 | 0.2537 | 0.0030 / 0.0121 |
 | 2B 512N canonical (same harness, reference) | `9176241` | 46429 | 46,429 | 0.540 | 0.356 | 0.612 | 0.519 | 0.721 | 0.326 | 0.2515 | 0.0053 / 0.0114 |
 | 4B v2 512N | `9156527` | 5000..35000 | 35,000 | 0.661 | 0.445 | 0.679 | 0.643 | 0.760 | 0.388 | 0.2522 | 0.0258 / 0.0311 |
-| 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.254 | 0.0265 / 0.0425 |
-| 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | -- | 0.779 | 0.380 | 0.2631 | 0.0220 / 0.0235 |
-| 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | 0.2661 | pending |
-| 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | 0.2727 | pending |
+| 10B v2 512N | `9156528` | 5000..25000 | 25,000 | 0.686 | 0.488 | 0.724 | 0.653 | 0.784 | 0.394 | 0.2536 | 0.0265 / 0.0425 |
+| 20B-512 fixedpos | `9156529` | 11000..12000 | 12,000 | 0.691 | 0.463 | 0.710 | 0.613 | 0.779 | 0.380 | 0.2631 | 0.0220 / 0.0235 |
+| 20B-256 fixedpos | `9156530` (running 2026-12-04) | 21200..23600 | 23,600 | 0.708 | 0.481 | 0.722 | 0.635 | 0.787 | 0.410 | 0.2658 | — |
+| 20B fork from `step-3000` | `9157499` (running 2026-12-04) | 3200, 3400 | 3,400 | 0.578 | 0.373 | 0.631 | 0.553 | 0.739 | 0.338 | 0.2727 | — |
 
 - 2B: fork vs canonical at step 46,429 is in
   [agpt/2b/README.md](agpt/2b/README.md#2b-512-constant-lr-fork-vs-canonical-chain-step-46429)
@@ -92,22 +164,59 @@ Holdout NLL improves (-0.41 / -0.47 / -0.48 nats) but is in-domain for
 the reasoning mixture. Do not read this as a general reasoning gain; MMLU is not
 robust, HellaSwag/Winogrande are flat.
 
-![Paired treatment-vs-control deltas, pilot, replication and seedrun](../midtrain-pilot/figures/treatment-vs-control-3run.svg)
+![Treatment minus control accuracy. Circles mark the pilot, squares the data-order replication, and diamonds the independent-seed run. ARC-Easy declined in all three.](../midtrain-pilot/figures/treatment-vs-control-3run.svg)
 
 ## All-production overlay (vs tokens)
 
-One chart, 4 panels (HellaSwag acc_norm, ARC-Easy acc, ARC-C acc_norm,
-Winogrande acc), 4 trajectories overlaid: 2B-MDS reference, 2B 256N async,
-2B 512N sync, 20B 512N sync. X-axis = tokens consumed (linear) so
-GBS-different trajectories are directly comparable.
+Rebuilt from the Aurora result archive and verified follow-up evals. It
+includes the 4B v2 `step-35000` ARC-Challenge 0-shot score of **0.3959**
+(`acc_norm`, Aurora job `9223268`, checked on Dec 19). The sweep-table
+update is in [PR #158](https://github.com/saforem2/torchtitan/pull/158).
+The chart draws 84
+series across seven tasks and uses consumed tokens on the x-axis. The
+ARC-Challenge panel uses 0-shot scores. For the older 20B RoPE transition,
+post-switch points appear only where the corrected sweep produced that task.
+Use the [artifact table above](#aurora-eval-artifacts-checked-2026-12-17) for
+the separate 25-shot ARC-Challenge results.
 
-![All-production eval overlay](figures/all_production_evals.svg)
+![Seven accuracy-versus-token panels. Colors, marker shapes, and line patterns identify production chains. A dotted gray line marks chance on each task.](figures/all_production_evals.svg)
+
+Each model view uses the same token and accuracy limits as the full overlay.
+
+<details>
+<summary>2B eval curves</summary>
+
+![2B accuracy by consumed tokens on the full overlay axes](figures/production_evals_2b.svg)
+
+</details>
+
+<details>
+<summary>4B eval curves</summary>
+
+![4B accuracy by consumed tokens on the full overlay axes](figures/production_evals_4b.svg)
+
+</details>
+
+<details>
+<summary>10B eval curves</summary>
+
+![10B accuracy by consumed tokens on the full overlay axes](figures/production_evals_10b.svg)
+
+</details>
+
+<details>
+<summary>20B eval curves</summary>
+
+![20B accuracy by consumed tokens on the full overlay axes](figures/production_evals_20b.svg)
+
+</details>
+
 
 **Headline (2026-07-24):** the 20B 512N sync chain (green) at
 ~609B tokens (step 6,050, loss ~2.44, 13.0% of the 4.67T target) is **already at the level the 2B chains reach around
 ~2T tokens** on HellaSwag norm and ARC-Easy. The 2B-MDS reference
 (blue, ~7.77T tokens, SophiaG continuation) sets the upper-bound
-ceiling for the 2B size class — the v2 256N 2B chain (salmon-red)
+ceiling for the 2B size class — the v1 256N 2B chain (salmon-red)
 has since reached its full 4.67T budget (step-92,859, loss ~2.65)
 and the 512N chain (dark red) is at ~3.99T (step-39,600, 85.3%).
 
@@ -121,8 +230,8 @@ Regenerate with:
 
 | Model | Source | Steps Evaluated | Status |
 |-------|--------|-----------------|--------|
-| [agpt 2B](agpt/2b/) | torchtitan DCP (v1 + v2 256N async + v2 512N sync) | v2 256N through step-92,859 + v2 512N through step-39,600 | **🏁 Sync-mode workaround validated 2026-05-24** |
-| [agpt 20B](agpt/20b/) | torchtitan DCP (v1 + v2 512N sync + v2 256N) | v2 512N through step-6,050 + v2 256N through step-5,900 | **🏁 20B 512N sync beats 2B 256N async per token on every benchmark (2026-05-27)** -- see the RoPE note below |
+| [agpt 2B](agpt/2b/) | torchtitan DCP (BF16-master baseline + v1 256N async + v1 512N sync) | v1 256N through step-92,859 + v1 512N through step-39,600 | **🏁 Sync-mode workaround validated 2026-05-24** |
+| [agpt 20B](agpt/20b/) | torchtitan DCP (BF16-master baseline + v1 512N sync + v1 256N) | v1 512N through step-6,050 + v1 256N through step-5,900 | **🏁 20B 512N sync beats 2B 256N async per token on every benchmark (2026-05-27)** -- see the RoPE note below |
 | [agpt 2B (MDS)](agpt/2b-mds/) | Megatron-DeepSpeed SophiaG | steps 5K–140K (28 unique × 3 replicates) | Done — clean reference baseline |
 
 > **Chain-state note (added 2026-08-31).** The "Steps Evaluated" column and the

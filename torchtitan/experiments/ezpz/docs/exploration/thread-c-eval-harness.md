@@ -540,8 +540,8 @@ directly — its HF converts at 74k/74.2k and next at ~112k gate are.
 | Label | Source | Tokens | Flavor | Exists? | Role |
 |-------|--------|-------:|--------|--------:|:-----|
 | `gs138650` (= 2B-MDS continuation to 7.77T) | MDS `global_step138650` | 4.674T at stage-1 boundary | MDS | Yes (HF) | **SFT base for B2/B2v2/B3/B4** |
-| `2B-v2 step-92859` (256N final) | torchtitan DCP v2 256N | **4.674T** (100%) | v2 | Yes (DCP, some destroyed early; 92859 on disk) | **Alternate SFT base**, commonsense plateau evidence |
-| `2B-v2 step-46429` (512N flagship) | torchtitan DCP v2 512N | 4.674T | v2 | Yes (HF + results at `/flare/AuroraGPT/.../step-46429/results.json`) | **MMLU/MCF retro-rescore anchor** (§1.5#2) |
+| `2B-v2 step-92859` (256N final) | torchtitan DCP v1 256N | **4.674T** (100%) | v2 | Yes (DCP, some destroyed early; 92859 on disk) | **Alternate SFT base**, commonsense plateau evidence |
+| `2B-v2 step-46429` (512N flagship) | torchtitan DCP v1 512N | 4.674T | v2 | Yes (HF + results at `/flare/AuroraGPT/.../step-46429/results.json`) | **MMLU/MCF retro-rescore anchor** (§1.5#2) |
 | `CPT dolmino-100 step-5960` | torchtitan CPT pilot | 300B | dolmino-100 | Yes | **Degradation negative control** (`8647850`) |
 | `CPT olmo50-dolmino50 step-5960` | torchtitan CPT pilot | 300B | olmo50-dolmino50 | Yes | **Milder degradation control** (held AE ~0.61) |
 | `CPT-FWE step-74000/74200` HF | torchtitan CPT-FWE 4N | ~39% of 100B | FineWeb-Edu 60/40 | **Yes (3.7G 9/9 verified, 2026-11-14)** | **First kind-shift CPT→SFT candidate** |

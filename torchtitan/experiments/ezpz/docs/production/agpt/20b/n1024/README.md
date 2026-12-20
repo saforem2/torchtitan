@@ -7,7 +7,9 @@
 > queue release). Needs a smaller-scale repro (768N? 896N?) before
 > resubmitting.
 
-## v2 — 20B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--1024n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 1024N — SophiaG LR=2.28e-5 (fp32 master)
 
 | Field | Value |
 |-------|-------|
@@ -35,4 +37,3 @@ This is an *independent* trajectory from the canonical 512N chain
 ([n512/](../n512/README.md)) — it writes to a different ckpt dir
 (`gbs24576` vs `gbs12288`) and would start fresh from step 0. Useful
 as a scaling experiment, not as a chain extension.
-

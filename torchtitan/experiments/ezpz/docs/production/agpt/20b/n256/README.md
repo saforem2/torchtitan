@@ -1,18 +1,19 @@
 # Production Training — agpt 20B @ 256 nodes
 
 > **Eval scores:** see [`docs/evals/agpt/20b/`](../../../../evals/agpt/20b/README.md)
-> for the v2 lm-eval results.
+> for the v1 lm-eval results.
 > **Latest backfill:** step 17,500 (`8880658`, finished successfully on
 > 2026-09-30) — HellaSwag `acc_norm` 0.6786, ARC-Easy `acc` 0.6814,
 > ARC-Challenge 25-shot `acc_norm` 0.4505, Winogrande `acc` 0.5699.
 
-## v2 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--20b--256n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 20B @ 256N — SophiaG LR=2.28e-5 (fp32 master)
 
 > Last updated: 2026-12-17
 >
-> **Current status (2026-12-03): idle, head `step-24300`** (logged 24,393, loss
-> 2.388; 1.223T tokens, 26.2%). Umbrella `9146603` seat 1 ended at walltime; in
-> queued relaunch `9155162`. The `step-22800` written by `9092662` (below) was
+> **Status as of 2026-12-12 (historical; the current head is `step-26800`, above): idle, head `step-25800`** (logged 25,882, loss
+> 2.377; 1.299T tokens, 27.8%). Umbrella `9146603` seat 1 ended at walltime; `9155162` took it to `step-25200`; `9176336` (2026-12-10 00:30 -> 2026-12-11 00:30 UTC, walltime) took it to `step-25800` (logged 25,882, loss 2.377). `9176668` (20B seats on the token-count backport clones) is queued. The `step-22800` written by `9092662` (below) was
 > NaN: `9092662` went NaN at 22741 before saving it. `9107532` loaded it and
 > stopped on NaN; it was quarantined to `outputs/checkpoints-quarantine-20261130/`
 > and `9143762` rewrote a finite `step-22800` from `step-22700`, passing 22740
@@ -109,8 +110,8 @@
 
 | Field | Value |
 |-------|-------|
-| Clone | `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/torchtitan-ezpz/` (relocated 2026-06-12 from `agpt-20b-v2/` to reduce Lustre dir-size pressure on the v2 subtree; `mv` was metadata-only on same FS, no data copy) |
-| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh) (one script handles all v2 node counts via env vars) |
+| Clone | `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/torchtitan-ezpz/` (relocated 2026-06-12 from `agpt-20b-v2/` to reduce Lustre dir-size pressure on the v1 subtree; `mv` was metadata-only on same FS, no data copy) |
+| Submit script | [`scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh`](../../../../../scripts/legacy/failover-bash-2026-06/submit_agpt_20b_aurora_venv_failover.sh) (one script handles all v1 node counts via env vars) |
 | Stack | torch 2.13 venv (yeet-env tarball mode; venv symlinked from `agpt-20b-v2/`) |
 | Optimizer | SophiaG, LR=2.28e-5 |
 | Compile | on |
@@ -123,15 +124,18 @@
 
 ### Loss / Throughput / MFU
 
-![20B v2 256N Training](figures/production_20b_v2_256n.svg)
+The dashboard covers W&B training through step 26,899. The Aurora
+checkpoint head checked on December 17 is step 26,800.
+
+![20B v1 256N Training](figures/production_20b_v2_256n.svg)
 
 ### Diagnostics
 
-![20B v2 256N Diagnostics](figures/training_diagnostics_20b_v2_256n.svg)
+![20B v1 256N Diagnostics](figures/training_diagnostics_20b_v2_256n.svg)
 
 ### Tokens vs Wall Clock
 
-![20B v2 256N Tokens vs Time](figures/tokens_vs_time_20b_v2_256n.svg)
+![20B v1 256N Tokens vs Time](figures/tokens_vs_time_20b_v2_256n.svg)
 
 ### Progress
 
@@ -164,6 +168,8 @@
 | `9143762` seat 1 | 2026-11-30 | 2h42m (umbrella) | 22,701 -> 22,807 | -> 2.406 | -- | -- | Passed 22,740 finite; new finite `step-22800`. PBS `-14` ([write-up](../../../2026-11-30-umbrella-9143762.md)). |
 | `9144388` seat 1 | 2026-11-30/12-01 | 9h12m (umbrella) | -> 23,238 | -> 2.404 | -- | -- | PBS `-14`; head `step-23200` ([write-up](../../../2026-12-01-umbrella-9144388.md)). |
 | `9146603` seat 1 | 2026-12-01/03 | 24h (umbrella) | 23,201 -> 24,393 | -> 2.388 | -- | -- | Walltime; head `step-24300`. W&B `jwvco32m` ([journal](../../../../journal.md) 2026-12-03). |
+| `9155162` seat 1 | 2026-12-05/06 | 24h (umbrella) | 24,301 -> 25,300 | -> 2.373 | -- | -- | Walltime; head `step-25200` ([journal](../../../../journal.md) 2026-12-06) |
+| `9176336` seat 1 | 2026-12-10/11 | 24h (umbrella) | 25,201 -> 25,882 | -> 2.377 | -- | -- | Walltime; head `step-25800`; three idle-watchdog restarts (`rc=124`). Console log not yet in W&B |
 
 **Latest checkpoint:** step-26,800 in the fixedpos fork (disk-audited on Aurora 2026-12-17; saved by umbrella `9176668` on 2026-12-14). (Corrected 2026-12-04: this line used to say audited 2026-11-19 and saved by `9092662`, which wrote the NaN `step-22800`.)
 
@@ -191,7 +197,9 @@
 > Note the checkpoints live in this chain's OWN clone under
 > `/flare/AuroraGPT/foremans/runs/agpt-20b-n256/`, not the main repo tree.
 
-## v2 -- 20B @ 256N -- job 8661913 (MISLABELED "constlr"; actually from-scratch)
+<a id="v2----20b--256n----job-8661913-mislabeled-constlr-actually-from-scratch"></a>
+
+## v1 -- 20B @ 256N -- job 8661913 (MISLABELED "constlr"; actually from-scratch)
 
 > **Correction (2026-07-12):** this run was originally recorded here as a
 > "constant-LR fork from the trained base." That was WRONG. Inspecting the

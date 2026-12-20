@@ -45,7 +45,7 @@
 | Job ID | Date | Walltime | Steps | Loss | TPS/GPU | MFU | Status |
 |--------|------|---------:|------:|-----:|--------:|----:|--------|
 | [`8480361`](#log-8480361) | 2026-05-11 | 12h | — | — | — | — | **Dead** -- never ran (was queued; never scheduled, blocked at scale -- see banner) |
-| [`8480362`](#log-8480362) | 2026-05-11 | 12h | (cont.) | — | — | — | **Dead** -- never ran (was held `afterany:8480361`) |
+| <a id="log-8480362"></a>`8480362` | 2026-05-11 | 12h | (cont.) | — | — | — | **Dead** -- never ran (was held `afterany:8480361`) |
 
 ### Logs
 

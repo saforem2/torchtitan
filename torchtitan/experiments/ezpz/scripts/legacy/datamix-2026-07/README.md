@@ -1,7 +1,7 @@
 # Archived: 2B data-mix / anneal A/B and MoE smoke (Jun-Jul 2026)
 
 Moved here on 2026-12-04 (batch B7 of
-[`scripts-audit-2026-12-04.md`](../../../docs/scripts-audit-2026-12-04.md)).
+[`scripts-audit-2026-12-04.md`](../../../docs/ops/scripts-audit-2026-12-04.md)).
 
 These scripts are historical. They run the checkout `.venv` with old batch
 flags and are not maintained.

@@ -46,6 +46,15 @@ Bonferroni (alpha = 0.00333, normal approx): pilot {gsm8k strict, MMLU, arc_easy
 
 **Caveats.** n=1 per arm per run; three runs is not a distribution; CIs are paired-normal approximations; no multiplicity correction in headlines; `arc_challenge` (25-shot) stays borderline in every run; base-panel NLL anchor is unstable across runs (pilot -0.014, replication -0.005, seedrun +0.003) — treat absolute NLL levels cautiously, deltas are the comparison.
 
+## 2026-12-12: umbrella `9176336` walltime; queue state re-checked on Aurora
+
+- `qstat -f` on 2026-12-12: `9176336` (`umbrella-20261206.pbs`) is `F`, `queue=large`, `ctime` 2026-12-06 18:23:27 UTC, `resources_used.walltime` 24:00:27, `Exit_status=-29`, started 2026-12-10 00:30 UTC (per `comment = Job run at Thu Dec 10 at 00:30`; `estimated.start_time` said 00:26, an estimate). Continuation `9176668` (`umbrella-20261207.pbs`) still `Q` on `large` -- `Not Running: Not enough free nodes available`; `qstat` estimated start 2026-12-12 22:21 UTC (read 2026-12-12; PBS estimates slip and are not a start time).
+- Heads on disk (`.metadata` present, checked 2026-12-12): 20B-512 `step-12900`, 20B-256 `step-25800`, 4B cooldown fork `step-66100` (`Training completed`, rc 0, 2026-12-10 14:02 UTC, attempt 2 after attempt 1 died on bad node `x4001c1s6b0n0` rc 137), 4B `step-70000` (`step-70100` empty, no `.metadata`), 10B `step-32500`, `from3000` fork `step-4700`.
+- Seat 4 (10B): one non-finite `grad_norm` at 2026-12-10 01:47:36 UTC step 32,554 (`grad_absmax_local=0`, `n_layers_nonfinite=291`, `tok_embeddings.weight` top layer); the optimizer skipped the step; it logged `step: 32555 loss: 0.00034` at 2026-12-10 19:47:39 UTC and then stopped logging; log tail is pages of `160 pending requests in pool 0` MPI/XCCL backtraces. No checkpoint after `step-32500`. Cause not established.
+- Per-seat console logs live in `torchtitan-ezpz/logs/logs/multi-autoretry-9176336/`; timestamps are CST (UTC-6).
+- Umbrella `9176668` is still queued; `9176336` ran the uninstrumented 20B pins, so the token-count backport has still not seen production.
+- Docs updated: `docs/production/README.md` (chronology row, status blocks, per-model rows, heads), new `docs/production/2026-12-12-umbrella-9176336.md` write-up, per-model READMEs (20b/n256, 20b/n512, 4b, 10b, agpt overview), `2026-12-06-20b-forks-status.md` and `2026-12-06-seat2-replacement-options.md` outcome notes.
+
 ## 2026-12-12: eval overlay chart (`all_production_evals.svg`) title/legend collision fixed
 
 The `docs/evals/figures/all_production_evals.svg` that the evals README embeds rendered its suptitle and 16-entry outside-axes legend on the same band, so both overlapped the top panel titles; the grid was also clipped on the right because `bbox_inches="tight"` + fixed `bbox_to_anchor=(0.5, 1.02)`/`y=1.06` never accounted for legend/title height. No data changed; this was a layout bug introduced when the legend outgrew the constants it was tuned against.
@@ -5979,7 +5988,7 @@ ezpz `launch_autoretry`'s `STUCK_PRE_TRAINING` guard was matching
 only torchtitan's `step=N` progress marker, falsely flagging
 TRL's `{'loss': '...'}` log format as "no training happened" and
 bailing on attempt-3. Patched the regex (ezpz commit
-[`6b4a00b`](https://github.com/saforem2/ezpz/commit/6b4a00b)) to
+`6b4a00b`) to
 also match the HF/TRL format, reinstalled via `uv pip install
 -e ../ezpz`, resubmitted as **12468437**.
 
@@ -7054,12 +7063,12 @@ Two bugs surfaced when a rank crashed at init with the misleading
 message — when in fact `blendcorpus` was installed and the actual
 missing module was `deepspeed` (a transitive dep).
 
-- [`9eb680dbc`](https://github.com/saforem2/torchtitan/commit/9eb680dbc)
+- `9eb680dbc`
   — `_import_blendcorpus_modules` now inspects `exc.name` and emits
   one of two messages: "blendcorpus is not installed" vs "blendcorpus
   IS installed but pulled in missing transitive dep `<name>`". Names
   the actual culprit module so users don't chase the wrong fix.
-- [`2c5c7d597`](https://github.com/saforem2/torchtitan/commit/2c5c7d597)
+- `2c5c7d597`
   — wrap `config.build()` in its own try/except in `train.py:main()`.
   Rank 0 logs a single `RANK 0 ABORT during config.build():` line
   followed by the full `__cause__`/`__context__` chain on failure.
@@ -7124,13 +7133,13 @@ Mirrors the post-refactor shape of upstream `deepseek_v3/model.py`.
 - A missed `trainer_config`→`config` rename at
   `experiments/ezpz/trainer.py:163` (the trainer's own
   `model_config.update_from_config(...)` callsite, not the model
-  override). Fixed in [04199e522](https://github.com/saforem2/torchtitan/commit/04199e522).
+  override). Fixed in `04199e522`.
 - A pre-existing miss from the 41st sync ([#3425](https://github.com/pytorch/torchtitan/pull/3425)
   MoE shape-suffix rename) that we hadn't smoked: three ezpz-side
   references to the old `w1`/`w2`/`w3` parameter names in
   `EzpzGroupedExperts` sharding/init/forward paths — caught when
   the rope replay let us reach trainer init for the first time post-
-  41st-sync. Fixed in [88dbd916e](https://github.com/saforem2/torchtitan/commit/88dbd916e).
+  41st-sync. Fixed in `88dbd916e`.
 
 Post-fix smoke results (both clean, matching 2026-05-27 baselines):
 

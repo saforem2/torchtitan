@@ -5,7 +5,7 @@ Troubleshooting reference for running ezpz experiments across ALCF machines.
 > **Open production blockers (2026-11-19):**
 > [4B/10B v2 512N DCP load stall](known-bugs/dcp-load-stall-6144-ranks.md) and
 > [20B 512N DCP save-plan segfault](known-bugs/dcp-save-scatter-segfault-6144-ranks.md).
-> Handoff checklist: [handoff-2026-11-19.md](../handoff-2026-11-19.md).
+> Handoff checklist: [handoff-2026-11-19.md](../session-state/handoff-2026-11-19.md).
 >
 > **Superseded 2026-12-04:** the load stall is cleared operationally: the
 > replica-aware load (#114, branch `e106d3aac`, merged here as PR #118) loaded

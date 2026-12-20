@@ -97,6 +97,12 @@ MDS_STAGE_BOUNDARIES_B = [
 # treatment, while 20B-256 was given an unrelated orange next to 20B-512's
 # green, so one model family read as two.
 from torchtitan.experiments.ezpz.utils import palette as _pal  # noqa: E402
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import (  # noqa: E402
+    apply_svg_text_contrast,
+    EVAL_COLORS,
+    theme_svg,
+    TRAINING_COLORS,
+)
 
 # Stage-1's full token budget, imported rather than retyped: it is the x-axis
 # offset for the stage-2 chain, which restarts its step counter at 1.
@@ -105,10 +111,10 @@ from torchtitan.experiments.ezpz.utils.trajectories import (  # noqa: E402
 )
 
 COLOR_2B_MDS = _pal.COLOR_MDS
-COLOR_2B_TT_256N = _pal.COLOR_2B_256N
-COLOR_2B_TT_512N = _pal.COLOR_2B_512N
-COLOR_20B_TT_256N = _pal.COLOR_20B_256N
-COLOR_20B_TT_512N = _pal.COLOR_20B_512N
+COLOR_2B_TT_256N = EVAL_COLORS[_pal.COLOR_2B_256N.lower()][0]
+COLOR_2B_TT_512N = EVAL_COLORS[_pal.COLOR_2B_512N.lower()][0]
+COLOR_20B_TT_256N = EVAL_COLORS[_pal.COLOR_20B_256N.lower()][0]
+COLOR_20B_TT_512N = EVAL_COLORS[_pal.COLOR_20B_512N.lower()][0]
 
 TRAJECTORIES: list[dict] = [
     {
@@ -123,17 +129,17 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "2b",
-        "label": "2B-TT v2 (n256, async)",
+        "label": "2B-TT v1 (n256, async)",
         "source": "wandb",
         "key": "2b_v2_256",
         "tokens_per_step": 6144 * 8192,
         "color": COLOR_2B_TT_256N,
-        "linestyle": "-",
+        "linestyle": "--",
         "marker": None,
     },
     {
         "model": "2b",
-        "label": "2B-TT v2 (n512, sync)",
+        "label": "2B-TT v1 (n512, sync)",
         "source": "wandb",
         "key": "2b_v2_512",
         "tokens_per_step": 12288 * 8192,
@@ -149,12 +155,12 @@ TRAJECTORIES: list[dict] = [
         # its base already consumed. Only this chain needs the offset; every
         # other trajectory starts from scratch at step 0.
         "model": "2b",
-        "label": "2B-TT v2 stage-2 (n512, dolmino-mix)",
+        "label": "2B-TT v1 stage-2 (n512, dolmino-mix)",
         "source": "wandb",
         "key": "2b_v2_512_stage2_dolmino",
         "tokens_per_step": 12288 * 8192,
         "token_offset_b": STAGE1_2B_TOKENS / 1e9,
-        "color": _pal.COLOR_STAGE2,
+        "color": _pal.COLOR_STAGE2_512N,
         "linestyle": "-",
         "marker": None,
     },
@@ -162,7 +168,7 @@ TRAJECTORIES: list[dict] = [
         # Stage-2 continued pre-training on dolmino-mix-1124, seeded from the
         # completed stage-1 n256 endpoint. Its W&B step numbering restarts.
         "model": "2b",
-        "label": "2B-TT v2 stage-2 (n256, dolmino-mix)",
+        "label": "2B-TT v1 stage-2 (n256, dolmino-mix)",
         "source": "wandb",
         "key": "2b_v2_256_stage2_dolmino",
         "tokens_per_step": 6144 * 8192,
@@ -173,7 +179,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 (n256)",
+        "label": "20B-TT v1 (n256)",
         "source": "wandb",
         "key": "20b_v2_256",
         # GBS 6144 (trajectories.py). 3072 was the v1 256N chain's GBS; using it
@@ -185,7 +191,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 (n512, resumed on n256)",
+        "label": "20B-TT v1 (n512, resumed on n256)",
         "source": "wandb",
         "key": "20b_v2_512",
         "tokens_per_step": 12288 * 8192,
@@ -195,7 +201,7 @@ TRAJECTORIES: list[dict] = [
     },
     {
         "model": "20b",
-        "label": "20B-TT v2 fork from step-3000 (n256, GBS 12288)",
+        "label": "20B-TT v1 fork from step-3000 (n256, GBS 12288)",
         "source": "wandb",
         "key": "20b_v2_256_gbs12288_from3000",
         "tokens_per_step": 12288 * 8192,
@@ -211,7 +217,7 @@ TRAJECTORIES: list[dict] = [
         "source": "wandb",
         "key": "4b_v2_512",
         "tokens_per_step": 6144 * 4096,
-        "color": "#00897B",  # teal 600
+        "color": _pal.COLOR_4B,
         "linestyle": "-",
         "marker": None,
     },
@@ -221,7 +227,7 @@ TRAJECTORIES: list[dict] = [
         "source": "wandb",
         "key": "10b_v2_512",
         "tokens_per_step": 6144 * 4096,
-        "color": "#6D4C41",  # brown 600
+        "color": _pal.COLOR_10B,
         "linestyle": "-",
         "marker": None,
     },
@@ -403,7 +409,20 @@ def render_figure(
     ax.set_ylabel("Loss")
     ax.set_title("Training Loss")
     ax.grid(alpha=0.25)
-    ax.legend(fontsize=8, loc="upper right", frameon=False)
+    combined = out_path.stem == "all_production_training"
+    if combined:
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(
+            handles,
+            labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.95),
+            ncols=2,
+            fontsize=11,
+            frameon=False,
+        )
+    else:
+        ax.legend(fontsize=8, loc="upper right", frameon=False)
     # Crop the y-axis so the converged region (where the trajectories
     # actually diverge) is legible instead of being squashed under the
     # step-0 spike (~12+ nats). Bottom: a hair below the global min.
@@ -473,9 +492,19 @@ def render_figure(
     ax.set_title(mfu_title)
     ax.grid(alpha=0.25)
 
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0, 1, 0.84 if combined else 0.96))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=200, bbox_inches="tight", transparent=True)
+    if combined:
+        theme_svg(
+            out_path,
+            TRAINING_COLORS,
+            "AuroraGPT production training by consumed tokens",
+            "Training loss, throughput per GPU, and model FLOPs utilization. "
+            "Dashed stage-1 curves are 256N and solid stage-1 curves are 512N.",
+        )
+    else:
+        apply_svg_text_contrast(out_path)
     png_path = out_path.with_suffix(".png")
     fig.savefig(png_path, dpi=200, bbox_inches="tight", transparent=True)
     plt.close(fig)

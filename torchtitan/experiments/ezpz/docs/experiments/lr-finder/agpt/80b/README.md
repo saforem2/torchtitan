@@ -203,6 +203,8 @@ A 2B reproduction of this same trend (16N, dp=192, GBS 192..24576) is running
 <details closed>
 <summary><b>Small-batch debug experiment (2026-04-21, GBS=192, 2-node) -- superseded by the production sweep above</b></summary>
 
+<a id="2026-04-21----80b-gas-sweep-sunspot-small-batch-gbs192"></a>
+
 ### 2026-04-21 -- 80B + GAS sweep (Sunspot, small batch GBS=192)
 
 First empirical 80B LR finder (previously extrapolated only), 2 nodes / 24 XPU

@@ -5,7 +5,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-"""Overlay v2 (fp32-master, current production) 2B eval scores
+"""Overlay v1 (fp32 master) 2B eval scores
 against the 2B-MDS reference ceiling on a single figure per task.
 
 v1 (bf16-master, archived) results are now at
@@ -25,9 +25,17 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: F401
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 
 # Shared ambivalent + Iosevka styling (identical to the production
 # charts) via the one helper, so eval + production charts match.
+from torchtitan.experiments.ezpz.utils.palette import (
+    COLOR_2B_256N,
+    COLOR_2B_512N,
+    COLOR_FORK,
+    COLOR_MDS,
+    COLOR_RANDOM,
+)
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -238,13 +246,12 @@ def _tokens_for(step: int, gbs: int, seq: int) -> float:
 
 # Per-trajectory plot styles (one entry per V2_TRAJECTORIES key).
 V2_STYLE = {
-    # Canonical palette shared across all production charts.
-    256: {"color": "#ef5350", "marker": "s", "label_prefix": "v2 256N"},
-    512: {"color": "#b71c1c", "marker": "D", "label_prefix": "v2 512N"},
+    256: {"color": COLOR_2B_256N, "marker": "s", "label_prefix": "v1 256N"},
+    512: {"color": COLOR_2B_512N, "marker": "D", "label_prefix": "v1 512N"},
     "512c": {
-        "color": "#ff9800",
+        "color": COLOR_FORK,
         "marker": "o",
-        "label_prefix": "v2 512N const-LR fork",
+        "label_prefix": "v1 512N const-LR fork",
     },
 }
 
@@ -257,14 +264,14 @@ def plot_per_task(
 ) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(13, 9))
     fig.suptitle(
-        "AuroraGPT 2B  —  v2 (fp32-master, current production) vs MDS (SophiaG reference)",
+        "AuroraGPT 2B  —  v1 (fp32 master) vs MDS (SophiaG reference)",
         fontsize=12,
         fontweight="bold",
     )
     for ax, task in zip(axes.flat, TASKS):
         ax.axhline(
             RANDOM_BASELINE[task],
-            color="#808080",
+            color=COLOR_RANDOM,
             lw=1,
             ls=":",
             label="random",
@@ -281,7 +288,7 @@ def plot_per_task(
                 marker="x",
                 ms=5,
                 lw=1.4,
-                color="C0",
+                color=COLOR_MDS,
                 alpha=0.85,
                 linestyle="--",
                 label=f"MDS SophiaG ref (n={len(mds_steps)})",
@@ -294,7 +301,7 @@ def plot_per_task(
             if not v2_traj:
                 continue
             style = V2_STYLE.get(
-                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v2 {nodes}N"}
+                nodes, {"color": "#666", "marker": "x", "label_prefix": f"v1 {nodes}N"}
             )
             gbs = v2_gbs[nodes]
             v2_steps = sorted(v2_traj)
@@ -337,6 +344,7 @@ def plot_per_task(
 
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(out_path, dpi=150, bbox_inches="tight", transparent=True)
+    apply_svg_text_contrast(out_path)
     plt.close(fig)
     print(f"wrote {out_path}")
 
@@ -372,7 +380,7 @@ def main() -> None:
         traj = load_v2_trajectory(path, corrected_path, switch)
         v2_by_nodes[nodes] = traj
         v2_gbs[nodes] = gbs
-        print(f"loaded v2 {nodes}N: {len(traj)} steps from {path}")
+        print(f"loaded v1 {nodes}N: {len(traj)} steps from {path}")
     for key, (path, gbs) in FORK_TRAJECTORIES.items():
         v2_by_nodes[key] = _load_one(path, pin_shots=True)
         v2_gbs[key] = gbs

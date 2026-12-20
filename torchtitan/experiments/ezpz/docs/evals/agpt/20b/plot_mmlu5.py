@@ -26,7 +26,13 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+from torchtitan.experiments.ezpz.utils.eval_svg_theme import apply_svg_text_contrast
 
+from torchtitan.experiments.ezpz.utils.palette import (
+    COLOR_20B_256N,
+    COLOR_20B_512N,
+    COLOR_RANDOM,
+)
 from torchtitan.experiments.ezpz.utils.plot_style import apply_style
 
 apply_style()
@@ -36,25 +42,24 @@ DATA = HERE / "mmlu5-20261204.json"
 OUT = HERE / "figures" / "mmlu5_letter.svg"
 SEQ = 8192
 
-# chain -> (label, color, marker, tokens(step) in B). Colors match
-# plot_eval_overview.py's V2_STYLE.
+# chain -> (label, color, marker, tokens(step) in B).
 CHAINS = {
     "20b-512-fixedpos": (
         "20B-512 (GBS 12288)",
-        "#1b8a3a",
+        COLOR_20B_512N,
         "D",
         lambda s: s * 12_288 * SEQ / 1e9,
     ),
     "20b-256-fixedpos": (
         "20B-256 (GBS 6144)",
-        "#fb8c00",
+        COLOR_20B_256N,
         "^",
         lambda s: s * 6_144 * SEQ / 1e9,
     ),
     # Forked from 20B-256 step-3000 (GBS 6144), then GBS 12288.
     "20b-3000-fork": (
         "20B fork from step-3000 (GBS 12288)",
-        "#7b1fa2",
+        COLOR_20B_256N,
         "s",
         lambda s: (3_000 * 6_144 + (s - 3_000) * 12_288) * SEQ / 1e9,
     ),
@@ -65,7 +70,7 @@ def main() -> None:
     data = json.loads(DATA.read_text())
     always_d = data["always_d"]
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.axhline(0.25, color="#808080", lw=1, ls=":", label="random (0.25)")
+    ax.axhline(0.25, color=COLOR_RANDOM, lw=1, ls=":", label="random (0.25)")
     ax.axhline(always_d, color="#c62828", lw=1, ls="--", label=f"always-D ({always_d})")
     for chain, (label, color, marker, tokens) in CHAINS.items():
         # One point per step: prefer this backfill's run over the peer's.
@@ -83,6 +88,7 @@ def main() -> None:
             [by_step[s]["acc"] for s in steps],
             yerr=[by_step[s]["stderr"] or 0 for s in steps],
             color=color,
+            linestyle="--" if chain == "20b-3000-fork" else "-",
             marker=marker,
             ms=5,
             lw=1.4,
@@ -99,6 +105,7 @@ def main() -> None:
     fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, dpi=150, bbox_inches="tight", transparent=True)
+    apply_svg_text_contrast(OUT)
     plt.close(fig)
     print(f"wrote {OUT}")
 

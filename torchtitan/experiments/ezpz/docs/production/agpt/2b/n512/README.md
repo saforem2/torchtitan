@@ -19,7 +19,7 @@
 > checkpoint `step-46429` is on disk with all 6,144 shards plus
 > `.metadata`.
 >
-> Getting here took the whole v2 recovery arc: the old
+> Getting here took the whole v1 recovery arc: the old
 > step-30,400/30,500 `small`-queue stall cleared through the
 > autoretry continuation chain, plus a HEAD-migration dress
 > rehearsal (`8686135` -> `8686136`) that exercised resuming the
@@ -91,7 +91,9 @@
 > Earlier coverage (mmlu 5-shot, gsm8k 5-shot, arc_challenge 25-shot) was
 > backfilled across the chain on 2026-07-24.
 
-## v2 — 2B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
+<a id="v2--2b--512n--sophiag-lr228e-5-fp32-master"></a>
+
+## v1 — 2B @ 512N — SophiaG LR=2.28e-5 (fp32 master)
 
 > [!NOTE]
 > **Tooling has moved on since this chain last ran.** The rows below record
@@ -119,15 +121,15 @@
 
 ### Loss / Throughput / MFU
 
-![2B v2 512N Training](figures/production_2b_v2_512n.svg)
+![2B v1 512N Training](figures/production_2b_v2_512n.svg)
 
 ### Diagnostics
 
-![2B v2 512N Diagnostics](figures/training_diagnostics_2b_v2_512n.svg)
+![2B v1 512N Diagnostics](figures/training_diagnostics_2b_v2_512n.svg)
 
 ### Tokens vs Wall Clock
 
-![2B v2 512N Tokens vs Time](figures/tokens_vs_time_2b_v2_512n.svg)
+![2B v1 512N Tokens vs Time](figures/tokens_vs_time_2b_v2_512n.svg)
 
 ### Constant-LR fork `-REAL-fixedpos` (from `step-39900`, umbrella `9094039`)
 

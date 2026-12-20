@@ -9,7 +9,7 @@ base (an AuroraGPT-v1-lineage checkpoint), not the completed v2 256N base.
 
 ## Why
 
-The 2B v2 256N production base pretraining completed 2026-06-29 at step-92,859
+The 2B v1 256N production base pretraining completed 2026-06-29 at step-92,859
 (4.674T tokens, 100%). It had never been SFT'd. This run produces the first
 SFT on the actual completed production base, so downstream GRPO/alignment can
 build on the final pretrained model rather than the older lineage.

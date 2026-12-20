@@ -12,11 +12,11 @@
 >   Its successor `8784460` has been queued roughly 120 h at
 >   `score_boost = 0`; Aurora went into maintenance 08-31 14:00 UTC until
 >   Tue 04:00. Ticket:
->   [`ops/alcf-ticket-8784460-not-scheduling-20260830.md`](ops/alcf-ticket-8784460-not-scheduling-20260830.md).
+>   [`ops/alcf-ticket-8784460-not-scheduling-20260830.md`](../ops/alcf-ticket-8784460-not-scheduling-20260830.md).
 >   Current chain heads: 2B-512 **COMPLETE** at step 46,429 (2.68687,
 >   4.674T tokens), 2B-256 **COMPLETE** at step 92,859, 20B-512 at step
 >   10,600, 20B-256 at step 12,000. See
->   [`production/README.md`](production/README.md).
+>   [`production/README.md`](../production/README.md).
 > - **Section 7 (re-arm monitors) is moot** -- the job it names, `8769730`,
 >   is not the one to watch.
 > - Section 4 is already marked RESOLVED and needs nothing; its `c2131f3f2`

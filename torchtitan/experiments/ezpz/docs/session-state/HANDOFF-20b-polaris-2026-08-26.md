@@ -24,11 +24,11 @@ from the transcript.
 >   The chain head is still **step-5600**, unchanged since 2026-08-16, so
 >   the "What to check the moment it starts" list below has not yet been
 >   exercised on hardware. Current state and the full leg-by-leg census:
->   [`production/polaris/README.md`](production/polaris/README.md).
+>   [`production/polaris/README.md`](../production/polaris/README.md).
 > - A zombie-GPU drain ticket went to ALCF on 2026-08-30 covering three
 >   nodes left with a stuck GPU by another user's job -- PBS still
 >   advertises `ngpus=4` on them and reassigns them, so rotation cannot win.
->   [`ops/alcf-ticket-zombie-gpu-nodes-20260827.md`](ops/alcf-ticket-zombie-gpu-nodes-20260827.md).
+>   [`ops/alcf-ticket-zombie-gpu-nodes-20260827.md`](../ops/alcf-ticket-zombie-gpu-nodes-20260827.md).
 
 **Status: handoff COMPLETE.** The session is running on `mbph` as of
 2026-08-27 03:29 UTC -- transcript slug
