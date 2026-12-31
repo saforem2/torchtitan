@@ -3,7 +3,7 @@
 Successor to the held 7-seat v2 umbrella `9203245` (`umbrella-20261214-v2.pbs`).
 This doc covers the new script, its dry runs, a 2-node smoke that trains on it,
 a launch-latency comparison (yeet vs Copper), and the `/lus/flare` quota
-against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd from step 6802 (38 consecutive NaN steps, watchdog-stopped at 02:09 UTC 2026-12-23); the 20B seats stopped logging steps at 02:03 / 04:17 local time 2026-12-22 and their logs are oneCCL `PMPI_Wait` stack dumps from then on. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md) (added in the companion postmortem PR) for the post-mortem.
+against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd from step 6802 (38 consecutive NaN steps, watchdog-stopped at 02:09 UTC 2026-12-23); the 20B seats stopped logging steps at 02:03 / 04:17 local time 2026-12-22 and their logs are oneCCL `PMPI_Wait` stack dumps from then on. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See the [2026-12-31 postmortem](https://github.com/saforem2/torchtitan/pull/160) for the post-mortem (the file lands with that PR).
 
 ## Outcome
 
@@ -26,7 +26,7 @@ against expected checkpoint volume. Production **has** been attempted since this
   across all seven seats is about **0.79 TB**, so the soft quota ran out within
   hours of `9238740` starting — it did: by 2026-12-31 used was 2.019 PiB vs
   1.953 PiB soft (67 TiB over, grace expired). See [Quota](#quota) and the
-  [2026-12-31 postmortem](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md).
+  [2026-12-31 postmortem](https://github.com/saforem2/torchtitan/pull/160).
 
 ## What changed vs `umbrella-20261214-v2.pbs`
 
