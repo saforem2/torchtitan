@@ -11,6 +11,32 @@
 - AuroraGPT `/lus/flare` quota (`lfs quota -p 20149 /lus/flare`, which prints kbytes): used 2,219,446,448,768 KB = 2.019 PiB vs soft 2,147,483,648,000 KB = 1.953 PiB (**67.0 TiB over**), grace expired; hard 2,362,232,012,800 KB = 2.148 PiB (133 TiB headroom to hard). Same reading as the earlier `lfs quota -h` of 2.019P / 1.953P. Quota was not relieved before resubmission.
 - Resubmission `9295826` (`umbrella-v2succ`, PBS queue `large` — the submit script's `#PBS -q prod` is overridden on submit, 2062N, `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, others unchanged, `V2_PIN=bfc26c82f`, `EXPECTED_HEAD=fea313fd8`, dry-run clean) was queued 16:53 UTC. 4B at 2e-5 is an unvalidated mitigation, not a fix. 20B throughput is unaddressed.
 
+### Prune candidates — AuroraGPT `/lus/flare` (proposal only, nothing authorized)
+
+Measured 2026-12-31 (Aurora, `du --apparent-size`; `lfs quota -p 20149 /lus/flare`). **This is a list, not a plan of record. No tier below has been approved; nothing is to be deleted without explicit sign-off from Sam.** Measured per-step sizes: 2B ~16 GB, 4B ~54 GB, 10B ~108 GB, 20B ~217 GB. Quota: 2.019 PiB used / 1.953 PiB soft / 2.148 PiB hard, grace expired.
+
+| tree (under `.../saforem2/torchtitan-ezpz/outputs/checkpoints/`) | steps | est. total | keep (resumable) | prunable if approved |
+|---|---|---|---|---|
+| `agpt-v2-2b-4k-olmo-mix-n256-20261219-a` | 158 | ~2.4T (measured) | `step-15800` | rest, ~2.4T |
+| `agpt-v2-2b-4k-olmo-mix-n512-20261219-b` | 154 | ~2.4T | `step-15400` | rest, ~2.35T |
+| `agpt-v2-4b-4k-olmo-mix-n256-20261219` | 69 | ~3.7T | none resumable (NaN-stopped) | up to ~3.7T, but `step-6841` is the NaN witness and has `.metadata` — keep unless Sam clears it |
+| `agpt-v2-10b-4k-olmo-mix-n256-20261219-a` | 56 | 5.9T (measured) | `step-5600` | rest, ~5.8T |
+| `agpt-v2-10b-4k-olmo-mix-n256-20261219-b` | 58 | 6.2T (measured) | `step-5800` | rest, ~6.1T |
+| `agpt-v2-20b-4k-olmo-mix-n256-20261219-a` | 2 | ~0.42T | `step-200` | ~0.2T |
+| `agpt-v2-20b-4k-olmo-mix-n256-20261219-b` | 5 | ~1.1T | `step-500` | ~0.9T |
+
+Tiers:
+- **Tier 1 (done, 2026-12-31):** the four metadata-less dirs moved to `outputs/checkpoints-quarantine-20261231/` (`2b-256/step-15900` ~16G + three empty dirs). No deletion.
+- **Tier 2 (proposed, not authorized):** delete non-final steps in the seven `20261219` v2 trees, keeping the six resumable heads — roughly 18–19 TB reclaimed.
+- **Tier 3 (proposed, not authorized):** additionally drop the 4B tree (~3.7T more, ~22T total). `step-6841` (NaN) is the only 4B evidence of the failure mode; dropping it forfeits that evidence.
+
+Caveats that bound every tier:
+
+- (a) **Purging these does not get the project back under soft quota.** The soft-overage is ~66 TiB; Tier 3 leaves us well over. The bulk of the usage is elsewhere (the 20B/80B/legacy trees were **not** measured) and has not been surveyed.
+- (b) `9295826` (`RUN_TAG=20261231`) re-inits from scratch, so the `20261219` set is not needed to *run* the resubmit. That is not an argument for deletion: deletion is irreversible.
+- (c) 20B heads `step-200`/`step-500` are the only 20B evidence from this run; 4B `step-6841` is the only NaN witness. Tier 2 preserves them; Tier 3 does not.
+- (d) Approval, not execution speed, is the blocker. No tier has sign-off; treat this section as a request for a decision.
+
 Open: root-cause the `layers.0` NaN; 20B step rate; AuroraGPT quota; whether to resume `...-20261219-*` from last complete steps instead of starting `20261231` from scratch.
 
 ## 2026-12-18: LR finder engine port merged and smoked on all four ALCF systems; open-PR sweep
