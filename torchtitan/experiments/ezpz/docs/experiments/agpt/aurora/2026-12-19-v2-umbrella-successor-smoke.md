@@ -32,7 +32,7 @@ against expected checkpoint volume. Production **has** been attempted since this
 
 | Area | 12-14 script | Successor |
 |---|---|---|
-| Seat tree | 5 per-seat pins, now stale (clones at `873b61ad2`) | one `V2_PIN`, default `bfc26c82f` (origin/ezpz tip, merge of #153), in **new** clones `torchtitan-v2-<seat>-ezpz1219` (`V2_CLONE_SUFFIX`). The 12-14 clones are untouched. Each clone must contain the pin (`cat-file -e`) and have HEAD equal to it, with no tracked edits (exit 16 otherwise). |
+| Seat tree | 5 per-seat pins, now stale (clones at `873b61ad2`) | one `V2_PIN`, default `bfc26c82f` (then-`origin/ezpz` tip, merge of #153; tip is now `988be650a`, #158), in **new** clones `torchtitan-v2-<seat>-ezpz1219` (`V2_CLONE_SUFFIX`). The 12-14 clones are untouched. Each clone must contain the pin (`cat-file -e`) and have HEAD equal to it, with no tracked edits (exit 16 otherwise). |
 | Runtime | frameworks/2026.1.0 overlay venv, torch 2.13.0a0+gitcf30153, ezpz 0.34.4 | `V2_RUNTIME=torch216` (default): `xpu-torch216-sync-5a7a622f16` (torch 2.16.0.dev20261015+xpu, ezpz 0.34.1), pinned utils `ezpz-utils-20261217-96780300.sh` (sha `0702c990...`), `xpu-ld-first-2.16` libsycl/UR shim first on `LD_LIBRARY_PATH`. `V2_RUNTIME=frameworks` keeps the old path for pre-sync pins. |
 | LR | baked per seat (1e-4 / 7e-5 / 5e-5, marked UNCALIBRATED) | **no default**: `LR_V2_2B`, `LR_V2_4B`, `LR_V2_10B`, `LR_V2_20B`. A selected seat whose LR is unset or not a number aborts before launch, in smoke mode too. Only selected seats are checked, so dropping 2B needs no `LR_V2_2B`. |
 | Compiler | n/a | the login gcc (spack gcc 14.3.0) goes ahead of `/usr/bin` on PATH. Triton's Intel backend builds a C++17 helper with the first `g++`, and `/usr/bin/g++` has no `<filesystem>` (job 9237989 failed on a cold Triton cache). |
@@ -135,11 +135,7 @@ Smoke `9238129` (4B LR 3e-4, 10B LR 1e-4; W&B 4B
 | 30 | 7.347 | 2.20 | 7.241 | 3.99 |
 | 40 | 6.961 | 1.42 | 6.903 | 2.11 |
 
-Loss does not rise from step 2 on any seat: step 2 is below step 1 on both.
-Both seats show early spikes at LR 3e-4 with GBS 48 (4B grad_norm ~25 at steps
-3-5, a one-step loss of 16.2 at step 14; 20B loss 19.85 at step 3). Both recover
-inside the run. At this tiny batch these spikes are expected and say nothing
-about the GBS-6144 production LR.
+Step 2 is below step 1 on both seats; step 3 is not (4B 11.089 -> 11.442 at grad_norm ~24, 20B 10.778 -> 19.851 at grad_norm ~110). Both seats recover inside the run. At this tiny batch these spikes are expected and say nothing about the GBS-6144 production LR.
 
 ## Launch latency: yeet vs Copper (job 9238087)
 
@@ -229,11 +225,11 @@ TB/day for each 20B seat. Even the older production 4B rate (781 tps/GPU)
 gives ~4.7 TB/day for the 4B seat alone. So with `CKPT_INTERVAL=100` and
 keep-all:
 
-- the soft quota was already exceeded (this prediction was borne out: by
+- the soft quota was already exceeded (this prediction held: by
   2026-12-31 the project was 67 TiB over soft with grace expired);
-- the hard limit (~225 TB) is reached at far lower write volume than the
-  12-19 estimate assumed, because the 20261219 run wrote ~0.8 TB per
-  100-step round per seat it actually ran.
+- the hard limit (2,362,232,012,800 KB = 2.148 PiB ≈ 2.42 PB) is far above the
+  soft limit; hitting soft first is the operative constraint, and it already
+  has been.
 
 This needs a decision before qsub: free space, and/or raise `CKPT_INTERVAL`
 (500 cuts volume 5x), and/or move old checkpoints off the project.
