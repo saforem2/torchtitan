@@ -21,12 +21,12 @@ Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-92958
 | 2 4B@256 | 1e-4 | 6,870 | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` was saved after NaN steps; contents not verified, treat as not a resume point |
 | 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
 | 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
-| 5 20B-a | 5e-5 | 280 | 6.446 | hung after step 280 (02:03 local); oneCCL `PMPI_Wait` dumps |
-| 6 20B-b | 5e-5 | 507 | 5.676 | hung after step 507 (04:17 local); oneCCL `PMPI_Wait` dumps |
+| 5 20B-a | 5e-5 | 280 | 6.446 | hung after step 280 (02:03 local = 08:03 UTC); oneCCL `PMPI_Wait` dumps; ~0.0032 steps/s over the allocation |
+| 6 20B-b | 5e-5 | 507 | 5.676 | hung after step 507 (04:17 local = 10:17 UTC); oneCCL `PMPI_Wait` dumps; ~0.0059 steps/s over the allocation |
 
 PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 local (02:09 UTC) before the walltime kill.
 
-`9203243` (the 12-14 `-W depend=afterany:9176668` continuation, 2346N, `large`) is no longer in `qstat`; no exit status was recorded at the time. Treat it as lost; its checkpoint dirs are the 20261109/20261111/20261219 trees referenced in the 2026-12-14 entry.
+`9203243` (script `umbrella-20261214-continuation.pbs`, job name `umbrella-20261214c`, `-W depend=afterany:9176668`, 2346N, `large`) is no longer in `qstat`; no exit status was recorded at the time. Treat it as lost; its checkpoint dirs are the 20261109/20261111/20261219 trees referenced in the 2026-12-14 entry.
 
 ### 2. Resubmit `9295826`
 
@@ -37,7 +37,7 @@ Open before this is trustworthy:
 - 4B at 2e-5 is a guess. If it NaNs again, drop the seat.
 - 20B seats did not advance. Resubmitting does not address this.
 - Quota: soft limit exceeded with expired grace. Nothing was deleted to make room.
-- Four incomplete `step-*` dirs were quarantined to `.../torchtitan-ezpz/outputs/checkpoints-quarantine-20261231/` on 2026-12-31 (`2b-256/step-15900`, `2b-512/step-15413`, `10b-a/step-5695`, `10b-b/step-5806`; all missing `.metadata`; the 2B-256 one held 3072 `.distcp` shards, the other three were empty). Remaining `step-*` dirs all have `.metadata`. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 4B `step-6841` (NaN; not a resume point), 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. Starting fresh at `20261231` does not read any of these.
+- Four incomplete `step-*` dirs were quarantined to `.../torchtitan-ezpz/outputs/checkpoints-quarantine-20261231/` on 2026-12-31 (`2b-256/step-15900`, `2b-512/step-15413`, `10b-a/step-5695`, `10b-b/step-5806`; all missing `.metadata`; the 2B-256 one held 3072 `.distcp` shards, the other three were empty). Remaining `step-*` dirs all have `.metadata`. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. `step-6841` (4B) is excluded — written after NaN steps, not verified. Starting fresh at `20261231` does not read any of these.
 
 ### 3. Standing items carried forward
 

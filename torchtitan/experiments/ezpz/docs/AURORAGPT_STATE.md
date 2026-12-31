@@ -282,7 +282,7 @@ Tokens = step x GBS x 8,192.
 | [2B](./production/agpt/2b/n1024/README.md) / [20B 1024N](./production/agpt/20b/n1024/README.md) | `...-n1024-gbs24576` (never created) | crashed at init 2026-05-04, never retried | -- | -- | -- | `8463182` / `8463183` | [production/agpt/2b/n1024/README.md](./production/agpt/2b/n1024/README.md), [production/agpt/20b/n1024/README.md](./production/agpt/20b/n1024/README.md) |
 | [**80B**](./production/agpt/80b/README.md) | none viable | **blocked** (high-dp NaN, Section 4) | -- | nan | -- | `8574385` (SophiaG, 510N, NaN step 18) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
-Nothing is training as of 2026-12-17; as of 2026-12-31, `9295826` is queued (see the 2026-12-31 update above and `journal.md`). Historical (2026-12-06): umbrella `9155162` (2346N, `large`, 24h)
+Nothing has been training since the 2026-12-23 walltime; as of 2026-12-31, `9295826` is queued (see the 2026-12-31 update above and `journal.md`). Historical (2026-12-06): umbrella `9155162` (2346N, `large`, 24h)
 hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176336` (`umbrella-20261206.pbs`, branch `ezpz-followups-20261204`, not merged) is queued
 (continuation `9176668` on `afterany:9176336`, replacing `9176337`, which replaced `9176081`/`9176087`), resuming each seat from its last
 `.metadata`-bearing `step-*` dir and from the checkpoint's stored
