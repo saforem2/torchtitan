@@ -3,7 +3,8 @@
 AdamW LR sweeps for the `agpt_v2_*_4k_olmo_mix` configs (4K context, OLMo-2
 tokenizer, `default_adamw`; activation remat left at each config's default), run
 on Sunspot. 100 points per curve; sweep window differs by run (all runs at
-GBS 192: 1e-8..1e-2; all runs at GBS >= 768: 1e-8..1e-1). See the
+GBS 192, plus the original 10B/20B GBS 768 runs: 1e-8..1e-2; all other
+runs at GBS >= 768: 1e-8..1e-1). See the
 `learning_rate` column in each CSV; do not read one window off another row.
 Raw CSVs are checked in under [`data/2026-12-v2-olmo2-gbs-sweep/`](data/2026-12-v2-olmo2-gbs-sweep/);
 one file per `(model, global_batch_size)` cell. One curve per file, 100 points
