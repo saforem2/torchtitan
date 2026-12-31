@@ -92,6 +92,7 @@ for lbs in ${ANCHOR_LBS}; do
         echo "ANCHOR_BEGIN $(date -Is) ${tag} OMP_NUM_THREADS=${OMP_NUM_THREADS-unset} CCL_OP_SYNC=${CCL_OP_SYNC-unset} CCL_PROCESS_LAUNCHER=${CCL_PROCESS_LAUNCHER-unset}"
         ezpz launch python3 -m torchtitan.experiments.ezpz.train \
             --module=ezpz.agpt --config=agpt_2b_real --checkpoint.no-enable \
+            --hf-assets-path="${ANCHOR_ROOT}/assets/hf/gemma-7b" \
             --training.local-batch-size="${lbs}" --training.seq-len=8192 \
             --dataloader.num-workers=0 --training.steps="${ANCHOR_STEPS}" \
             > "${OUT}/${tag}.log" 2>&1
