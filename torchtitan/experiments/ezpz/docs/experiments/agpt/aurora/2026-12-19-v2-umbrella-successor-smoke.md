@@ -3,7 +3,7 @@
 Successor to the held 7-seat v2 umbrella `9203245` (`umbrella-20261214-v2.pbs`).
 This doc covers the new script, its dry runs, a 2-node smoke that trains on it,
 a launch-latency comparison (yeet vs Copper), and the `/lus/flare` quota
-against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd from step 6802 (38 consecutive NaN steps, watchdog-stopped at 02:09 UTC 2026-12-23); the 20B seats averaged ~0.1 steps/s. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md) (added in the companion postmortem PR) for the post-mortem.
+against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd from step 6802 (38 consecutive NaN steps, watchdog-stopped at 02:09 UTC 2026-12-23); the 20B seats stopped logging steps at 02:03 / 04:17 local time 2026-12-22 and their logs are oneCCL `PMPI_Wait` stack dumps from then on. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md) (added in the companion postmortem PR) for the post-mortem.
 
 ## Outcome
 
@@ -21,10 +21,12 @@ against expected checkpoint volume. Production **has** been attempted since this
   clones, which were moved to `873b61ad2` after that qsub. `DRY_RUN=1` on it
   exits 16 at the pin check:
   `FATAL: trainer 0 HEAD 873b61ad2... does not match pinned 44f538361...`.
-- Quota: AuroraGPT on `/lus/flare` has about **4.8 TB left under the soft
-  quota**. One 100-step checkpoint round across all seven seats is about
-  **0.79 TB**, so the soft quota runs out after about 6 rounds (600 steps). See
-  [Quota](#quota).
+- Quota (at the time of the 2026-12-19 measurement): AuroraGPT on `/lus/flare`
+  had **~4.8 TB left under the soft quota**. One 100-step checkpoint round
+  across all seven seats is about **0.79 TB**, so the soft quota ran out within
+  hours of `9238740` starting — it did: by 2026-12-31 used was 2.019 PiB vs
+  1.953 PiB soft (67 TiB over, grace expired). See [Quota](#quota) and the
+  [2026-12-31 postmortem](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md).
 
 ## What changed vs `umbrella-20261214-v2.pbs`
 
@@ -188,14 +190,23 @@ built for this test next to the venv).
 
 ## Quota
 
-Measured 2026-12-19 with `lfs quota -p 20149 /lus/flare` (project AuroraGPT;
-`myquota` agrees: 1.949P / 1.953P):
+Measured 2026-12-19 with `lfs quota -p 20149 /lus/flare` (`lfs quota` prints
+kbytes): `lfs quota -h` showed 1.949P / 1.953P at the time; re-measured
+2026-12-31 the numbers are used 2,219,446,448,768 KB (2.019 PiB) vs soft
+2,147,483,648,000 KB (1.953 PiB), hard 2,362,232,012,800 KB (2.148 PiB),
+**grace expired, 67 TiB over soft**. Headroom at the time of the 2026-12-19
+measurement:
 
-| | KiB | |
-|---|---:|---|
-| used | 2,142,827,164,728 | |
-| soft quota | 2,147,483,648,000 | **4.77 TB headroom** (99.8% used) |
-| hard limit | 2,362,232,012,800 | 224.7 TB headroom |
+| | KiB (2026-12-19) |
+|---|---:|
+| used | 2,142,827,164,728 |
+| soft quota | 2,147,483,648,000 |
+| hard limit | 2,362,232,012,800 |
+
+The 2026-12-19 estimate that the soft quota would be hit "within a few rounds"
+was borne out: by 2026-12-31 the project was 67 TiB over soft with grace
+expired. No further deletion is authorized; a prune candidate list is being
+prepared separately.
 
 Checkpoint size: AdamW DCP is about 12.0 bytes/param, measured from existing v2
 checkpoints (4B `step-9900` 56.97 GB, 10B `step-9900` 115.68 GB). Parameter
@@ -218,9 +229,11 @@ TB/day for each 20B seat. Even the older production 4B rate (781 tps/GPU)
 gives ~4.7 TB/day for the 4B seat alone. So with `CKPT_INTERVAL=100` and
 keep-all:
 
-- the soft quota (4.8 TB) is exceeded within the first hour or two of a
-  7-seat run, and the Lustre grace period starts;
-- the hard limit (~225 TB) is reached in a few days at these rates.
+- the soft quota was already exceeded (this prediction was borne out: by
+  2026-12-31 the project was 67 TiB over soft with grace expired);
+- the hard limit (~225 TB) is reached at far lower write volume than the
+  12-19 estimate assumed, because the 20261219 run wrote ~0.8 TB per
+  100-step round per seat it actually ran.
 
 This needs a decision before qsub: free space, and/or raise `CKPT_INTERVAL`
 (500 cuts volume 5x), and/or move old checkpoints off the project.
