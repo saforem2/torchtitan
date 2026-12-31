@@ -4,6 +4,50 @@
 
 ---
 
+
+## 2026-12-31
+
+> [!IMPORTANT]
+> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at ~step 6833 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019P / 1.953P, grace expired).
+
+### 1. `9238740` postmortem
+
+Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md](../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md). Numbers below are from `trainer-*.console.log` and `qstat` on 2026-12-31.
+
+| Seat | LR | Last step | Loss | Notes |
+|---|---|---|---|---|
+| 0 2B@256 | 1e-4 | 15,899 | 2.932 | recurring oneCCL allreduce `RuntimeError`; not fatal |
+| 1 2B@512 | 1e-4 | 15,411 (attempt 2) | 2.933 | attempt 1 exited `rc=137` at 70,797 s |
+| 2 4B@256 | 1e-4 | 6,840 | NaN | stopped by watchdog at 02:09 UTC 12-23; `.nan-stop` marker; `step-6841` is the last checkpoint |
+| 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
+| 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
+| 5 20B-a | 5e-5 | 280 | 6.446 | ~0.1 steps/s |
+| 6 20B-b | 5e-5 | 507 | 5.676 | ~0.1 steps/s |
+
+PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 before the walltime kill.
+
+`9203243` (the 12-14 `-W depend=afterany:9176668` continuation, 2346N, `large`) is no longer in `qstat`; no exit status was recorded at the time. Treat it as lost; its checkpoint dirs are the 20261109/20261111/20261219 trees referenced in the 2026-12-14 entry.
+
+### 2. Resubmit `9295826`
+
+Submitted 2026-12-31 16:53 UTC (`prod`, `select=2062`, 24h, `-r y`). Wrapper: `/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-v2succ-submit-20261231.B9VM3O/umbrella-v2succ-20261231.pbs`. Differences from `9238740`: `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, `EXPECTED_HEAD=fea313fd8` (`ezpz` HEAD after #158), `V2_PIN=bfc26c82f` unchanged, everything else unchanged (`SMOKE=0`, `MULTI_ONLY=0:1:2:3:4:5:6`). Dry-run on the login node passed (all seats report HEAD, manifest 24576 files, `dp`/`gbs` match). No checkpoint dirs were pre-created; the run starts from step 0.
+
+Open before this is trustworthy:
+
+- 4B at 2e-5 is a guess. If it NaNs again, drop the seat.
+- 20B seats did not advance. Resubmitting does not address this.
+- Quota: soft limit exceeded with expired grace. Nothing was deleted to make room.
+- The newest `20261219` checkpoint dirs for 2B-256 (`step-15900`), 2B-512 (`step-15413`) and 10B-a/b (`step-5695`/`step-5806`) are cut off (no `.metadata`); previous steps (`15800`, `15400`, `5600`, `5800`) are intact. 4B `step-6841` (NaN) and 20B `step-200`/`step-500` have `.metadata`. Starting fresh at `20261231` does not read any of these.
+
+### 3. Standing items carried forward
+
+- 12-14/12-19 seat checkpoints are not in a merged/resumable state for the 10B rollback (`step-32500` / `step-32534` renamed to `*.pre-rollback-20261214`); still unresolved.
+- 10B NaN root cause (step 32533, 12-13) and the 4B NaN (step ~6833, 12-22) now share a signature; treat them as one bug.
+- `ezpz-followups-20261204` still unmerged; the umbrella scripts in it are what production runs.
+- PR #130 (token-count metric) still unmerged.
+
+---
+
 ## 2026-12-14
 
 > [!IMPORTANT]

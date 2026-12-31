@@ -1,17 +1,18 @@
 ---
 author: Sam Foreman
-date: 2026-12-07
+date: 2026-12-31
 ---
 
 # AuroraGPT: State of the Project and Onboarding Guide
 
-> Snapshot: **2026-12-07**, `ezpz` branch HEAD [`059f029cc`](https://github.com/saforem2/torchtitan/commit/059f029cc) (PRs #128 and #131 merged). One page covering
+> Snapshot: **2026-12-31** (see Update 2026-12-31 above). Previous snapshot 2026-12-07 at `ezpz` `059f029cc` (PRs #128 and #131). One page covering
 > pre-training, post-training, running, evals, performance, and open work.
 > **Updated 2026-12-05** for: the merged-tree resume fixes (2.6), 20B MMLU-5 on
 > Aurora (section 6), the oneCCL allgather bug (7.5), the private 2B releases (3.0),
 > and the upstream sync ([PR #129](https://github.com/saforem2/torchtitan/pull/129), merged into PR #128 at `2cf5f180c`; Sunspot
 > and Polaris smokes pass, 2.6).
-> **Updated 2026-12-07** for: Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`; merged into `ezpz` as `059f029cc`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
+> **Updated 2026-12-31** for: v2 umbrella `9238740` (fresh-init, `ezpz` `bfc26c82f`, torch 2.16) running 2026-12-22 -> 2026-12-23; 4B seat NaN at ~step 6833 (watchdog-stopped); 20B seats stalled at ~0.1 steps/s; PBS killed the job at the 24h walltime; resubmit `9295826` queued with `RUN_TAG=20261231` and 4B LR `2e-5`. AuroraGPT `/lus/flare` over soft quota (2.019P / 1.953P, grace expired). See [journal.md](journal.md) and [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md](experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md).
+> **Updated 2026-12-18** for: Aurora maintenance (login nodes unreachable, `9176336`/`9176668` unchanged and queued), the Sunspot/Polaris evidence for [PR #131](https://github.com/saforem2/torchtitan/pull/131) (upstream sync `6706960065`, Sunspot `12486774`, Polaris `7956150`/`7956172`/`7956271`/`7956877`; merged into `ezpz` as `059f029cc`) and [PR #130](https://github.com/saforem2/torchtitan/pull/130) (token-count metric; Sunspot re-run `12486882` against the exact PR head `43ca3282e`).
 > **Updated 2026-12-06** for: the 20B one-step ~1000x loss spikes in `9155162` and the
 > token-count backport ([PR #130](https://github.com/saforem2/torchtitan/pull/130), open) with its per-seat clone pins (8.4, 8.5), the
 > backport smokes (`9176480`, `9176483`, `9176647`), the `9176336`/`9176668` relaunch pair
@@ -281,7 +282,7 @@ Tokens = step x GBS x 8,192.
 | [2B](./production/agpt/2b/n1024/README.md) / [20B 1024N](./production/agpt/20b/n1024/README.md) | `...-n1024-gbs24576` (never created) | crashed at init 2026-05-04, never retried | -- | -- | -- | `8463182` / `8463183` | [production/agpt/2b/n1024/README.md](./production/agpt/2b/n1024/README.md), [production/agpt/20b/n1024/README.md](./production/agpt/20b/n1024/README.md) |
 | [**80B**](./production/agpt/80b/README.md) | none viable | **blocked** (high-dp NaN, Section 4) | -- | nan | -- | `8574385` (SophiaG, 510N, NaN step 18) | [production/agpt/80b/README.md](./production/agpt/80b/README.md) |
 
-Nothing is training as of 2026-12-06: umbrella `9155162` (2346N, `large`, 24h)
+Nothing is training as of 2026-12-17; as of 2026-12-31, `9295826` is queued (see the 2026-12-31 update above and `journal.md`). Historical (2026-12-06): umbrella `9155162` (2346N, `large`, 24h)
 hit walltime 2026-12-06 12:13 UTC ([write-up](./production/2026-12-06-umbrella-9155162.md)); relaunch `9176336` (`umbrella-20261206.pbs`, branch `ezpz-followups-20261204`, not merged) is queued
 (continuation `9176668` on `afterany:9176336`, replacing `9176337`, which replaced `9176081`/`9176087`), resuming each seat from its last
 `.metadata`-bearing `step-*` dir and from the checkpoint's stored

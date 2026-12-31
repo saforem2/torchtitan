@@ -1,6 +1,6 @@
 # Production Training — agpt 4B (4.64B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-17. Aurora status row read from disk and W&B
+> **Last updated:** 2026-12-31 (4B seat in `9238740` NaN'd at ~step 6833; resubmit `9295826` queued with LR `2e-5`; [write-up](../../../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md)). Aurora status row read from disk and W&B
 > 2026-12-17; job rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03;
 > Sirius/Polaris queue state from `qstat -x` at 2026-12-03 03:18 UTC.
@@ -9,6 +9,8 @@ The agpt-v2 4.64B model: `5b_olmo2tok` geometry (dim 3072, 40 layers, 24 heads,
 8 KV heads, vocab 100352), OLMo-3 tokenizer (byte-identical to OLMo-2-1124-7B),
 4096-token sequences, text tokenized on the fly by Grain. Some pages and job
 names use the geometry name `5b`. Its 9.48B twin is [agpt 10B](../10b/README.md).
+
+> **2026-12-31 -- fresh v2 4B NaN'd.** `9238740` seat 2 (`agpt_v2_4b_4k_olmo_mix`, 256N, GBS 6144, `1e-4`, fresh init, `RUN_TAG=20261219`) reached `step-6841`, then logged all-NaN gradients from step ~6833 (`grad_norm: nan`, `tok_embeddings.weight` + `layers.0.attention.qkv_linear.wqkv.weight` = NaN, `weight_absmax_local=5.34`, `weight_norm_global=16571`). The boost supervisor stopped the seat at 2026-12-23 02:09 UTC (`trainer-2.nan-stop`). Same signature as the 2026-12-13 10B NaN (`n_layers_nonfinite`, `tok_embeddings` + `layers.0.*`). **Not** the `9155162` ~1000x token-count spike; not the CXI/`OFI poll failed` pattern; not data-related (2B/10B at the same manifest were fine). LR `1e-4` at this fresh init is implicated but not proven. Resubmit `9295826` (queued 2026-12-31 16:53 UTC) uses `2e-5` and a fresh `RUN_TAG=20261231`; the `20261219` `step-6841` checkpoint is NaN-adjacent and is not being resumed. AuroraGPT `/lus/flare` is over its soft quota (2.019P / 1.953P).
 
 ## Status
 

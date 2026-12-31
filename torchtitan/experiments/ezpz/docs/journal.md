@@ -1,5 +1,18 @@
 # Development Journal
 
+## 2026-12-31: v2 umbrella `9238740` burned a 24h allocation; resubmit `9295826` queued with 4B LR 2e-5
+
+`9238740` (`umbrella-v2succ`, submitted 12-19 23:10, started 12-22 04:45, killed by PBS at the 86400 s walltime on 12-23 04:45) is the first production run of the `bfc26c82f` / torch-2.16 stack at full 7-seat scale. Results in [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md); the successor script write-up is on branch `feat/ezpz-v2-umbrella-successor` (not merged).
+
+- 4B seat (`LR 1e-4`, fresh init) NaN'd at step ~6833-6840 (`tok_embeddings` + `layers.0.*` grad norm = NaN) and was stopped by the boost watchdog at 02:09 on 12-23. Same signature as the 12-10 and 12-13 10B NaNs. Not data, not the 20B `9155162` stall pattern. Root cause not established.
+- 20B seats made almost no progress: 280 / 507 steps in ~24h (~0.1 step/s), loss ~6.4 / 5.7. 10B a/b reached 5693 / 5804 (loss 2.78 / 2.80) and are the only seats that look healthy. 2B seats reached 15899 / 15411 with intermittent oneCCL allreduce `RuntimeError`s that did not stop training.
+- `9203243` (the 12-14 `afterany:9176668` continuation) is gone from `qstat`; its exit status was not captured.
+- Checkpoints: `.../outputs/checkpoints/agpt-v2-*-20261219*` on Aurora. Latest dirs for 2B-256 (`step-15900`, 3072 files, no `.metadata`), 2B-512 (`step-15413`, empty) and 10B-a/b (`step-5695`/`step-5806`, empty) are cut off; the previous steps (`15800`, `15400`, `5600`, `5800`) have `.metadata` and are the resumable heads. 4B `step-6841` (NaN) and 20B `step-200`/`step-500` have `.metadata`.
+- AuroraGPT `/lus/flare` is at 2.019P vs 1.953P soft quota, grace expired (`lfs quota -h -p 20149`). The run added ~0.8 TB per 100 steps x ~7 seats; quota was not relieved before resubmission.
+- Resubmission `9295826` (`umbrella-v2succ`, `prod`, 2062N, `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, others unchanged, `V2_PIN=bfc26c82f`, `EXPECTED_HEAD=fea313fd8`, dry-run clean) was queued 16:53 UTC. 4B at 2e-5 is an unvalidated mitigation, not a fix. 20B throughput is unaddressed.
+
+Open: root-cause the `layers.0` NaN; 20B step rate; AuroraGPT quota; whether to resume `...-20261219-*` from last complete steps instead of starting `20261231` from scratch.
+
 ## 2026-12-18: LR finder engine port merged and smoked on all four ALCF systems; open-PR sweep
 
 **LR finder (#150, merged `143eeb6db`; #149 closed as superseded).** `lr_finder.py` now reads optimizers, schedulers, checkpointer and step from `trainer.engine`. Fixed along the way: the manual `trainer.step += 1` double-counted every step (finder metrics and checkpoint steps were 2x the finder step), the data iterator now comes from the ezpz `microbatch_generator()`, `LRF_CHECKPOINT_ENABLE=0` runs a non-resumable sweep instead of exiting 2, and the launcher parses the real `suggested LR` line instead of printing `N/A`. Sunspot 2N smoke `12488690` plus 55 unit tests: [2026-12-17-engine-port-smoke-sunspot.md](./experiments/lr-finder/2026-12-17-engine-port-smoke-sunspot.md).

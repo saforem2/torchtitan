@@ -1,7 +1,9 @@
 # Production Training — agpt 20B
 
-> Last updated: 2026-12-17
+> Last updated: 2026-12-31 (v2 20B seats in `9238740` made almost no progress: ~280 / ~507 steps in 24h, loss 6.45 / 5.68; resubmit `9295826` queued with `RUN_TAG=20261231`; [write-up](../../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md))
 >
+> **2026-12-31 — v2 fresh-init 20B seats did not train.** In `9238740`, seats 5/6 (`agpt_v2_20b_4k_olmo_mix`, 256N, GBS 6144, `LR=5e-5`, `RUN_TAG=20261219`) reached `step-280` (loss 6.446) and `step-507` (loss 5.676) in ~24h — ~0.1 steps/s, vs ~9 steps/min on 2B/10B in the same job. Not a crash: both processes were alive and emitting step lines until PBS killed the job at the walltime. Likely throughput collapse at this shape on this pin; not root-caused. Resubmit `9295826` does not address this; treat the 20B seats as unproven.
+
 > **2026-12-03: all three 20B seats idle after umbrella `9146603` (Dec 1-3, 24h
 > walltime); relaunch `9155162` queued** ([journal](../../../journal.md) 2026-12-03,
 > [production README](../../README.md#umbrella-chronology-nov-dec-2026)):

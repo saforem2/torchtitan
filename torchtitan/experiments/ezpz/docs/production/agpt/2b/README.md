@@ -1,11 +1,14 @@
 # Production Training — agpt 2B
 
-> Last updated: 2026-12-04
+> Last updated: 2026-12-31 (v2 fresh-init 2B seats in `9238740` trained to `step-15899`/`step-15411` with recurring oneCCL allreduce `RuntimeError`s that did not stop training; resubmit `9295826` queued with `RUN_TAG=20261231`; [write-up](../../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md))
 >
 > Current v2 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
 > [`../historical/v1-bf16/`](../historical/v1-bf16/README.md) along
 > with the diagnosis link.
+
+> [!NOTE]
+> **2026-12-31 (`9238740` / `9295826`).** The fresh-init v2 2B seats ran `LR=1e-4` on `agpt-v2-2b-4k-olmo-mix`. Seat 0 (256N) reached `step-15899` (loss 2.93, resumable head `step-15800`); seat 1 (512N) reached `step-15411` on attempt 2 after attempt 1 exited `rc=137` at 70,797 s (resumable head `step-15400`). Both seats logged repeated `oneCCL: allreduce_scaleout_sycl.cpp ... atl_comm->wait` RuntimeErrors in the console logs; training continued past them. Both were cut off by the 24 h walltime on 2026-12-23. `9295826` re-runs the same config with `RUN_TAG=20261231`.
 
 > [!IMPORTANT]
 > **2026-12-03 heads** (production README [glance table](../../README.md#status-at-a-glance)):
