@@ -1,6 +1,6 @@
 # Production Training — agpt 2B
 
-> Last updated: 2026-12-31 (v2 fresh-init 2B seats in `9238740` trained to `step-15899`/`step-15411` with recurring oneCCL allreduce `RuntimeError`s that did not stop training; resubmit `9295826` queued with `RUN_TAG=20261231`; [write-up](../../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md))
+> Last updated: 2026-12-31 (v2 fresh-init 2B seats in `9238740` trained to `step-15899`/`step-15411` with recurring oneCCL allreduce `RuntimeError`s that did not stop training; resubmit `9295826` queued with `RUN_TAG=20261231`; [write-up](../../../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md))
 >
 > Current v2 production runs on `--training.dtype=float32`.
 > Historical v1 (bf16-tainted) runs are archived at
