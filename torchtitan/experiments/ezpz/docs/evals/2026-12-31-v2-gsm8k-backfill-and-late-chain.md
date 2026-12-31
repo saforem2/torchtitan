@@ -84,16 +84,31 @@ already exited with status 1 on their own. No results were lost (none
 existed). See the caveat section of this file and the chat report for the
 deletion disclosure.
 
-### What is needed to unblock
+### Interim path (2026-12-31, in progress)
 
-1. Storage owner raises the project quota or grants a new grace period
-   (reduce usage below 2.147 PB, or get an increase), or
-2. the eval exports are redirected to a filesystem with headroom. tegu has
-   ~951 TB free, but Aurora -> tegu transfer needs either Globus (session
-   token expired 2026-12-17; needs an interactive `globus login`) or another
-   supported path; and `KEEP_HF` would need to be set so exports survive for
-   copying.
-3. Once unblocked: rerun the three chains. Step lists used:
+`myprojectquotas` (not `lfs quota` eyeballing) shows the real numbers:
+AuroraGPT 2.019P/1.953P (expired), `datascience` 424T/500T, `datascience_collab`
+35.05T/50T. `/lus/flare/projects/datascience` (project 2297) has ~76 TiB
+headroom, so it is the interim target for HF exports. A guarded driver
+(`~/eval-prod-chain-jobs/eval-late-datascience.sh`, PBS job `9297024`,
+queue `capacity`) exports in priority order (4B-114800 head, cooldown-66000
+head, 10B-52800 head, then 4B-110000, 10B-50000, 4B-105000, cooldown-65500,
+10B-45000, 4B-100000, cooldown-65000, 10B-40000, 4B-95000, cooldown-64500,
+10B-35000, 4B-90000, cooldown-64000, 4B-85000), stops if headroom to the
+`datascience` soft quota drops below 15 GiB, keeps the HF exports under
+`/lus/flare/projects/datascience/foremans/eval-exports-v2/<chain>/step-<N>/hf`,
+and merges eval results there too (nothing on `/lus/flare/projects/AuroraGPT`
+is written). GSM8K runs only at the three chain heads.
+
+### What is still needed for the full sweep
+
+1. Storage owner raises the AuroraGPT project quota or grants a new grace
+   period, OR
+2. export the full late-chain set to `datascience` as above (job 9297024 is
+   doing this in priority order and will stop at the 15 GiB guard), then
+   resume remaining steps after quota recovery or after acceptance of the
+   partial set.
+3. Step lists used:
    - `4b-v2`: 85000 90000 95000 100000 105000 110000 114800 (GSM8K at 114800)
    - `4b-v2-cooldown`: 56250..66000 step 250 (GSM8K at 66000)
    - `10b-v2`: 35000 40000 45000 50000 52800 (GSM8K at 52800)
