@@ -8,7 +8,7 @@
 ## 2026-12-31
 
 > [!IMPORTANT]
-> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019P / 1.953P, grace expired).
+> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019 PiB used vs 1.953 PiB soft, 67 TiB over, grace expired 2026-12-31).
 
 ### 1. `9238740` postmortem
 
@@ -18,7 +18,7 @@ Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-92958
 |---|---|---|---|---|
 | 0 2B@256 | 1e-4 | 15,899 | 2.932 | recurring oneCCL allreduce `RuntimeError`; not fatal |
 | 1 2B@512 | 1e-4 | 15,411 (attempt 2) | 2.933 | attempt 1 exited `rc=137` at 70,797 s |
-| 2 4B@256 | 1e-4 | 6,870 (attempt 3) | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` is the last checkpoint |
+| 2 4B@256 | 1e-4 | 6,870 | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` holds NaN weights — not a resume point |
 | 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
 | 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
 | 5 20B-a | 5e-5 | 280 | 6.446 | ~0.1 steps/s |
@@ -37,7 +37,7 @@ Open before this is trustworthy:
 - 4B at 2e-5 is a guess. If it NaNs again, drop the seat.
 - 20B seats did not advance. Resubmitting does not address this.
 - Quota: soft limit exceeded with expired grace. Nothing was deleted to make room.
-- All `step-*` checkpoint dirs under `.../torchtitan-ezpz/outputs/checkpoints/agpt-v2-*-20261219*` have `.metadata`; none are missing it. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 4B `step-6841` (NaN), 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. Starting fresh at `20261231` does not read any of these.
+- Four incomplete `step-*` dirs were quarantined to `.../torchtitan-ezpz/outputs/checkpoints-quarantine-20261231/` on 2026-12-31 (`2b-256/step-15900`, `2b-512/step-15413`, `10b-a/step-5695`, `10b-b/step-5806`; all missing `.metadata`; the 2B-256 one held 3072 `.distcp` shards, the other three were empty). Remaining `step-*` dirs all have `.metadata`. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 4B `step-6841` (NaN; not a resume point), 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. Starting fresh at `20261231` does not read any of these.
 
 ### 3. Standing items carried forward
 
