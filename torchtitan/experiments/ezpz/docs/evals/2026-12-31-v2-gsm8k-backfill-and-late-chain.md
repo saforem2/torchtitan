@@ -90,7 +90,7 @@ deletion disclosure.
 AuroraGPT 2.019P/1.953P (expired), `datascience` 424T/500T, `datascience_collab`
 35.05T/50T. `/lus/flare/projects/datascience` (project 2297) has ~76 TiB
 headroom, so it is the interim target for HF exports. A guarded driver
-(`~/eval-prod-chain-jobs/eval-late-datascience.sh`, PBS job `9297024`,
+(`~/eval-late-ds/eval-late-datascience.sh` (under `/home/foremans`, because `~/eval-prod-chain-jobs` is a symlink into the over-quota AuroraGPT flare and rejects writes with EDQUOT), PBS job `9297331` (an earlier submission, `9297024`, died instantly on an `lmod`/`set -u` clash: `ZSH_EVAL_CONTEXT` was unset),
 queue `capacity`) exports in priority order (4B-114800 head, cooldown-66000
 head, 10B-52800 head, then 4B-110000, 10B-50000, 4B-105000, cooldown-65500,
 10B-45000, 4B-100000, cooldown-65000, 10B-40000, 4B-95000, cooldown-64500,
