@@ -30,7 +30,7 @@ PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost su
 
 ### 2. Resubmit `9295826`
 
-Submitted 2026-12-31 16:53 UTC (`prod`, `select=2062`, 24h, `-r y`). Wrapper: `/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-v2succ-submit-20261231.B9VM3O/umbrella-v2succ-20261231.pbs`. Differences from `9238740`: `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, `EXPECTED_HEAD=fea313fd8` (`ezpz` HEAD after #158), `V2_PIN=bfc26c82f` unchanged, everything else unchanged (`SMOKE=0`, `MULTI_ONLY=0:1:2:3:4:5:6`). Dry-run on the login node passed (all seats report HEAD, manifest 24576 files, `dp`/`gbs` match). No checkpoint dirs were pre-created; the run starts from step 0.
+Submitted 2026-12-31 16:53 UTC (`select=2062`, 24h, `-r y`; PBS `queue = large` though the script asks for `-q prod`). Wrapper: `/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-v2succ-submit-20261231.B9VM3O/umbrella-v2succ-20261231.pbs`. Differences from `9238740`: `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, `EXPECTED_HEAD=fea313fd8` (a commit on `ezpz`, not the #158 merge; `#158` merged as `988be650a`), `V2_PIN=bfc26c82f` unchanged, everything else unchanged (`SMOKE=0`, `MULTI_ONLY=0:1:2:3:4:5:6`). Dry-run on the login node passed (all seats report HEAD, manifest 24576 files, `dp`/`gbs` match). No checkpoint dirs were pre-created; the run starts from step 0.
 
 Open before this is trustworthy:
 
