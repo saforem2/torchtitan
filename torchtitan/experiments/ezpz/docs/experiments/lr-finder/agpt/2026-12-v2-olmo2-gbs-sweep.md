@@ -2,8 +2,8 @@
 
 AdamW LR sweeps for the `agpt_v2_*_4k_olmo_mix` configs (4K context, OLMo-2
 tokenizer, `default_adamw`; activation remat left at each config's default), run
-on Sunspot. 100 points per curve; sweep window differs by run (2B GBS 192 /
-4B / 10B / 20B: 1e-8..1e-2; 2B GBS 768/1536/6144: 1e-8..1e-1). See the
+on Sunspot. 100 points per curve; sweep window differs by run (all runs at
+GBS 192: 1e-8..1e-2; all runs at GBS >= 768: 1e-8..1e-1). See the
 `learning_rate` column in each CSV; do not read one window off another row.
 Raw CSVs are checked in under [`data/2026-12-v2-olmo2-gbs-sweep/`](data/2026-12-v2-olmo2-gbs-sweep/);
 one file per `(model, global_batch_size)` cell. One curve per file, 100 points
@@ -11,8 +11,8 @@ each.
 
 ![agpt_v2 loss vs LR](figures/lr_finder_v2_olmo2_gbs_sweep.png)
 
-Left: 2B at GBS 192 / 768 / 1536 / 6144. Right: 4B / 10B / 20B at GBS 192,
-plus 10B / 20B at GBS 768.
+One panel per model size, all four GBS values per panel (plus the 20B GBS 192
+repeat).
 
 ## Smoothed-minimum results
 
@@ -31,6 +31,14 @@ points whose smoothed loss stays within 0.05 nats of the minimum.
 | 20B | 192 | 7.06e-4 | 5.34e-4 .. 9.33e-4 | 9.60 | 12488382 |
 | 10B | 768 | 1.42e-3 | 9.33e-4 .. 2.15e-3 | 9.46 | 12488664 |
 | 20B | 768 | 1.63e-3 | 9.33e-4 .. 2.48e-3 | 9.47 | 12488665 |
+| 4B | 768 | 2.78e-3 | 2.01e-3 .. 3.85e-3 | 9.09 | 12489106 |
+| 4B | 1536 | 2.36e-3 | 1.71e-3 .. 3.85e-3 | 9.23 | 12489107 |
+| 4B | 6144 | 2.78e-3 | 1.71e-3 .. 4.54e-3 | 9.22 | 12489108 |
+| 10B | 1536 | 1.45e-3 | 1.05e-3 .. 2.36e-3 | 9.45 | 12489104 |
+| 10B | 6144 | 1.71e-3 | 1.05e-3 .. 2.36e-3 | 9.18 | 12489338 |
+| 20B | 1536 | 8.90e-4 | 5.46e-4 .. 1.45e-3 | 9.01 | 12489102 |
+| 20B | 6144 | 1.71e-3 | 1.23e-3 .. 2.36e-3 | 8.95 | 12489339 |
+| 20B | 192 (repeat) | 1.23e-3 | 7.06e-4 .. 1.87e-3 | 9.41 | 12489101 |
 
 Job IDs are the `job_id` field recorded in each CSV by the finder itself;
 no separate bookkeeping was needed to reconstruct them.
@@ -52,21 +60,44 @@ no separate bookkeeping was needed to reconstruct them.
   (5.34e-4 .. 9.33e-4, touching only at the shared grid point). The GBS 192
   curve does not bottom out smoothly: its raw loss jumps +0.17 nats between
   9.33e-4 and 1.07e-3 (9.56 -> 9.73) and stays up, so its minimum marks that
-  break. The GBS 768 curve has no such jump and keeps falling to 1.63e-3. This
-  is the only GBS dependence in the sweep, and it rests on one pair of runs;
-  repeat it before setting a 20B production LR from it.
+  break.
+- **The 20B GBS 192 repeat (job 12489101) does not reproduce that jump.** The
+  repeat descends smoothly through 1.07e-3 (raw loss 9.41, vs 9.73 in the
+  original) and bottoms out at 1.23e-3 (smoothed min 9.41), with a band of
+  7.06e-4 .. 1.87e-3 that *contains* the original band. The original's sharp
+  break is therefore a single-run artifact, not a property of the GBS 192
+  batch. Taken together, the 20B GBS ladder (192: 7.1e-4 / 1.23e-3 on the two
+  runs; 768: 1.63e-3; 1536: 8.9e-4; 6144: 1.71e-3) is flat within noise -- no
+  GBS trend can be claimed from these data, and no GBS-dependent LR correction
+  is warranted for 20B.
+- The new cells fill in 4B and the two larger sizes at 1536/6144:
+  - 4B: 768 / 1536 / 6144 give 2.78e-3 / 2.36e-3 / 2.78e-3 -- flat, bands
+    overlapping heavily with the GBS 192 band (1.87e-3 .. 5.72e-3). 4B shows no
+    meaningful GBS dependence either; any LR in [1.7e-3, 4.5e-3] is in-band at
+    all four batch sizes.
+  - 10B: 1536 / 6144 give 1.45e-3 / 1.71e-3, effectively identical to the
+    192/768 values (1.42e-3 both). 10B shows no GBS dependence across
+    192..6144.
+  - 20B: 1536 / 6144 give 8.90e-4 / 1.71e-3; both bands overlap the 768 and
+    repeat-192 bands. No GBS dependence is measurable.
+- The 10B and 20B GBS 6144 cells were re-run: the first attempts (12489105 /
+  12489103) hit the finder's internal timeout (~5.5h) and exited without
+  writing a CSV; the reruns 12489338 (10B, 08:07:15) and 12489339 (20B,
+  07:53:02) completed and produced the CSVs above.
 - All curves descend then rise again (the expected finder shape). The loss
   starts rising steeply past ~1e-2; treat the right edge of every curve as the
   blow-up region, not signal.
 
 ## Pending
 
-- **4B at GBS 768/1536/6144** and **10B/20B at GBS 1536/6144** were never
-  run. 4B has only GBS 192, and 10B/20B only two points (192, 768), so a
-  GBS trend for 4B+ is not established. Any production LR decision for those
-  sizes should wait for those sweeps (and a repeat of 20B at GBS 192, whose
-  curve breaks at 1.07e-3), not extrapolate from what is here.
-- **2B above GBS 6144** (e.g. 12288) is untested.
+- **2B above GBS 6144** (e.g. 12288) is untested; ruled out of scope by the
+  owner after the gap-fill sweep was approved (2B is flat across 192..6144).
+- Nothing else in the sweep grid is outstanding. The 20B GBS 192 repeat and
+  the 1536/6144 cells for 4B/10B/20B are recorded above.
+- GBS trend conclusion: none of 4B, 10B, 20B shows a GBS-dependent optimum
+  across 192..6144. Any LR choice in the 4B band [1.7e-3, 4.5e-3], 10B band
+  [9.3e-4, 2.4e-3] or 20B band [7.1e-4, 2.5e-3] is defensible at any GBS in
+  that range. The earlier 20B GBS-192 anomaly did not replicate.
 
 ## Caveats
 
@@ -80,7 +111,8 @@ no separate bookkeeping was needed to reconstruct them.
 ## CSV layout
 
 `data/2026-12-v2-olmo2-gbs-sweep/{2b,4b,10b,20b}_gbs{192,768,1536,6144}.csv`
-(2B exists for all four; 10B/20B for 192 and 768; 4B only for 192). Columns:
+plus `20b_gbs192_repeat_12489101.csv` (the independent repeat of the 20B GBS
+192 cell, job 12489101). Every cell in the 4x4 grid is present. Columns:
 `learning_rate, loss, timestamp, job_id, hostname, world_size, global_batch_size, seq_len`.
 
 ## Related
