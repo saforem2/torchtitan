@@ -253,6 +253,9 @@ Keep-latest-k stays 0.
    Consider a 32-64N canary first (`IDLE_TIMEOUT=3600` covers it). No 2B seat
    was smoked on the final script.
 5. Submit (example, all seats):
-   `qsub -l select=2062 -q prod -v LR_V2_2B=..,LR_V2_4B=..,LR_V2_10B=..,LR_V2_20B=.. umbrella-v2-successor.pbs`.
+   `qsub -l select=2062 -v LR_V2_2B=..,LR_V2_4B=..,LR_V2_10B=..,LR_V2_20B=.. umbrella-v2-successor.pbs`.
+   Note the submit path lands in PBS queue `large` even with `-q prod` in the
+   script header (as it did for `9238740` and `9295826`, both `queue = large`,
+   the latter with `Not Running: Not enough free nodes available`).
    The held `9203245` was left alone. Releasing it would run the stale 12-14
    snapshot, which exits 16 at the pin check.
