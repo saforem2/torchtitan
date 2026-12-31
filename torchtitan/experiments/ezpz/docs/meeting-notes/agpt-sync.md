@@ -8,7 +8,7 @@
 ## 2026-12-31
 
 > [!IMPORTANT]
-> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019 PiB used vs 1.953 PiB soft, 67 TiB over, grace expired 2026-12-31).
+> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats made only 280 / 507 steps at ~27-29 s/step, then hung in a oneCCL collective (logs full of `PMPI_Wait` dumps) with no further steps until the walltime kill. The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019 PiB used vs 1.953 PiB soft, 67 TiB over, grace expired 2026-12-31).
 
 ### 1. `9238740` postmortem
 
@@ -18,11 +18,11 @@ Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-92958
 |---|---|---|---|---|
 | 0 2B@256 | 1e-4 | 15,899 | 2.932 | recurring oneCCL allreduce `RuntimeError`; not fatal |
 | 1 2B@512 | 1e-4 | 15,411 (attempt 2) | 2.933 | attempt 1 exited `rc=137` at 70,797 s |
-| 2 4B@256 | 1e-4 | 6,870 | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` holds NaN weights — not a resume point |
+| 2 4B@256 | 1e-4 | 6,870 | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` was saved after NaN steps; contents not verified, treat as not a resume point |
 | 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
 | 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
-| 5 20B-a | 5e-5 | 280 | 6.446 | ~0.1 steps/s |
-| 6 20B-b | 5e-5 | 507 | 5.676 | ~0.1 steps/s |
+| 5 20B-a | 5e-5 | 280 | 6.446 | hung after step 280 (02:03 local); oneCCL `PMPI_Wait` dumps |
+| 6 20B-b | 5e-5 | 507 | 5.676 | hung after step 507 (04:17 local); oneCCL `PMPI_Wait` dumps |
 
 PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 local (02:09 UTC) before the walltime kill.
 
