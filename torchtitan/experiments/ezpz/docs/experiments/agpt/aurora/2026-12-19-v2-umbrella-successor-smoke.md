@@ -3,7 +3,7 @@
 Successor to the held 7-seat v2 umbrella `9203245` (`umbrella-20261214-v2.pbs`).
 This doc covers the new script, its dry runs, a 2-node smoke that trains on it,
 a launch-latency comparison (yeet vs Copper), and the `/lus/flare` quota
-against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd at ~step 6833 and was watchdog-stopped; the 20B seats averaged ~0.1 steps/s. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md) (added in the companion postmortem PR) for the post-mortem.
+against expected checkpoint volume. Production **has** been attempted since this page was written: `9238740` (same script, `RUN_TAG=20261219`, LRs 1e-4/1e-4/1e-4/7e-5/5e-5) ran 2026-12-22 -> 2026-12-23 and hit the 24h walltime; the 4B seat NaN'd from step 6802 (38 consecutive NaN steps, watchdog-stopped at 02:09 UTC 2026-12-23); the 20B seats averaged ~0.1 steps/s. It showed quota was already under water. A resubmit, `9295826` (`RUN_TAG=20261231`, 4B LR dropped to 2e-5), was queued 2026-12-31. See [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./2026-12-31-umbrella-9238740-and-resubmit-9295826.md) (added in the companion postmortem PR) for the post-mortem.
 
 ## Outcome
 
