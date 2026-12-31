@@ -20,6 +20,7 @@ Dense transformer training benchmarks across ALCF machines.
 | 2026-04-25 | [Scaling Study (torch 2.13)](../../scaling/agpt-20b.md) | 20B | 2-4096 | 440 TPS @ 2N (+23% vs torch 2.10); in progress |
 | 2026-09-30 | [Production checkpoint migration matrix](aurora/2026-09-30-production-checkpoint-migration-matrix.md) | active umbrella seats 1/2/4 | pending | Exact frozen checkpoint/config/CLI contract and current-software acceptance gates |
 | 2026-09-30 | [ConfigLoader candidate gate](aurora/2026-09-30-configloader-candidate-gate.md) | seat 4 `agpt_2b` stage-2 Dolmino | 2 | `e3520c057a` passes compute parser parity + negative control; restore/update/save/resume still open |
+| 2026-12-19 | [v2 umbrella successor script and smoke](aurora/2026-12-19-v2-umbrella-successor-smoke.md) | 2B/4B/10B/20B, 7 seats, `umbrella-v2-successor.pbs` | 2-2062 | successor to the held 12-14 umbrella (stale pins); smokes 9237853/9238129 rc=0 on every seat; yeet vs Copper comparison (9238087); 2026-12-19 quota audit |
 
 ### Polaris
 
