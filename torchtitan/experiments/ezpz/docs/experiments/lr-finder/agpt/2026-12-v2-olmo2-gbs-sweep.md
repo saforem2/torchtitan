@@ -72,18 +72,20 @@ no separate bookkeeping was needed to reconstruct them.
   is warranted for 20B.
 - The new cells fill in 4B and the two larger sizes at 1536/6144:
   - 4B: 768 / 1536 / 6144 give 2.78e-3 / 2.36e-3 / 2.78e-3 -- flat, bands
-    overlapping heavily with the GBS 192 band (1.87e-3 .. 5.72e-3). 4B shows no
-    meaningful GBS dependence either; any LR in [1.7e-3, 4.5e-3] is in-band at
-    all four batch sizes.
+    overlapping with the GBS 192 band (1.87e-3 .. 5.72e-3). 4B shows no
+    meaningful GBS dependence; the LR in-band at all four batch sizes is
+    [2.01e-3, 3.85e-3].
   - 10B: 1536 / 6144 give 1.45e-3 / 1.71e-3, effectively identical to the
     192/768 values (1.42e-3 both). 10B shows no GBS dependence across
-    192..6144.
+    192..6144; the LR in-band at all four batch sizes is [1.05e-3, 2.15e-3].
   - 20B: 1536 / 6144 give 8.90e-4 / 1.71e-3; both bands overlap the 768 and
-    repeat-192 bands. No GBS dependence is measurable.
+    repeat-192 bands. No GBS dependence is measurable, but note the four-way
+    intersection is narrow (repeat included: [1.23e-3, 1.45e-3]) and empty if
+    the original GBS 192 curve is used instead of the repeat.
 - The 10B and 20B GBS 6144 cells were re-run: the first attempts (12489105 /
-  12489103) hit the finder's internal timeout (~5.5h) and exited without
-  writing a CSV; the reruns 12489338 (10B, 08:07:15) and 12489339 (20B,
-  07:53:02) completed and produced the CSVs above.
+  12489103) exited at ~5.5h without writing a CSV; the reruns 12489338 (10B,
+  08:07:15) and 12489339 (20B, 07:53:02) completed and produced the CSVs
+  above.
 - All curves descend then rise again (the expected finder shape). The loss
   starts rising steeply past ~1e-2; treat the right edge of every curve as the
   blow-up region, not signal.
@@ -95,9 +97,13 @@ no separate bookkeeping was needed to reconstruct them.
 - Nothing else in the sweep grid is outstanding. The 20B GBS 192 repeat and
   the 1536/6144 cells for 4B/10B/20B are recorded above.
 - GBS trend conclusion: none of 4B, 10B, 20B shows a GBS-dependent optimum
-  across 192..6144. Any LR choice in the 4B band [1.7e-3, 4.5e-3], 10B band
-  [9.3e-4, 2.4e-3] or 20B band [7.1e-4, 2.5e-3] is defensible at any GBS in
-  that range. The earlier 20B GBS-192 anomaly did not replicate.
+  across 192..6144. No LR is in-band at every GBS for 20B: the four-way
+  intersection is empty with the original 20B GBS 192 run (band ends
+  9.33e-4), and only 1.23e-3 .. 1.45e-3 with the repeat. For a single setting
+  that is in-band at every measured GBS use the intersections:
+  2B [5.34e-3, 8.70e-3], 4B [2.01e-3, 3.85e-3], 10B [1.05e-3, 2.15e-3],
+  20B (repeat) [1.23e-3, 1.45e-3]. Do not quote a wider "defensible anywhere"
+  range from the union of the per-GBS bands.
 
 ## Caveats
 
