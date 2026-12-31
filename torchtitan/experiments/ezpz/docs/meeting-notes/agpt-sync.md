@@ -8,7 +8,7 @@
 ## 2026-12-31
 
 > [!IMPORTANT]
-> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at ~step 6833 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019P / 1.953P, grace expired).
+> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats were effectively stalled (280 / 507 steps at loss ~6.4 / 5.7). The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019P / 1.953P, grace expired).
 
 ### 1. `9238740` postmortem
 
@@ -18,13 +18,13 @@ Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-92958
 |---|---|---|---|---|
 | 0 2B@256 | 1e-4 | 15,899 | 2.932 | recurring oneCCL allreduce `RuntimeError`; not fatal |
 | 1 2B@512 | 1e-4 | 15,411 (attempt 2) | 2.933 | attempt 1 exited `rc=137` at 70,797 s |
-| 2 4B@256 | 1e-4 | 6,840 | NaN | stopped by watchdog at 02:09 UTC 12-23; `.nan-stop` marker; `step-6841` is the last checkpoint |
+| 2 4B@256 | 1e-4 | 6,870 (attempt 3) | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` is the last checkpoint |
 | 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
 | 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
 | 5 20B-a | 5e-5 | 280 | 6.446 | ~0.1 steps/s |
 | 6 20B-b | 5e-5 | 507 | 5.676 | ~0.1 steps/s |
 
-PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 before the walltime kill.
+PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 local (02:09 UTC) before the walltime kill.
 
 `9203243` (the 12-14 `-W depend=afterany:9176668` continuation, 2346N, `large`) is no longer in `qstat`; no exit status was recorded at the time. Treat it as lost; its checkpoint dirs are the 20261109/20261111/20261219 trees referenced in the 2026-12-14 entry.
 
@@ -37,12 +37,12 @@ Open before this is trustworthy:
 - 4B at 2e-5 is a guess. If it NaNs again, drop the seat.
 - 20B seats did not advance. Resubmitting does not address this.
 - Quota: soft limit exceeded with expired grace. Nothing was deleted to make room.
-- The newest `20261219` checkpoint dirs for 2B-256 (`step-15900`), 2B-512 (`step-15413`) and 10B-a/b (`step-5695`/`step-5806`) are cut off (no `.metadata`); previous steps (`15800`, `15400`, `5600`, `5800`) are intact. 4B `step-6841` (NaN) and 20B `step-200`/`step-500` have `.metadata`. Starting fresh at `20261231` does not read any of these.
+- All `step-*` checkpoint dirs under `.../torchtitan-ezpz/outputs/checkpoints/agpt-v2-*-20261219*` have `.metadata`; none are missing it. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 4B `step-6841` (NaN), 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. Starting fresh at `20261231` does not read any of these.
 
 ### 3. Standing items carried forward
 
 - 12-14/12-19 seat checkpoints are not in a merged/resumable state for the 10B rollback (`step-32500` / `step-32534` renamed to `*.pre-rollback-20261214`); still unresolved.
-- 10B NaN root cause (step 32533, 12-13) and the 4B NaN (step ~6833, 12-22) now share a signature; treat them as one bug.
+- 10B NaN root cause (step 32533, 12-13) and the 4B NaN (step 6802, 12-22) now share a signature; treat them as one bug.
 - `ezpz-followups-20261204` still unmerged; the umbrella scripts in it are what production runs.
 - PR #130 (token-count metric) still unmerged.
 

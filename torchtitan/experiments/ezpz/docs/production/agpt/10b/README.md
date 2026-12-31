@@ -1,6 +1,6 @@
 # Production Training — agpt 10B (9.48B), OLMo-3 tokenizer, 4K
 
-> **Last updated:** 2026-12-31 (fresh-init 10B pair in `9238740` reached `step-5693` / `step-5804`, both clean; resubmit `9295826` queued with fresh `RUN_TAG=20261231`). Earlier: 2026-12-17. Aurora status row read from disk and W&B
+> **Last updated:** 2026-12-31 (fresh-init 10B pair in `9238740` logged `step-5693` / `step-5804` (last checkpoints `step-5600` / `step-5800`), both clean; resubmit `9295826` queued with fresh `RUN_TAG=20261231`). Earlier: 2026-12-17. Aurora status row read from disk and W&B
 > 2026-12-17; job rows from the umbrella write-ups and
 > [journal](../../../journal.md) 2026-12-03;
 > Sirius/Polaris rows re-read on both machines (checkpoint dirs, job logs,
@@ -11,7 +11,7 @@ The agpt-v2 9.48B model: `10b_olmo2tok` geometry (dim 4096, 48 layers, 32 heads,
 4096-token sequences, text tokenized on the fly by Grain. Its 4.64B twin is
 [agpt 4B](../4b/README.md).
 
-> **2026-12-31 — fresh v2 10B pair.** `9238740` seats 3/4 (`agpt-v2-10b-4k-olmo-mix`, 256N, GBS 6144, `LR=7e-5`, fresh init, `RUN_TAG=20261219`) ran cleanly to 2026-12-23 04:45 UTC when PBS killed the job at the 24h walltime. Steps: seat 3 `step-5693` (loss 2.783, resumable `step-5600`); seat 4 `step-5804` (loss 2.796, resumable `step-5800`). No NaN, no allreduce errors. This pair is the only clean datapoint for the fresh v2 recipe at GBS 6144. `9295826` resubmits both under `RUN_TAG=20261231`. A separate 10B in the same run family was rolled back to `step-32400` on 2026-12-14 (see above); the `20261219` checkpoints are not related to that roll-back.
+> **2026-12-31 — fresh v2 10B pair.** `9238740` seats 3/4 (`agpt-v2-10b-4k-olmo-mix`, 256N, GBS 6144, `LR=7e-5`, fresh init, `RUN_TAG=20261219`) ran cleanly to 2026-12-23 04:45 UTC when PBS killed the job at the 24h walltime. Steps: seat 3 logged `step-5693` (loss 2.783, resumable checkpoint `step-5600`); seat 4 logged `step-5804` (loss 2.796, resumable checkpoint `step-5800`). No NaN, no allreduce errors. This pair is the only clean datapoint for the fresh v2 recipe at GBS 6144. `9295826` resubmits both under `RUN_TAG=20261231`. A separate 10B in the same run family was rolled back to `step-32400` on 2026-12-14 (see above); the `20261219` checkpoints are not related to that roll-back.
 
 ## Status
 
