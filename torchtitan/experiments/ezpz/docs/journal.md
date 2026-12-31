@@ -2,7 +2,7 @@
 
 ## 2026-12-31: v2 umbrella `9238740` burned a 24h allocation; resubmit `9295826` queued with 4B LR 2e-5
 
-`9238740` (`umbrella-v2succ`, submitted 12-19 23:10, started 12-22 04:45, killed by PBS at the 86400 s walltime on 12-23 04:45) is the first production run of the `bfc26c82f` / torch-2.16 stack at full 7-seat scale. Results in [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md); the successor script write-up is on branch `feat/ezpz-v2-umbrella-successor` (not merged).
+`9238740` (`umbrella-v2succ`, submitted 12-19 23:10, started 12-22 04:45, killed by PBS at the 86400 s walltime on 12-23 04:45) is the first production run of the `bfc26c82f` / torch-2.16 stack at full 7-seat scale. Results in [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md); the successor script write-up is [PR #161](https://github.com/saforem2/torchtitan/pull/161).
 
 - 4B seat (`LR 1e-4`, fresh init) NaN'd at step 6802 (first non-finite gradient capture; `tok_embeddings` + `layers.0.*`) and was stopped by the boost watchdog at 02:09 UTC on 12-23 after 20 consecutive NaN steps. Same signature as the 12-10 and 12-13 10B NaNs. Not data, not the 20B `9155162` stall pattern. Root cause not established.
 - 20B seats made almost no progress: 280 / 507 steps in ~24h (~0.1 step/s), loss ~6.4 / 5.7. 10B a/b reached 5693 / 5804 (loss 2.78 / 2.80) and are the only seats that look healthy. 2B seats reached 15899 / 15411 with intermittent oneCCL allreduce `RuntimeError`s that did not stop training.
