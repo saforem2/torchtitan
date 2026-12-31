@@ -1,5 +1,44 @@
 # Development Journal
 
+## 2026-12-31: v2 umbrella `9238740` burned a 24h allocation; resubmit `9295826` queued with 4B LR 2e-5
+
+`9238740` (`umbrella-v2succ`, submitted 12-19 23:10, started 12-22 04:45, killed by PBS at the 86400 s walltime on 12-23 04:45) is the first full 7-seat run of the `bfc26c82f` / torch-2.16 stack at full 7-seat scale. Results in [2026-12-31-umbrella-9238740-and-resubmit-9295826.md](./experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md); the successor script write-up is [PR #161](https://github.com/saforem2/torchtitan/pull/161).
+
+- 4B seat (`LR 1e-4`, fresh init) NaN'd at step 6802 (first non-finite gradient capture; `tok_embeddings` + `layers.0.*`) and was stopped by the boost watchdog at 02:09 UTC on 12-23 after 20 consecutive NaN steps. Same signature as the 12-10 and 12-13 10B NaNs. Not data, not the 20B `9155162` stall pattern. Root cause not established.
+- 20B seats: 280 / 507 steps over the full 24h allocation (~0.0032 / ~0.0059 steps/s allocation-average; roughly 27-29 s/step while stepping), loss 6.45 / 5.68, then both hung in a oneCCL collective after their last step line (02:03 / 04:17 local = 08:03 / 10:17 UTC on 2026-12-22); logs are full of `PMPI_Wait` stack dumps until the walltime kill. Same signature as the 2026-11-17 oneCCL hang. 10B a/b reached 5693 / 5804 (loss 2.78 / 2.80) and are the only seats that look healthy. 2B seats reached 15899 / 15411 with intermittent oneCCL allreduce `RuntimeError`s that did not stop training.
+- `9203243` (the 12-14 `afterany:9176668` continuation) is gone from `qstat`; its exit status was not captured.
+- Checkpoints: `.../projects/saforem2/torchtitan-ezpz/outputs/checkpoints/agpt-v2-*-20261219*` on Aurora. Four incomplete `step-*` dirs were quarantined on 2026-12-31 to `.../checkpoints-quarantine-20261231/` (`2b-256/step-15900`, 16 GiB, no `.metadata`; `2b-512/step-15413`, empty; `10b-a/step-5695`, empty; `10b-b/step-5806`, empty). Remaining `step-*` dirs all carry `.metadata`. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. `step-6841` (4B) is excluded — it was written after NaN steps and is not verified as a resume point. Checkpoint cadence (every 100 steps) trails the last logged step (e.g. 2B-256 logged `step: 15899`, last checkpoint `step-15800`).
+- AuroraGPT `/lus/flare` quota (`lfs quota -p 20149 /lus/flare`, which prints kbytes): used 2,219,446,448,768 KB = 2.019 PiB vs soft 2,147,483,648,000 KB = 1.953 PiB (**67.0 TiB over**), grace expired; hard 2,362,232,012,800 KB = 2.148 PiB (133 TiB headroom to hard). Same reading as the earlier `lfs quota -h` of 2.019P / 1.953P. Quota was not relieved before resubmission.
+- Resubmission `9295826` (`umbrella-v2succ`, PBS queue `large` — the submit script's `#PBS -q prod` is overridden on submit, 2062N, `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, others unchanged, `V2_PIN=bfc26c82f`, `EXPECTED_HEAD=fea313fd8`, dry-run clean) was queued 16:53 UTC. 4B at 2e-5 is an unvalidated mitigation, not a fix. 20B throughput is unaddressed.
+
+### Prune candidates — AuroraGPT `/lus/flare` (proposal only, nothing authorized)
+
+Measured 2026-12-31 (Aurora, `du --apparent-size`; `lfs quota -p 20149 /lus/flare`). **This is a list, not a plan of record. No tier below has been approved; nothing is to be deleted without explicit sign-off from Sam.** Measured per-step sizes: 2B ~16 GB, 4B ~54 GB, 10B ~108 GB, 20B ~217 GB. Quota: 2.019 PiB used / 1.953 PiB soft / 2.148 PiB hard, grace expired.
+
+| tree (under `.../saforem2/torchtitan-ezpz/outputs/checkpoints/`) | steps | est. total | keep (resumable) | prunable if approved |
+|---|---|---|---|---|
+| `agpt-v2-2b-4k-olmo-mix-n256-20261219-a` | 158 | ~2.4T (measured) | `step-15800` | rest, ~2.4T |
+| `agpt-v2-2b-4k-olmo-mix-n512-20261219-b` | 154 | ~2.4T | `step-15400` | rest, ~2.35T |
+| `agpt-v2-4b-4k-olmo-mix-n256-20261219` | 69 | ~3.7T | none resumable (NaN-stopped) | up to ~3.7T, but `step-6841` is the NaN witness and has `.metadata` — keep unless Sam clears it |
+| `agpt-v2-10b-4k-olmo-mix-n256-20261219-a` | 56 | 5.9T (measured) | `step-5600` | rest, ~5.8T |
+| `agpt-v2-10b-4k-olmo-mix-n256-20261219-b` | 58 | 6.2T (measured) | `step-5800` | rest, ~6.1T |
+| `agpt-v2-20b-4k-olmo-mix-n256-20261219-a` | 2 | ~0.42T | `step-200` | ~0.2T |
+| `agpt-v2-20b-4k-olmo-mix-n256-20261219-b` | 5 | ~1.1T | `step-500` | ~0.9T |
+
+Tiers:
+- **Tier 1 (done, 2026-12-31):** the four metadata-less dirs moved to `outputs/checkpoints-quarantine-20261231/` (`2b-256/step-15900` ~16G + three empty dirs). No deletion.
+- **Tier 2 (proposed, not authorized):** delete non-final steps in the seven `20261219` v2 trees, keeping the six resumable heads — roughly 18–19 TB reclaimed.
+- **Tier 3 (proposed, not authorized):** additionally drop the 4B tree (~3.7T more, ~22T total). `step-6841` (NaN) is the only 4B evidence of the failure mode; dropping it forfeits that evidence.
+
+Caveats that bound every tier:
+
+- (a) **Purging these does not get the project back under soft quota.** The soft overage is ~67 TiB; Tier 3 leaves us well over. The bulk of the usage is elsewhere (the 20B/80B/legacy trees were **not** measured) and has not been surveyed.
+- (b) `9295826` (`RUN_TAG=20261231`) re-inits from scratch, so the `20261219` set is not needed to *run* the resubmit. That is not an argument for deletion: deletion is irreversible.
+- (c) 20B heads `step-200`/`step-500` are the only 20B evidence from this run; 4B `step-6841` is the only NaN witness. Tier 2 preserves them; Tier 3 does not.
+- (d) Approval, not execution speed, is the blocker. No tier has sign-off; treat this section as a request for a decision.
+
+Open: root-cause the `layers.0` NaN; 20B step rate; AuroraGPT quota; whether to resume `...-20261219-*` from last complete steps instead of starting `20261231` from scratch.
+
 ## 2026-12-18: LR finder engine port merged and smoked on all four ALCF systems; open-PR sweep
 
 **LR finder (#150, merged `143eeb6db`; #149 closed as superseded).** `lr_finder.py` now reads optimizers, schedulers, checkpointer and step from `trainer.engine`. Fixed along the way: the manual `trainer.step += 1` double-counted every step (finder metrics and checkpoint steps were 2x the finder step), the data iterator now comes from the ezpz `microbatch_generator()`, `LRF_CHECKPOINT_ENABLE=0` runs a non-resumable sweep instead of exiting 2, and the launcher parses the real `suggested LR` line instead of printing `N/A`. Sunspot 2N smoke `12488690` plus 55 unit tests: [2026-12-17-engine-port-smoke-sunspot.md](./experiments/lr-finder/2026-12-17-engine-port-smoke-sunspot.md).

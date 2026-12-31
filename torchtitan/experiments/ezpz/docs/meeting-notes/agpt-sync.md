@@ -4,6 +4,50 @@
 
 ---
 
+
+## 2026-12-31
+
+> [!IMPORTANT]
+> **Headline:** the v2 fresh-init umbrella `9238740` ran 2026-12-22 -> 2026-12-23 and was cut off by the 24 h walltime. The 4B seat NaN'd at step 6802 (same `tok_embeddings`/`layers.0` signature as the 12-10 and 12-13 10B NaNs) and was stopped by the watchdog at 02:09 UTC on 12-23; both 20B seats made only 280 / 507 steps at ~27-29 s/step, then hung in a oneCCL collective (logs full of `PMPI_Wait` dumps) with no further steps until the walltime kill. The 2B and 10B seats trained normally. Resubmit `9295826` is queued with `RUN_TAG=20261231`, fresh init, 4B LR lowered to `2e-5` (unvalidated). AuroraGPT `/lus/flare` is over its soft quota (2.019 PiB used vs 1.953 PiB soft, 67 TiB over, grace expired 2026-12-31).
+
+### 1. `9238740` postmortem
+
+Details: [experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md](../experiments/agpt/aurora/2026-12-31-umbrella-9238740-and-resubmit-9295826.md). Numbers below are from `trainer-*.console.log` and `qstat` on 2026-12-31.
+
+| Seat | LR | Last step | Loss | Notes |
+|---|---|---|---|---|
+| 0 2B@256 | 1e-4 | 15,899 | 2.932 | recurring oneCCL allreduce `RuntimeError`; not fatal |
+| 1 2B@512 | 1e-4 | 15,411 (attempt 2) | 2.933 | attempt 1 exited `rc=137` at 70,797 s |
+| 2 4B@256 | 1e-4 | 6,870 | NaN | watchdog stopped the seat at 02:09 UTC 12-23 (20:09:57 local) after 20 consecutive NaN steps; `step-6841` was saved after NaN steps; contents not verified, treat as not a resume point |
+| 3 10B-a | 7e-5 | 5,693 | 2.783 | clean |
+| 4 10B-b | 7e-5 | 5,804 | 2.796 | clean |
+| 5 20B-a | 5e-5 | 280 | 6.446 | hung after step 280 (02:03 local = 08:03 UTC); oneCCL `PMPI_Wait` dumps; ~0.0032 steps/s over the allocation |
+| 6 20B-b | 5e-5 | 507 | 5.676 | hung after step 507 (04:17 local = 10:17 UTC); oneCCL `PMPI_Wait` dumps; ~0.0059 steps/s over the allocation |
+
+PBS output: `=>> PBS: job killed: walltime 86409 exceeded limit 86400`. Boost supervisor log shows seat 2's `last 20 steps all loss=nan` at 20:09:57 local (02:09 UTC) before the walltime kill.
+
+`9203243` (script `umbrella-20261214-continuation.pbs`, job name `umbrella-20261214c`, `-W depend=afterany:9176668`, 2346N, `large`) is no longer in `qstat`; no exit status was recorded at the time. Treat it as lost; its checkpoint dirs are the 20261109/20261111/20261219 trees referenced in the 2026-12-14 entry.
+
+### 2. Resubmit `9295826`
+
+Submitted 2026-12-31 16:53 UTC (`select=2062`, 24h, `-r y`; PBS `queue = large` though the script asks for `-q prod`). Wrapper: `/lus/flare/projects/AuroraGPT/foremans/scratch/umbrella-v2succ-submit-20261231.B9VM3O/umbrella-v2succ-20261231.pbs`. Differences from `9238740`: `RUN_TAG=20261231`, `LR_V2_4B=2e-5`, `EXPECTED_HEAD=fea313fd8` (a commit on `ezpz`, not the #158 merge; `#158` merged as `988be650a`), `V2_PIN=bfc26c82f` unchanged, everything else unchanged (`SMOKE=0`, `MULTI_ONLY=0:1:2:3:4:5:6`). Dry-run on the login node passed (all seats report HEAD, manifest 24576 files, `dp`/`gbs` match). No checkpoint dirs were pre-created; the run starts from step 0.
+
+Open before this is trustworthy:
+
+- 4B at 2e-5 is a guess. If it NaNs again, drop the seat.
+- 20B seats did not advance. Resubmitting does not address this.
+- Quota: soft limit exceeded with expired grace. Nothing was deleted to make room.
+- Four incomplete `step-*` dirs were quarantined to `.../torchtitan-ezpz/outputs/checkpoints-quarantine-20261231/` on 2026-12-31 (`2b-256/step-15900`, `2b-512/step-15413`, `10b-a/step-5695`, `10b-b/step-5806`; all missing `.metadata`; the 2B-256 one held 3072 `.distcp` shards, the other three were empty). Remaining `step-*` dirs all have `.metadata`. Resumable heads: 2B-256 `step-15800`, 2B-512 `step-15400`, 10B-a `step-5600`, 10B-b `step-5800`, 20B-a `step-200`, 20B-b `step-500`. `step-6841` (4B) is excluded — written after NaN steps, not verified. Starting fresh at `20261231` does not read any of these.
+
+### 3. Standing items carried forward
+
+- 12-14/12-19 seat checkpoints are not in a merged/resumable state for the 10B rollback (`step-32500` / `step-32534` renamed to `*.pre-rollback-20261214`); still unresolved.
+- 10B NaN root cause (step 32533, 12-13) and the 4B NaN (step 6802, 12-22) now share a signature; treat them as one bug.
+- `ezpz-followups-20261204` still unmerged; the umbrella scripts in it are what production runs.
+- PR #130 (token-count metric) still unmerged.
+
+---
+
 ## 2026-12-14
 
 > [!IMPORTANT]
